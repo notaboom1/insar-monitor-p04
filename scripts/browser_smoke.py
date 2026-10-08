@@ -58,7 +58,7 @@ with (report/'browser_server.log').open('w') as log:
                 route.fulfill(status=503,content_type='application/json',body=json.dumps({'detail':'Controlled UI error-path test'}))
             page.route('**/v1/catalogue/search',fail_route)
             page.locator('#search-button').click()
-            page.wait_for_function("document.getElementById('message').textContent.includes('Controlled UI error-path test')")
+            page.locator('#message').get_by_text('Controlled UI error-path test', exact=False).wait_for(state='visible')
             assert captured[0]['orbit_direction']=='BOTH'
             assert captured[0]['start']=='2021-01-01'
             assert page.locator('#results').is_hidden()
