@@ -26,11 +26,12 @@
 - [ ] **P0.4. Відтворюване середовище.** Чисте встановлення Python-залежностей,
   Docker build, браузерні тести, platform matrix Windows/macOS/Linux окремими перевірками.
   Python частину перевірено 08.10.2026: чисте `.venv-p04`, `pip check`,
-  `scripts/check_project.py`, pytest (321 passed, 3 skipped) та локальний Chrome smoke.
-  CI workflow `.github/workflows/p04-validation.yml` налаштований, але ще не запускався.
-  Папка пакета не має `.git`/remote; локально недоступні Docker і macOS/Linux.
+  `scripts/check_project.py`, pytest (321 passed, 3 skipped) та локальний Playwright smoke.
+  CI run #1: Windows і Docker PASSED; Ubuntu/macOS FAILED. Ubuntu показав CSP-блокування
+  string-оцінювання `wait_for_function`; замінено на Playwright text locator і локально
+  перевірено. Виправлення чекає копіювання в GitHub Desktop repo та повторного CI run.
   Evidence: `work/p04-check-clean-20261008-final.json`,
-  `work/p04-browser-smoke-20261008-final/`, `work/browser-smoke-20261008T115250Z/`.
+  `work/browser-smoke-20261008T133236Z/`.
   Вказувати, що фактично виконано. Не змінювати constraints лише заради косметики.
 
 Після звіту P0 зупинитися. Наступні розділи є backlog, не дозволом виконати все одразу.
