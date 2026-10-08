@@ -40,17 +40,33 @@ passed and the full suite passed (321 passed, 3 skipped) from that clean environ
 The repository report is `work/p04-check-clean-20261008-final.json`. Browser smoke passed
 both in installed Chrome (`work/p04-browser-smoke-20261008-final/`) and in the Playwright-
 managed Chromium (`work/browser-smoke-20261008T115250Z/`) without a system-browser override.
-No live search or download was attempted. The script now accepts fresh output paths and
-uses a unique `work/` directory by default. Playwright is pinned as the `browser` optional
+The first GitHub run passed Windows and Docker but failed Ubuntu and macOS. The Ubuntu
+log showed CSP blocking `page.wait_for_function` because it evaluates a JavaScript string;
+the script now waits with a Playwright text locator instead. This fix passed local
+Playwright smoke on managed Chromium (`work/browser-smoke-20261008T133236Z/`), with
+`pip check`, `scripts/check_project.py`, and pytest (321 passed, 3 skipped) also passing.
+No live search or download was attempted. The script accepts fresh output paths and uses
+a unique `work/` directory by default. Playwright is pinned as the `browser` optional
 extra included in `requirements-dev.txt`; it is installed only in the ignored local
 `.venv-p04`. The default Windows temporary directory was inaccessible to the sandbox,
 so bootstrap, tests, and browser process launch needed an approved elevated runner.
-`.github/workflows/p04-validation.yml` now defines the Python/browser test matrix for
-Ubuntu, Windows and macOS plus a separate Docker build. Its YAML syntax and job matrix
-were parsed locally, but GitHub has not executed it: this project folder has no `.git`
-directory or configured remote. The host has no Docker CLI, WSL reports status 50, and
-no macOS runner is available. Docker build and remote platform matrix remain unverified;
-the TODO gate stays open until the workflow runs successfully.
+`.github/workflows/p04-validation.yml` defines the Python/browser test matrix for
+Ubuntu, Windows and macOS plus a separate Docker build. The user's second GitHub Actions
+run (commit `533471c`) completed successfully after the CSP-safe locator fix, closing
+the remote platform matrix and Docker build checks. The local source folder remains a
+handoff snapshot without `.git`; the successful GitHub Actions run is the remote evidence.
+P0.4 is complete.
+P1.1 is in progress. An offline `prepare-multiburst` command now validates the
+integrity-checked subset plan, requires a passing metadata-footprint AOI check, verifies
+one complete stack/epoch, checks burst/granule identity and contiguous identifiers, and
+prepares an explicit all-granule request for the upstream `burst2safe` CLI. It does not
+execute the command or download data. Bounded execution/cache quotas, assembled SAFE
+validation, annotation-based cross-slice continuity and valid-sample AOI coverage remain
+open; `scientific_readiness` stays `NOT_VALIDATED`.
+On Python 3.12.14, the nine new offline contract tests pass, the full suite passes
+(329 passed, 3 skipped), and `scripts/check_project.py` passes. The suite required a
+short Windows temp path to stay below the machine's path-length limit. No authenticated
+download, SAFE assembly, or live provider check was run in this increment.
 Усі runtime-файли початкового M0.2 залишені на місці; порівняння hashes записано в
 reports/handoff/preservation.json. Повний перелік кожного файла: FILES.md.
 

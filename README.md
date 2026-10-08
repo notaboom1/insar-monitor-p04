@@ -104,9 +104,12 @@ insar-monitor --help
 insar-monitor search examples/fairbanks_request.json --output work/slc.json
 insar-monitor prepare-subset work/slc.json --output work/subset.json
 insar-monitor preflight-burst work/subset.json --output work/downloads
+insar-monitor prepare-multiburst work/subset.json --stack 0 --epoch 0 --output-dir work/multi-safe --output work/multiburst-request.json
 ```
 
 Ці приклади звертаються до реального ASF; tests/fixtures не використовується як fallback.
+`prepare-multiburst` лише перевіряє один повний epoch і записує точний argv для
+`burst2safe`; він не запускає завантаження та не приймає облікові дані.
 Окремий явно викликаний replay читає тільки збережені перевірені metadata responses:
 
 ```bash

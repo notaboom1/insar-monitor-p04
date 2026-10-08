@@ -16,6 +16,7 @@ from .replay import replay_run
 from .subset import prepare_subset
 from .download_config import load_download_settings
 from .ingestion import preflight_burst, download_burst
+from .multiburst import prepare_multiburst_request
 from .safe_validation import extract_and_validate, validate_safe
 from .diagnostics import doctor, live_check
 from .providers.cdse import CdseClient, CdseCredentials
@@ -72,6 +73,17 @@ def main() -> None:
         cmd.add_argument('--epoch',type=int,default=0)
         cmd.add_argument('--burst',type=int,default=0)
         cmd.add_argument('--output',type=Path,required=True,help='Acquisition output directory')
+    multiburst=sub.add_parser('prepare-multiburst',
+        help='Prepare an explicit burst2safe request for one complete ASF epoch; does not download')
+    multiburst.add_argument('plan',type=Path,help='Integrity-checked PREPARED_METADATA_ONLY subset JSON')
+    multiburst.add_argument('--stack',type=int,default=0)
+    multiburst.add_argument('--epoch',type=int,default=0)
+    multiburst.add_argument('--output-dir',type=Path,required=True,
+        help='Target directory to include in the generated command; not created')
+    multiburst.add_argument('--executable',default='burst2safe',
+        help='burst2safe executable name or absolute path')
+    multiburst.add_argument('--output',type=Path,required=True,
+        help='JSON request evidence; no credentials are included')
     safe=sub.add_parser('validate-safe',help='Offline single-burst SAFE structural validation, no InSAR')
     safe.add_argument('safe_dir',type=Path)
     safe.add_argument('--output',type=Path,required=True)
@@ -127,6 +139,10 @@ def main() -> None:
             fn=preflight_burst if args.command=='preflight-burst' else download_burst
             result=fn(plan,args.stack,args.epoch,args.burst,args.output,cfg)
             print(json.dumps(result,indent=2,ensure_ascii=False));return
+        elif args.command=='prepare-multiburst':
+            plan=json.loads(args.plan.read_text(encoding='utf-8'))
+            result=prepare_multiburst_request(plan,args.stack,args.epoch,args.output_dir,
+                                              executable=args.executable).model_dump()
         elif args.command=='validate-safe':
             result=validate_safe(args.safe_dir,settings=load_download_settings(args.config))
         elif args.command=='validate-burst-archive':

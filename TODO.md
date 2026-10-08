@@ -23,13 +23,13 @@
   неперевірені для цього CDSE endpoint. Результат структурний, не InSAR validation;
   звіт: `docs/P0_VALIDATION_20261008_UK.md`, machine evidence:
   `work/p03-20261008/cdse-single-burst-validation.json`.
-- [ ] **P0.4. Відтворюване середовище.** Чисте встановлення Python-залежностей,
+- [x] **P0.4. Відтворюване середовище.** Чисте встановлення Python-залежностей,
   Docker build, браузерні тести, platform matrix Windows/macOS/Linux окремими перевірками.
   Python частину перевірено 08.10.2026: чисте `.venv-p04`, `pip check`,
   `scripts/check_project.py`, pytest (321 passed, 3 skipped) та локальний Playwright smoke.
-  CI run #1: Windows і Docker PASSED; Ubuntu/macOS FAILED. Ubuntu показав CSP-блокування
-  string-оцінювання `wait_for_function`; замінено на Playwright text locator і локально
-  перевірено. Виправлення чекає копіювання в GitHub Desktop repo та повторного CI run.
+  CI run #1 виявив CSP-блокування `wait_for_function` в Ubuntu; замінено на Playwright
+  text locator. CI run #2 (commit `533471c`) PASSED повністю: Python/browser на
+  Ubuntu/Windows/macOS та Docker build.
   Evidence: `work/p04-check-clean-20261008-final.json`,
   `work/browser-smoke-20261008T133236Z/`.
   Вказувати, що фактично виконано. Не змінювати constraints лише заради косметики.
@@ -43,6 +43,12 @@
   coverage AOI, порівняння з parent SLC. CDSE AOI search та завантаження двох
   явних ASC/DESC UUID не виконують автоматичного temporal/spatial pairing чи повного
   layout; поточний single-burst validator не є цим gate.
+  Перший offline increment: `prepare-multiburst` перевіряє hash підготовленого плану,
+  повноту одного epoch, AOI footprint check, ідентичності/орбіту/поляризацію та суміжність
+  burst IDs; формує точний `burst2safe` argv для всіх granule IDs. Команда не завантажує
+  дані; повна SAFE-збірка, bounded cache/quotas і перевірка анотацій/valid-sample
+  continuity ще не реалізовані. Перевірки цього increment: 9 нових contract tests;
+  повний pytest — 329 passed, 3 skipped; `scripts/check_project.py` PASSED.
 - [ ] **P1.2. SAR inputs.** `processing/preprocessing.py`: precise orbits, DEM/datum,
   masks, відтворювана підготовка inputs і обґрунтований master. Без generic image resize.
 - [ ] **P1.3. ISCE2.** `processing/isce2.py`: окремий pinned image, topsStack SLC/IFG,

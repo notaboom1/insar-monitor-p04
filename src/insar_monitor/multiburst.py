@@ -1,13 +1,235 @@
-"""TODO [P1.1]: Multi-burst SAFE assembly.
+"""Prepare a strict, explicit burst2safe request for one ASF acquisition epoch.
 
-Approved source: docs/ARCHITECTURE_APPROVED_UK.md, section B1, D1; ADR_0002.
-Scope: Підключити погоджений burst2safe для повного epoch/layout після single-burst live gate; перевірити overlap/continuity, cache, quotas.
-
-NOT IMPLEMENTED. This file reserves the agreed module boundary only.
-It contains no processing, network calls, fabricated result, route or worker registration.
-Implement only after the corresponding TODO.md gate is authorized and validated.
-Keep current M0.2 module paths and runtime behavior unchanged until then.
+This module does not execute the command or download data. The request is built
+only from an integrity-checked, prepared subset plan and always names every
+burst in the selected epoch. The upstream tool remains responsible for its
+documented SAFE assembly and contiguity checks.
 """
+from __future__ import annotations
 
-IMPLEMENTED = False
+from dataclasses import dataclass
+from pathlib import Path
+import re
+from typing import Any
+
+from .ingestion import select_burst
+from .models import Scene
+from .planning import canonical_hash
+
+
+IMPLEMENTED = True
+CAPABILITY_STATUS = "PARTIAL"
 TODO_ID = "P1.1"
+
+_GRANULE = re.compile(
+    r"S1_(?P<burst>\d+)_(?P<swath>IW[123])_(?P<time>\d{8}T\d{6})_"
+    r"(?P<pol>VV|VH|HH|HV)_(?P<checksum>[A-Fa-f0-9]{4})-BURST"
+)
+_FULL_BURST = re.compile(r"(?P<orbit>\d{3})_(?P<burst>\d+)_(?P<swath>IW[123])")
+
+
+class MultiBurstPlanError(ValueError):
+    """The selected epoch is not a safe explicit burst2safe input."""
+
+
+@dataclass(frozen=True)
+class MultiBurstRequest:
+    """Reviewable command description; credentials and execution are excluded."""
+
+    stack_index: int
+    epoch_index: int
+    stack_key: str
+    acquisition_id: str
+    direction: str
+    relative_orbit: int
+    absolute_orbit: int
+    platform: str
+    subswath: str
+    polarization: str
+    granule_ids: tuple[str, ...]
+    parent_slc_ids: tuple[str, ...]
+    catalogued_burst_bytes: int
+    catalogue_footprint_coverage: dict[str, float]
+    argv: tuple[str, ...]
+    scientific_readiness: str = "NOT_VALIDATED"
+    limitations: tuple[str, ...] = (
+        "No download or SAFE assembly was performed.",
+        "burst2safe must independently confirm burst contiguity and assemble the SAFE.",
+        "SAFE assembly does not validate phase overlap, ESD, coregistration or InSAR suitability.",
+    )
+
+    def model_dump(self) -> dict[str, Any]:
+        return {
+            "status": "MULTIBURST_REQUEST_PREPARED_NOT_EXECUTED",
+            "provider": "ASF",
+            "stack_index": self.stack_index,
+            "epoch_index": self.epoch_index,
+            "stack_key": self.stack_key,
+            "acquisition_id": self.acquisition_id,
+            "direction": self.direction,
+            "relative_orbit": self.relative_orbit,
+            "absolute_orbit": self.absolute_orbit,
+            "platform": self.platform,
+            "subswath": self.subswath,
+            "polarization": self.polarization,
+            "granule_ids": list(self.granule_ids),
+            "parent_slc_ids": list(self.parent_slc_ids),
+            "catalogued_burst_bytes": self.catalogued_burst_bytes,
+            "catalogue_footprint_coverage": self.catalogue_footprint_coverage,
+            "argv": list(self.argv),
+            "scientific_readiness": self.scientific_readiness,
+            "limitations": list(self.limitations),
+        }
+
+
+def prepare_multiburst_request(
+    plan: dict[str, Any],
+    stack_index: int,
+    epoch_index: int,
+    output_dir: Path | str,
+    *,
+    executable: str = "burst2safe",
+) -> MultiBurstRequest:
+    """Build a burst2safe CLI request for all bursts in one prepared epoch.
+
+    No network access is made here. This function deliberately rejects plans
+    that select single bursts, omit part of a required layout, mix acquisitions,
+    or contain metadata that disagrees with the canonical ASF burst identity.
+    """
+    digest = plan.get("manifest_hash") if isinstance(plan, dict) else None
+    if not digest or canonical_hash({k: v for k, v in plan.items() if k != "manifest_hash"}) != digest:
+        raise MultiBurstPlanError("Plan integrity check failed")
+    if (
+        plan.get("schema_version") != "0.2"
+        or plan.get("kind") != "acquisition_plan_not_deformation"
+        or plan.get("provider") != "ASF"
+        or plan.get("subset_status") != "PREPARED_METADATA_ONLY"
+        or plan.get("preparation_errors")
+        or plan.get("full_slc_fallback_allowed") is not False
+    ):
+        raise MultiBurstPlanError("A prepared ASF subset plan without errors/fallback is required")
+    if any(type(index) is not int or index < 0 for index in (stack_index, epoch_index)):
+        raise MultiBurstPlanError("Stack and epoch indices must be non-negative integers")
+    if not isinstance(executable, str) or not executable.strip():
+        raise MultiBurstPlanError("burst2safe executable must be a non-empty command name")
+
+    try:
+        stack = plan["stacks"][stack_index]
+        epoch = stack["epochs"][epoch_index]
+        required_ids = list(stack["required_full_burst_ids"])
+        granule_ids = list(epoch["granule_ids"])
+    except (KeyError, IndexError, TypeError):
+        raise MultiBurstPlanError("Selected stack or epoch does not exist") from None
+
+    if epoch.get("complete_burst_set") is not True or epoch.get("missing_full_burst_ids"):
+        raise MultiBurstPlanError("Incomplete epoch is blocked")
+    if len(granule_ids) < 2:
+        raise MultiBurstPlanError("Multi-burst assembly requires at least two explicit bursts")
+    if not required_ids or len(required_ids) != len(set(required_ids)):
+        raise MultiBurstPlanError("Required burst layout is empty or contains duplicates")
+    if len(granule_ids) != len(set(granule_ids)):
+        raise MultiBurstPlanError("Selected epoch contains duplicate burst granule IDs")
+
+    products = plan.get("burst_products")
+    if not isinstance(products, list):
+        raise MultiBurstPlanError("Prepared plan has no burst product metadata")
+    product_by_id: dict[str, Scene] = {}
+    try:
+        for item in products:
+            scene = Scene.model_validate(item)
+            if scene.granule_id in product_by_id:
+                raise MultiBurstPlanError("Prepared plan contains duplicate burst metadata")
+            product_by_id[scene.granule_id] = scene
+    except (TypeError, ValueError) as exc:
+        if isinstance(exc, MultiBurstPlanError):
+            raise
+        raise MultiBurstPlanError("Prepared plan contains invalid burst metadata") from None
+
+    if set(granule_ids) - set(product_by_id):
+        raise MultiBurstPlanError("Selected epoch has missing burst metadata")
+    scenes = [product_by_id[granule_id] for granule_id in granule_ids]
+    if {scene.full_burst_id for scene in scenes} != set(required_ids):
+        raise MultiBurstPlanError("Selected epoch does not match the required burst layout")
+
+    coverage_checks = [
+        check for check in plan.get("epoch_coverage_checks", [])
+        if check.get("stack_key") == stack.get("stack_key")
+        and check.get("acquisition_id") == epoch.get("acquisition_id")
+    ]
+    if len(coverage_checks) != 1 or coverage_checks[0].get("problems"):
+        raise MultiBurstPlanError("Epoch has no passing AOI footprint coverage check")
+    coverage = {
+        "target": coverage_checks[0].get("target_coverage_fraction"),
+        "processing": coverage_checks[0].get("processing_coverage_fraction"),
+    }
+    if any(type(value) not in (float, int) or not 0 <= value <= 1 for value in coverage.values()):
+        raise MultiBurstPlanError("Epoch AOI footprint coverage values are invalid")
+
+    first = scenes[0]
+    sequence_numbers: list[int] = []
+    for scene in scenes:
+        if (
+            scene.product_type != "BURST"
+            or scene.stack_key != stack.get("stack_key")
+            or scene.acquisition_id != epoch.get("acquisition_id")
+            or scene.subswath != stack.get("subswath")
+            or scene.platform != first.platform
+            or scene.absolute_orbit != first.absolute_orbit
+            or scene.relative_orbit != first.relative_orbit
+            or scene.direction != first.direction
+            or scene.polarization != first.polarization
+            or scene.burst_index is None
+            or not scene.parent_slc_id
+        ):
+            raise MultiBurstPlanError("Burst identity does not match one stack, epoch and SAFE layout")
+
+        granule_match = _GRANULE.fullmatch(scene.granule_id)
+        full_match = _FULL_BURST.fullmatch(scene.full_burst_id or "")
+        if (
+            not granule_match
+            or not full_match
+            or granule_match["burst"] != full_match["burst"]
+            or granule_match["swath"] != scene.subswath
+            or granule_match["pol"] != scene.polarization
+            or int(full_match["orbit"]) != scene.relative_orbit
+            or full_match["swath"] != scene.subswath
+        ):
+            raise MultiBurstPlanError("ASF burst granule/fullBurstID fields disagree")
+        sequence_numbers.append(int(full_match["burst"]))
+
+    ordered_sequence = sorted(sequence_numbers)
+    if any(right != left + 1 for left, right in zip(ordered_sequence, ordered_sequence[1:])):
+        raise MultiBurstPlanError("Required burst layout is not contiguous; burst2safe cannot assemble it")
+    for parent in {scene.parent_slc_id for scene in scenes}:
+        local_indices = sorted(scene.burst_index for scene in scenes if scene.parent_slc_id == parent)
+        if any(right != left + 1 for left, right in zip(local_indices, local_indices[1:])):
+            raise MultiBurstPlanError("Burst indices are not contiguous within one parent SLC")
+
+    # Reuse the single-burst selector as the canonical endpoint and parent-ID
+    # validator for every member; it performs no network access.
+    for burst_index in range(len(granule_ids)):
+        selected, _url = select_burst(plan, stack_index, epoch_index, burst_index)
+        if selected.granule_id != granule_ids[burst_index]:
+            raise MultiBurstPlanError("Selected burst order changed during validation")
+
+    # burst2safe supports explicit granule arguments and output-dir. Keep the
+    # exact argument vector in evidence; callers must pass it to subprocess.run
+    # without shell=True.
+    argv = (executable, "--output-dir", str(Path(output_dir)), *granule_ids)
+    return MultiBurstRequest(
+        stack_index=stack_index,
+        epoch_index=epoch_index,
+        stack_key=first.stack_key,
+        acquisition_id=first.acquisition_id,
+        direction=first.direction,
+        relative_orbit=first.relative_orbit,
+        absolute_orbit=first.absolute_orbit,
+        platform=first.platform,
+        subswath=first.subswath or "",
+        polarization=first.polarization,
+        granule_ids=tuple(granule_ids),
+        parent_slc_ids=tuple(sorted({scene.parent_slc_id for scene in scenes if scene.parent_slc_id})),
+        catalogued_burst_bytes=sum(scene.size_bytes or 0 for scene in scenes),
+        catalogue_footprint_coverage={key: float(value) for key, value in coverage.items()},
+        argv=argv,
+    )
