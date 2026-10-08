@@ -1,0 +1,416 @@
+"""Offline validation of an ASF single-burst SAFE, not InSAR processing.
+
+Bounds/archive paths/CRC, manifest references, annotation identity and TIFF layout
+are checked. Spot-read complex samples are NOT a phase-preservation proof or a
+coherence estimate. No XML schema, image, orbit or DEM is downloaded implicitly.
+"""
+from __future__ import annotations
+import hashlib
+import math
+import re
+import shutil
+import stat
+import struct
+import tempfile
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path, PurePosixPath
+from urllib.parse import unquote, urlsplit
+
+from .download_config import DownloadSettings
+from .models import Scene
+from .transfer import IntegrityError, check_disk, file_sha256
+
+
+def require_io_dependencies():
+    try:
+        import tifffile
+        from defusedxml import ElementTree
+    except ImportError:
+        raise RuntimeError('Install insar-monitor[io] to validate TIFF/XML; catalogue search needs no image libraries') from None
+
+
+def safe_member(name: str) -> PurePosixPath:
+    if (not isinstance(name, str) or not name or '\\' in name or ':' in name
+            or any(ord(c) < 32 or c in '<>\"|?*' for c in name)):
+        raise IntegrityError('Unsafe archive/manifest path')
+    path = PurePosixPath(name)
+    raw_parts = name.rstrip('/').split('/')
+    if path.is_absolute() or any(p in {'', '.', '..'} or p.endswith((' ', '.')) for p in raw_parts):
+        raise IntegrityError('Unsafe archive/manifest path')
+    reserved = {'CON', 'PRN', 'AUX', 'NUL', *(f'COM{i}' for i in range(1, 10)), *(f'LPT{i}' for i in range(1, 10))}
+    if any(len(p) > 255 or p.split('.')[0].upper() in reserved for p in raw_parts):
+        raise IntegrityError('Unsupported or unsafe path component')
+    return path
+
+
+def _xml(path: Path, limit: int):
+    require_io_dependencies()
+    from defusedxml import ElementTree
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > limit:
+        raise IntegrityError('Missing, oversized or symlink XML')
+    try:
+        root = ElementTree.fromstring(path.read_bytes(), forbid_dtd=True, forbid_entities=True, forbid_external=True)
+    except Exception:
+        raise IntegrityError('Invalid or unsafe XML; external/entity content is never resolved') from None
+    for i, node in enumerate(root.iter()):
+        if i > 500000:
+            raise IntegrityError('XML element count exceeds validation bound')
+        node.tag = node.tag.rsplit('}', 1)[-1]
+    return root
+
+
+def _text(root, path):
+    node = root.find(path)
+    if node is None or node.text is None or not node.text.strip():
+        raise IntegrityError(f'Missing annotation field: {path}')
+    return node.text.strip()
+
+
+def _integer(root, path):
+    try:
+        return int(_text(root, path))
+    except ValueError:
+        raise IntegrityError(f'Invalid integer annotation: {path}') from None
+
+
+def _utc(raw: str):
+    try:
+        dt = datetime.fromisoformat(raw.replace('Z', '+00:00'))
+        return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+    except ValueError:
+        raise IntegrityError('Invalid annotation timestamp') from None
+
+
+def _finite(root, path):
+    try:
+        result = float(_text(root, path))
+    except ValueError:
+        raise IntegrityError(f'Invalid numeric annotation: {path}') from None
+    if not math.isfinite(result):
+        raise IntegrityError(f'Non-finite annotation: {path}')
+    return result
+
+
+def _values(root, path, count):
+    node = root.find(path)
+    if node is None:
+        raise IntegrityError(f'Missing annotation vector: {path}')
+    try:
+        values = [int(x) for x in (node.text or '').split()]
+        declared = int(node.attrib.get('count', str(len(values))))
+    except ValueError:
+        raise IntegrityError('Invalid annotation vector') from None
+    if len(values) != count or declared != count:
+        raise IntegrityError('Valid-sample vector count does not equal linesPerBurst')
+    return values
+
+
+def _annotation(root, expected: Scene | None):
+    if root.tag != 'product':
+        raise IntegrityError('Expected a Sentinel-1 product annotation')
+    identity = {k: _text(root, 'adsHeader/' + k) for k in
+                ('missionId', 'productType', 'polarisation', 'mode', 'swath', 'absoluteOrbitNumber')}
+    if identity['productType'] != 'SLC' or identity['mode'] != 'IW':
+        raise IntegrityError('Not IW SLC annotation; GRD/detected images cannot substitute complex SLC')
+    if not re.fullmatch(r'S1[ABCD]', identity['missionId']) or not re.fullmatch(r'IW[123]', identity['swath']):
+        raise IntegrityError('Unsupported mission/swath annotation')
+    if expected is not None:
+        required = {'missionId': 'S1' + expected.platform[-1], 'productType': 'SLC',
+                    'polarisation': expected.polarization, 'mode': 'IW',
+                    'swath': expected.subswath, 'absoluteOrbitNumber': str(expected.absolute_orbit)}
+        if identity != required:
+            raise IntegrityError('SAFE annotation identity does not match selected catalogue burst')
+    width = _integer(root, 'imageAnnotation/imageInformation/numberOfSamples')
+    height = _integer(root, 'imageAnnotation/imageInformation/numberOfLines')
+    lines = _integer(root, 'swathTiming/linesPerBurst')
+    samples = _integer(root, 'swathTiming/samplesPerBurst')
+    if min(width, height, lines, samples) <= 0 or width != samples or height != lines:
+        raise IntegrityError('Single-burst SAFE dimensions are inconsistent')
+    if expected is not None and expected.samples_per_burst is not None and width != expected.samples_per_burst:
+        raise IntegrityError('TIFF/annotation width does not match catalogue samplesPerBurst')
+    burst_list = root.find('swathTiming/burstList')
+    if burst_list is None or len(burst_list.findall('burst')) != 1 or burst_list.attrib.get('count') != '1':
+        raise IntegrityError('This pilot validates exactly one burst, not a parent multi-burst SLC')
+    burst = burst_list.find('burst')
+    first = _values(burst, 'firstValidSample', lines)
+    last = _values(burst, 'lastValidSample', lines)
+    good_rows = []
+    valid_pixels = 0
+    for row, (lo, hi) in enumerate(zip(first, last)):
+        if lo == hi == -1:
+            continue
+        if not 0 <= lo <= hi < samples:
+            raise IntegrityError('Invalid firstValidSample/lastValidSample bounds')
+        good_rows.append(row); valid_pixels += hi - lo + 1
+    if not good_rows:
+        raise IntegrityError('Burst has no valid-sample support')
+    dt = _finite(root, 'imageAnnotation/imageInformation/azimuthTimeInterval')
+    if dt <= 0:
+        raise IntegrityError('Invalid azimuth time interval')
+    start = _utc(_text(burst, 'azimuthTime'))
+    header_start = _utc(_text(root, 'adsHeader/startTime'))
+    header_stop = _utc(_text(root, 'adsHeader/stopTime'))
+    if header_stop < header_start or abs((header_start - start).total_seconds()) > 1:
+        raise IntegrityError('Burst and header start/stop times disagree')
+    if abs((header_stop - start).total_seconds() - (lines - 1) * dt) > 1:
+        raise IntegrityError('Header stopTime disagrees with burst line timing')
+    if expected is not None:
+        # Provider acquired_at can be the first valid line, not the padded burst start.
+        match = re.fullmatch(r'S1_\d+_IW[123]_(\d{8}T\d{6})_(?:VV|VH|HH|HV)_[A-Fa-f0-9]{4}-BURST', expected.granule_id)
+        if not match:
+            raise IntegrityError('Invalid expected burst ID')
+        nominal = datetime.strptime(match[1], '%Y%m%dT%H%M%S').replace(tzinfo=timezone.utc)
+        if not 0 <= (start - nominal).total_seconds() < 1.000001:
+            raise IntegrityError('SAFE burst time does not match requested burst ID')
+        elapsed = (expected.acquired_at - start).total_seconds()
+        if not -1 <= elapsed <= lines * dt + 1:
+            raise IntegrityError('Catalogue startTime lies outside burst timing support')
+    points = root.findall('geolocationGrid/geolocationGridPointList/geolocationGridPoint')
+    point_list = root.find('geolocationGrid/geolocationGridPointList')
+    if not points or point_list.attrib.get('count') != str(len(points)):
+        raise IntegrityError('Missing or inconsistent geolocation grid')
+    for point in points:
+        lat, lon = _finite(point, 'latitude'), _finite(point, 'longitude')
+        if not -90 <= lat <= 90 or not -180 <= lon <= 180:
+            raise IntegrityError('Geolocation coordinate outside geographic bounds')
+        _finite(point, 'height'); _finite(point, 'line'); _finite(point, 'pixel')
+    rows = sorted({good_rows[0], good_rows[len(good_rows) // 2], good_rows[-1]})
+    locations = [(row, col) for row in rows for col in sorted({first[row], (first[row] + last[row]) // 2, last[row]})]
+    return {'identity': identity, 'width': width, 'height': height,
+            'azimuth_start_utc': start.isoformat(), 'valid_sample_count': valid_pixels,
+            'valid_line_count': len(good_rows), 'geolocation_grid_points': len(points)}, locations
+
+
+def inspect_complex_tiff(path: Path, width: int, height: int, locations: list[tuple[int, int]]):
+    require_io_dependencies()
+    import tifffile
+    if path.is_symlink():
+        raise IntegrityError('Symlink TIFF refused')
+    size = path.stat().st_size
+    try:
+        with tifffile.TiffFile(path) as tf:
+            if len(tf.pages) != 1:
+                raise IntegrityError('Expected one complex TIFF image')
+            page = tf.pages[0]
+            if page.imagewidth != width or page.imagelength != height or page.samplesperpixel != 1:
+                raise IntegrityError('TIFF dimensions/bands disagree with annotation')
+            sampleformat, bits = int(page.sampleformat), int(page.bitspersample)
+            if (sampleformat, bits) not in {(5, 32), (6, 64), (6, 128)}:
+                raise IntegrityError('TIFF samples are not supported complex I/Q data')
+            if page.is_tiled or int(page.compression) != 1 or int(page.predictor) != 1:
+                raise IntegrityError('Unsupported TIFF layout: this validator requires uncompressed strips')
+            rows = int(page.rowsperstrip)
+            if rows <= 0:
+                raise IntegrityError('Invalid TIFF rowsPerStrip')
+            offsets, counts = list(page.dataoffsets), list(page.databytecounts)
+            if len(offsets) != (height + rows - 1) // rows or len(counts) != len(offsets):
+                raise IntegrityError('TIFF strip count does not cover the declared image')
+            bpp = bits // 8
+            for i, (offset, count) in enumerate(zip(offsets, counts)):
+                required = min(rows, height - i * rows) * width * bpp
+                if offset < 8 or count != required or offset + count > size:
+                    raise IntegrityError('Truncated TIFF or inconsistent strip byte ranges')
+            ordered = sorted(zip(offsets, counts))
+            if any(a + n > b for (a, n), (b, _) in zip(ordered, ordered[1:])):
+                raise IntegrityError('Overlapping TIFF strips')
+            format_code = {32: 'hh', 64: 'ff', 128: 'dd'}[bits]
+            nonzero = 0
+            with path.open('rb') as stream:
+                for row, col in locations:
+                    if not (0 <= row < height and 0 <= col < width):
+                        raise IntegrityError('Sample inspection location outside raster')
+                    byte = offsets[row // rows] + ((row % rows) * width + col) * bpp
+                    stream.seek(byte)
+                    iq = struct.unpack(tf.byteorder + format_code, stream.read(bpp))
+                    if not all(math.isfinite(float(x)) for x in iq):
+                        raise IntegrityError('Non-finite complex sample in validated support')
+                    nonzero += any(x != 0 for x in iq)
+            return {'sample_format': sampleformat, 'bits_per_complex_sample': bits,
+                    'width': width, 'height': height, 'strips_checked': len(offsets),
+                    'complex_samples_spot_read': len(locations), 'nonzero_spot_samples': nonzero,
+                    'full_raster_decoded': False}
+    except IntegrityError:
+        raise
+    except Exception:
+        raise IntegrityError('Cannot parse/decode TIFF structure') from None
+
+
+def validate_safe(root: Path, expected: Scene | None = None, *, settings: DownloadSettings | None = None):
+    settings = settings or DownloadSettings()
+    require_io_dependencies()
+    if root.is_symlink() or not root.is_dir() or not root.name.endswith('.SAFE'):
+        raise IntegrityError('Expected a real .SAFE directory, not a symlink')
+    root = root.resolve()
+    all_files = []
+    for f in root.rglob('*'):
+        if f.is_symlink():
+            raise IntegrityError('Symlinks are not allowed inside SAFE')
+        if f.is_file():
+            all_files.append(f)
+        if len(all_files) > settings.max_zip_members:
+            raise IntegrityError('Too many SAFE files')
+    total = sum(p.stat().st_size for p in all_files)
+    if total > settings.max_unpacked_bytes:
+        raise IntegrityError('SAFE exceeds validation size bound')
+    manifest = _xml(root / 'manifest.safe', settings.max_xml_bytes)
+    if manifest.tag != 'XFDU':
+        raise IntegrityError('manifest.safe is not XFDU')
+    referenced = set()
+    checksums = 0
+    for obj in manifest.findall('.//dataObject'):
+        stream = obj.find('byteStream')
+        if stream is None:
+            raise IntegrityError('Manifest dataObject has no byteStream')
+        location = stream.find('fileLocation')
+        if location is None:
+            raise IntegrityError('Manifest byteStream has no fileLocation')
+        href = location.attrib.get('href', '')
+        if urlsplit(href).scheme or urlsplit(href).netloc:
+            raise IntegrityError('External manifest file reference refused')
+        href = unquote(href)
+        if href.startswith('./'):
+            href = href[2:]
+        rel = str(safe_member(href))
+        file = root / rel
+        if file.is_symlink() or not file.is_file() or not file.resolve().is_relative_to(root):
+            raise IntegrityError('Manifest references a missing or unsafe file')
+        referenced.add(rel)
+        declared = stream.attrib.get('size')
+        if declared:
+            try:
+                size = int(declared)
+            except ValueError:
+                raise IntegrityError('Invalid manifest byteStream size') from None
+            if size != file.stat().st_size:
+                raise IntegrityError('Manifest file size mismatch')
+        checksum = stream.find('checksum')
+        if checksum is not None and checksum.text and checksum.text.strip():
+            algorithm = checksum.attrib.get('checksumName', '').lower().replace('-', '')
+            if algorithm not in {'md5', 'sha256'}:
+                raise IntegrityError('Unsupported manifest checksum algorithm')
+            digest = hashlib.new(algorithm)
+            with file.open('rb') as f:
+                for block in iter(lambda: f.read(1024**2), b''):
+                    digest.update(block)
+            if digest.hexdigest() != checksum.text.strip().lower():
+                raise IntegrityError('Manifest checksum mismatch')
+            checksums += 1
+    measured = sorted((root / 'measurement').glob('*.tif*'))
+    if len(measured) != 1:
+        raise IntegrityError('Single-burst pilot requires exactly one measurement TIFF')
+    tiff = measured[0]
+    annotation_file = root / 'annotation' / (tiff.stem + '.xml')
+    for path in (tiff, annotation_file):
+        if path.relative_to(root).as_posix() not in referenced:
+            raise IntegrityError('Measurement/product annotation is not referenced in manifest')
+    annotation = _xml(annotation_file, settings.max_xml_bytes)
+    product, locations = _annotation(annotation, expected)
+    aux_checked = []
+    for kind in ('calibration', 'noise'):
+        f = root / 'annotation' / 'calibration' / f'{kind}-{tiff.stem}.xml'
+        if f.relative_to(root).as_posix() not in referenced:
+            raise IntegrityError('Missing manifest reference for calibration/noise annotation')
+        aux = _xml(f, settings.max_xml_bytes)
+        if aux.tag != kind:
+            raise IntegrityError('Wrong auxiliary annotation type')
+        for key in ('missionId', 'swath', 'polarisation'):
+            if _text(aux, 'adsHeader/' + key) != product['identity'][key]:
+                raise IntegrityError('Auxiliary annotation identity mismatch')
+        aux_checked.append(kind)
+    if expected is not None:
+        directions = [n.text.strip().upper() for n in manifest.findall('.//pass') if n.text]
+        paths = [n.text.strip() for n in manifest.findall('.//relativeOrbitNumber') if n.text]
+        if not directions or any(x != expected.direction for x in directions):
+            raise IntegrityError('Manifest orbit direction disagrees with catalogue')
+        try:
+            if not paths or any(int(x) != expected.relative_orbit for x in paths):
+                raise IntegrityError('Manifest relative orbit disagrees with catalogue')
+        except ValueError:
+            raise IntegrityError('Invalid manifest relative orbit') from None
+    raster = inspect_complex_tiff(tiff, product['width'], product['height'], locations)
+    artifacts = [{'path': str(f.relative_to(root)), 'bytes': f.stat().st_size, 'sha256': file_sha256(f)}
+                 for f in sorted(all_files)]
+    return {'status': 'SINGLE_BURST_SAFE_STRUCTURALLY_VALIDATED',
+            'scientific_readiness': 'NOT_VALIDATED', 'expected_identity_checked': expected is not None,
+            'safe_name': root.name, 'safe_bytes': total, 'files': artifacts,
+            'manifest_references_checked': len(referenced), 'manifest_checksums_checked': checksums,
+            'auxiliary_headers_checked': aux_checked, 'annotation': product, 'tiff': raster,
+            'limitations': ['No co-registration, coherence, interferogram or deformation was computed.',
+                           'No comparison of every complex sample against the parent SLC.',
+                           'XML checks are structural/semantic, not full ESA XSD conformance.',
+                           'Calibration/noise headers checked; vector values not scientifically validated.',
+                           'Geolocation grid checked, not valid-sample coverage projected to AOI.',
+                           'Single burst does not establish a complete epoch/stack or ESD overlap.']}
+
+
+def extract_and_validate(archive: Path, output: Path, expected: Scene, settings: DownloadSettings):
+    """Extract only to a new private staging directory; publish after validation.
+
+    The cached ZIP remains intact. ZIP corruption and failed validation never leave
+    a completed SAFE at the target. Existing user files are never overwritten.
+    """
+    require_io_dependencies()
+    if output.is_symlink() or output.exists():
+        raise IntegrityError('SAFE output already exists; verify its receipt or use a new output')
+    output.parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix='.burst-staging-', dir=output.parent))
+    try:
+        with zipfile.ZipFile(archive) as z:
+            items = z.infolist()
+            if not items or len(items) > settings.max_zip_members:
+                raise IntegrityError('Empty ZIP or too many ZIP members')
+            paths, seen, roots = [], set(), set()
+            for entry in items:
+                rel = safe_member(entry.filename)
+                casekey = str(rel).casefold()
+                if casekey in seen:
+                    raise IntegrityError('Duplicate/case-colliding ZIP entry')
+                seen.add(casekey); roots.add(rel.parts[0])
+                mode = (entry.external_attr >> 16) & 0xFFFF
+                if stat.S_ISLNK(mode) or (stat.S_IFMT(mode) not in (0, stat.S_IFREG, stat.S_IFDIR)):
+                    raise IntegrityError('ZIP contains a symlink or special file')
+                if entry.flag_bits & 1 or entry.compress_type not in {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}:
+                    raise IntegrityError('Encrypted or unsupported ZIP compression')
+                if entry.file_size < 0 or entry.compress_size < 0:
+                    raise IntegrityError('Invalid ZIP sizes')
+                paths.append(rel)
+            if len(roots) != 1 or not next(iter(roots)).endswith('.SAFE'):
+                raise IntegrityError('ZIP must contain exactly one .SAFE root')
+            safe_name = next(iter(roots))
+            if f'{safe_name}/manifest.safe' not in {str(p) for p in paths}:
+                raise IntegrityError('ZIP has no SAFE manifest')
+            unpacked = sum(i.file_size for i in items)
+            if unpacked > settings.max_unpacked_bytes:
+                raise IntegrityError('ZIP exceeds configured uncompressed-size bound')
+            check_disk(staging, unpacked, settings.reserve_free_bytes)
+            actual = 0
+            for entry, rel in zip(items, paths):
+                destination = staging / str(rel)
+                if entry.is_dir():
+                    destination.mkdir(parents=True, exist_ok=True); continue
+                if str(rel).lower().endswith(('.xml', '.safe')) and entry.file_size > settings.max_xml_bytes:
+                    raise IntegrityError('Oversized XML member')
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                with z.open(entry) as src, destination.open('xb') as dst:
+                    written = 0
+                    for block in iter(lambda: src.read(1024**2), b''):
+                        actual += len(block); written += len(block)
+                        if actual > settings.max_unpacked_bytes or written > entry.file_size:
+                            raise IntegrityError('Unpacked bytes exceed archive declarations/limits')
+                        check_disk(staging, len(block), settings.reserve_free_bytes)
+                        dst.write(block)
+                if written != entry.file_size:
+                    raise IntegrityError('Truncated ZIP member')
+            report = validate_safe(staging / safe_name, expected, settings=settings)
+            # output is an acquisition wrapper; the original provider SAFE name stays unchanged.
+            staging.rename(output)
+            report['safe_path'] = str((output / safe_name).resolve())
+            return report
+    except IntegrityError:
+        raise
+    except (zipfile.BadZipFile, RuntimeError, EOFError, OSError):
+        raise IntegrityError('ZIP extraction failed; no SAFE completion is published') from None
+    finally:
+        if staging.exists():
+            shutil.rmtree(staging)

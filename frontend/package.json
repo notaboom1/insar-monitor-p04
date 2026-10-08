@@ -1,0 +1,10 @@
+{
+  "name": "insar-monitor-frontend",
+  "version": "0.0.0",
+  "private": true,
+  "description": "TODO P2.3: approved React/Next.js frontend; use the existing FastAPI /ui/ for now.",
+  "scripts": {
+    "dev": "node -e \"console.error('NOT IMPLEMENTED: TODO P2.3. Use the FastAPI /ui/ metadata client.'); process.exit(1)\"",
+    "build": "node -e \"console.error('NOT IMPLEMENTED: TODO P2.3. Use the FastAPI /ui/ metadata client.'); process.exit(1)\""
+  }
+}

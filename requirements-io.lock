@@ -1,0 +1,4 @@
+# Optional IO validator constraints, tested on Linux / Python 3.13.5.
+# Use together with requirements-runtime.lock; not a hash-locked cross-platform environment.
+tifffile==2026.5.15
+defusedxml==0.7.1

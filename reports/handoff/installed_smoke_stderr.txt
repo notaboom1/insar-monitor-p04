@@ -1,0 +1,6 @@
+{"time": "2026-10-07T16:36:33.330778+00:00", "level": "INFO", "logger": "insar_monitor.api", "event": "request_completed", "request_id": "991d2c5ccf0a4feca3f24854eb3c9439", "status_code": 200, "elapsed_ms": 1}
+{"time": "2026-10-07T16:36:33.335090+00:00", "level": "INFO", "logger": "insar_monitor.api", "event": "request_completed", "request_id": "76b3aaeb84704f50a12181e52e68a5b4", "status_code": 200, "elapsed_ms": 2}
+{"time": "2026-10-07T16:36:33.336373+00:00", "level": "INFO", "logger": "insar_monitor.api", "event": "request_completed", "request_id": "b1926452cc90426fb17672a759697a8a", "status_code": 200, "elapsed_ms": 0}
+{"time": "2026-10-07T16:36:33.337519+00:00", "level": "INFO", "logger": "insar_monitor.api", "event": "request_completed", "request_id": "4dee802086054311af9c69bdbb3f5e2a", "status_code": 200, "elapsed_ms": 0}
+{"time": "2026-10-07T16:36:33.338719+00:00", "level": "INFO", "logger": "insar_monitor.api", "event": "request_completed", "request_id": "1f6f7bc6595342a591ee6026849ea778", "status_code": 501, "elapsed_ms": 0}
+{"time": "2026-10-07T16:36:33.339558+00:00", "level": "INFO", "logger": "insar_monitor.api", "event": "request_completed", "request_id": "3e43a4ba9be9490caa70559b5914f8f4", "status_code": 200, "elapsed_ms": 0}

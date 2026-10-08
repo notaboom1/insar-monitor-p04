@@ -1,0 +1,63 @@
+{
+  "validation_mode": "ARCHIVED_PROVIDER_METADATA_FIELD_PROJECTION",
+  "status": "PASSED",
+  "source_commit": "0a31fbbe623dac942a99817b90c56f135b9f13b2",
+  "live_catalogue_completeness_attested": false,
+  "slc_pixels_downloaded": false,
+  "slc_records": [
+    {
+      "granule_id": "S1B_IW_SLC__1SDV_20210102T032031_20210102T032058_024970_02F8C3_C081",
+      "acquisition_date": "2021-01-02T03:20:31.092706+00:00",
+      "satellite": "Sentinel-1B",
+      "direction": "ASCENDING",
+      "relative_orbit": 94,
+      "polarization": [
+        "VV",
+        "VH"
+      ],
+      "coverage": 1.0
+    },
+    {
+      "granule_id": "S1B_IW_SLC__1SDV_20210114T032030_20210114T032057_025145_02FE61_454A",
+      "acquisition_date": "2021-01-14T03:20:30.566073+00:00",
+      "satellite": "Sentinel-1B",
+      "direction": "ASCENDING",
+      "relative_orbit": 94,
+      "polarization": [
+        "VV",
+        "VH"
+      ],
+      "coverage": 1.0
+    },
+    {
+      "granule_id": "S1B_IW_SLC__1SDV_20210126T032030_20210126T032057_025320_0303F3_7BE5",
+      "acquisition_date": "2021-01-26T03:20:30.147637+00:00",
+      "satellite": "Sentinel-1B",
+      "direction": "ASCENDING",
+      "relative_orbit": 94,
+      "polarization": [
+        "VV",
+        "VH"
+      ],
+      "coverage": 1.0
+    }
+  ],
+  "selection_within_archived_subset": {
+    "ASCENDING": "S1:IW:ASCENDING:094:VV"
+  },
+  "missing_directions_in_archived_subset": [
+    "DESCENDING"
+  ],
+  "complete_acquisitions_in_archived_subset": 3,
+  "max_gap_days_in_archived_subset": 11.99999515699074,
+  "independent_burst_case": {
+    "granule_id": "S1_372326_IW3_20180815T151558_VV_6BD3-BURST",
+    "acquisition_date": "2018-08-15T15:15:59.530553+00:00",
+    "direction": "DESCENDING",
+    "relative_orbit": 174,
+    "full_burst_id": "174_372326_IW3",
+    "burst_index": 5,
+    "parent_slc_id": "S1B_IW_SLC__1SDV_20180815T151543_20180815T151610_012275_0169E6_6BD3"
+  },
+  "scope_limit": "Independent historical metadata cases. Not live API, authenticated availability, a paired ASC/DESC stack, or a real SLC-to-burst acquisition run."
+}

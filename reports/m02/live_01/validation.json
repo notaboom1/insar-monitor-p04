@@ -1,0 +1,25 @@
+{
+  "active_stage": "SLC_SEARCH",
+  "download_performed": false,
+  "download_requested": false,
+  "error_chain": [
+    {
+      "errno": null,
+      "type": "CatalogueUnavailable"
+    },
+    {
+      "errno": null,
+      "type": "ConnectError"
+    },
+    {
+      "errno": null,
+      "type": "ConnectError"
+    }
+  ],
+  "error_type": "CatalogueUnavailable",
+  "finished_at": "2026-10-07T15:59:21.223203+00:00",
+  "kind": "LIVE_PIPELINE_VALIDATION",
+  "stages": [],
+  "started_at": "2026-10-07T15:59:11.090369+00:00",
+  "status": "FAILED"
+}

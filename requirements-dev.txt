@@ -1,0 +1,6 @@
+# Development environment for the already implemented M0.2 scope.
+# Requires Python 3.12+ because the pinned io extra uses tifffile==2026.5.15.
+# Canonical dependencies and extras are declared in pyproject.toml.
+-c requirements-runtime.lock
+-c requirements-io.lock
+-e .[test,geodesy,io,browser]

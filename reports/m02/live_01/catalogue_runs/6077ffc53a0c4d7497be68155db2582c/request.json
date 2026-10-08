@@ -1,0 +1,49 @@
+{
+  "bursts": false,
+  "query": {
+    "aoi": {
+      "coordinates": [
+        [
+          [
+            -147.8,
+            64.8
+          ],
+          [
+            -147.7,
+            64.8
+          ],
+          [
+            -147.7,
+            64.85
+          ],
+          [
+            -147.8,
+            64.85
+          ],
+          [
+            -147.8,
+            64.8
+          ]
+        ]
+      ],
+      "type": "Polygon"
+    },
+    "directions": [
+      "ASCENDING",
+      "DESCENDING"
+    ],
+    "end": "2021-02-01T00:00:00Z",
+    "max_products": 100,
+    "polarization": "VV",
+    "reference_buffer_m": 0.0,
+    "stack_policy": {
+      "max_edge_gap_days": 36.0,
+      "max_gap_days": 36.0,
+      "min_acquisitions": 3,
+      "min_coverage_fraction": 0.999,
+      "min_temporal_fraction": 0.5
+    },
+    "start": "2021-01-01T00:00:00Z"
+  },
+  "relative_orbit": null
+}

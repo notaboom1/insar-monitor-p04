@@ -1,0 +1,74 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "beamModeType": "IW",
+        "bytes": 147215404,
+        "fileID": "S1_372326_IW3_20180815T151558_VV_6BD3-BURST",
+        "sceneName": "S1_372326_IW3_20180815T151558_VV_6BD3-BURST",
+        "flightDirection": "DESCENDING",
+        "groupID": "S1B_IWDV_0402_0407_012275_174",
+        "orbit": 12275,
+        "pathNumber": 174,
+        "platform": "SENTINEL-1B",
+        "polarization": "VV",
+        "processingDate": null,
+        "processingLevel": "BURST",
+        "pgeVersion": "002.91",
+        "startTime": "2018-08-15T15:15:59.530553Z",
+        "stopTime": "2018-08-15T15:16:02.652943Z",
+        "url": "https://sentinel1-burst.asf.alaska.edu/S1B_IW_SLC__1SDV_20180815T151543_20180815T151610_012275_0169E6_6BD3/IW3/VV/5.tiff",
+        "additionalUrls": [
+          "https://sentinel1-burst.asf.alaska.edu/S1B_IW_SLC__1SDV_20180815T151543_20180815T151610_012275_0169E6_6BD3/IW3/VV/5.xml"
+        ],
+        "burst": {
+          "absoluteBurstID": 26364401,
+          "relativeBurstID": 372326,
+          "fullBurstID": "174_372326_IW3",
+          "burstIndex": 5,
+          "samplesPerBurst": 24229,
+          "subswath": "IW3",
+          "azimuthTime": "2018-08-15T15:15:58.385550",
+          "azimuthAnxTime": "2026.218343215"
+        }
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -135.291731,
+              56.886748
+            ],
+            [
+              -135.229996,
+              57.081936
+            ],
+            [
+              -135.894961,
+              57.144214
+            ],
+            [
+              -136.536267,
+              57.200845
+            ],
+            [
+              -136.593695,
+              56.996278
+            ],
+            [
+              -135.954563,
+              56.944328
+            ],
+            [
+              -135.291731,
+              56.886748
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

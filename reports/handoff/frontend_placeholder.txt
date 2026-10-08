@@ -1,0 +1,7 @@
+
+> insar-monitor-frontend@0.0.0 dev
+> node -e "console.error('NOT IMPLEMENTED: TODO P2.3. Use the FastAPI /ui/ metadata client.'); process.exit(1)"
+
+NOT IMPLEMENTED: TODO P2.3. Use the FastAPI /ui/ metadata client.
+
+exit_code=1 (expected 1: TODO frontend)

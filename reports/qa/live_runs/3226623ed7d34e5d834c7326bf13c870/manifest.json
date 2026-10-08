@@ -1,0 +1,31 @@
+{
+  "code_sha256": "f1155788c96e1b1cebde68316512156c54531bff5fea75f0fd206527fbf8bfb6",
+  "error_type": "CatalogueUnavailable",
+  "finished_at": "2026-10-07T12:28:03.359344+00:00",
+  "kind": "METADATA_SEARCH",
+  "python": "3.13.5",
+  "request_sha256": "eb77afd94645dc643eecc2103c5d00d1fbf98d52a551ee16d12861d3974835c2",
+  "responses": [],
+  "run_id": "3226623ed7d34e5d834c7326bf13c870",
+  "schema_version": "0.2",
+  "settings": {
+    "connect_timeout_s": 5.0,
+    "data_dir": "reports/qa/live_runs",
+    "log_level": "INFO",
+    "max_requests": 128,
+    "max_response_bytes": 32000000,
+    "page_size": 500,
+    "read_timeout_s": 8.0,
+    "retries": 0,
+    "retry_backoff_s": 0.5,
+    "search_deadline_s": 12.0
+  },
+  "started_at": "2026-10-07T12:28:03.315969+00:00",
+  "status": "FAILED",
+  "versions": {
+    "httpx": "0.28.1",
+    "pydantic": "2.13.4",
+    "pyproj": "3.7.2",
+    "shapely": "2.1.2"
+  }
+}

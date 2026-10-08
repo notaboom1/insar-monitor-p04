@@ -1,0 +1,3 @@
+{"time": "2026-10-07T15:59:16.110861+00:00", "level": "INFO", "logger": "insar_monitor.catalogue", "event": "catalogue_search_started", "run_id": "6077ffc53a0c4d7497be68155db2582c"}
+{"time": "2026-10-07T15:59:21.223159+00:00", "level": "ERROR", "logger": "insar_monitor.catalogue", "event": "catalogue_search_failed", "run_id": "6077ffc53a0c4d7497be68155db2582c", "error_type": "CatalogueUnavailable"}
+Live validation failed; inspect validation.json and catalogue_runs. No fallback data.

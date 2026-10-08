@@ -1,0 +1,83 @@
+{
+  "version": "0.3.0",
+  "increment": "M0.2",
+  "python": "3.13.5",
+  "platform": "Linux-6.18.44-x86_64-with-glibc2.41",
+  "tests": {
+    "collected": 258,
+    "passed": 256,
+    "skipped": 2,
+    "failed": 0,
+    "baseline_passed": 145,
+    "added_local_test_cases": 111
+  },
+  "coverage": {
+    "covered_lines": 2026,
+    "num_statements": 2251,
+    "percent_covered": 90.00444247001333,
+    "percent_covered_display": "90",
+    "missing_lines": 225,
+    "excluded_lines": 0,
+    "percent_statements_covered": 90.00444247001333,
+    "percent_statements_covered_display": "90"
+  },
+  "live_attempt": {
+    "active_stage": "SLC_SEARCH",
+    "download_performed": false,
+    "download_requested": false,
+    "error_chain": [
+      {
+        "errno": null,
+        "type": "CatalogueUnavailable"
+      },
+      {
+        "errno": null,
+        "type": "ConnectError"
+      },
+      {
+        "errno": null,
+        "type": "ConnectError"
+      }
+    ],
+    "error_type": "CatalogueUnavailable",
+    "finished_at": "2026-10-07T15:59:21.223203+00:00",
+    "kind": "LIVE_PIPELINE_VALIDATION",
+    "stages": [],
+    "started_at": "2026-10-07T15:59:11.090369+00:00",
+    "status": "FAILED"
+  },
+  "installed_wheel_smoke": {
+    "package_version": "0.3.0",
+    "metadata_version": "0.3.0",
+    "health": 200,
+    "ui": 200,
+    "sar_not_implemented": 501,
+    "io_imports": true
+  },
+  "unchanged_modules": {
+    "geometry.py": {
+      "unchanged": true,
+      "m01_sha256": "5b44255771b8bd6018fa38a827dd8d560ace9ef8347e4f1b183c5db5171174bb",
+      "m02_sha256": "5b44255771b8bd6018fa38a827dd8d560ace9ef8347e4f1b183c5db5171174bb"
+    },
+    "reference.py": {
+      "unchanged": true,
+      "m01_sha256": "45b570e5a1880b298f5a08b1abc1ba11014948d6d9efd0e1e8aaa6b5679df0e0",
+      "m02_sha256": "45b570e5a1880b298f5a08b1abc1ba11014948d6d9efd0e1e8aaa6b5679df0e0"
+    },
+    "network.py": {
+      "unchanged": true,
+      "m01_sha256": "55bb90144d2f07761f840f0e8f66e1b283852f75ef965feeebe015479a7de5a4",
+      "m02_sha256": "55bb90144d2f07761f840f0e8f66e1b283852f75ef965feeebe015479a7de5a4"
+    }
+  },
+  "real_radar_payload_downloaded": false,
+  "real_provider_safe_validated": false,
+  "synthetic_payload_location": "tests only",
+  "local_tcp_transport_test_passed": true,
+  "clean_dependency_install_tested": false,
+  "docker_build_tested": false,
+  "windows_macos_tested": false,
+  "test_duration_seconds": 2.49,
+  "final_validation_recorded_at": "2026-10-07T16:12:26.244143+00:00"
+}

@@ -1,0 +1,110 @@
+running bdist_wheel
+running build
+running build_py
+copying src/insar_monitor/ingestion.py -> build/lib/insar_monitor
+copying src/insar_monitor/provenance.py -> build/lib/insar_monitor
+copying src/insar_monitor/models.py -> build/lib/insar_monitor
+copying src/insar_monitor/acquire.py -> build/lib/insar_monitor
+copying src/insar_monitor/reference.py -> build/lib/insar_monitor
+copying src/insar_monitor/aoi.py -> build/lib/insar_monitor
+copying src/insar_monitor/replay.py -> build/lib/insar_monitor
+copying src/insar_monitor/download_config.py -> build/lib/insar_monitor
+copying src/insar_monitor/logging_setup.py -> build/lib/insar_monitor
+copying src/insar_monitor/transfer.py -> build/lib/insar_monitor
+copying src/insar_monitor/api.py -> build/lib/insar_monitor
+copying src/insar_monitor/network.py -> build/lib/insar_monitor
+copying src/insar_monitor/catalogue.py -> build/lib/insar_monitor
+copying src/insar_monitor/subset.py -> build/lib/insar_monitor
+copying src/insar_monitor/__init__.py -> build/lib/insar_monitor
+copying src/insar_monitor/safe_validation.py -> build/lib/insar_monitor
+copying src/insar_monitor/config.py -> build/lib/insar_monitor
+copying src/insar_monitor/geometry.py -> build/lib/insar_monitor
+copying src/insar_monitor/planning.py -> build/lib/insar_monitor
+copying src/insar_monitor/http_source.py -> build/lib/insar_monitor
+copying src/insar_monitor/stacks.py -> build/lib/insar_monitor
+copying src/insar_monitor/cli.py -> build/lib/insar_monitor
+copying src/insar_monitor/diagnostics.py -> build/lib/insar_monitor
+running egg_info
+writing src/insar_monitor.egg-info/PKG-INFO
+writing dependency_links to src/insar_monitor.egg-info/dependency_links.txt
+writing entry points to src/insar_monitor.egg-info/entry_points.txt
+writing requirements to src/insar_monitor.egg-info/requires.txt
+writing top-level names to src/insar_monitor.egg-info/top_level.txt
+reading manifest file 'src/insar_monitor.egg-info/SOURCES.txt'
+writing manifest file 'src/insar_monitor.egg-info/SOURCES.txt'
+copying src/insar_monitor/web/index.html -> build/lib/insar_monitor/web
+copying src/insar_monitor/web/style.css -> build/lib/insar_monitor/web
+copying src/insar_monitor/web/app.js -> build/lib/insar_monitor/web
+copying src/insar_monitor/web/app.js -> build/lib/insar_monitor/web
+copying src/insar_monitor/web/index.html -> build/lib/insar_monitor/web
+copying src/insar_monitor/web/style.css -> build/lib/insar_monitor/web
+installing to build/bdist.linux-x86_64/wheel
+running install
+running install_lib
+creating build/bdist.linux-x86_64/wheel
+creating build/bdist.linux-x86_64/wheel/insar_monitor
+copying build/lib/insar_monitor/ingestion.py -> build/bdist.linux-x86_64/wheel/./insar_monitor
+copying build/lib/insar_monitor/provenance.py -> build/bdist.linux-x86_64/wheel/./insar_monitor
+copying build/lib/insar_monitor/models.py -> build/bdist.linux-x86_64/wheel/./insar_monitor
+copying build/lib/insar_monitor/acquire.py -> build/bdist.linux-x86_64/wheel/./insar_monitor
+copying build/lib/insar_monitor/reference.py -> build/bdist.linux-x86_64/wheel/./insar_monitor
+copying build/lib/insar_monitor/aoi.py -> build/bdist.linux-x86_64/wheel/./insar_monitor
+copying build/lib/insar_monitor/replay.py -> build/bdist.linux-x86_64/wheel/./insar_monitor
+copying build/lib/insar_monitor/download_config.py -> build/bdist.linux-x86_64/wheel/./insar_monitor
+copying build/lib/insar_monitor/logging_setup.py -> build/bdist.linux-x86_64/wheel/./insar_monitor
+copying build/lib/insar_monitor/transfer.py -> build/bdist.linux-x86_64/wheel/./insar_monitor
+copying build/lib/insar_monitor/api.py -> build/bdist.linux-x86_64/wheel/./insar_monitor
+copying build/lib/insar_monitor/network.py -> build/bdist.linux-x86_64/wheel/./insar_monitor
+copying build/lib/insar_monitor/catalogue.py -> build/bdist.linux-x86_64/wheel/./insar_monitor
+copying build/lib/insar_monitor/subset.py -> build/bdist.linux-x86_64/wheel/./insar_monitor
+copying build/lib/insar_monitor/__init__.py -> build/bdist.linux-x86_64/wheel/./insar_monitor
+copying build/lib/insar_monitor/safe_validation.py -> build/bdist.linux-x86_64/wheel/./insar_monitor
+copying build/lib/insar_monitor/config.py -> build/bdist.linux-x86_64/wheel/./insar_monitor
+copying build/lib/insar_monitor/geometry.py -> build/bdist.linux-x86_64/wheel/./insar_monitor
+creating build/bdist.linux-x86_64/wheel/insar_monitor/web
+copying build/lib/insar_monitor/web/index.html -> build/bdist.linux-x86_64/wheel/./insar_monitor/web
+copying build/lib/insar_monitor/web/style.css -> build/bdist.linux-x86_64/wheel/./insar_monitor/web
+copying build/lib/insar_monitor/web/app.js -> build/bdist.linux-x86_64/wheel/./insar_monitor/web
+copying build/lib/insar_monitor/planning.py -> build/bdist.linux-x86_64/wheel/./insar_monitor
+copying build/lib/insar_monitor/http_source.py -> build/bdist.linux-x86_64/wheel/./insar_monitor
+copying build/lib/insar_monitor/stacks.py -> build/bdist.linux-x86_64/wheel/./insar_monitor
+copying build/lib/insar_monitor/cli.py -> build/bdist.linux-x86_64/wheel/./insar_monitor
+copying build/lib/insar_monitor/diagnostics.py -> build/bdist.linux-x86_64/wheel/./insar_monitor
+running install_egg_info
+Copying src/insar_monitor.egg-info to build/bdist.linux-x86_64/wheel/./insar_monitor-0.3.0-py3.13.egg-info
+running install_scripts
+creating build/bdist.linux-x86_64/wheel/insar_monitor-0.3.0.dist-info/WHEEL
+creating '/mnt/data/m02_work/insar-monitor-mvp/dist/.tmp-v6vtrctw/insar_monitor-0.3.0-py3-none-any.whl' and adding 'build/bdist.linux-x86_64/wheel' to it
+adding 'insar_monitor/__init__.py'
+adding 'insar_monitor/acquire.py'
+adding 'insar_monitor/aoi.py'
+adding 'insar_monitor/api.py'
+adding 'insar_monitor/catalogue.py'
+adding 'insar_monitor/cli.py'
+adding 'insar_monitor/config.py'
+adding 'insar_monitor/diagnostics.py'
+adding 'insar_monitor/download_config.py'
+adding 'insar_monitor/geometry.py'
+adding 'insar_monitor/http_source.py'
+adding 'insar_monitor/ingestion.py'
+adding 'insar_monitor/logging_setup.py'
+adding 'insar_monitor/models.py'
+adding 'insar_monitor/network.py'
+adding 'insar_monitor/planning.py'
+adding 'insar_monitor/provenance.py'
+adding 'insar_monitor/reference.py'
+adding 'insar_monitor/replay.py'
+adding 'insar_monitor/safe_validation.py'
+adding 'insar_monitor/stacks.py'
+adding 'insar_monitor/subset.py'
+adding 'insar_monitor/transfer.py'
+adding 'insar_monitor/web/app.js'
+adding 'insar_monitor/web/index.html'
+adding 'insar_monitor/web/style.css'
+adding 'insar_monitor-0.3.0.dist-info/METADATA'
+adding 'insar_monitor-0.3.0.dist-info/WHEEL'
+adding 'insar_monitor-0.3.0.dist-info/entry_points.txt'
+adding 'insar_monitor-0.3.0.dist-info/top_level.txt'
+adding 'insar_monitor-0.3.0.dist-info/RECORD'
+removing build/bdist.linux-x86_64/wheel
+insar_monitor-0.3.0-py3-none-any.whl

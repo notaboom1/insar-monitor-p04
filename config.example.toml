@@ -1,0 +1,30 @@
+# Pass INSAR_CONFIG=config.example.toml or CLI --config config.example.toml.
+# INSAR_<UPPERCASE_FIELD> overrides the corresponding value.
+[catalogue]
+connect_timeout_s = 10
+read_timeout_s = 45
+search_deadline_s = 180
+retries = 2
+retry_backoff_s = 0.5
+max_response_bytes = 32000000
+max_requests = 128
+page_size = 500
+data_dir = "work/runs"
+log_level = "INFO"
+
+# Single-burst acquisition only. Limits below are allocation bounds, not predictions.
+[download]
+cache_dir = "work/burst-cache"
+connect_timeout_s = 10
+read_timeout_s = 60
+deadline_s = 900
+retries = 3
+max_requests = 64
+poll_interval_s = 2
+max_archive_bytes = 536870912
+max_transfer_bytes = 805306368
+max_unpacked_bytes = 805306368
+reserve_free_bytes = 536870912
+max_zip_members = 512
+max_xml_bytes = 33554432
+checkpoint_bytes = 8388608

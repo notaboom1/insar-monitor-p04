@@ -1,0 +1,225 @@
+# InSAR Monitor - готовий source tree для Codex
+
+**База: M0.2 / application version 0.3.0.** Цей пакет додає контекст для передачі,
+структуру погоджених TODO-модулів і перевірки цілісності проєкту, а не новий InSAR engine.
+Погоджена архітектура і наявні runtime modules збережені.
+
+Призначення продукту: автоматизований Sentinel-1 InSAR-моніторинг із коректними LOS,
+геодезичною reference, East/Up за придатних ASC/DESC та явною невизначеністю.
+**Зараз реалізовані лише metadata/acquisition primitives і обмежений single-burst IO.**
+Немає fake production scenes, згенерованих деформацій або готового PS/SBAS processing.
+
+## Почати звідси
+
+- AGENTS.md: контекст і правила Codex.
+- TODO.md: наступна задача P0, критерії готовності та подальший backlog.
+- CODEX_START_PROMPT.txt: перший prompt, без перепроєктування системи.
+- docs/CODEX_HANDOFF_UK.md: передача в локальний Codex CLI.
+- docs/IMPLEMENTATION_STATUS.md: що реально реалізовано і що є TODO.
+- FILES.md, PROJECT_TREE.txt, HANDOFF_MANIFEST.json: кожен файл, його роль та статус.
+- docs/ARCHITECTURE_APPROVED_UK.md: незмінний повний погоджений дизайн.
+- docs/HANDOFF_VALIDATION_UK.md: нові фактичні перевірки цього пакета.
+
+## Що вже працює в локально перевірених межах
+
+AOI validation; реальний ASF HTTP adapter; SLC/BURST metadata normalization;
+ASC/DESC/relative-orbit grouping; acquisition/coverage/temporal screening;
+subset planning; local immutable evidence/hashes/replay; bounded single-burst transfer,
+cache/resume/resource preflight; limited SAFE/complex TIFF validation; numerical
+LOS inversion, internal reference screening та SBAS graph QA; local metadata API/UI.
+
+Історичний M0.2 baseline: 256 passed, 2 skipped; окремий live-check завершився DNS failure,
+без Earthdata credentials та без реального radar payload. Це не успішний live gate.
+Історичні докази: docs/VALIDATION.md та reports/m02/. Новий handoff не переписує їх.
+
+## Встановлення
+
+Для metadata runtime потрібен Python 3.11+ за pyproject.toml. Для встановлення
+`requirements-dev.txt` або extra `io` потрібен **Python 3.12+**: зафіксований
+`tifffile==2026.5.15` не підтримує Python 3.11. Перед створенням venv перевірити
+`python --version` і вибрати відповідний інтерпретатор (наприклад, `py -3.12` на
+Windows, якщо він встановлений). Фактично перевірений у цьому пакеті Python/OS
+наведено в docs/HANDOFF_VALIDATION_UK.md; це не автоматична гарантія інших платформ.
+Команди виконувати **з кореня** розпакованого `insar-monitor-codex/`.
+
+```bash
+python -m venv .venv
+```
+
+Активація bash/zsh (Linux/macOS):
+
+```bash
+source .venv/bin/activate
+```
+
+Активація Windows PowerShell:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+Якщо активація заборонена політикою PowerShell, не змінювати системну політику:
+використовувати `.\.venv\Scripts\python.exe` замість `python` у наступних командах.
+
+```bash
+python -m pip install -r requirements-dev.txt
+python scripts/check_project.py --report work/project-check.json
+python -m pytest -q
+```
+
+requirements-dev.txt встановлює extras `test,geodesy,io,browser`; Playwright потрібен
+лише для окремого локального UI smoke-тесту і не є runtime dependency.
+Canonical dependencies: pyproject.toml. Constraints requirements-runtime.lock і
+requirements-io.lock - reference versions, не hash-locked cross-platform environment.
+Лише metadata: `python -m pip install -c requirements-runtime.lock -e .`.
+Повний pytest запуск потребує test/geodesy/io. SAR engines, MATLAB, Docker,
+PostgreSQL, RabbitMQ, object storage і React не потрібні для наявного metadata UI.
+
+## Локальний запуск UI/API
+
+```bash
+python -m uvicorn insar_monitor.api:app --host 127.0.0.1 --port 8000
+```
+
+Відкрити `http://127.0.0.1:8000/ui/`, API schema `http://127.0.0.1:8000/docs`.
+Форма підтримує bbox/GeoJSON, UTC dates, polarization та ASC/DESC/BOTH;
+результат - metadata/stack table. Це не повноцінний map frontend.
+Папка frontend/ містить лише чіткі TODO для погодженого React/Next.js.
+
+Наявні endpoints:
+
+| Endpoint | Стан |
+|---|---|
+| GET /health | Діагностика metadata service; не science readiness |
+| POST /v1/catalogue/search | SLC або BURST metadata |
+| POST /v1/subsets/prepare | Перевірений metadata-only subset plan |
+| POST /v1/plans/bursts | Legacy burst layout plan |
+| POST /v1/processing/runs | HTTP 501, processing ще не реалізовано |
+| GET /ui/ | Пакований static metadata client |
+
+## CLI: metadata, subset та відтворення
+
+```bash
+insar-monitor --help
+insar-monitor search examples/fairbanks_request.json --output work/slc.json
+insar-monitor prepare-subset work/slc.json --output work/subset.json
+insar-monitor preflight-burst work/subset.json --output work/downloads
+```
+
+Ці приклади звертаються до реального ASF; tests/fixtures не використовується як fallback.
+Окремий явно викликаний replay читає тільки збережені перевірені metadata responses:
+
+```bash
+insar-monitor verify-run work/runs/ACTUAL_RUN_ID
+insar-monitor replay work/runs/ACTUAL_RUN_ID --output work/replayed.json
+```
+
+Замінити ACTUAL_RUN_ID на каталог фактичного запуску. Не вигадувати raw response чи hashes.
+
+## Наступна перевірка Codex: без скачування SLC
+
+```bash
+insar-monitor doctor --output work/doctor.json
+insar-monitor live-check examples/fairbanks_request.json --output work/live-codex-01
+```
+
+Потрібен новий output directory. `doctor` перевіряє DNS/наявність credentials,
+`live-check` - справжній metadata pipeline та replay. Failure зберігається і повертає exit 1.
+
+Після окремого дозволу й локального Earthdata налаштування можна отримати **один burst**:
+
+```bash
+insar-monitor live-check examples/fairbanks_request.json --output work/live-codex-02 --download-one-burst
+```
+
+Або повторити конкретне завантаження із збереженого плану:
+
+```bash
+insar-monitor download-burst work/subset.json --stack 0 --epoch 0 --burst 0 --output work/downloads
+insar-monitor validate-safe path/to/product.SAFE --output work/safe-validation.json
+```
+
+Індекси zero-based. Earthdata token/.netrc setup: docs/QUICKSTART_UK.md; точна змінна
+середовища `EARTHDATA_TOKEN`. Токени вводяться локально, не надсилаються в Codex prompt/чат
+і не потрапляють у Git. Старий unbounded `acquire` навмисно вимкнений.
+Single-burst SAFE не означає повне AOI, coregistration або виміряну деформацію.
+
+### CDSE burst fallback
+
+CDSE is an explicit independent burst provider. Search its public catalogue
+without credentials. When `--orbit-direction` is omitted, results may include
+both directions. Search by WGS84 AOI and a UTC time interval; the command
+follows OData pages up to the requested total:
+
+```powershell
+insar-monitor cdse-search --aoi-json path\to\your-request.json --start 2021-01-01T00:00:00Z --end 2021-02-01T00:00:00Z --swath IW2 --polarization VV --top 1000 --output work/cdse-search.json
+insar-monitor cdse-download-burst 35d6ae34-dc97-4b63-ab6d-f62d78f978e3 --output work/cdse-20261008/burst-200142.zip
+insar-monitor validate-burst-archive work/cdse-20261008/burst-200142.zip work/p03-20261007/downloads/runs/c5f2998d9e614ca1a096e8678b4203fd/selected_scene.json --output work/cdse-20261008/validated
+insar-monitor cdse-download-orbit-pair ASC_UUID DESC_UUID --output-dir work/cdse-20261008/orbit-pair
+```
+
+The download command reads `CDSE_ACCESS_TOKEN`, or `CDSE_USERNAME` and
+`CDSE_PASSWORD`, from the local environment; when absent it prompts without
+echoing the password. It preserves Authorization across the documented CDSE
+redirect and fails closed on non-CDSE hosts, oversized/non-ZIP responses, or
+partial output. Redirects may target CDSE subdomains under
+`dataspace.copernicus.eu`; the bearer token is never sent to a host outside
+that domain. It does not silently replace the ASF provider or download a full
+SLC scene.
+`validate-burst-archive` extracts into a new directory and applies the existing
+SAFE identity, annotation, calibration/noise, checksum, and complex-TIFF checks.
+Use a new output ZIP path on each download; existing files are preserved.
+For `cdse-download-orbit-pair`, replace `ASC_UUID` and `DESC_UUID` with selected
+catalogue IDs from the search result. The command requires one record per
+direction and matching swath/polarization, obtains one token, checks a disk
+upper bound, then downloads both archives sequentially. If one fails, the
+successful archive is preserved and the failed ID can be retried individually.
+This does not automatically match acquisitions by time/coverage or establish
+interferometric compatibility; review the metadata and validate each SAFE.
+
+## Конфігурація
+
+Скопіювати config.example.toml у config.toml (Git-ignored), використати
+`insar-monitor --config config.toml ...`. API використовує `INSAR_CONFIG`.
+Пріоритет: defaults < TOML < INSAR_* / INSAR_DOWNLOAD_* environment.
+Дозволені розділи TOML: catalogue/download. Секрети не є HTTP input або config fields.
+
+## Тести і локальна перевірка
+
+```bash
+python scripts/check_project.py --report work/project-check.json
+python -m pytest -q
+```
+
+Перевірка handoff компілює source, імпортує модулі, звіряє залежності/config/resources,
+перевіряє paths, документацію та відсутність підключених TODO в runtime. Без зовнішньої мережі.
+Live pytest opt-in: `INSAR_LIVE_TEST=1`; запускати тільки для явно дозволеної live-задачі.
+Окремий browser smoke не входить у pytest і не звертається до ASF. Після встановлення
+`requirements-dev.txt` встановити керований Chromium через `python -m playwright install chromium`,
+потім запустити `python scripts/browser_smoke.py`. Кожен запуск пише нові докази у
+`work/browser-smoke-<UTC timestamp>/`; `--output-dir` задає власний шлях, а
+`--browser-executable` дозволяє використати вже встановлений Chrome/Chromium.
+
+## Що ще не реалізовано
+
+Multi-burst assembly, precise orbit/DEM prep, ISCE2/StaMPS/MintPy integrations, PS/SBAS/AUTO,
+production PostgreSQL/PostGIS/queue/storage/workers, external datum/control integration,
+ASC/DESC harmonization, calibrated product QA, results map/exports/hotspots і forecasting.
+Їхні файли містять TODO і `IMPLEMENTED = False` (або comments/empty TS export), не mock logic.
+
+## Збірка й історичні докази
+
+```bash
+python -m pip wheel --no-deps --no-build-isolation . --wheel-dir work/wheels
+```
+
+Для локальної збірки потрібен setuptools із build-system pyproject.toml; звичайний pip install
+може встановити його в isolated build environment. dist/ містить wheel цього handoff, але
+для Codex джерелом істини є editable source tree, не встановлений wheel.
+Docker recipe - deploy/Dockerfile; команда та обмеження - deploy/README.md.
+
+reports/m0_baseline/, reports/qa/, reports/m02/ - історичні докази, не нові запуски.
+Їхні manifests описують попередні snapshots. HANDOFF_CHECKSUMS.sha256 і reports/handoff/
+належать саме цій передачі. ZIP не містить venv, credentials, SLC або згенерованих деформацій.
+
+Архітектура залишається погодженою. Наступна робота Codex - P0, не новий великий модуль.

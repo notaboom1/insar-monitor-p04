@@ -1,0 +1,530 @@
+Ти — senior software architect, InSAR/remote sensing engineer та geodesist. Мені потрібно спроектувати і надалі розробити програмний продукт для автоматизованого супутникового моніторингу деформацій земної поверхні та осідань.
+
+Не обмежуйся загальними рекомендаціями. Потрібно розробити реальну технічну архітектуру продукту, яку можна поступово реалізувати як MVP, а потім розширити до повноцінної професійної системи.
+
+## 1. Основна концепція
+
+Продукт повинен автоматично отримувати Sentinel-1 SLC, обробляти їх методом InSAR та видавати не просто LOS displacement, а максимально коректну оцінку вертикальної деформації/осідання.
+
+Користувач повинен:
+
+1. Відкрити web-інтерфейс.
+2. Намалювати AOI на карті або завантажити GeoJSON/KML.
+3. Вказати період спостережень.
+4. Вибрати:
+   - PS-InSAR;
+   - SBAS;
+   - або автоматичний режим.
+5. Вибрати поляризацію.
+6. Вказати, чи використовувати:
+   - Ascending;
+   - Descending;
+   - Ascending + Descending.
+7. Запустити обробку.
+
+Програма сама повинна знайти доступні Sentinel-1 сцени.
+
+---
+
+# 2. Дуже важлива функція — remote SLC cropping
+
+Не хочу завантажувати повні Sentinel-1 SLC на локальний комп'ютер.
+
+Потрібно реалізувати workflow:
+
+AOI
+→ пошук Sentinel-1 scenes
+→ визначення потрібного swath/burst/частини сцени
+→ remote/subset processing
+→ завантаження лише необхідної частини SLC
+→ подальший InSAR processing.
+
+Тобто користувач може мати AOI площею, наприклад, 10×10 км, а сцена Sentinel-1 має значно більший обсяг.
+
+Система повинна мінімізувати:
+- download size;
+- storage;
+- network traffic;
+- processing time.
+
+Досліди реальні можливості Sentinel-1 SLC, ASF Data Search/API та доступних cloud/on-demand механізмів для subset/cropping.
+
+Не вигадуй API, якого не існує. Якщо повноцінний server-side crop конкретного Sentinel-1 SLC неможливий через певний сервіс, запропонуй реальний технічний workaround.
+
+---
+
+# 3. Автоматичний пошук Ascending + Descending
+
+Для заданого AOI і періоду система повинна автоматично:
+
+- знайти всі доступні Sentinel-1 SLC;
+- визначити orbit direction;
+- визначити relative orbit;
+- згрупувати сцени;
+- перевірити temporal coverage;
+- перевірити polarization;
+- виключити непридатні сцени;
+- сформувати окремі stacks.
+
+Наприклад:
+
+ASCENDING
+Relative Orbit 95
+51 scenes
+2016–2025
+
+DESCENDING
+Relative Orbit 167
+54 scenes
+2016–2025
+
+Не можна змішувати різні relative orbit в одному InSAR stack без коректної обробки.
+
+---
+
+# 4. PS-InSAR
+
+Реалізувати повний workflow PS-InSAR.
+
+Розглянути реальні open-source/production-ready компоненти, наприклад:
+
+- ISCE2 / ISCE3;
+- StaMPS;
+- SNAP;
+- MintPy;
+- PyRate;
+- GMTSAR;
+- інші релевантні інструменти.
+
+Не потрібно використовувати всі одночасно.
+
+Порівняй їх і вибери оптимальну комбінацію для продукту.
+
+Workflow повинен включати:
+
+SLC
+→ preprocessing
+→ co-registration
+→ interferogram generation
+→ coherence/amplitude analysis
+→ PS candidate selection
+→ phase processing
+→ atmospheric/orbital corrections
+→ phase unwrapping
+→ velocity estimation
+→ cumulative displacement
+→ geocoding
+→ time series.
+
+---
+
+# 5. SBAS
+
+Також реалізувати SBAS workflow:
+
+SLC
+→ coregistration
+→ interferometric network
+→ small temporal/spatial baselines
+→ interferograms
+→ coherence filtering
+→ unwrapping
+→ inversion
+→ deformation time series
+→ velocity
+→ geocoded output.
+
+Користувач повинен мати можливість вибрати PS або SBAS.
+
+Також передбачити AUTO mode, у якому система аналізує характеристики dataset і рекомендує PS-InSAR або SBAS.
+
+---
+
+# 6. Головна особливість — автоматичний вибір reference
+
+Це критично важлива функція.
+
+Я не хочу, щоб програма просто випадково вибирала один PS як reference.
+
+Потрібно автоматично знаходити стабільну reference area/reference network.
+
+Потенційні reference points повинні оцінюватися за декількома критеріями:
+
+- coherence;
+- amplitude stability;
+- phase stability;
+- temporal consistency;
+- velocity close to zero;
+- low cumulative displacement;
+- low displacement variance;
+- відсутність різких стрибків;
+- відсутність сильного локального deformation gradient;
+- бажано знаходження поза відомою зоною деформації;
+- spatial clustering з іншими стабільними точками.
+
+Reference score повинен бути комбінованим.
+
+Наприклад:
+
+Reference Score =
+w1 × coherence
++ w2 × amplitude stability
++ w3 × temporal stability
++ w4 × velocity stability
++ w5 × spatial stability.
+
+Коефіцієнти повинні бути configurable.
+
+---
+
+# 7. Reference network, а не одна точка
+
+За можливості система повинна використовувати не одну reference point, а групу стабільних PS.
+
+Наприклад:
+
+10–50 найбільш стабільних PS у компактній області.
+
+Reference deformation для кожного моменту часу:
+
+R(t) = median(d1(t), d2(t), ..., dn(t))
+
+або robust weighted median / robust estimator.
+
+Після цього:
+
+d_relative(i,t) = d(i,t) − R(t)
+
+Потрібно дослідити, який robust estimator найкраще використовувати:
+- median;
+- weighted median;
+- trimmed mean;
+- M-estimator;
+- RANSAC;
+- robust PCA.
+
+Не допускай, щоб один аномальний PS зміщував reference.
+
+---
+
+# 8. Автоматична перевірка reference
+
+Після вибору reference система повинна оцінити її стабільність.
+
+Наприклад:
+
+Reference stability score: 96/100
+
+Number of reference PS: 27
+
+Median velocity: -0.18 mm/year
+
+Velocity dispersion: 0.42 mm/year
+
+Maximum cumulative displacement: 1.7 mm
+
+Якщо reference сама має ознаки деформації:
+
+WARNING:
+"Reference area may be deforming."
+
+Після цього система повинна автоматично шукати альтернативну reference area.
+
+---
+
+# 9. Не можна просто вважати позитивне значення помилкою
+
+Це дуже важливо.
+
+Не робити правило:
+
+positive displacement = error.
+
+Позитивне значення може означати uplift.
+
+Потрібно зберігати первинні результати і лише окремо дозволити користувачу візуалізацію:
+
+- subsidence only;
+- uplift only;
+- total deformation.
+
+Не змінювати первинні дані лише для того, щоб отримати красиву карту осідань.
+
+---
+
+# 10. Ascending + Descending → vertical deformation
+
+Якщо доступні і Ascending, і Descending, система повинна використовувати обидві геометрії.
+
+Вихід:
+
+- vertical deformation;
+- east-west deformation;
+- LOS deformation ASC;
+- LOS deformation DESC.
+
+Потрібно реалізувати коректне математичне розкладання LOS deformation.
+
+Врахувати:
+- incidence angle;
+- heading;
+- look direction;
+- satellite geometry.
+
+Не називати LOS displacement вертикальним displacement без відповідного перерахунку.
+
+Якщо недостатньо геометрії для повного 3D solution, чітко пояснити обмеження.
+
+Для двох геометрій розглянути стандартне рішення:
+Vertical + East-West.
+
+North-South компонент не вважати надійно визначеним без додаткової інформації.
+
+---
+
+# 11. Основний результат продукту
+
+Користувач повинен отримувати:
+
+### Map
+
+- Vertical subsidence;
+- uplift;
+- velocity;
+- cumulative displacement;
+- PS density;
+- coherence;
+- reference area;
+- ASC deformation;
+- DESC deformation;
+- East-West deformation.
+
+### Time series
+
+Для кожної точки:
+
+Date | ASC | DESC | Vertical | E-W | Velocity | Quality
+
+### Statistics
+
+- number of PS;
+- mean velocity;
+- median velocity;
+- maximum subsidence;
+- maximum uplift;
+- affected area;
+- velocity distribution;
+- reference stability;
+- uncertainty.
+
+---
+
+# 12. Якість і uncertainty
+
+Кожен результат повинен мати quality indicators.
+
+Не видавати користувачу просто:
+
+"Subsidence = -37 mm"
+
+Потрібно також показувати:
+
+- uncertainty;
+- coherence;
+- number of observations;
+- temporal coverage;
+- reference quality;
+- processing quality.
+
+Наприклад:
+
+Vertical deformation:
+-37 mm ± 4 mm
+
+Quality:
+High
+
+Reference:
+27 PS
+
+Coherence:
+0.91
+
+---
+
+# 13. Геодезична логіка
+
+Продукт повинен бути побудований не просто як image-processing software.
+
+Врахувати принципи геодезичного моніторингу:
+
+- reference stability;
+- relative deformation;
+- coordinate reference systems;
+- uncertainty propagation;
+- temporal consistency;
+- spatial consistency;
+- validation with GNSS/leveling where available.
+
+Передбачити можливість завантаження контрольних GNSS/leveling points.
+
+Якщо користувач має відомі стабільні точки, система повинна дозволяти використовувати їх як external reference.
+
+---
+
+# 14. Автоматичне виявлення зон осідання
+
+Після формування deformation map система повинна автоматично визначати:
+
+- stable zones;
+- subsidence zones;
+- uplift zones;
+- deformation hotspots.
+
+Наприклад:
+
+Hotspot #1
+Area: 2.4 km²
+Mean velocity: -12.4 mm/year
+Maximum velocity: -31.7 mm/year
+Maximum cumulative subsidence: -146 mm.
+
+---
+
+# 15. Візуалізація
+
+Потрібен web interface з картою.
+
+Основні layers:
+
+1. Satellite imagery
+2. AOI
+3. PS points
+4. SBAS points/grid
+5. ASC
+6. DESC
+7. Vertical deformation
+8. Horizontal deformation
+9. Velocity
+10. Cumulative displacement
+11. Reference points
+12. Reference area
+13. Uncertainty
+14. Hotspots.
+
+При натисканні на PS відкривається time series.
+
+---
+
+# 16. Forecasting
+
+Архітектуру зробити такою, щоб після InSAR можна було підключити forecasting module.
+
+Початково передбачити:
+
+- Linear Trend;
+- ARIMA;
+- Kalman Filter;
+- SVR;
+- Random Forest;
+- XGBoost;
+- LSTM;
+- GRU;
+- TCN;
+- Transformer.
+
+Forecast повинен працювати окремо від основного InSAR engine.
+
+---
+
+# 17. Архітектура
+
+Запропонуй реальну architecture:
+
+Frontend:
+- React / Next.js або інший оптимальний варіант;
+- interactive map.
+
+Backend:
+- Python;
+- FastAPI;
+- PostgreSQL/PostGIS.
+
+Processing:
+- Docker;
+- asynchronous job queue;
+- GPU support where appropriate.
+
+Storage:
+- object storage для SLC;
+- database для metadata;
+- PostGIS для геометрії;
+- time-series storage для deformation data.
+
+Потрібно передбачити можливість запуску як:
+1. локально;
+2. на workstation;
+3. на cloud server.
+
+---
+
+# 18. Дуже важливо — не роби fake prototype
+
+Не створюй систему, яка лише генерує випадкові точки або демонстраційні deformation values.
+
+Якщо якийсь InSAR processing step складний, спочатку покажи реальний спосіб його реалізації.
+
+Для кожного компонента вкажи:
+
+- що реально можливо;
+- який open-source engine використати;
+- які залежності потрібні;
+- які обмеження;
+- чи потрібен GPU;
+- приблизні ресурси CPU/RAM/storage.
+
+---
+
+# 19. Почни не з написання всього коду
+
+Спочатку підготуй:
+
+### A. System architecture
+
+Повну схему компонентів.
+
+### B. Processing pipeline
+
+Від AOI до final vertical subsidence.
+
+### C. Technology selection
+
+Порівняй доступні InSAR engines і вибери оптимальний.
+
+### D. Data acquisition
+
+Покажи, як реально отримувати Sentinel-1 metadata і SLC та як реалізувати максимально ранній AOI crop.
+
+### E. Reference algorithm
+
+Детально спроектуй алгоритм автоматичного вибору reference network.
+
+### F. ASC/DESC inversion
+
+Дай математичну модель.
+
+### G. MVP
+
+Визнач мінімальну версію, яку реально розробити першою.
+
+Після цього запропонуй структуру репозиторію та починай реалізацію MVP поетапно.
+
+Не намагайся одразу написати 50 000 рядків коду. Працюй як senior engineer: спочатку architecture → прототип → validation → implementation → tests.
+
+Особливий пріоритет:
+1. правильність InSAR;
+2. коректна геодезична reference;
+3. ASC/DESC processing;
+4. мінімізація обсягу SLC;
+5. автоматизація;
+6. відтворюваність результатів.

@@ -1,0 +1,3149 @@
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,3 +1,16 @@
++# 0.3.0 / M0.2 - 2026-10-07
++
++- Add explicitly bounded single ASF burst ZIP acquisition, EDL session handling, strong-ETag resume,
++  SHA256 cache, disk preflight and crash-releasing locks.
++- Add staged ZIP extraction and offline single-burst SAFE/XML/complex-TIFF validation.
++- Add doctor, live-check, preflight-burst, download-burst and validate-safe CLI commands.
++- Retire the unbounded legacy acquire subprocess; catalogue/metadata plan schema 0.2 retained.
++- Add optional IO dependencies only; no ISCE/PS/SBAS/forecast module added.
++- Live attempt FAILED at SLC_SEARCH due to environment DNS; no EDL credentials or real SAFE obtained.
++- Existing mathematical modules remain byte-identical. Exact tests in docs/VALIDATION.md.
++
++---
++
+ # 0.2.0 / M0.1
+ 
+ Audit-first hardening and Sentinel-1 metadata pipeline only.
+--- a/README.md
++++ b/README.md
+@@ -1,99 +1,153 @@
+-# InSAR Monitor M0.1 · version 0.2.0
++# InSAR Monitor - M0.2 / 0.3.0
+ 
+-Локальний модуль пошуку реальних Sentinel-1 SLC metadata, відбору стеків та підготовки burst subset. Продовження M0 без переписування геодезичних модулів.
++Sentinel-1 metadata discovery, stack screening and **bounded single-burst SAFE ingestion**.
++No simulated production scenes, generated deformation values, PS/SBAS processing or forecast module.
+ 
+-**Межа готовності:** це не PS-InSAR/SBAS processor. Обидва live-тести ASF були запущені, але завершилися DNS-помилкою в середовищі розробки. Підтверджено локальну логіку та обробку невеликої вибірки історичних metadata з офіційного репозиторію ASF. Успішне live-з'єднання, завантаження SLC та читання SAFE тут не підтверджені.
++**Current validation boundary:** local tests pass. The live ASF pipeline has NOT passed in the build environment:
++DNS resolution failed, and no Earthdata credentials were available. A protocol test against a real local HTTP
++server is not a test against ASF. Full evidence: `docs/VALIDATION.md`, `reports/m02/`.
+ 
+-## Запуск
++## Install
+ 
+-Python 3.11+ задекларований; фактично перевірено Python 3.13.5 на Linux. Windows/macOS окремо не тестувалися.
++Python 3.11+ is declared; Linux x86_64 / Python 3.13.5 was actually tested.
++Windows/macOS and clean online dependency resolution are not verified.
+ 
+ ```bash
+ python -m venv .venv
+ ```
+ 
+-Активація у Windows PowerShell: `.venv\Scripts\Activate.ps1`. На Linux/macOS: `source .venv/bin/activate`.
++Activate on Windows PowerShell with `.\.venv\Scripts\Activate.ps1`, on bash/zsh with
++`source .venv/bin/activate`. Then:
+ 
+ ```bash
+-python -m pip install -c requirements-runtime.lock -e ".[test,geodesy]"
++python -m pip install -c requirements-runtime.lock -c requirements-io.lock -e ".[test,geodesy,io]"
+ python -m pytest -q
+-python -m uvicorn insar_monitor.api:app --host 127.0.0.1 --port 8000
+ ```
+ 
+-Інтерфейс: `http://127.0.0.1:8000/ui/`. OpenAPI: `http://127.0.0.1:8000/docs`.
++`io` adds only `tifffile` and `defusedxml`; it does not add GDAL, ISCE or burst2safe.
++For metadata only: `python -m pip install -c requirements-runtime.lock -e .`.
++The constraints files are tested reference versions, not cross-platform hash locks.
+ 
+-Для самого пошуку достатньо `pip install -c requirements-runtime.lock -e .`. SciPy потрібен лише додатковому модулю reference та повному набору математичних тестів. ASF SDK більше не є runtime-залежністю: використовується документований HTTP endpoint ASF. Встановлення залежностей потребує доступу до package index або локального wheelhouse.
++## First real check on your own machine
+ 
+-Інтерфейс дозволяє задати прямокутник координатами або завантажити GeoJSON, вибрати UTC-дати, поляризацію, ASCENDING/DESCENDING/BOTH. Є контур AOI без картографічної підкладки. Повноцінного React/Next.js map editor та KML-імпорту на цьому етапі немає. Немає автоматичного пошуку, демонстраційних сцен або зовнішнього CDN.
++```bash
++insar-monitor doctor --output work/doctor.json
++insar-monitor live-check examples/fairbanks_request.json --output work/live-01
++```
+ 
+-## CLI
++`live-check` requires a NEW output directory. It performs a real SLC search, real burst search,
++subset preparation, integrity checks and offline replay of those new provider responses.
++It uses a small historical AOI/time window, not today's data. It never loads test fixtures.
++A failure returns exit code 1 and retains diagnostic evidence. No download occurs by default.
++
++Earthdata credentials are required ONLY for data extraction. Use an Earthdata token in the
++`EARTHDATA_TOKEN` environment variable, or a local `.netrc` (Unix mode 600) for
++`urs.earthdata.nasa.gov`. Username/password environment variables are supported as a last choice.
++Do not send passwords/tokens in chat or commit them. The program never writes a `.netrc` itself.
++See `docs/QUICKSTART_UK.md` for token entry without showing it in terminal output.
++
++After local credential configuration, a separate explicit command requests ONE burst:
++
++```bash
++insar-monitor live-check examples/fairbanks_request.json --output work/live-02 --download-one-burst
++```
++
++If metadata passes but the download fails, retain `work/live-02/subset.json`. Retry the exact
++same planned burst without repeating all metadata searches:
++
++```bash
++insar-monitor preflight-burst work/live-02/subset.json --stack 0 --epoch 0 --burst 0 --output work/downloads
++insar-monitor download-burst work/live-02/subset.json --stack 0 --epoch 0 --burst 0 --output work/downloads
++```
++
++## Existing discovery workflow
+ 
+ ```bash
+ insar-monitor search examples/fairbanks_request.json --output work/slc.json
+ insar-monitor prepare-subset work/slc.json --output work/subset.json
++insar-monitor preflight-burst work/subset.json --output work/downloads
++insar-monitor download-burst work/subset.json --stack 0 --epoch 0 --burst 0 --output work/downloads
+ ```
+ 
+-Це справжні мережеві запити ASF, не читання тестових fixtures. Замініть AOI та період своїми. `prepare-subset` отримує тільки metadata, не SLC-пікселі.
++Indices are zero-based: **one selected burst within one swath/epoch**, not all bursts in the
++acquisition or stack. No automatic full-SLC fallback is implemented. Plans with integrity,
++identity, completeness or preparation errors are rejected before any data download.
++
++The remote request uses ASF's documented `file_type=zip` to obtain a single-burst SAFE,
++not a fabricated polygon crop API. Source URLs are derived only from matching catalogued
++parent/swath/polarization/index. EDL session cookies are established via the upstream
++bootstrap pattern; live credential/session compatibility remains unverified here.
++
++## Receipt, cache, resume
++
++Each completed download has a `result.json`, including selection, plan/code hashes, package
++versions, archive hash, measured asset-response body bytes, SAFE file hashes and validation
++results. Failed operations have separate FAILED evidence under `<output>/runs/`.
++
++Downloads stream to `.part`. Safe byte-range resume requires a verified partial hash, known
++length and a strong ETag. A changed/ignored Range restarts rather than appends. Weak/no ETag
++also restarts. Corrupt caches fail explicitly. OS locks prevent simultaneous writers to the
++same entry; a process crash releases the lock. The `.lock` file itself may remain.
++
++A completed ZIP cache hit is SHA256-checked and causes no network request. It proves local
++integrity, not a new provider availability/freshness check. Repeating the same completed
++selection revalidates the existing SAFE without creating another data copy.
++
++By default the ZIP cache and validated SAFE are both retained. This supports repeatability
++but is not minimal possible disk use. No global cache eviction, cross-plan SAFE deduplication,
++multidownload scheduler or auto-removal of user data is implemented.
++
++Hard configured archive/unpacked bounds plus a free-space reserve are checked before work.
++The transfer budget is enforced on received asset-body chunks; HTTP/TLS/auth/poll overhead is
++not included, and an arriving chunk can cross the budget before cancellation. Reported sizes
++are NOT measured total network traffic, peak RAM or platform-wide peak disk consumption.
++
++## SAFE validator
+ 
+ ```bash
+-insar-monitor verify-run work/runs/RUN_ID
+-insar-monitor replay work/runs/RUN_ID --output work/replayed.json
++insar-monitor validate-safe path/to/product.SAFE --output work/safe-validation.json
+ ```
+ 
+-Replay виконується лише за явною командою із попередньо успішно збереженого запуску. При недоступному ASF система не перемикається на fixtures/replay. Контрольні суми перевіряються перед читанням. Відтворення не підтверджує поточну доступність продуктів на сервері.
++This command validates a LOCAL single-burst SAFE without network. With no catalogue selection,
++`expected_identity_checked=false`. `download-burst` additionally compares the downloaded SAFE
++with the selected catalogue identity.
+ 
+-## Конфігурація
++Checks: safe ZIP paths/types/size/CRC, manifest local references/sizes/checksums, product and
++auxiliary headers, orbit and time identity, one-burst dimensions and valid-sample masks,
++geolocation grid sanity, uncompressed complex TIFF strips and bounded I/Q sample reads.
+ 
+-Скопіюйте `config.example.toml` у свій файл і передайте `insar-monitor --config my-config.toml search ...` або задайте `INSAR_CONFIG`. Пріоритет: defaults < TOML < `INSAR_*` environment. Для вебсервера також використовується `INSAR_CONFIG`.
++Supported pilot: one IW measurement TIFF, one burst, uncompressed strips, complex int16 or
++complex float. Tiled/compressed TIFF and multi-burst/multi-swath SAFE are explicitly unsupported
++by this validator. Structural success is **not** InSAR readiness or an ESA XSD certificate.
++Calibration/noise vector semantics, exact AOI valid-sample coverage, full parent-SLC sample
++comparison, orbit refinement, ESD, coregistration, phase and deformation accuracy remain unvalidated.
+ 
+-Пороги `stack_policy` передаються в JSON-запиті. Початково: мінімум 3 acquisitions, покриття target і processing AOI не нижче 0.999, проміжок між датами та від країв періоду до 36 днів, охоплення щонайменше половини запитаного часового інтервалу. Це інженерні пороги відбору metadata, не критерії придатності для PS/SBAS.
++## Configuration and local UI
+ 
+-GeoJSON має містити замкнуті 2D Polygon/MultiPolygon у WGS84 lon/lat. Немає silent repair. AOI до 10000 км², координати між 80°S і 80°N, локальна протяжність до 15°. Antimeridian потребує окремого розбиття. Дати `YYYY-MM-DD` трактуються включно для обох календарних днів у UTC; явні timestamps використовують інтервал `[start,end)`.
++Copy/edit `config.example.toml`, use `insar-monitor --config config.toml ...`.
++Settings precedence: defaults < TOML < `INSAR_*` / `INSAR_DOWNLOAD_*` environment.
++Credentials and arbitrary remote endpoints are not accepted via HTTP API input.
+ 
+-## Поточний pipeline
+-
+-```text
+-AOI + dates + polarization + direction
+-  -> ASF SLC metadata
+-  -> strict normalization and local spatial/date filtering
+-  -> direction + relative-orbit grouping
+-  -> union of slices within platform + absolute-orbit acquisitions
+-  -> coverage and temporal screening
+-  -> deterministic selection per direction
+-  -> ASF burst lookup for selected tracks
+-  -> selected parent-SLC / acquisition association
+-  -> common burst layout and epoch coverage checks
+-  -> explicit metadata-only subset plan
++```bash
++python -m uvicorn insar_monitor.api:app --host 127.0.0.1 --port 8000
+ ```
+ 
+-Наявність download URL позначається `CATALOGUED_DOWNLOAD_UNVERIFIED`, bursts - `ON_DEMAND_AUTH_REQUIRED`; за відсутності URL - `NO_DOWNLOAD_URL`. Поле `online` залишається `null`. Автентифіковані probes не виконуються.
++Metadata UI: `http://127.0.0.1:8000/ui/`. It is unchanged from M0.1: bbox/GeoJSON inputs and
++metadata table, not a full interactive mapping app. Downloads remain explicit CLI operations.
++The SAR processing endpoint still returns 501. No production authentication or worker queue.
+ 
+-## Шари
++## Migration from 0.2.0
+ 
+-- `web/`: ізольований статичний клієнт; немає InSAR-логіки.
+-- `api.py`, `cli.py`: інтерфейси; `catalogue.py` / `http_source.py`: acquisition adapter.
+-- `stacks.py`, `subset.py`, `planning.py`: metadata-алгоритми та планування.
+-- `provenance.py`, `replay.py`: локальні immutable runs та перевірка відтворення.
+-- `acquire.py`: окрема явна CLI-обгортка зовнішнього burst2safe, не SAR engine.
+-- `geometry.py`, `reference.py`, `network.py`: незмінені математичні модулі M0.
++Metadata result/plan schemas remain 0.2. Pure `geometry.py`, `reference.py`, `network.py` stay
++byte-identical to M0.1. The unbounded legacy `acquire` subprocess is disabled; use
++`preflight-burst` / `download-burst`. This deliberate restriction prevents silently fetching an
++entire epoch. The legacy `burst2safe_command` builder is retained for future multi-burst work.
+ 
+-`POST /v1/processing/runs` повертає 501. Production auth, queue, PostGIS, object storage і PS/SBAS workers не додані. Сервер запускайте на localhost, не як публічний сервіс.
++## Evidence and scope
+ 
+-## Перевірки та документація
++Current validation: `docs/VALIDATION.md`. Previous increment: `docs/VALIDATION_M01.md`.
++New protocol tests use explicit synthetic SAFE bytes only inside tests. The existing attributed
++ASF historical metadata fixture is retained and not relabelled as live data or real radar pixels.
+ 
+-`docs/AUDIT_M0_1_UK.md` - аудит і перелік виправлень. `docs/DATA_PIPELINE.md` - контракт та subset-обмеження. `docs/VALIDATION.md` і `reports/qa/` - фактичні результати перевірок, зокрема невдалі live-запуски.
+-
+-```bash
+-# Локальні автоматичні тести, без мережі
+-python -m pytest -q -m "not live"
+-
+-# Справжні read-only integration tests, потрібен доступ до ASF
+-# Linux/macOS:
+-INSAR_LIVE_TEST=1 python -m pytest -q -m live
+-# PowerShell:
+-# $env:INSAR_LIVE_TEST="1"; python -m pytest -q -m live
+-```
+-
+-Історичні записи лежать тільки в `tests/fixtures/asf/`. Це вибірка полів з офіційних ASF fixtures, а не повна сира відповідь REST. Джерело, commit, перетворення, hashes і ліцензія включені. Вони не підключені до робочого UI як fallback.
+-
+-`docs/ARCHITECTURE_UK.md` збережено як вихідну затверджену архітектуру M0. Її плани не означають, що всі компоненти вже реалізовані. Після цього інкременту наступний крок - закрити live metadata/SLC subset validation, а не додавати повний PS-InSAR.
++Stop point: close the live catalogue + authenticated single-burst SAFE check before implementing
++multi-burst packaging, ISCE coregistration or PS/SBAS.
+--- a/config.example.toml
++++ b/config.example.toml
+@@ -11,3 +11,20 @@
+ page_size = 500
+ data_dir = "work/runs"
+ log_level = "INFO"
++
++# Single-burst acquisition only. Limits below are allocation bounds, not predictions.
++[download]
++cache_dir = "work/burst-cache"
++connect_timeout_s = 10
++read_timeout_s = 60
++deadline_s = 900
++retries = 3
++max_requests = 64
++poll_interval_s = 2
++max_archive_bytes = 536870912
++max_transfer_bytes = 805306368
++max_unpacked_bytes = 805306368
++reserve_free_bytes = 536870912
++max_zip_members = 512
++max_xml_bytes = 33554432
++checkpoint_bytes = 8388608
+--- /dev/null
++++ b/docs/ADR_0002_SINGLE_BURST_ZIP.md
+@@ -0,0 +1,36 @@
++# ADR 0002: Bound the first data ingestion to one official ASF burst ZIP
++
++Status: implemented, live-provider verification pending. Date: 2026-10-07.
++
++The M0.1 `acquire` wrapper invoked external burst2safe for a whole epoch with no resumable
++cache or allocation preflight. Its success test was only presence of `manifest.safe`.
++For this pilot that is too weak and bypasses the new download controls.
++
++Use ASF's documented `/{parent}/{subswath}/{polarization}/{index}.zip` representation for one
++explicitly selected burst. Validate URL/plan identity, stream/cache/resume the archive,
++extract in private staging and publish only after offline SAFE checks. The endpoint is
++not an arbitrary polygon crop. Source indices come from metadata, not fullBurstID guessing.
++
++This changes only the small ingestion pilot. It does not replace the approved future
++ISCE2 / StaMPS / MintPy architecture or the future multi-burst burst2safe integration.
++There is no extra catalogue image-library dependency; TIFF/XML validators are an `io` extra.
++
++The old unbounded `acquire` action fails with a migration instruction instead of bypassing
++limits. One downloaded burst is never labelled a complete acquisition or stack. Direct
++multi-burst packaging, scheduling and SAR processing remain out of scope.
++
++A strong ETag + If-Range + matching Content-Range protects resume. ETag is NOT treated as an
++MD5 checksum. Weak/no validator, ignored Range, and 416 do not allow blind append/completion.
++Credentials are never forwarded to signed S3 redirects or stored in receipts. Local SHA256
++is an integrity check, not a provider digital signature or cache-freshness guarantee.
++
++## Primary references
++
++- ASF Burst Extractor API, formats and authorization: https://sentinel1-burst-documentation.asf.alaska.edu/
++- ASF upstream authentication bootstrap: https://raw.githubusercontent.com/ASFHyP3/burst2safe/develop/src/burst2safe/download.py
++- ASF catalogue parameters: https://docs.asf.alaska.edu/api/keywords/
++- HTTP validators/ranges: https://www.rfc-editor.org/rfc/rfc9110.html#name-if-range
++- TIFF reader: https://github.com/cgohlke/tifffile
++
++Documentation/API support is separate from actual deployment validation. See the failed live
++evidence and actual passed local tests in `reports/m02/`.
+--- /dev/null
++++ b/docs/QUICKSTART_UK.md
+@@ -0,0 +1,121 @@
++# M0.2 / 0.3.0: локальна перевірка Sentinel-1
++
++Цей інкремент зупиняється на одному burst SAFE. PS-InSAR, SBAS та деформації не обчислюються.
++На машині, де створено архів, live-запит заблокувала DNS-помилка. Нижче наведено відтворюваний
++запуск на власному комп’ютері. Це інструкція, а не обіцянка вже перевіреного доступу ASF.
++
++## 1. Встановлення
++
++Розпакуй архів, відкрий термінал у `insar-monitor-mvp`.
++
++```text
++python -m venv .venv
++```
++
++Windows PowerShell:
++
++```powershell
++.\.venv\Scripts\Activate.ps1
++```
++
++Linux/macOS:
++
++```bash
++source .venv/bin/activate
++```
++
++Далі:
++
++```text
++python -m pip install -c requirements-runtime.lock -c requirements-io.lock -e ".[test,geodesy,io]"
++python -m pytest -q
++```
++
++Перевірено Linux/Python 3.13.5. Windows/macOS, інші Python та чисте завантаження залежностей
++не перевірено. Точні версії й обмеження встановлення наведені в README.
++
++## 2. Без авторизації і без завантаження SLC
++
++```text
++insar-monitor doctor --output work/doctor.json
++insar-monitor live-check examples/fairbanks_request.json --output work/live-01
++```
++
++Використовується невеликий AOI біля Fairbanks і період 01.01.2021-31.01.2021, VV, BOTH.
++Це історичний тест каталогу, не перевірка сучасних сцен. Для іншого AOI/періоду відредагуй
++JSON-запит. Усі індекси в командах нижче починаються з нуля.
++
++`doctor` показує лише наявність способу авторизації, без пароля/токена. Наявність токена
++не означає, що його вже прийняв Earthdata. DNS_RESOLVED також не доводить працездатність HTTP.
++
++`live-check` створює НОВУ папку. При помилці код завершення дорівнює 1; `validation.json`
++містить невдалий етап, а `catalogue_runs` - фактичні запити/відповіді або запис помилки.
++Fixture-файли ніколи не підставляються замість мережевої відповіді.
++
++## 3. Авторизація для отримання одного burst
++
++ASF потребує Earthdata Login. Токен зберігай локально в середовищі процесу; не надсилай у чат,
++не записуй у JSON-запит, TOML, git або лог. Також підтримується локальний `.netrc` для
++`urs.earthdata.nasa.gov`; на Unix права мають бути 600.
++
++Приклад прихованого введення токена в Windows PowerShell:
++
++```powershell
++$secret = Read-Host "Earthdata token" -AsSecureString
++$env:EARTHDATA_TOKEN = [System.Net.NetworkCredential]::new("", $secret).Password
++try {
++    insar-monitor live-check examples/fairbanks_request.json --output work/live-02 --download-one-burst
++} finally {
++    Remove-Item Env:\EARTHDATA_TOKEN -ErrorAction SilentlyContinue
++    $secret = $null
++}
++```
++
++Після цього токен не залишається в environment поточного термінала. Введений у Read-Host
++секрет не показується в історії як текст команди. Сам токен тимчасово існує у пам’яті процесу.
++PowerShell-приклад у цьому Linux-середовищі не виконувався.
++
++Для bash:
++
++```bash
++read -r -s -p 'Earthdata token: ' EARTHDATA_TOKEN; echo
++export EARTHDATA_TOKEN
++insar-monitor live-check examples/fairbanks_request.json --output work/live-02 --download-one-burst
++unset EARTHDATA_TOKEN
++```
++
++`--download-one-burst` - явний дозвіл отримати один ZIP. Без цього прапорця передаються
++тільки metadata. Дані для всього стека або повна SLC не завантажуються автоматично.
++
++## 4. Повтор після обриву
++
++Коли вже є успішно сформований `subset.json`, повторний пошук не потрібний:
++
++```text
++insar-monitor preflight-burst work/live-02/subset.json --stack 0 --epoch 0 --burst 0 --output work/downloads
++insar-monitor download-burst work/live-02/subset.json --stack 0 --epoch 0 --burst 0 --output work/downloads
++```
++
++Під час повтору налаштуй Earthdata-авторизацію знову, якщо файл ще не завантажено повністю.
++Залиш той самий `cache_dir`. `.part` відновиться лише за перевіреної локальної контрольної суми,
++відомої довжини та сильного ETag. Інакше починається нове завантаження без небезпечного дописування.
++Пошкоджений кеш не приймається мовчки. Перед ручним видаленням конкретного пошкодженого entry
++переконайся, що жоден процес його не використовує. Автоматичного очищення всього кешу немає.
++
++За замовчуванням: архів до 512 MiB, розпаковані дані до 768 MiB, резерв 512 MiB.
++Консервативний preflight на одному диску вимагає 1792 MiB вільного місця. Це верхня межа
++виділення місця, не прогноз розміру burst. Відомий catalogued byte count не дорівнює розміру ZIP.
++Налаштування змінюються у `[download]` TOML або `INSAR_DOWNLOAD_*`.
++
++## 5. Що означає результат
++
++`ARCHIVE_COMPLETE_UNVALIDATED` - ZIP переданий і локально захешований, але ще не визнаний придатним SAFE.
++`DOWNLOADED_AND_STRUCTURALLY_VALIDATED` - пройдено перевірки одного burst SAFE й прив’язки до вибраного metadata.
++`scientific_readiness=NOT_VALIDATED` залишається в обох випадках.
++
++Потрібні журнали: `validation.json`, `doctor.json`, `downloads/runs/*/result.json`, кінцевий
++`result.json`. Перед передаванням архіву журналів перевір приватність AOI та локальних шляхів.
++Код не записує Earthdata-секрети й підписані redirect URL, але власноруч додані дані можуть бути приватними.
++
++Після успішного реального запуску наступною задачею буде перевірка фактичних SAFE особливостей і
++сумісності з рушієм. Це ще не дозвіл переходити одразу до повного PS-InSAR.
+--- /dev/null
++++ b/docs/README_M01.md
+@@ -0,0 +1,99 @@
++# InSAR Monitor M0.1 · version 0.2.0
++
++Локальний модуль пошуку реальних Sentinel-1 SLC metadata, відбору стеків та підготовки burst subset. Продовження M0 без переписування геодезичних модулів.
++
++**Межа готовності:** це не PS-InSAR/SBAS processor. Обидва live-тести ASF були запущені, але завершилися DNS-помилкою в середовищі розробки. Підтверджено локальну логіку та обробку невеликої вибірки історичних metadata з офіційного репозиторію ASF. Успішне live-з'єднання, завантаження SLC та читання SAFE тут не підтверджені.
++
++## Запуск
++
++Python 3.11+ задекларований; фактично перевірено Python 3.13.5 на Linux. Windows/macOS окремо не тестувалися.
++
++```bash
++python -m venv .venv
++```
++
++Активація у Windows PowerShell: `.venv\Scripts\Activate.ps1`. На Linux/macOS: `source .venv/bin/activate`.
++
++```bash
++python -m pip install -c requirements-runtime.lock -e ".[test,geodesy]"
++python -m pytest -q
++python -m uvicorn insar_monitor.api:app --host 127.0.0.1 --port 8000
++```
++
++Інтерфейс: `http://127.0.0.1:8000/ui/`. OpenAPI: `http://127.0.0.1:8000/docs`.
++
++Для самого пошуку достатньо `pip install -c requirements-runtime.lock -e .`. SciPy потрібен лише додатковому модулю reference та повному набору математичних тестів. ASF SDK більше не є runtime-залежністю: використовується документований HTTP endpoint ASF. Встановлення залежностей потребує доступу до package index або локального wheelhouse.
++
++Інтерфейс дозволяє задати прямокутник координатами або завантажити GeoJSON, вибрати UTC-дати, поляризацію, ASCENDING/DESCENDING/BOTH. Є контур AOI без картографічної підкладки. Повноцінного React/Next.js map editor та KML-імпорту на цьому етапі немає. Немає автоматичного пошуку, демонстраційних сцен або зовнішнього CDN.
++
++## CLI
++
++```bash
++insar-monitor search examples/fairbanks_request.json --output work/slc.json
++insar-monitor prepare-subset work/slc.json --output work/subset.json
++```
++
++Це справжні мережеві запити ASF, не читання тестових fixtures. Замініть AOI та період своїми. `prepare-subset` отримує тільки metadata, не SLC-пікселі.
++
++```bash
++insar-monitor verify-run work/runs/RUN_ID
++insar-monitor replay work/runs/RUN_ID --output work/replayed.json
++```
++
++Replay виконується лише за явною командою із попередньо успішно збереженого запуску. При недоступному ASF система не перемикається на fixtures/replay. Контрольні суми перевіряються перед читанням. Відтворення не підтверджує поточну доступність продуктів на сервері.
++
++## Конфігурація
++
++Скопіюйте `config.example.toml` у свій файл і передайте `insar-monitor --config my-config.toml search ...` або задайте `INSAR_CONFIG`. Пріоритет: defaults < TOML < `INSAR_*` environment. Для вебсервера також використовується `INSAR_CONFIG`.
++
++Пороги `stack_policy` передаються в JSON-запиті. Початково: мінімум 3 acquisitions, покриття target і processing AOI не нижче 0.999, проміжок між датами та від країв періоду до 36 днів, охоплення щонайменше половини запитаного часового інтервалу. Це інженерні пороги відбору metadata, не критерії придатності для PS/SBAS.
++
++GeoJSON має містити замкнуті 2D Polygon/MultiPolygon у WGS84 lon/lat. Немає silent repair. AOI до 10000 км², координати між 80°S і 80°N, локальна протяжність до 15°. Antimeridian потребує окремого розбиття. Дати `YYYY-MM-DD` трактуються включно для обох календарних днів у UTC; явні timestamps використовують інтервал `[start,end)`.
++
++## Поточний pipeline
++
++```text
++AOI + dates + polarization + direction
++  -> ASF SLC metadata
++  -> strict normalization and local spatial/date filtering
++  -> direction + relative-orbit grouping
++  -> union of slices within platform + absolute-orbit acquisitions
++  -> coverage and temporal screening
++  -> deterministic selection per direction
++  -> ASF burst lookup for selected tracks
++  -> selected parent-SLC / acquisition association
++  -> common burst layout and epoch coverage checks
++  -> explicit metadata-only subset plan
++```
++
++Наявність download URL позначається `CATALOGUED_DOWNLOAD_UNVERIFIED`, bursts - `ON_DEMAND_AUTH_REQUIRED`; за відсутності URL - `NO_DOWNLOAD_URL`. Поле `online` залишається `null`. Автентифіковані probes не виконуються.
++
++## Шари
++
++- `web/`: ізольований статичний клієнт; немає InSAR-логіки.
++- `api.py`, `cli.py`: інтерфейси; `catalogue.py` / `http_source.py`: acquisition adapter.
++- `stacks.py`, `subset.py`, `planning.py`: metadata-алгоритми та планування.
++- `provenance.py`, `replay.py`: локальні immutable runs та перевірка відтворення.
++- `acquire.py`: окрема явна CLI-обгортка зовнішнього burst2safe, не SAR engine.
++- `geometry.py`, `reference.py`, `network.py`: незмінені математичні модулі M0.
++
++`POST /v1/processing/runs` повертає 501. Production auth, queue, PostGIS, object storage і PS/SBAS workers не додані. Сервер запускайте на localhost, не як публічний сервіс.
++
++## Перевірки та документація
++
++`docs/AUDIT_M0_1_UK.md` - аудит і перелік виправлень. `docs/DATA_PIPELINE.md` - контракт та subset-обмеження. `docs/VALIDATION.md` і `reports/qa/` - фактичні результати перевірок, зокрема невдалі live-запуски.
++
++```bash
++# Локальні автоматичні тести, без мережі
++python -m pytest -q -m "not live"
++
++# Справжні read-only integration tests, потрібен доступ до ASF
++# Linux/macOS:
++INSAR_LIVE_TEST=1 python -m pytest -q -m live
++# PowerShell:
++# $env:INSAR_LIVE_TEST="1"; python -m pytest -q -m live
++```
++
++Історичні записи лежать тільки в `tests/fixtures/asf/`. Це вибірка полів з офіційних ASF fixtures, а не повна сира відповідь REST. Джерело, commit, перетворення, hashes і ліцензія включені. Вони не підключені до робочого UI як fallback.
++
++`docs/ARCHITECTURE_UK.md` збережено як вихідну затверджену архітектуру M0. Її плани не означають, що всі компоненти вже реалізовані. Після цього інкременту наступний крок - закрити live metadata/SLC subset validation, а не додавати повний PS-InSAR.
+--- a/docs/VALIDATION.md
++++ b/docs/VALIDATION.md
+@@ -1,102 +1,246 @@
+-# Фактична валідація M0.1 / 0.2.0
+-
+-Дата: 7 жовтня 2026 року. Середовище: Linux x86_64, Python 3.13.5. Це звіт про виконані перевірки, а не сертифікат точності InSAR.
+-
+-## Підсумок
++# M0.2 / 0.3.0: реалізація та фактична валідація
++
++Дата: 7 жовтня 2026 року. Вихідний код: наданий `insar_monitor_m01.zip`, версія 0.2.0.
++Середовище перевірки: Linux x86_64, Python 3.13.5.
++
++## Головний висновок
++
++Додано обмежене отримання одного ASF burst ZIP, кеш, відновлення передачі,
++перевірку диска та структурну перевірку SAFE. Локально підтверджені алгоритми
++завантажувача, перевірки форматів і обробка помилок. Наскрізне отримання
++реального Sentinel-1 burst у цьому середовищі НЕ підтверджене.
++
++Новий явний live-запуск знову завершився DNS-помилкою на етапі SLC_SEARCH.
++Earthdata-авторизація відсутня. Реальні радарні відліки не завантажувалися,
++реальний SAFE провайдера не перевірявся. Успішні тести обробки мережевих відмов
++не трактуються як успішний доступ до ASF.
++
++## Completed
++
++### Межі інкременту
++
++Збережено чинні пошук, класифікацію, відбір стеків і підготовку subset M0.1.
++Математичні файли `geometry.py`, `reference.py`, `network.py` побайтово збігаються
++з M0.1. Порівняння SHA256: `reports/m02/unchanged_modules.json`.
++PS-InSAR, SBAS, співреєстрація, нові карти деформацій не реалізовувалися.
++
++Нові модулі: `download_config.py`, `transfer.py`, `safe_validation.py`,
++`ingestion.py`, `diagnostics.py`. Нові CLI-команди: `doctor`, `live-check`,
++`preflight-burst`, `download-burst`, `validate-safe`.
++
++Старий необмежений external acquire навмисно вимкнено з повідомленням про
++перехід на нову команду. Це зміна сумісності для старого download CLI,
++а не прихований автоматичний запуск завантаження всього стека.
++
++### Реальний провайдерський контракт
++
++Використано документований ASF Burst Extractor:
++
++```text
++GET https://sentinel1-burst.asf.alaska.edu/{parent_slc}/{subswath}/{polarization}/{zero_based_index}.zip
++```
++
++ASF документує ZIP як ESA SAFE-представлення одного burst, відповіді 202/307
++і необхідність Earthdata Login/asf-urs cookie [1]. URL походить із перевіреного
++каталожного TIFF URL з тим самим parent/swath/polarization/index, змінюється
++тільки документований тип файлу. Довільного server-side crop по полігону тут немає.
++Обраний варіант дозволяє обмежити перший тест одним burst, не збираючи SAFE вручну.
++
++Прив’язка до підготовленого плану перевіряє manifest hash, статус, стек,
++acquisition, burst layout, ідентифікатори, parent SLC та URL. Це локальні
++перевірки цілісності та узгодженості, не цифровий підпис провайдера.
++
++### Передавання, ресурси, секрети
++
++Перед початком перевіряються обсяг вільного місця, ліміти архіву й розпакування.
++За замовчуванням: ZIP до 512 MiB, розпаковані дані до 768 MiB, резерв 512 MiB.
++На одному диску консервативний preflight потребує 1792 MiB вільного місця.
++Це верхня межа виділення місця, не виміряний розмір реального burst.
++
++Додано потокове записування `.part`, SHA256, контроль довжини, блокування кешу,
++обмежені повтори/опитування, загальний deadline та ліміт кількості HTTP-запитів.
++Продовження можливе лише для перевіреного partial-файлу з відомою довжиною,
++сильним ETag і коректним 206 Content-Range. При відсутньому/слабкому ETag або
++ігноруванні Range завантаження починається заново, без сліпого дописування [3].
++Підтримку Range конкретним ASF storage endpoint наживо ще не перевірено.
++
++Кешований завершений ZIP перед повторним використанням хешується. Пошкоджений
++кеш не приймається. Валідований результат не розпаковується повторно без потреби;
++наявний SAFE знову проходить перевірку та порівняння контрольних сум.
++
++Earthdata token/.netrc/локальні environment credentials читаються тільки локально.
++Cookie-bootstrap побудовано за підходом офіційного burst2safe [2], але фактичну
++авторизацію не перевірено. Credentials не записуються в manifests або логи;
++підписані redirect URLs також не зберігаються. Секрети не передаються на S3.
++Перенаправлення обмежені дозволеними HTTPS-хостами. Windows-гілка file lock
++існує в коді, але виконувалася тільки Linux-гілка.
++
++Лічильник передавання означає отримані байти тіл відповідей asset, а не повний
++мережевий трафік з TLS/headers/auth/polling. Прийняті мережею буфери можуть
++перевищити прикладний ліміт до скасування запиту. Після успіху окремо
++обліковуються bytes ZIP і SAFE. Реальні transfer/storage цифри для Sentinel-1
++в цьому звіті не наведені, бо payload не отриманий.
++
++### SAFE та TIFF
++
++Розпакування відбувається у приватний staging-каталог з перевіркою шляхів,
++CRC, кількості файлів, обсягу, дублювання імен, symlinks і encrypted ZIP.
++Фінальний результат публікується після успішної перевірки. Наявний output
++не перезаписується мовчки; невдалий власний staging прибирається.
++
++Перевіряються один SAFE root, manifest references/sizes/checksums за їх наявності,
++product/calibration/noise headers, mission, SLC/IW, поляризація, орбіти,
++кількість bursts, часові й розмірні узгодження, valid-sample masks, геометричні
++координати, TIFF strip bounds та комплексний формат I/Q. Читається невелика
++вибірка комплексних відліків, а не весь растр у RAM.
++
++Підтриманий валідатором шлях обмежено одним burst і uncompressed strip-based
++complex TIFF. Detected-растр не приймається як комплексний SLC. Точна сумісність
++із реальним ZIP, який поверне ASF, лишається відкритим provider-contract тестом.
++
++Статуси:
++
++```text
++ARCHIVE_COMPLETE_UNVALIDATED
++DOWNLOADED_AND_STRUCTURALLY_VALIDATED
++scientific_readiness = NOT_VALIDATED
++scope = ONE_BURST_ONLY_NOT_COMPLETE_EPOCH_OR_STACK
++```
++
++Останній статус не змінюється на наукову готовність навіть після проходження
++структурних перевірок. `validate-safe` без переданої Scene перевіряє структуру,
++але не підтверджує прив’язку до обраного каталожного запису.
++
++## Validation
+ 
+ | Перевірка | Фактичний результат | Межа підтвердження |
+ |---|---|---|
+-| Вихідний M0 | 70 passed, 1 skipped | Локальні тести початкового коду |
+-| Фінальний M0.1 | 145 passed, 2 skipped | Локальні unit, contract, API, CLI та archived-metadata тести |
+-| Покриття Python statements | 90.0%: 1191 із 1323 | Не branch coverage і не оцінка наукової точності |
+-| Окремий opt-in live-запуск | 2 failed | Обидва запити зупинилися через DNS; успішної відповіді ASF не отримано |
+-| Реальні історичні SLC metadata | 3 записи, перевірка пройшла | Обмежена вибірка офіційних ASF fixtures, не повний live-каталог |
+-| Реальні історичні BURST metadata | 1 запис, перевірка пройшла | Незалежний історичний приклад, не пара до трьох SLC |
+-| JavaScript | `node --check` пройшов | Синтаксис, не візуальна браузерна перевірка |
+-| Wheel | Збірка, локальне встановлення та smoke test пройшли | Використано вже встановлені залежності; не чиста установка всього середовища |
+-| Браузер | Не пройдено через обмеження середовища | Chromium запустився; localhost заблоковано `ERR_BLOCKED_BY_ADMINISTRATOR` |
+-| SLC download / SAFE / SAR processing | Не виконано | Жодних InSAR-вимірювань або деформацій на цьому етапі |
+-
+-Основний запуск:
+-
+-```text
+-145 passed, 2 skipped in 1.50s
+-```
+-
+-Два live-тести пропускаються за замовчуванням, бо потребують явного `INSAR_LIVE_TEST=1`. Їх також окремо фактично запускали. Той запуск завершився двома помилками:
+-
+-```text
+-httpx.ConnectError: [Errno -3] Temporary failure in name resolution
+-CatalogueUnavailable: ASF connection failed (ConnectError); no substitute scenes returned
+-```
+-
+-Журнал live-запуску створено до додавання останніх восьми локальних тестів, тому він містить `137 deselected`. Це не суперечить фінальному локальному результату `145 passed`. Невдалі мережеві запуски збережено зі статусом FAILED, без вигаданих result.json або raw metadata.
+-
+-## Реальні metadata, використані для локальної перевірки
+-
+-Джерело: офіційний репозиторій Alaska Satellite Facility `asfadmin/Discovery-asf_search`, commit `0a31fbbe623dac942a99817b90c56f135b9f13b2`.
+-
+-| Дата / початок знімання UTC | Satellite | Direction | Relative orbit | Absolute orbit | Канали SLC |
+-|---|---|---|---|---|---|
+-| 2021-01-02 03:20:31.092706 | Sentinel-1B | ASCENDING | 94 | 24970 | VV+VH |
+-| 2021-01-14 03:20:30.566073 | Sentinel-1B | ASCENDING | 94 | 25145 | VV+VH |
+-| 2021-01-26 03:20:30.147637 | Sentinel-1B | ASCENDING | 94 | 25320 | VV+VH |
+-
+-Використано AOI з examples/fairbanks_request.json. У межах цієї вибірки сформовано три окремі acquisitions, кожна має повне геометричне покриття AOI. Для VV відбирається `S1:IW:ASCENDING:094:VV`, проміжки приблизно 12 днів. DESCENDING у вибірці відсутній. Це не твердження про всі наявні сцени в сучасному каталозі для цього AOI.
+-
+-Окремий BURST:
+-
+-```text
+-S1_372326_IW3_20180815T151558_VV_6BD3-BURST
+-startTime: 2018-08-15T15:15:59.530553Z
+-DESCENDING / relative orbit 174 / Sentinel-1B
+-fullBurstID: 174_372326_IW3
+-burstIndex: 5
+-```
+-
+-Перевірено його нормалізацію, поляризацію, subswath, пов'язаний parent SLC та наявні catalogued TIFF/XML URLs. Файли за цими адресами не завантажувались. Цей burst не належить до трьох SLC 2021 року; він не підтверджує наскрізне SLC → burst зв'язування на одному реальному наборі.
+-
+-Тестові JSON - це вибірка полів зі збережених офіційних fixtures. Вони не позначені як безпосередньо отримана поточна REST-відповідь. Перетворення, source paths, git blob SHA, SHA256 і BSD-3-Clause notice включені у tests/fixtures/asf/. За потреби перевірка повторюється без мережі:
+-
+-```bash
+-python scripts/validate_archived_metadata.py
+-```
+-
+-Ця команда створює тільки звіт `ARCHIVED_PROVIDER_METADATA_FIELD_PROJECTION`, не live discovery result для робочого UI.
+-
+-## Що охоплюють автоматичні тести
+-
+-Перевірено AOI, CRS, замкнуті 2D rings, non-finite та нечислові координати, polygon holes/MultiPolygon, дотик до межі, UTC date-only включний кінець дня та timestamp-exclusive end, нормалізацію напрямів і платформ, relative orbit grouping, union slices, acquisition IDs, spatial/temporal completeness, альтернативні processing версії slices, детермінований рейтинг, неповні каталоги, помилки metadata, HTTP timeout/retry/response budgets і temporal subdivision.
+-
+-Перевірено raw-response hashes, явний offline replay, відмову після пошкодження запису, subset parent/acquisition association, пропущені epochs/bursts, неповний coverage/layout і заборону acquire для заблокованого нового плану. API, статичні ресурси, CLI commands та відсутність підставних результатів перевірено локально.
+-
+-Синтетичні edge cases та HTTP test doubles існують лише в тестах. Вони не є live validation. Тест з очікуваною помилкою мережі може успішно перевірити error handling, але не доводить доступність ASF.
+-
+-Математичні модулі M0 `geometry.py`, `reference.py`, `network.py` не змінені, їхні регресійні тести також пройшли. На цьому етапі вони не валідовані фактичними SAR/GNSS/нівелірними вимірюваннями.
+-
+-## Пакування та інтерфейс
+-
+-Wheel зібрано локально без завантаження залежностей. Його встановлено в окремий каталог; import, packaged HTML/CSS/JS, CLI help, `/health`, `/ui/` та збереження HTTP 501 на processing endpoint перевірено поза вихідним деревом репозиторію.
+-
+-HTTP-перевірка UI виконувалась через FastAPI TestClient. Візуальне відображення та взаємодії реального браузера не підтверджено: доступ до локальної сторінки заблоковано політикою браузерного середовища. Обхід блокування не виконувався.
+-
+-Docker build, запуск на Windows/macOS, чисте встановлення всіх залежностей і навантажувальні тести не виконувалися. Задекларований Python 3.11+ не означає, що всі ці версії фактично протестовані.
+-
+-## Що ще не можна стверджувати
+-
+-Немає підтвердження успішного live search цим адаптером, поточної online availability, автентифікації Earthdata, завантаження subset, працездатності burst2safe у цьому середовищі, структури SAFE/annotations, співреєстрації, phase-valid support, сумісності різних супутників для конкретного стека, точності деформацій, ресурсних витрат або production readiness.
+-
+-Оцінки відбору є metadata-screening. Наявність URL не є перевіркою доступу. Відомий розмір bursts не є повним transfer або peak disk budget. Хешування забезпечує перевірку локальної цілісності, не цифровий підпис провайдера.
++| Повторний baseline M0.1 | 145 passed, 2 skipped | До змін M0.2 |
++| Фінальні локальні тести M0.2 | 256 passed, 2 skipped | 111 доданих локальних test cases |
++| Покриття Python statements | 2026/2251, 90.0% | Не branch coverage і не наукова точність |
++| Локальний TCP HTTP-сервер | Пройдено | Реальний socket/HTTPX, штучний test-only payload |
++| Новий явний live-check | FAILED, exit 1 | DNS-помилка на SLC_SEARCH |
++| Earthdata authentication | Не виконано | Credentials відсутні |
++| Реальний burst download / SAFE | Не виконано | Немає фактичного радарного payload |
++| Wheel build / install / smoke | Пройдено | З уже встановленими залежностями |
++| Docker, Windows/macOS, browser visual QA | Не виконано | UI не змінювався |
++
++Фінальний pytest:
++
++```text
++256 passed, 2 skipped in 2.49s
++```
++
++Два наявні live-тести M0.1 пропускаються за замовчуванням. Окремий новий
++`live-check` реально запускався та завершився помилкою, не був пропущений.
++Лічильник 256 не включає цей невдалий зовнішній запуск як успішну перевірку.
++
++### Що перевірено локально
++
++Нові тести охоплюють streaming/retry/polling/redirect, HTTP auth boundaries,
++ETag/If-Range/Content-Range, обрив і повтор, weak ETag, відповідь 200 замість 206,
++416, зміни remote entity, response/file/disk budgets, пошкодження partial/cache,
++file locks, credentials privacy, config/CLI, цілісність plan/receipt,
++SAFE/ZIP/XML/TIFF та повторне використання завершеного результату.
++
++`test_socket_transport_m02.py` запускає справжній локальний HTTP-сервер,
++обриває передавання, після чого сервер відповідає на Range і клієнт збирає
++побайтово правильний файл. Переприв’язка тестових URL до loopback існує
++тільки у тесті. Це перевірка HTTP-транспорту, не звернення до ASF.
++
++`tests/m02_helpers.py` містить явно названий SYNTHETIC_TEST_ONLY.SAFE та малий
++TIFF для перевірки структури і негативних випадків. Синтетичні дані не включені
++в runtime-каталог і не підставляються при мережевій помилці.
++
++У regression tests залишилися атрибутовані історичні metadata ASF з M0.1:
++SLC 02.01.2021, 14.01.2021, 26.01.2021 (Sentinel-1B, ASC94) та незалежний burst
++15.08.2018 (Sentinel-1B, DESC174, IW3, index 5). Новий тест також перевіряє
++побудову документованого ZIP URL для цього реального історичного burst запису.
++Це не поточний повний каталог і не підтвердження завантаження його відліків.
++Походження fixtures: `tests/fixtures/asf/`; докладний попередній звіт:
++`docs/VALIDATION_M01.md`.
++
++### Фактична мережева спроба
++
++```text
++2026-10-07 15:59:11-15:59:21 UTC
++command: insar-monitor live-check examples/fairbanks_request.json --output reports/m02/live_01
++status: FAILED
++active_stage: SLC_SEARCH
++download_requested: false
++download_performed: false
++exit_code: 1
++```
++
++Для обмеження невдалого діагностичного запуску були задані environment
++`INSAR_RETRIES=0`, `INSAR_CONNECT_TIMEOUT_S=5`, `INSAR_READ_TIMEOUT_S=10`,
++`INSAR_SEARCH_DEADLINE_S=30`; effective settings збережені у catalogue-run.
++`doctor` зафіксував DNS_FAILED / gaierror / errno -3 для catalogue, burst extractor
++і Earthdata Login. Це діагностика поточного середовища, а не твердження про
++недоступність ASF для інших користувачів. `credential_mode=MISSING`.
++
++У папці збережено validation.json, doctor.json, запит і FAILED manifest.
++Успішного SLC result або вигаданих сцен немає. До BURST search, download і
++реального SAFE validation виконання не дійшло. Неавтентифікований запит на
++отримання payload окремо не запускався за відсутності валідованого плану.
++
++### Пакування
++
++Зібрано `insar_monitor-0.3.0-py3-none-any.whl`, встановлено через `--no-deps`
++в окремий каталог, перевірено поза вихідним деревом. Версії package і metadata
++дорівнюють 0.3.0, imports io validators працюють, CLI help працює,
++`/health` і `/ui/` повертають 200, processing endpoint лишається 501.
++Це не чисте завантаження та встановлення всіх залежностей з PyPI.
++
++## Problems
++
++Жоден успішний зовнішній запуск поточного metadata/download ланцюжка ще не
++підтверджений. Наступна перевірка має включити справжні відповіді ASF,
++Earthdata cookie, реальний ZIP та фактичний SAFE. Строгий валідатор може
++виявити непідтримуваний легітимний варіант provider output; тоді потрібне
++обґрунтоване виправлення з новим регресійним тестом, не вимкнення перевірок.
++
++Один burst не дорівнює повному AOI, acquisition чи stack. Не виконано повний
++XSD validation, чисельну перевірку calibration/noise tables, comparison samples
++із повною parent SLC, valid-sample projection на AOI, cross-burst/cross-slice
++continuity, precise orbit/DEM preparation, coregistration або geodetic validation.
++
++Кеш зберігає ZIP і розпакований SAFE, щоб уникати повторного мережевого запиту.
++Автоматичного eviction або видалення архівів немає. У рідкісному crash-вікні
++між фінальним rename і записом receipt існуючий результат без receipt буде
++відхилено, потрібен огляд/окремий output або очищення конкретного entry вручну.
++Автоматичне відновлення всіх можливих filesystem crashes не заявляється.
++
++Конфіденційні AOI й локальні шляхи можуть залишатися в evidence. Production
++контроль доступу, retention, PostGIS, queue, Docker build, platform matrix
++та навантажувальні перевірки залишаються поза цим інкрементом.
++
++## Next step
++
++Запустити `doctor` та metadata-only `live-check` у середовищі з доступом до ASF.
++Після успішного формування плану та локального налаштування Earthdata явно
++отримати один burst, перевірити SAFE, повторний cache hit і фактичні bytes/storage.
++Команди та безпечне введення токена наведені в `docs/QUICKSTART_UK.md`.
++
++Не переходити до multi-burst assembly або ISCE2/PS-InSAR до цієї перевірки.
++Цей інкремент на цьому зупинено.
+ 
+ ## Файли доказів
+ 
+-- reports/qa/pytest.txt, pytest.xml, coverage.json
+-- reports/qa/live_pytest.txt, live_pytest.xml, live_exit_code.txt, live_runs/
+-- reports/qa/archived_metadata_validation.json
+-- reports/qa/wheel_build.txt, wheel_install.txt, wheel_installed_smoke.json
+-- reports/qa/javascript_syntax.txt, browser_smoke.json
+-- reports/environment.json; reports/m0_baseline/ для початкового інкременту
+-
+-## Наступний крок
+-
+-Закрити live validation поточного модуля в середовищі з доступом до ASF, потім перевірити один невеликий автентифікований burst subset із SAFE/annotation validation та вимірюванням фактичних bytes/storage. До масових завантажень додати resume/cache і disk preflight. Повний PS-InSAR або інший великий модуль не запускати автоматично.
++Актуальні M0.2: `reports/m02/summary.json`, `pytest.txt`, `pytest.xml`,
++`coverage.json`, `baseline.txt`, `unchanged_modules.json`, `live_01/`,
++`live_check_exit_code.txt`, `wheel_build.txt`, `wheel_install.txt`,
++`installed_wheel_smoke.json`, `installed_cli_help.txt`.
++Інші попередні підзапуски в reports/m02 відображають проміжні перевірки,
++а `reports/qa/` та `reports/m0_baseline/` збережені з попередніх інкрементів.
++
++## Первинні технічні джерела
++
++1. ASF Sentinel-1 Burst Extractor: https://sentinel1-burst-documentation.asf.alaska.edu/
++2. ASFHyP3 burst2safe, cookie bootstrap/download: https://github.com/ASFHyP3/burst2safe/blob/develop/src/burst2safe/download.py
++3. RFC 9110, If-Range, Range, Content-Range, validators: https://www.rfc-editor.org/rfc/rfc9110.html
++4. ASF Search API parameters: https://docs.asf.alaska.edu/api/keywords/
++
++Джерела підтверджують контракт сервісів/протоколу, а не успішність запуску
++цього коду проти поточного ASF. Код написано як окремий інкремент, без копіювання
++повного стороннього рушія. Версії та наявні атрибуції fixtures збережено.
+--- /dev/null
++++ b/docs/VALIDATION_M01.md
+@@ -0,0 +1,102 @@
++# Фактична валідація M0.1 / 0.2.0
++
++Дата: 7 жовтня 2026 року. Середовище: Linux x86_64, Python 3.13.5. Це звіт про виконані перевірки, а не сертифікат точності InSAR.
++
++## Підсумок
++
++| Перевірка | Фактичний результат | Межа підтвердження |
++|---|---|---|
++| Вихідний M0 | 70 passed, 1 skipped | Локальні тести початкового коду |
++| Фінальний M0.1 | 145 passed, 2 skipped | Локальні unit, contract, API, CLI та archived-metadata тести |
++| Покриття Python statements | 90.0%: 1191 із 1323 | Не branch coverage і не оцінка наукової точності |
++| Окремий opt-in live-запуск | 2 failed | Обидва запити зупинилися через DNS; успішної відповіді ASF не отримано |
++| Реальні історичні SLC metadata | 3 записи, перевірка пройшла | Обмежена вибірка офіційних ASF fixtures, не повний live-каталог |
++| Реальні історичні BURST metadata | 1 запис, перевірка пройшла | Незалежний історичний приклад, не пара до трьох SLC |
++| JavaScript | `node --check` пройшов | Синтаксис, не візуальна браузерна перевірка |
++| Wheel | Збірка, локальне встановлення та smoke test пройшли | Використано вже встановлені залежності; не чиста установка всього середовища |
++| Браузер | Не пройдено через обмеження середовища | Chromium запустився; localhost заблоковано `ERR_BLOCKED_BY_ADMINISTRATOR` |
++| SLC download / SAFE / SAR processing | Не виконано | Жодних InSAR-вимірювань або деформацій на цьому етапі |
++
++Основний запуск:
++
++```text
++145 passed, 2 skipped in 1.50s
++```
++
++Два live-тести пропускаються за замовчуванням, бо потребують явного `INSAR_LIVE_TEST=1`. Їх також окремо фактично запускали. Той запуск завершився двома помилками:
++
++```text
++httpx.ConnectError: [Errno -3] Temporary failure in name resolution
++CatalogueUnavailable: ASF connection failed (ConnectError); no substitute scenes returned
++```
++
++Журнал live-запуску створено до додавання останніх восьми локальних тестів, тому він містить `137 deselected`. Це не суперечить фінальному локальному результату `145 passed`. Невдалі мережеві запуски збережено зі статусом FAILED, без вигаданих result.json або raw metadata.
++
++## Реальні metadata, використані для локальної перевірки
++
++Джерело: офіційний репозиторій Alaska Satellite Facility `asfadmin/Discovery-asf_search`, commit `0a31fbbe623dac942a99817b90c56f135b9f13b2`.
++
++| Дата / початок знімання UTC | Satellite | Direction | Relative orbit | Absolute orbit | Канали SLC |
++|---|---|---|---|---|---|
++| 2021-01-02 03:20:31.092706 | Sentinel-1B | ASCENDING | 94 | 24970 | VV+VH |
++| 2021-01-14 03:20:30.566073 | Sentinel-1B | ASCENDING | 94 | 25145 | VV+VH |
++| 2021-01-26 03:20:30.147637 | Sentinel-1B | ASCENDING | 94 | 25320 | VV+VH |
++
++Використано AOI з examples/fairbanks_request.json. У межах цієї вибірки сформовано три окремі acquisitions, кожна має повне геометричне покриття AOI. Для VV відбирається `S1:IW:ASCENDING:094:VV`, проміжки приблизно 12 днів. DESCENDING у вибірці відсутній. Це не твердження про всі наявні сцени в сучасному каталозі для цього AOI.
++
++Окремий BURST:
++
++```text
++S1_372326_IW3_20180815T151558_VV_6BD3-BURST
++startTime: 2018-08-15T15:15:59.530553Z
++DESCENDING / relative orbit 174 / Sentinel-1B
++fullBurstID: 174_372326_IW3
++burstIndex: 5
++```
++
++Перевірено його нормалізацію, поляризацію, subswath, пов'язаний parent SLC та наявні catalogued TIFF/XML URLs. Файли за цими адресами не завантажувались. Цей burst не належить до трьох SLC 2021 року; він не підтверджує наскрізне SLC → burst зв'язування на одному реальному наборі.
++
++Тестові JSON - це вибірка полів зі збережених офіційних fixtures. Вони не позначені як безпосередньо отримана поточна REST-відповідь. Перетворення, source paths, git blob SHA, SHA256 і BSD-3-Clause notice включені у tests/fixtures/asf/. За потреби перевірка повторюється без мережі:
++
++```bash
++python scripts/validate_archived_metadata.py
++```
++
++Ця команда створює тільки звіт `ARCHIVED_PROVIDER_METADATA_FIELD_PROJECTION`, не live discovery result для робочого UI.
++
++## Що охоплюють автоматичні тести
++
++Перевірено AOI, CRS, замкнуті 2D rings, non-finite та нечислові координати, polygon holes/MultiPolygon, дотик до межі, UTC date-only включний кінець дня та timestamp-exclusive end, нормалізацію напрямів і платформ, relative orbit grouping, union slices, acquisition IDs, spatial/temporal completeness, альтернативні processing версії slices, детермінований рейтинг, неповні каталоги, помилки metadata, HTTP timeout/retry/response budgets і temporal subdivision.
++
++Перевірено raw-response hashes, явний offline replay, відмову після пошкодження запису, subset parent/acquisition association, пропущені epochs/bursts, неповний coverage/layout і заборону acquire для заблокованого нового плану. API, статичні ресурси, CLI commands та відсутність підставних результатів перевірено локально.
++
++Синтетичні edge cases та HTTP test doubles існують лише в тестах. Вони не є live validation. Тест з очікуваною помилкою мережі може успішно перевірити error handling, але не доводить доступність ASF.
++
++Математичні модулі M0 `geometry.py`, `reference.py`, `network.py` не змінені, їхні регресійні тести також пройшли. На цьому етапі вони не валідовані фактичними SAR/GNSS/нівелірними вимірюваннями.
++
++## Пакування та інтерфейс
++
++Wheel зібрано локально без завантаження залежностей. Його встановлено в окремий каталог; import, packaged HTML/CSS/JS, CLI help, `/health`, `/ui/` та збереження HTTP 501 на processing endpoint перевірено поза вихідним деревом репозиторію.
++
++HTTP-перевірка UI виконувалась через FastAPI TestClient. Візуальне відображення та взаємодії реального браузера не підтверджено: доступ до локальної сторінки заблоковано політикою браузерного середовища. Обхід блокування не виконувався.
++
++Docker build, запуск на Windows/macOS, чисте встановлення всіх залежностей і навантажувальні тести не виконувалися. Задекларований Python 3.11+ не означає, що всі ці версії фактично протестовані.
++
++## Що ще не можна стверджувати
++
++Немає підтвердження успішного live search цим адаптером, поточної online availability, автентифікації Earthdata, завантаження subset, працездатності burst2safe у цьому середовищі, структури SAFE/annotations, співреєстрації, phase-valid support, сумісності різних супутників для конкретного стека, точності деформацій, ресурсних витрат або production readiness.
++
++Оцінки відбору є metadata-screening. Наявність URL не є перевіркою доступу. Відомий розмір bursts не є повним transfer або peak disk budget. Хешування забезпечує перевірку локальної цілісності, не цифровий підпис провайдера.
++
++## Файли доказів
++
++- reports/qa/pytest.txt, pytest.xml, coverage.json
++- reports/qa/live_pytest.txt, live_pytest.xml, live_exit_code.txt, live_runs/
++- reports/qa/archived_metadata_validation.json
++- reports/qa/wheel_build.txt, wheel_install.txt, wheel_installed_smoke.json
++- reports/qa/javascript_syntax.txt, browser_smoke.json
++- reports/environment.json; reports/m0_baseline/ для початкового інкременту
++
++## Наступний крок
++
++Закрити live validation поточного модуля в середовищі з доступом до ASF, потім перевірити один невеликий автентифікований burst subset із SAFE/annotation validation та вимірюванням фактичних bytes/storage. До масових завантажень додати resume/cache і disk preflight. Повний PS-InSAR або інший великий модуль не запускати автоматично.
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -4,8 +4,8 @@
+ 
+ [project]
+ name = "insar-monitor"
+-version = "0.2.0"
+-description = "Sentinel-1 metadata search, validated stack screening and burst subset preparation"
++version = "0.3.0"
++description = "Sentinel-1 catalogue, stack screening and bounded single-burst SAFE ingestion"
+ readme = "README.md"
+ requires-python = ">=3.11"
+ dependencies = [
+@@ -15,6 +15,7 @@
+ ]
+ 
+ [project.optional-dependencies]
++io = ["tifffile==2026.5.15", "defusedxml==0.7.1"]
+ geodesy = ["scipy==1.17.0"]
+ test = ["pytest==9.0.2", "httpx==0.28.1"]
+ 
+--- /dev/null
++++ b/requirements-io.lock
+@@ -0,0 +1,4 @@
++# Optional IO validator constraints, tested on Linux / Python 3.13.5.
++# Use together with requirements-runtime.lock; not a hash-locked cross-platform environment.
++tifffile==2026.5.15
++defusedxml==0.7.1
+--- a/src/insar_monitor/__init__.py
++++ b/src/insar_monitor/__init__.py
+@@ -1,2 +1,2 @@
+ """M0 foundations. No fabricated InSAR products and no end-to-end processing yet."""
+-__version__ = "0.2.0"
++__version__ = "0.3.0"
+--- a/src/insar_monitor/acquire.py
++++ b/src/insar_monitor/acquire.py
+@@ -1,11 +1,7 @@
+ """Explicit local CLI acquisition through ASF's burst2safe, never through arbitrary shell text."""
+ from __future__ import annotations
+ 
+-import hashlib
+-import json
+ import re
+-import shutil
+-import subprocess
+ from pathlib import Path
+ from typing import Any
+ 
+@@ -31,43 +27,7 @@
+         raise ValueError("Subset preparation is blocked; no download is allowed")
+     if plan.get("kind") != "acquisition_plan_not_deformation":
+         raise ValueError("Not an acquisition plan")
+-    if stack_index < 0 or epoch_index < 0:
+-        raise ValueError("Indices must be non-negative")
+-    try:
+-        epoch = plan["stacks"][stack_index]["epochs"][epoch_index]
+-    except (IndexError, KeyError, TypeError) as exc:
+-        raise ValueError("Stack or epoch index does not exist") from exc
+-    if not epoch.get("complete_burst_set"):
+-        raise ValueError("Missing bursts: acquisition is blocked")
+-    if shutil.which("burst2safe") is None:
+-        raise RuntimeError("burst2safe is not installed. Use the separate acquisition environment in docs/RUNBOOK_UK.md")
+-    destination = output.resolve() / f"{expected[:12]}-s{stack_index}-e{epoch_index}"
+-    if destination.exists():
+-        raise ValueError("Output directory exists; inspect prior run before retrying into a fresh directory")
+-    destination.mkdir(parents=True)
+-    argv = burst2safe_command(epoch["granule_ids"], destination)
+-    log_path = destination / "acquisition.log"
+-    # EDL credentials belong in user's protected .netrc or the tool's supported secret store,
+-    # never in argv, manifest or web requests. subprocess does not evaluate a shell.
+-    try:
+-        with log_path.open("w", encoding="utf-8") as log:
+-            subprocess.run(argv, check=True, shell=False, stdout=log, stderr=subprocess.STDOUT, timeout=86400)
+-    except subprocess.SubprocessError as exc:
+-        raise RuntimeError(f"Acquisition failed ({type(exc).__name__}); inspect {log_path}. Partial data are not a completed product.") from exc
+-    safe_roots = list(destination.glob("*.SAFE"))
+-    if not safe_roots or not all((r / "manifest.safe").is_file() for r in safe_roots):
+-        raise RuntimeError("burst2safe finished without an expected SAFE directory/manifest; no success recorded")
+-    artifacts = []
+-    for root in safe_roots:
+-        for file in sorted(root.rglob("*")):
+-            if file.is_file():
+-                digest = hashlib.sha256()
+-                with file.open("rb") as src:
+-                    for chunk in iter(lambda: src.read(8 * 1024 * 1024), b""):
+-                        digest.update(chunk)
+-                artifacts.append({"path": str(file.relative_to(destination)), "bytes": file.stat().st_size,
+-                                  "sha256": digest.hexdigest()})
+-    result = {"plan_hash": expected, "argv": argv, "artifacts": artifacts,
+-              "status": "DOWNLOADED_NOT_SCIENTIFICALLY_VALIDATED"}
+-    (destination / "acquisition.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+-    return result
++    raise RuntimeError(
++        'Legacy unbounded epoch download is disabled. Use preflight-burst and download-burst '
++        'to receive ONE bounded ASF SAFE ZIP. This is not a complete acquisition/stack.'
++    )
+--- a/src/insar_monitor/api.py
++++ b/src/insar_monitor/api.py
+@@ -21,7 +21,7 @@
+     configure_logging(load_settings().log_level)
+     yield
+ 
+-app=FastAPI(title="InSAR Monitor - Sentinel-1 discovery",version="0.2.0",lifespan=lifespan,
++app=FastAPI(title="InSAR Monitor - Sentinel-1 discovery",version="0.3.0",lifespan=lifespan,
+             description="M0.1: real ASF metadata adapter, stack screening and burst subset preparation. No deformation simulation.")
+ 
+ 
+--- a/src/insar_monitor/cli.py
++++ b/src/insar_monitor/cli.py
+@@ -11,6 +11,10 @@
+ from .provenance import atomic_json, verify_run
+ from .replay import replay_run
+ from .subset import prepare_subset
++from .download_config import load_download_settings
++from .ingestion import preflight_burst, download_burst
++from .safe_validation import validate_safe
++from .diagnostics import doctor, live_check
+ 
+ 
+ def main() -> None:
+@@ -31,11 +35,27 @@
+     replay.add_argument("--output",type=Path,required=True)
+     verify=sub.add_parser("verify-run",help="Check hashes in recorded metadata evidence")
+     verify.add_argument("run_dir",type=Path)
+-    acquire=sub.add_parser("acquire",help="Explicit authenticated burst2safe download, optional external environment")
++    acquire=sub.add_parser("acquire",help="Disabled legacy whole-epoch download; migrate to download-burst")
+     acquire.add_argument("plan",type=Path)
+     acquire.add_argument("--stack",type=int,required=True)
+     acquire.add_argument("--epoch",type=int,required=True)
+     acquire.add_argument("--output",type=Path,required=True)
++    for name in ('preflight-burst', 'download-burst'):
++        cmd=sub.add_parser(name,help='Inspect/download ONE explicitly selected burst as an official SAFE ZIP')
++        cmd.add_argument('plan',type=Path)
++        cmd.add_argument('--stack',type=int,default=0)
++        cmd.add_argument('--epoch',type=int,default=0)
++        cmd.add_argument('--burst',type=int,default=0)
++        cmd.add_argument('--output',type=Path,required=True,help='Acquisition output directory')
++    safe=sub.add_parser('validate-safe',help='Offline single-burst SAFE structural validation, no InSAR')
++    safe.add_argument('safe_dir',type=Path)
++    safe.add_argument('--output',type=Path,required=True)
++    doc=sub.add_parser('doctor',help='Check local dependencies, DNS and credential presence; no secrets or SLC download')
++    doc.add_argument('--output',type=Path,required=True)
++    live=sub.add_parser('live-check',help='Real SLC -> bursts -> replay, optionally ONE authenticated SAFE; failures are nonzero')
++    live.add_argument('request',type=Path)
++    live.add_argument('--output',type=Path,required=True,help='New directory for live evidence')
++    live.add_argument('--download-one-burst',action='store_true')
+     args=parser.parse_args()
+     try:
+         settings=load_settings(args.config)
+@@ -49,6 +69,22 @@
+         elif args.command=="replay": result=replay_run(args.run_dir)
+         elif args.command=="verify-run":
+             print(json.dumps(verify_run(args.run_dir),indent=2,ensure_ascii=False));return
++        elif args.command in {'preflight-burst','download-burst'}:
++            cfg=load_download_settings(args.config)
++            plan=json.loads(args.plan.read_text(encoding='utf-8'))
++            fn=preflight_burst if args.command=='preflight-burst' else download_burst
++            result=fn(plan,args.stack,args.epoch,args.burst,args.output,cfg)
++            print(json.dumps(result,indent=2,ensure_ascii=False));return
++        elif args.command=='validate-safe':
++            result=validate_safe(args.safe_dir,settings=load_download_settings(args.config))
++        elif args.command=='doctor': result=doctor()
++        elif args.command=='live-check':
++            report=live_check(args.request,args.output,settings,get_one_burst=args.download_one_burst,
++                              download_settings=load_download_settings(args.config))
++            print(str(args.output/'validation.json'))
++            if report['status']!='PASSED':
++                parser.exit(1,'Live validation failed; inspect validation.json and catalogue_runs. No fallback data.\n')
++            return
+         else:
+             result=acquire_epoch(json.loads(args.plan.read_text(encoding="utf-8")),args.stack,args.epoch,args.output)
+             print(json.dumps(result,indent=2));return
+--- a/src/insar_monitor/config.py
++++ b/src/insar_monitor/config.py
+@@ -37,8 +37,8 @@
+     if explicit:
+         with explicit.open("rb") as stream:
+             doc = tomllib.load(stream)
+-        if set(doc) - {"catalogue"}:
+-            raise ValueError("Unknown TOML section; supported section: catalogue")
++        if set(doc) - {"catalogue", "download"}:
++            raise ValueError("Unknown TOML section; supported: catalogue, download")
+         values.update(doc.get("catalogue", {}))
+     for field in Settings.model_fields:
+         env = f"INSAR_{field.upper()}"
+--- /dev/null
++++ b/src/insar_monitor/diagnostics.py
+@@ -0,0 +1,104 @@
++"""Operator-invoked live diagnostics. Failure is data, never fabricated scenes."""
++from __future__ import annotations
++import importlib.metadata
++import json
++import platform
++import socket
++import sys
++from datetime import datetime, timezone
++from pathlib import Path
++
++from .catalogue import AsfCatalogue
++from .config import Settings
++from .download_config import DownloadSettings
++from .ingestion import download_burst
++from .models import SearchRequest
++from .provenance import atomic_json, verify_run
++from .replay import replay_run
++from .subset import prepare_subset
++from .transfer import Credentials
++
++
++def doctor() -> dict:
++    hosts = {}
++    for host in ('api.daac.asf.alaska.edu', 'sentinel1-burst.asf.alaska.edu', 'urs.earthdata.nasa.gov'):
++        try:
++            socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
++            hosts[host] = {'status': 'DNS_RESOLVED'}
++        except OSError as exc:
++            hosts[host] = {'status': 'DNS_FAILED', 'error_type': type(exc).__name__, 'errno': exc.errno}
++    try:
++        auth = Credentials.from_environment().mode
++    except RuntimeError:
++        auth = 'LOCAL_CREDENTIAL_CONFIG_INVALID'
++    versions = {}
++    for name in ('httpx', 'pydantic', 'numpy', 'tifffile', 'defusedxml'):
++        try:
++            versions[name] = importlib.metadata.version(name)
++        except importlib.metadata.PackageNotFoundError:
++            versions[name] = None
++    return {'kind': 'LOCAL_NETWORK_AND_DEPENDENCY_DIAGNOSTICS',
++            'checked_at': datetime.now(timezone.utc).isoformat(), 'python': sys.version.split()[0],
++            'platform': platform.platform(), 'dns': hosts, 'credential_mode': auth,
++            'versions': versions, 'download_performed': False,
++            'note': 'DNS success is not HTTP success; credential presence is not authentication.'}
++
++
++def live_check(request_file: Path, output: Path, settings: Settings, *, get_one_burst=False,
++               download_settings: DownloadSettings | None = None):
++    """One real small catalogue -> subset -> replay check, optionally one SAFE.
++
++    A new evidence directory is required. No fixture loading or fallback path exists.
++    Partial evidence remains when a stage fails. Returns a report; CLI uses nonzero
++    exit status for BLOCKED or FAILED, not a successful empty result.
++    """
++    output.mkdir(parents=True, exist_ok=False)
++    report = {'kind': 'LIVE_PIPELINE_VALIDATION', 'status': 'RUNNING',
++              'started_at': datetime.now(timezone.utc).isoformat(), 'stages': [],
++              'download_requested': get_one_burst, 'download_performed': False}
++    atomic_json(output / 'doctor.json', doctor())
++    try:
++        query = SearchRequest.model_validate_json(request_file.read_text(encoding='utf-8'))
++        settings = settings.model_copy(update={'data_dir': output / 'catalogue_runs'})
++        provider = AsfCatalogue(settings=settings)
++        report['active_stage'] = 'SLC_SEARCH'
++        discovery = provider.search(query)
++        atomic_json(output / 'slc.json', discovery.model_dump(mode='json'))
++        if not discovery.catalogue_complete or not discovery.metadata_valid or not discovery.products:
++            raise ValueError('Live SLC catalogue empty, incomplete or invalid')
++        report['stages'].append({'stage': 'SLC_SEARCH', 'products': len(discovery.products),
++                                 'selected_stacks': discovery.selected_stacks})
++        report['active_stage'] = 'BURST_PREPARATION'
++        subset = prepare_subset(discovery, provider)
++        atomic_json(output / 'subset.json', subset)
++        if subset['subset_status'] != 'PREPARED_METADATA_ONLY':
++            raise ValueError('Live burst subset preparation blocked')
++        report['stages'].append({'stage': 'BURST_PREPARATION', 'burst_products': len(subset['burst_products'])})
++        report['active_stage'] = 'REPLAY'
++        replayed = []
++        for run in sorted(settings.data_dir.iterdir()):
++            if not run.is_dir():
++                continue
++            verify_run(run)
++            replayed.append(replay_run(run))
++        atomic_json(output / 'replays.json', replayed)
++        report['stages'].append({'stage': 'REPLAY', 'count': len(replayed)})
++        if get_one_burst:
++            report['active_stage'] = 'DOWNLOAD_ONE_BURST'
++            result = download_burst(subset, 0, 0, 0, output / 'downloads', download_settings)
++            report['download_performed'] = True
++            report['stages'].append({'stage': 'DOWNLOAD_ONE_BURST', 'result_status': result['status'],
++                                     'granule_id': result['granule_id'],
++                                     'asset_response_body_bytes': result['current_asset_response_body_bytes']})
++        report.update(status='PASSED', finished_at=datetime.now(timezone.utc).isoformat())
++        report.pop('active_stage', None)
++    except Exception as exc:
++        report.update(status='FAILED', error_type=type(exc).__name__, finished_at=datetime.now(timezone.utc).isoformat())
++        # For transport failures capture class/errno, never URLs/token-bearing exceptions.
++        causes = []
++        while exc is not None and len(causes) < 6:
++            causes.append({'type': type(exc).__name__, 'errno': getattr(exc, 'errno', None)})
++            exc = exc.__cause__
++        report['error_chain'] = causes
++    atomic_json(output / 'validation.json', report)
++    return report
+--- /dev/null
++++ b/src/insar_monitor/download_config.py
+@@ -0,0 +1,40 @@
++"""Local acquisition limits, separate from catalogue and web input."""
++from __future__ import annotations
++import os
++import tomllib
++from pathlib import Path
++from pydantic import BaseModel, ConfigDict, Field
++
++
++class DownloadSettings(BaseModel):
++    model_config = ConfigDict(extra='forbid', frozen=True, allow_inf_nan=False)
++    cache_dir: Path = Path('work/burst-cache')
++    connect_timeout_s: float = Field(default=10, gt=0, le=120)
++    read_timeout_s: float = Field(default=60, gt=0, le=300)
++    deadline_s: float = Field(default=900, gt=0, le=7200)
++    retries: int = Field(default=3, ge=0, le=10)
++    max_requests: int = Field(default=64, ge=1, le=500)
++    poll_interval_s: float = Field(default=2, gt=0, le=60)
++    max_archive_bytes: int = Field(default=512 * 1024**2, ge=1024, le=4 * 1024**3)
++    max_transfer_bytes: int = Field(default=768 * 1024**2, ge=1024, le=8 * 1024**3)
++    max_unpacked_bytes: int = Field(default=768 * 1024**2, ge=1024, le=8 * 1024**3)
++    reserve_free_bytes: int = Field(default=512 * 1024**2, ge=0)
++    max_zip_members: int = Field(default=512, ge=1, le=10000)
++    max_xml_bytes: int = Field(default=32 * 1024**2, ge=1024, le=256 * 1024**2)
++    checkpoint_bytes: int = Field(default=8 * 1024**2, ge=1024, le=64 * 1024**2)
++
++
++def load_download_settings(path: Path | None = None) -> DownloadSettings:
++    explicit = path or (Path(os.environ['INSAR_CONFIG']) if 'INSAR_CONFIG' in os.environ else None)
++    values = {}
++    if explicit:
++        with explicit.open('rb') as f:
++            doc = tomllib.load(f)
++        if set(doc) - {'catalogue', 'download'}:
++            raise ValueError('Unknown TOML section; supported: catalogue, download')
++        values.update(doc.get('download', {}))
++    for field in DownloadSettings.model_fields:
++        key = 'INSAR_DOWNLOAD_' + field.upper()
++        if key in os.environ:
++            values[field] = os.environ[key]
++    return DownloadSettings.model_validate(values)
+--- a/src/insar_monitor/http_source.py
++++ b/src/insar_monitor/http_source.py
+@@ -92,7 +92,7 @@
+               record: Callable[[dict, bytes, int], None] | None = None) -> FetchResult:
+         owned = self.client is None
+         client = self.client or httpx.Client(follow_redirects=False,
+-                    headers={"User-Agent":"insar-monitor/0.2.0", "Accept":"application/geo+json,application/json"})
++                    headers={"User-Agent":"insar-monitor/0.3.0", "Accept":"application/geo+json,application/json"})
+         cfg = self.settings
+         deadline = time.monotonic()+cfg.search_deadline_s
+         windows = [(datetime.fromisoformat(params["start"]), datetime.fromisoformat(params["end"]),0)]
+--- /dev/null
++++ b/src/insar_monitor/ingestion.py
+@@ -0,0 +1,168 @@
++"""One explicitly selected ASF burst, not an implicit full-stack download."""
++from __future__ import annotations
++import json
++import importlib.metadata
++import platform
++import os
++import uuid
++from datetime import datetime, timezone
++from pathlib import Path
++from urllib.parse import urlsplit, urlunsplit
++
++from .download_config import DownloadSettings
++from .models import Scene
++from .planning import canonical_hash
++from .provenance import atomic_json, code_hash
++from .safe_validation import extract_and_validate, require_io_dependencies, validate_safe
++from .transfer import (BurstDownloader, Credentials, DownloadError, IntegrityError,
++                       check_disk, file_lock, file_sha256, validate_source)
++
++
++def select_burst(plan: dict, stack_index: int, epoch_index: int, burst_index: int) -> tuple[Scene, str]:
++    digest = plan.get('manifest_hash')
++    if not digest or canonical_hash({k: v for k, v in plan.items() if k != 'manifest_hash'}) != digest:
++        raise ValueError('Plan integrity check failed')
++    if (plan.get('schema_version') != '0.2' or plan.get('kind') != 'acquisition_plan_not_deformation'
++            or plan.get('provider') != 'ASF' or plan.get('subset_status') != 'PREPARED_METADATA_ONLY'
++            or plan.get('preparation_errors') or plan.get('full_slc_fallback_allowed') is not False):
++        raise ValueError('A prepared M0.1+ subset plan without errors/fallback is required')
++    if any(type(i) is not int or i < 0 for i in (stack_index, epoch_index, burst_index)):
++        raise ValueError('Stack, epoch and burst indices must be non-negative integers')
++    try:
++        stack = plan['stacks'][stack_index]
++        epoch = stack['epochs'][epoch_index]
++        gid = epoch['granule_ids'][burst_index]
++    except (KeyError, IndexError, TypeError):
++        raise ValueError('Selected stack/epoch/burst does not exist') from None
++    if not epoch.get('complete_burst_set') or epoch.get('missing_full_burst_ids'):
++        raise ValueError('Incomplete epoch is blocked')
++    if len(epoch['granule_ids']) != len(set(epoch['granule_ids'])):
++        raise ValueError('Duplicate burst IDs in selected epoch')
++    scenes = [Scene.model_validate(p) for p in plan.get('burst_products', []) if p.get('granule_id') in epoch['granule_ids']]
++    if len(scenes) != len(epoch['granule_ids']) or len({s.granule_id for s in scenes}) != len(scenes):
++        raise ValueError('Selected epoch has missing or duplicate burst metadata')
++    if {s.full_burst_id for s in scenes} != set(stack['required_full_burst_ids']):
++        raise ValueError('Selected epoch does not match required burst layout')
++    for s in scenes:
++        if (s.product_type != 'BURST' or s.stack_key != stack['stack_key'] or s.subswath != stack['subswath']
++                or s.acquisition_id != epoch['acquisition_id'] or s.burst_index is None or not s.parent_slc_id):
++            raise ValueError('Burst identity does not match selected epoch/stack')
++    chosen = next(s for s in scenes if s.granule_id == gid)
++    parsed = urlsplit(chosen.url or '')
++    if (parsed.scheme != 'https' or parsed.netloc != 'sentinel1-burst.asf.alaska.edu' or parsed.query or parsed.fragment
++            or parsed.path != f'/{chosen.parent_slc_id}/{chosen.subswath}/{chosen.polarization}/{chosen.burst_index}.tiff'):
++        raise ValueError('Catalogue TIFF URL disagrees with burst parent/index/swath/polarization')
++    import re
++    parent = re.fullmatch(r'(S1[ABCD])_IW_SLC__1S(?:SV|SH|DV|DH)_(\d{8}T\d{6})_(\d{8}T\d{6})_(\d{6})_([A-Fa-f0-9]{6})_([A-Fa-f0-9]{4})', chosen.parent_slc_id)
++    granule = re.fullmatch(r'S1_(\d+)_(IW[123])_(\d{8}T\d{6})_(VV|VH|HH|HV)_([A-Fa-f0-9]{4})-BURST', gid)
++    if (not parent or not granule or parent[1] != 'S1' + chosen.platform[-1] or int(parent[4]) != chosen.absolute_orbit
++            or parent[6].upper() != granule[5].upper() or granule[2] != chosen.subswath
++            or granule[4] != chosen.polarization
++            or chosen.full_burst_id != f'{chosen.relative_orbit:03d}_{granule[1]}_{chosen.subswath}'):
++        raise ValueError('Catalogue burst ID/parent identity mismatch')
++    # Documented file_type=zip at the same ASF endpoint, not an invented crop API.
++    url = urlunsplit((parsed.scheme, parsed.netloc, parsed.path.removesuffix('.tiff') + '.zip', '', ''))
++    validate_source(url)
++    return chosen, url
++
++
++def _existing_parent(path):
++    path = path.resolve()
++    while not path.exists():
++        path = path.parent
++    return path
++
++
++def preflight_burst(plan: dict, stack: int, epoch: int, burst: int, output: Path,
++                    settings: DownloadSettings) -> dict:
++    scene, url = select_burst(plan, stack, epoch, burst)
++    cache = _existing_parent(settings.cache_dir)
++    dest = _existing_parent(output)
++    same_device = os.stat(cache).st_dev == os.stat(dest).st_dev
++    # Upper allocation bounds, not size predictions. Deliberately conservative for cache hits.
++    if same_device:
++        budgets = [check_disk(cache, settings.max_archive_bytes + settings.max_unpacked_bytes, settings.reserve_free_bytes)]
++    else:
++        budgets = [check_disk(cache, settings.max_archive_bytes, settings.reserve_free_bytes),
++                   check_disk(dest, settings.max_unpacked_bytes, settings.reserve_free_bytes)]
++    return {'status': 'DISK_PREFLIGHT_PASSED', 'selection': {'stack': stack, 'epoch': epoch, 'burst': burst},
++            'granule_id': scene.granule_id, 'source_url': url, 'plan_hash': plan['manifest_hash'],
++            'catalogued_sample_bytes_hint': scene.size_bytes, 'same_filesystem': same_device,
++            'disk_checks': budgets, 'limits': settings.model_dump(mode='json'),
++            'network_access_checked': False, 'auth_checked': False,
++            'scope': 'ONE_BURST_ONLY_NOT_COMPLETE_EPOCH_OR_STACK',
++            'note': 'Archive/unpacked limits are hard allocation bounds, not an estimate of actual bytes.'}
++
++
++def download_burst(plan: dict, stack: int, epoch: int, burst: int, output: Path,
++                   settings: DownloadSettings | None = None, *, downloader: BurstDownloader | None = None):
++    settings = settings or DownloadSettings()
++    scene, url = select_burst(plan, stack, epoch, burst)
++    require_io_dependencies()  # Fail before spending bytes if validators are unavailable.
++    output = output.resolve()
++    output.mkdir(parents=True, exist_ok=True)
++    ident = f'{plan["manifest_hash"][:16]}-s{stack}-e{epoch}-b{burst}'
++    target = output / ident
++    with file_lock(output / (ident + '.lock')):
++        if target.exists():
++            receipt_path = target / 'result.json'
++            if not receipt_path.is_file():
++                raise IntegrityError('Existing output has no completion receipt; use a fresh output root')
++            receipt = json.loads(receipt_path.read_text())
++            if (receipt.get('receipt_hash') != canonical_hash({k: v for k, v in receipt.items() if k != 'receipt_hash'})
++                    or receipt.get('plan_hash') != plan['manifest_hash'] or receipt.get('granule_id') != scene.granule_id
++                    or receipt.get('source_url') != url):
++                raise IntegrityError('Existing download receipt integrity/identity failed')
++            safes = list(target.glob('*.SAFE'))
++            if len(safes) != 1:
++                raise IntegrityError('Existing output SAFE root is missing/ambiguous')
++            checked = validate_safe(safes[0], scene, settings=settings)
++            if checked['files'] != receipt['validation']['files']:
++                raise IntegrityError('Existing SAFE has changed since validation')
++            reused = {**receipt, 'reused_completed_output': True, 'current_asset_response_body_bytes': 0}
++            reused.pop('receipt_hash')
++            reused['receipt_hash'] = canonical_hash(reused)
++            return reused
++        preflight = preflight_burst(plan, stack, epoch, burst, output, settings)
++        run_id = uuid.uuid4().hex
++        evidence = output / 'runs' / run_id
++        evidence.mkdir(parents=True, exist_ok=False)
++        report = {'schema_version': '0.3', 'status': 'RUNNING', 'run_id': run_id,
++                  'started_at': datetime.now(timezone.utc).isoformat(), 'code_sha256': code_hash(),
++                  'python': platform.python_version(),
++                  'versions': {name: importlib.metadata.version(name) for name in ('httpx', 'tifffile', 'defusedxml', 'pydantic')},
++                  'plan_hash': plan['manifest_hash'], 'granule_id': scene.granule_id, 'source_url': url,
++                  'scope': 'ONE_BURST_ONLY_NOT_COMPLETE_EPOCH_OR_STACK', 'preflight': preflight}
++        atomic_json(evidence / 'selected_scene.json', scene.model_dump(mode='json'))
++        atomic_json(evidence / 'result.json', report)
++        owned = downloader is None
++        try:
++            downloader = downloader or BurstDownloader(settings)
++            archive = downloader.fetch(url, scene.granule_id + '.zip')
++            # Recheck bytes before handing the archive to the extractor.
++            if file_sha256(Path(archive['path'])) != archive['sha256']:
++                raise IntegrityError('Archive changed after transport verification')
++            report['archive'] = archive
++            atomic_json(evidence / 'result.json', report)
++            validation = extract_and_validate(Path(archive['path']), target, scene, settings)
++            report.update(status='DOWNLOADED_AND_STRUCTURALLY_VALIDATED',
++                          finished_at=datetime.now(timezone.utc).isoformat(), validation=validation,
++                          scientific_readiness='NOT_VALIDATED',
++                          actual_retained_data_bytes=archive['bytes'] + validation['safe_bytes'],
++                          transfer_measurement_scope='ASSET_RESPONSE_BODY_BYTES_EXCLUDING_HEADERS_TLS_POLLING_AUTH',
++                          current_asset_response_body_bytes=archive['asset_response_body_bytes'])
++            report['receipt_hash'] = canonical_hash(report)
++            atomic_json(target / 'result.json', report)
++            atomic_json(evidence / 'result.json', report)
++            return report
++        except Exception as exc:
++            # Avoid serializing arbitrary exception text containing credentials/signed URLs.
++            report.update(status='FAILED', error_type=type(exc).__name__,
++                          failed_at=datetime.now(timezone.utc).isoformat(),
++                          last_asset_response_body_bytes=getattr(downloader, 'body_bytes', 0),
++                          last_transfer_request_count=getattr(downloader, 'request_count', 0))
++            atomic_json(evidence / 'result.json', report)
++            raise
++        finally:
++            if owned and downloader is not None:
++                downloader.close()
+--- /dev/null
++++ b/src/insar_monitor/safe_validation.py
+@@ -0,0 +1,416 @@
++"""Offline validation of an ASF single-burst SAFE, not InSAR processing.
++
++Bounds/archive paths/CRC, manifest references, annotation identity and TIFF layout
++are checked. Spot-read complex samples are NOT a phase-preservation proof or a
++coherence estimate. No XML schema, image, orbit or DEM is downloaded implicitly.
++"""
++from __future__ import annotations
++import hashlib
++import math
++import re
++import shutil
++import stat
++import struct
++import tempfile
++import zipfile
++from datetime import datetime, timezone
++from pathlib import Path, PurePosixPath
++from urllib.parse import unquote, urlsplit
++
++from .download_config import DownloadSettings
++from .models import Scene
++from .transfer import IntegrityError, check_disk, file_sha256
++
++
++def require_io_dependencies():
++    try:
++        import tifffile
++        from defusedxml import ElementTree
++    except ImportError:
++        raise RuntimeError('Install insar-monitor[io] to validate TIFF/XML; catalogue search needs no image libraries') from None
++
++
++def safe_member(name: str) -> PurePosixPath:
++    if (not isinstance(name, str) or not name or '\\' in name or ':' in name
++            or any(ord(c) < 32 or c in '<>\"|?*' for c in name)):
++        raise IntegrityError('Unsafe archive/manifest path')
++    path = PurePosixPath(name)
++    raw_parts = name.rstrip('/').split('/')
++    if path.is_absolute() or any(p in {'', '.', '..'} or p.endswith((' ', '.')) for p in raw_parts):
++        raise IntegrityError('Unsafe archive/manifest path')
++    reserved = {'CON', 'PRN', 'AUX', 'NUL', *(f'COM{i}' for i in range(1, 10)), *(f'LPT{i}' for i in range(1, 10))}
++    if any(len(p) > 255 or p.split('.')[0].upper() in reserved for p in raw_parts):
++        raise IntegrityError('Unsupported or unsafe path component')
++    return path
++
++
++def _xml(path: Path, limit: int):
++    require_io_dependencies()
++    from defusedxml import ElementTree
++    if path.is_symlink() or not path.is_file() or path.stat().st_size > limit:
++        raise IntegrityError('Missing, oversized or symlink XML')
++    try:
++        root = ElementTree.fromstring(path.read_bytes(), forbid_dtd=True, forbid_entities=True, forbid_external=True)
++    except Exception:
++        raise IntegrityError('Invalid or unsafe XML; external/entity content is never resolved') from None
++    for i, node in enumerate(root.iter()):
++        if i > 500000:
++            raise IntegrityError('XML element count exceeds validation bound')
++        node.tag = node.tag.rsplit('}', 1)[-1]
++    return root
++
++
++def _text(root, path):
++    node = root.find(path)
++    if node is None or node.text is None or not node.text.strip():
++        raise IntegrityError(f'Missing annotation field: {path}')
++    return node.text.strip()
++
++
++def _integer(root, path):
++    try:
++        return int(_text(root, path))
++    except ValueError:
++        raise IntegrityError(f'Invalid integer annotation: {path}') from None
++
++
++def _utc(raw: str):
++    try:
++        dt = datetime.fromisoformat(raw.replace('Z', '+00:00'))
++        return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
++    except ValueError:
++        raise IntegrityError('Invalid annotation timestamp') from None
++
++
++def _finite(root, path):
++    try:
++        result = float(_text(root, path))
++    except ValueError:
++        raise IntegrityError(f'Invalid numeric annotation: {path}') from None
++    if not math.isfinite(result):
++        raise IntegrityError(f'Non-finite annotation: {path}')
++    return result
++
++
++def _values(root, path, count):
++    node = root.find(path)
++    if node is None:
++        raise IntegrityError(f'Missing annotation vector: {path}')
++    try:
++        values = [int(x) for x in (node.text or '').split()]
++        declared = int(node.attrib.get('count', str(len(values))))
++    except ValueError:
++        raise IntegrityError('Invalid annotation vector') from None
++    if len(values) != count or declared != count:
++        raise IntegrityError('Valid-sample vector count does not equal linesPerBurst')
++    return values
++
++
++def _annotation(root, expected: Scene | None):
++    if root.tag != 'product':
++        raise IntegrityError('Expected a Sentinel-1 product annotation')
++    identity = {k: _text(root, 'adsHeader/' + k) for k in
++                ('missionId', 'productType', 'polarisation', 'mode', 'swath', 'absoluteOrbitNumber')}
++    if identity['productType'] != 'SLC' or identity['mode'] != 'IW':
++        raise IntegrityError('Not IW SLC annotation; GRD/detected images cannot substitute complex SLC')
++    if not re.fullmatch(r'S1[ABCD]', identity['missionId']) or not re.fullmatch(r'IW[123]', identity['swath']):
++        raise IntegrityError('Unsupported mission/swath annotation')
++    if expected is not None:
++        required = {'missionId': 'S1' + expected.platform[-1], 'productType': 'SLC',
++                    'polarisation': expected.polarization, 'mode': 'IW',
++                    'swath': expected.subswath, 'absoluteOrbitNumber': str(expected.absolute_orbit)}
++        if identity != required:
++            raise IntegrityError('SAFE annotation identity does not match selected catalogue burst')
++    width = _integer(root, 'imageAnnotation/imageInformation/numberOfSamples')
++    height = _integer(root, 'imageAnnotation/imageInformation/numberOfLines')
++    lines = _integer(root, 'swathTiming/linesPerBurst')
++    samples = _integer(root, 'swathTiming/samplesPerBurst')
++    if min(width, height, lines, samples) <= 0 or width != samples or height != lines:
++        raise IntegrityError('Single-burst SAFE dimensions are inconsistent')
++    if expected is not None and expected.samples_per_burst is not None and width != expected.samples_per_burst:
++        raise IntegrityError('TIFF/annotation width does not match catalogue samplesPerBurst')
++    burst_list = root.find('swathTiming/burstList')
++    if burst_list is None or len(burst_list.findall('burst')) != 1 or burst_list.attrib.get('count') != '1':
++        raise IntegrityError('This pilot validates exactly one burst, not a parent multi-burst SLC')
++    burst = burst_list.find('burst')
++    first = _values(burst, 'firstValidSample', lines)
++    last = _values(burst, 'lastValidSample', lines)
++    good_rows = []
++    valid_pixels = 0
++    for row, (lo, hi) in enumerate(zip(first, last)):
++        if lo == hi == -1:
++            continue
++        if not 0 <= lo <= hi < samples:
++            raise IntegrityError('Invalid firstValidSample/lastValidSample bounds')
++        good_rows.append(row); valid_pixels += hi - lo + 1
++    if not good_rows:
++        raise IntegrityError('Burst has no valid-sample support')
++    dt = _finite(root, 'imageAnnotation/imageInformation/azimuthTimeInterval')
++    if dt <= 0:
++        raise IntegrityError('Invalid azimuth time interval')
++    start = _utc(_text(burst, 'azimuthTime'))
++    header_start = _utc(_text(root, 'adsHeader/startTime'))
++    header_stop = _utc(_text(root, 'adsHeader/stopTime'))
++    if header_stop < header_start or abs((header_start - start).total_seconds()) > 1:
++        raise IntegrityError('Burst and header start/stop times disagree')
++    if abs((header_stop - start).total_seconds() - (lines - 1) * dt) > 1:
++        raise IntegrityError('Header stopTime disagrees with burst line timing')
++    if expected is not None:
++        # Provider acquired_at can be the first valid line, not the padded burst start.
++        match = re.fullmatch(r'S1_\d+_IW[123]_(\d{8}T\d{6})_(?:VV|VH|HH|HV)_[A-Fa-f0-9]{4}-BURST', expected.granule_id)
++        if not match:
++            raise IntegrityError('Invalid expected burst ID')
++        nominal = datetime.strptime(match[1], '%Y%m%dT%H%M%S').replace(tzinfo=timezone.utc)
++        if not 0 <= (start - nominal).total_seconds() < 1.000001:
++            raise IntegrityError('SAFE burst time does not match requested burst ID')
++        elapsed = (expected.acquired_at - start).total_seconds()
++        if not -1 <= elapsed <= lines * dt + 1:
++            raise IntegrityError('Catalogue startTime lies outside burst timing support')
++    points = root.findall('geolocationGrid/geolocationGridPointList/geolocationGridPoint')
++    point_list = root.find('geolocationGrid/geolocationGridPointList')
++    if not points or point_list.attrib.get('count') != str(len(points)):
++        raise IntegrityError('Missing or inconsistent geolocation grid')
++    for point in points:
++        lat, lon = _finite(point, 'latitude'), _finite(point, 'longitude')
++        if not -90 <= lat <= 90 or not -180 <= lon <= 180:
++            raise IntegrityError('Geolocation coordinate outside geographic bounds')
++        _finite(point, 'height'); _finite(point, 'line'); _finite(point, 'pixel')
++    rows = sorted({good_rows[0], good_rows[len(good_rows) // 2], good_rows[-1]})
++    locations = [(row, col) for row in rows for col in sorted({first[row], (first[row] + last[row]) // 2, last[row]})]
++    return {'identity': identity, 'width': width, 'height': height,
++            'azimuth_start_utc': start.isoformat(), 'valid_sample_count': valid_pixels,
++            'valid_line_count': len(good_rows), 'geolocation_grid_points': len(points)}, locations
++
++
++def inspect_complex_tiff(path: Path, width: int, height: int, locations: list[tuple[int, int]]):
++    require_io_dependencies()
++    import tifffile
++    if path.is_symlink():
++        raise IntegrityError('Symlink TIFF refused')
++    size = path.stat().st_size
++    try:
++        with tifffile.TiffFile(path) as tf:
++            if len(tf.pages) != 1:
++                raise IntegrityError('Expected one complex TIFF image')
++            page = tf.pages[0]
++            if page.imagewidth != width or page.imagelength != height or page.samplesperpixel != 1:
++                raise IntegrityError('TIFF dimensions/bands disagree with annotation')
++            sampleformat, bits = int(page.sampleformat), int(page.bitspersample)
++            if (sampleformat, bits) not in {(5, 32), (6, 64), (6, 128)}:
++                raise IntegrityError('TIFF samples are not supported complex I/Q data')
++            if page.is_tiled or int(page.compression) != 1 or int(page.predictor) != 1:
++                raise IntegrityError('Unsupported TIFF layout: this validator requires uncompressed strips')
++            rows = int(page.rowsperstrip)
++            if rows <= 0:
++                raise IntegrityError('Invalid TIFF rowsPerStrip')
++            offsets, counts = list(page.dataoffsets), list(page.databytecounts)
++            if len(offsets) != (height + rows - 1) // rows or len(counts) != len(offsets):
++                raise IntegrityError('TIFF strip count does not cover the declared image')
++            bpp = bits // 8
++            for i, (offset, count) in enumerate(zip(offsets, counts)):
++                required = min(rows, height - i * rows) * width * bpp
++                if offset < 8 or count != required or offset + count > size:
++                    raise IntegrityError('Truncated TIFF or inconsistent strip byte ranges')
++            ordered = sorted(zip(offsets, counts))
++            if any(a + n > b for (a, n), (b, _) in zip(ordered, ordered[1:])):
++                raise IntegrityError('Overlapping TIFF strips')
++            format_code = {32: 'hh', 64: 'ff', 128: 'dd'}[bits]
++            nonzero = 0
++            with path.open('rb') as stream:
++                for row, col in locations:
++                    if not (0 <= row < height and 0 <= col < width):
++                        raise IntegrityError('Sample inspection location outside raster')
++                    byte = offsets[row // rows] + ((row % rows) * width + col) * bpp
++                    stream.seek(byte)
++                    iq = struct.unpack(tf.byteorder + format_code, stream.read(bpp))
++                    if not all(math.isfinite(float(x)) for x in iq):
++                        raise IntegrityError('Non-finite complex sample in validated support')
++                    nonzero += any(x != 0 for x in iq)
++            return {'sample_format': sampleformat, 'bits_per_complex_sample': bits,
++                    'width': width, 'height': height, 'strips_checked': len(offsets),
++                    'complex_samples_spot_read': len(locations), 'nonzero_spot_samples': nonzero,
++                    'full_raster_decoded': False}
++    except IntegrityError:
++        raise
++    except Exception:
++        raise IntegrityError('Cannot parse/decode TIFF structure') from None
++
++
++def validate_safe(root: Path, expected: Scene | None = None, *, settings: DownloadSettings | None = None):
++    settings = settings or DownloadSettings()
++    require_io_dependencies()
++    if root.is_symlink() or not root.is_dir() or not root.name.endswith('.SAFE'):
++        raise IntegrityError('Expected a real .SAFE directory, not a symlink')
++    root = root.resolve()
++    all_files = []
++    for f in root.rglob('*'):
++        if f.is_symlink():
++            raise IntegrityError('Symlinks are not allowed inside SAFE')
++        if f.is_file():
++            all_files.append(f)
++        if len(all_files) > settings.max_zip_members:
++            raise IntegrityError('Too many SAFE files')
++    total = sum(p.stat().st_size for p in all_files)
++    if total > settings.max_unpacked_bytes:
++        raise IntegrityError('SAFE exceeds validation size bound')
++    manifest = _xml(root / 'manifest.safe', settings.max_xml_bytes)
++    if manifest.tag != 'XFDU':
++        raise IntegrityError('manifest.safe is not XFDU')
++    referenced = set()
++    checksums = 0
++    for obj in manifest.findall('.//dataObject'):
++        stream = obj.find('byteStream')
++        if stream is None:
++            raise IntegrityError('Manifest dataObject has no byteStream')
++        location = stream.find('fileLocation')
++        if location is None:
++            raise IntegrityError('Manifest byteStream has no fileLocation')
++        href = location.attrib.get('href', '')
++        if urlsplit(href).scheme or urlsplit(href).netloc:
++            raise IntegrityError('External manifest file reference refused')
++        href = unquote(href)
++        if href.startswith('./'):
++            href = href[2:]
++        rel = str(safe_member(href))
++        file = root / rel
++        if file.is_symlink() or not file.is_file() or not file.resolve().is_relative_to(root):
++            raise IntegrityError('Manifest references a missing or unsafe file')
++        referenced.add(rel)
++        declared = stream.attrib.get('size')
++        if declared:
++            try:
++                size = int(declared)
++            except ValueError:
++                raise IntegrityError('Invalid manifest byteStream size') from None
++            if size != file.stat().st_size:
++                raise IntegrityError('Manifest file size mismatch')
++        checksum = stream.find('checksum')
++        if checksum is not None and checksum.text and checksum.text.strip():
++            algorithm = checksum.attrib.get('checksumName', '').lower().replace('-', '')
++            if algorithm not in {'md5', 'sha256'}:
++                raise IntegrityError('Unsupported manifest checksum algorithm')
++            digest = hashlib.new(algorithm)
++            with file.open('rb') as f:
++                for block in iter(lambda: f.read(1024**2), b''):
++                    digest.update(block)
++            if digest.hexdigest() != checksum.text.strip().lower():
++                raise IntegrityError('Manifest checksum mismatch')
++            checksums += 1
++    measured = sorted((root / 'measurement').glob('*.tif*'))
++    if len(measured) != 1:
++        raise IntegrityError('Single-burst pilot requires exactly one measurement TIFF')
++    tiff = measured[0]
++    annotation_file = root / 'annotation' / (tiff.stem + '.xml')
++    for path in (tiff, annotation_file):
++        if str(path.relative_to(root)) not in referenced:
++            raise IntegrityError('Measurement/product annotation is not referenced in manifest')
++    annotation = _xml(annotation_file, settings.max_xml_bytes)
++    product, locations = _annotation(annotation, expected)
++    aux_checked = []
++    for kind in ('calibration', 'noise'):
++        f = root / 'annotation' / 'calibration' / f'{kind}-{tiff.stem}.xml'
++        if str(f.relative_to(root)) not in referenced:
++            raise IntegrityError('Missing manifest reference for calibration/noise annotation')
++        aux = _xml(f, settings.max_xml_bytes)
++        if aux.tag != kind:
++            raise IntegrityError('Wrong auxiliary annotation type')
++        for key in ('missionId', 'swath', 'polarisation'):
++            if _text(aux, 'adsHeader/' + key) != product['identity'][key]:
++                raise IntegrityError('Auxiliary annotation identity mismatch')
++        aux_checked.append(kind)
++    if expected is not None:
++        directions = [n.text.strip().upper() for n in manifest.findall('.//pass') if n.text]
++        paths = [n.text.strip() for n in manifest.findall('.//relativeOrbitNumber') if n.text]
++        if not directions or any(x != expected.direction for x in directions):
++            raise IntegrityError('Manifest orbit direction disagrees with catalogue')
++        try:
++            if not paths or any(int(x) != expected.relative_orbit for x in paths):
++                raise IntegrityError('Manifest relative orbit disagrees with catalogue')
++        except ValueError:
++            raise IntegrityError('Invalid manifest relative orbit') from None
++    raster = inspect_complex_tiff(tiff, product['width'], product['height'], locations)
++    artifacts = [{'path': str(f.relative_to(root)), 'bytes': f.stat().st_size, 'sha256': file_sha256(f)}
++                 for f in sorted(all_files)]
++    return {'status': 'SINGLE_BURST_SAFE_STRUCTURALLY_VALIDATED',
++            'scientific_readiness': 'NOT_VALIDATED', 'expected_identity_checked': expected is not None,
++            'safe_name': root.name, 'safe_bytes': total, 'files': artifacts,
++            'manifest_references_checked': len(referenced), 'manifest_checksums_checked': checksums,
++            'auxiliary_headers_checked': aux_checked, 'annotation': product, 'tiff': raster,
++            'limitations': ['No co-registration, coherence, interferogram or deformation was computed.',
++                           'No comparison of every complex sample against the parent SLC.',
++                           'XML checks are structural/semantic, not full ESA XSD conformance.',
++                           'Calibration/noise headers checked; vector values not scientifically validated.',
++                           'Geolocation grid checked, not valid-sample coverage projected to AOI.',
++                           'Single burst does not establish a complete epoch/stack or ESD overlap.']}
++
++
++def extract_and_validate(archive: Path, output: Path, expected: Scene, settings: DownloadSettings):
++    """Extract only to a new private staging directory; publish after validation.
++
++    The cached ZIP remains intact. ZIP corruption and failed validation never leave
++    a completed SAFE at the target. Existing user files are never overwritten.
++    """
++    require_io_dependencies()
++    if output.is_symlink() or output.exists():
++        raise IntegrityError('SAFE output already exists; verify its receipt or use a new output')
++    output.parent.mkdir(parents=True, exist_ok=True)
++    staging = Path(tempfile.mkdtemp(prefix='.burst-staging-', dir=output.parent))
++    try:
++        with zipfile.ZipFile(archive) as z:
++            items = z.infolist()
++            if not items or len(items) > settings.max_zip_members:
++                raise IntegrityError('Empty ZIP or too many ZIP members')
++            paths, seen, roots = [], set(), set()
++            for entry in items:
++                rel = safe_member(entry.filename)
++                casekey = str(rel).casefold()
++                if casekey in seen:
++                    raise IntegrityError('Duplicate/case-colliding ZIP entry')
++                seen.add(casekey); roots.add(rel.parts[0])
++                mode = (entry.external_attr >> 16) & 0xFFFF
++                if stat.S_ISLNK(mode) or (stat.S_IFMT(mode) not in (0, stat.S_IFREG, stat.S_IFDIR)):
++                    raise IntegrityError('ZIP contains a symlink or special file')
++                if entry.flag_bits & 1 or entry.compress_type not in {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}:
++                    raise IntegrityError('Encrypted or unsupported ZIP compression')
++                if entry.file_size < 0 or entry.compress_size < 0:
++                    raise IntegrityError('Invalid ZIP sizes')
++                paths.append(rel)
++            if len(roots) != 1 or not next(iter(roots)).endswith('.SAFE'):
++                raise IntegrityError('ZIP must contain exactly one .SAFE root')
++            safe_name = next(iter(roots))
++            if f'{safe_name}/manifest.safe' not in {str(p) for p in paths}:
++                raise IntegrityError('ZIP has no SAFE manifest')
++            unpacked = sum(i.file_size for i in items)
++            if unpacked > settings.max_unpacked_bytes:
++                raise IntegrityError('ZIP exceeds configured uncompressed-size bound')
++            check_disk(staging, unpacked, settings.reserve_free_bytes)
++            actual = 0
++            for entry, rel in zip(items, paths):
++                destination = staging / str(rel)
++                if entry.is_dir():
++                    destination.mkdir(parents=True, exist_ok=True); continue
++                if str(rel).lower().endswith(('.xml', '.safe')) and entry.file_size > settings.max_xml_bytes:
++                    raise IntegrityError('Oversized XML member')
++                destination.parent.mkdir(parents=True, exist_ok=True)
++                with z.open(entry) as src, destination.open('xb') as dst:
++                    written = 0
++                    for block in iter(lambda: src.read(1024**2), b''):
++                        actual += len(block); written += len(block)
++                        if actual > settings.max_unpacked_bytes or written > entry.file_size:
++                            raise IntegrityError('Unpacked bytes exceed archive declarations/limits')
++                        check_disk(staging, len(block), settings.reserve_free_bytes)
++                        dst.write(block)
++                if written != entry.file_size:
++                    raise IntegrityError('Truncated ZIP member')
++            report = validate_safe(staging / safe_name, expected, settings=settings)
++            # output is an acquisition wrapper; the original provider SAFE name stays unchanged.
++            staging.rename(output)
++            report['safe_path'] = str((output / safe_name).resolve())
++            return report
++    except IntegrityError:
++        raise
++    except (zipfile.BadZipFile, RuntimeError, EOFError, OSError):
++        raise IntegrityError('ZIP extraction failed; no SAFE completion is published') from None
++    finally:
++        if staging.exists():
++            shutil.rmtree(staging)
+--- /dev/null
++++ b/src/insar_monitor/transfer.py
+@@ -0,0 +1,420 @@
++"""Bounded, resumable ASF burst ZIP transport.
++
++Only canonical public ASF extraction URLs are persisted. Signed redirects and
++credentials stay in memory. A strong ETag is required for safe byte-range resume.
++No range support, or a changed validator, means restart, never blind append.
++"""
++from __future__ import annotations
++import hashlib
++import json
++import logging
++import netrc
++import os
++import re
++import shutil
++import time
++from contextlib import contextmanager
++from dataclasses import dataclass, field
++from email.message import Message
++from pathlib import Path
++from typing import Callable
++from urllib.parse import urlsplit, urljoin
++
++import httpx
++from .download_config import DownloadSettings
++from .provenance import atomic_json
++
++EXTRACTOR = 'sentinel1-burst.asf.alaska.edu'
++URS = 'urs.earthdata.nasa.gov'
++# Same authentication bootstrap used by the upstream burst2safe downloader.
++COOKIE_URL = ('https://sentinel1.asf.alaska.edu/METADATA_RAW/SA/'
++              'S1A_IW_RAW__0SSV_20141229T072718_20141229T072750_003931_004B96_B79F.iso.xml')
++SOURCE_RE = re.compile(r'/S1[ABCD]_IW_SLC__1S(?:SV|SH|DV|DH)_\d{8}T\d{6}_\d{8}T\d{6}_\d{6}_[A-Fa-f0-9]{6}_[A-Fa-f0-9]{4}/IW[123]/(?:VV|VH|HH|HV)/\d{1,4}\.zip')
++logger = logging.getLogger('insar_monitor.download')
++
++
++class DownloadError(RuntimeError):
++    """Messages are deliberately safe to include in receipts and logs."""
++
++
++class AuthenticationRequired(DownloadError):
++    pass
++
++
++class IntegrityError(DownloadError):
++    pass
++
++
++@dataclass(repr=False)
++class Credentials:
++    token: str | None = field(default=None, repr=False)
++    username: str | None = field(default=None, repr=False)
++    password: str | None = field(default=None, repr=False)
++
++    @property
++    def mode(self):
++        return 'TOKEN' if self.token else 'USERNAME_PASSWORD' if self.username and self.password else 'MISSING'
++
++    @classmethod
++    def from_environment(cls):
++        token = os.environ.get('EARTHDATA_TOKEN')
++        if token:
++            return cls(token=token)
++        f = Path.home() / '.netrc'
++        if f.is_file():
++            try:
++                auth = netrc.netrc(str(f)).authenticators(URS)
++            except (OSError, netrc.NetrcParseError):
++                raise AuthenticationRequired('Invalid Earthdata .netrc; inspect it locally, do not share secrets') from None
++            if auth:
++                # netrc(file=...) does not enforce Unix permissions automatically.
++                if os.name == 'posix' and f.stat().st_mode & 0o077:
++                    raise AuthenticationRequired('Earthdata .netrc must have mode 600')
++                return cls(username=auth[0], password=auth[2])
++        return cls(username=os.environ.get('EARTHDATA_USERNAME'), password=os.environ.get('EARTHDATA_PASSWORD'))
++
++
++def validate_source(url: str) -> None:
++    p = urlsplit(url)
++    if (p.scheme != 'https' or p.hostname != EXTRACTOR or p.port not in (None, 443)
++            or p.username or p.password or p.query or p.fragment or not SOURCE_RE.fullmatch(p.path)):
++        raise DownloadError('Only a canonical ASF IW single-burst ZIP endpoint is allowed')
++    if int(p.path.rsplit('/', 1)[1].split('.')[0]) > 1499:
++        raise DownloadError('Burst index outside documented range')
++
++
++def _allowed_redirect(url: str) -> None:
++    p = urlsplit(url)
++    h = p.hostname or ''
++    data_hosts = {EXTRACTOR, 'sentinel1.asf.alaska.edu', 'datapool.asf.alaska.edu', URS}
++    s3 = bool(re.fullmatch(r'(?:[a-z0-9][a-z0-9.-]*\.)?s3(?:[.-][a-z0-9-]+)?\.amazonaws\.com', h))
++    if p.scheme != 'https' or p.port not in (None, 443) or p.username or p.password or p.fragment or not (h in data_hosts or s3):
++        raise DownloadError('Provider redirected to a non-allowlisted HTTPS host')
++
++
++def file_sha256(path: Path, limit: int | None = None) -> str:
++    digest = hashlib.sha256()
++    with path.open('rb') as f:
++        remaining = limit
++        while remaining is None or remaining > 0:
++            block = f.read(1024**2 if remaining is None else min(1024**2, remaining))
++            if not block:
++                break
++            digest.update(block)
++            if remaining is not None:
++                remaining -= len(block)
++    if remaining not in (None, 0):
++        raise IntegrityError('Partial file shorter than checkpoint')
++    return digest.hexdigest()
++
++
++@contextmanager
++def file_lock(path: Path):
++    """OS lock automatically released on process exit, including a crash.
++
++    Lock files intentionally remain; file existence is NOT the lock state.
++    """
++    if path.is_symlink():
++        raise IntegrityError('Symlinks are not allowed in cache files')
++    path.parent.mkdir(parents=True, exist_ok=True)
++    with path.open('a+b') as f:
++        if f.tell() == 0:
++            f.write(b'0'); f.flush()
++        f.seek(0)
++        acquired = False
++        try:
++            if os.name == 'nt':
++                import msvcrt
++                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
++            else:
++                import fcntl
++                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
++            acquired = True
++        except OSError:
++            raise DownloadError('Another process is using this cache entry/output') from None
++        try:
++            yield
++        finally:
++            if acquired:
++                f.seek(0)
++                if os.name == 'nt':
++                    import msvcrt
++                    msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
++                else:
++                    import fcntl
++                    fcntl.flock(f, fcntl.LOCK_UN)
++
++
++def check_disk(path: Path, required: int, reserve: int) -> dict:
++    parent = path.resolve()
++    while not parent.exists():
++        parent = parent.parent
++    free = shutil.disk_usage(parent).free
++    result = {'free_bytes': free, 'required_additional_bytes': required,
++              'reserve_free_bytes': reserve, 'sufficient': free >= required + reserve}
++    if not result['sufficient']:
++        raise DownloadError('Insufficient free disk space for configured allocation bounds')
++    return result
++
++
++def _strong_etag(value):
++    return value if value and re.fullmatch(r'"[^"\r\n]+"', value) else None
++
++
++class BurstDownloader:
++    def __init__(self, settings: DownloadSettings, *, client: httpx.Client | None = None,
++                 credentials: Credentials | None = None):
++        self.settings = settings
++        self.credentials = credentials or Credentials.from_environment()
++        self._owned = client is None
++        # Disable transparent netrc auth and redirects; credentials are host-scoped.
++        self.client = client or httpx.Client(follow_redirects=False, trust_env=True)
++        self.request_count = 0
++        self.body_bytes = 0
++        self._authenticated = False
++        self._deadline = 0.0
++
++    def close(self):
++        if self._owned:
++            self.client.close()
++
++    def _remaining(self):
++        r = self._deadline - time.monotonic()
++        if r <= 0:
++            raise DownloadError('Download deadline exceeded')
++        return r
++
++    def _pause(self, response=None):
++        delay = self.settings.poll_interval_s
++        if response is not None:
++            try:
++                delay = max(delay, min(30, max(0, float(response.headers.get('retry-after', '0')))))
++            except ValueError:
++                pass
++        if delay >= self._remaining():
++            raise DownloadError('Retry would exceed download deadline')
++        time.sleep(delay)
++
++    @contextmanager
++    def _request(self, url, *, headers=None, bootstrap=False):
++        """No sensitive redirect URL is returned or persisted."""
++        current = url
++        for _ in range(12):
++            _allowed_redirect(current)
++            r = self._remaining()
++            self.request_count += 1
++            if self.request_count > self.settings.max_requests:
++                raise DownloadError('Download request budget exceeded')
++            request_headers = {'User-Agent': 'insar-monitor/0.3.0', 'Accept-Encoding': 'identity', **(headers or {})}
++            host = urlsplit(current).hostname
++            auth = None
++            if bootstrap and self.credentials.token and host in {'sentinel1.asf.alaska.edu', 'datapool.asf.alaska.edu'}:
++                request_headers['Authorization'] = 'Bearer ' + self.credentials.token
++            if host == URS:
++                if not (self.credentials.username and self.credentials.password):
++                    raise AuthenticationRequired('Earthdata session not established; renew EDL token or configure local .netrc')
++                auth = httpx.BasicAuth(self.credentials.username, self.credentials.password)
++            timeout = httpx.Timeout(min(r, self.settings.read_timeout_s), connect=min(r, self.settings.connect_timeout_s))
++            with self.client.stream('GET', current, headers=request_headers, auth=auth,
++                                    timeout=timeout, follow_redirects=False) as response:
++                if response.status_code in {301, 302, 303, 307, 308}:
++                    location = response.headers.get('location')
++                    if not location:
++                        raise DownloadError('Provider redirect has no Location')
++                    current = urljoin(current, location)
++                    continue
++                yield response
++                return
++        raise DownloadError('Too many provider redirects')
++
++    def authenticate(self):
++        if self._authenticated:
++            return
++        if self.credentials.mode == 'MISSING':
++            raise AuthenticationRequired('EARTHDATA_AUTH_REQUIRED: configure EARTHDATA_TOKEN or a protected local .netrc')
++        # Bounded request sets the asf-urs cookie. This is not a SLC download.
++        with self._request(COOKIE_URL, bootstrap=True) as response:
++            if response.status_code != 200:
++                raise AuthenticationRequired(f'Earthdata bootstrap failed (HTTP {response.status_code})')
++            size = 0
++            for block in response.iter_raw():
++                self._remaining()
++                size += len(block)
++                if size > 1024**2:
++                    raise AuthenticationRequired('Unexpected Earthdata bootstrap body')
++        cookie = self.client.build_request('GET', 'https://' + EXTRACTOR + '/').headers.get('cookie', '')
++        if 'asf-urs=' not in cookie:
++            raise AuthenticationRequired('Earthdata bootstrap returned no usable asf-urs cookie')
++        self._authenticated = True
++
++    def _paths(self, url, filename):
++        key = hashlib.sha256((url + '\0' + filename).encode()).hexdigest()
++        root = self.settings.cache_dir.resolve() / key
++        if root.is_symlink():
++            raise IntegrityError('Symlink cache entry refused')
++        root.mkdir(parents=True, exist_ok=True)
++        paths = [root / n for n in ('asset.zip', 'asset.part', 'partial.json', 'receipt.json')]
++        if any(p.is_symlink() for p in paths):
++            raise IntegrityError('Symlink cache file refused')
++        return root, *paths
++
++    def fetch(self, url: str, filename: str) -> dict:
++        validate_source(url)
++        if not re.fullmatch(r'S1_\d+_IW[123]_\d{8}T\d{6}_(VV|VH|HH|HV)_[A-Fa-f0-9]{4}-BURST\.zip', filename):
++            raise DownloadError('Invalid expected burst ZIP filename')
++        self._deadline = time.monotonic() + self.settings.deadline_s
++        self.request_count = self.body_bytes = 0
++        root, final, part, state_file, receipt_file = self._paths(url, filename)
++        with file_lock(root / '.lock'):
++            if final.exists():
++                if not receipt_file.is_file():
++                    raise IntegrityError('Cache archive has no completion receipt')
++                receipt = json.loads(receipt_file.read_text())
++                if (receipt.get('source_url') != url or receipt.get('filename') != filename
++                        or receipt.get('status') != 'ARCHIVE_COMPLETE_UNVALIDATED'
++                        or receipt.get('bytes') != final.stat().st_size
++                        or receipt.get('sha256') != file_sha256(final)):
++                    raise IntegrityError('Cache integrity check failed; no cached data accepted')
++                return {**receipt, 'path': str(final), 'cache_hit': True, 'asset_response_body_bytes': 0,
++                        'request_count': 0, 'resumed_from_bytes': 0, 'resume_requested_from_bytes': 0}
++            check_disk(root, self.settings.max_archive_bytes, self.settings.reserve_free_bytes)
++            logger.info('burst_archive_download_started')
++            try:
++                self.authenticate()
++                return self._download(url, filename, final, part, state_file, receipt_file)
++            except httpx.TransportError as exc:
++                raise DownloadError(f'ASF transfer unavailable ({type(exc).__name__}); no data substituted') from None
++
++    def _load_partial(self, url, part, state_file):
++        if not part.exists() or not state_file.exists():
++            # An uncommitted partial is not resumable and is owned by this entry.
++            part.unlink(missing_ok=True); state_file.unlink(missing_ok=True)
++            return {}, 0
++        state = json.loads(state_file.read_text())
++        offset = state.get('bytes')
++        if (state.get('source_url') != url or not isinstance(offset, int) or offset < 0
++                or offset > self.settings.max_archive_bytes or part.stat().st_size < offset
++                or file_sha256(part, offset) != state.get('sha256')):
++            raise IntegrityError('Partial download checkpoint integrity failed')
++        if (not _strong_etag(state.get('etag')) or not isinstance(state.get('total_bytes'), int)
++                or state['total_bytes'] < offset):
++            part.unlink(); state_file.unlink()
++            return {}, 0
++        # Discard bytes beyond the durable checkpoint after an abrupt termination.
++        if part.stat().st_size != offset:
++            with part.open('r+b') as f:
++                f.truncate(offset)
++        return state, offset
++
++    def _download(self, url, filename, final, part, state_file, receipt_file):
++        state, offset = self._load_partial(url, part, state_file)
++        requested_from = offset
++        resumed_from = 0
++        failures, restart_416 = 0, False
++        while True:
++            self._remaining()
++            requested_from = max(requested_from, offset)
++            headers = {'Range': f'bytes={offset}-', 'If-Range': state['etag']} if offset else {}
++            try:
++                with self._request(url, headers=headers) as response:
++                    status = response.status_code
++                    if status == 202:
++                        self._pause(response); continue
++                    if status in {401, 403}:
++                        raise AuthenticationRequired(f'ASF access denied (HTTP {status}); refresh Earthdata credentials')
++                    if status in {429, 500, 502, 503, 504}:
++                        failures += 1
++                        if failures > self.settings.retries:
++                            raise DownloadError(f'ASF returned HTTP {status}; retry budget exhausted')
++                        self._pause(response); continue
++                    if status == 416 and offset and not restart_416:
++                        # Conservative restart, never infer completion from a 416 alone.
++                        part.unlink(missing_ok=True); state_file.unlink(missing_ok=True)
++                        state, offset, restart_416 = {}, 0, True
++                        continue
++                    if status not in {200, 206}:
++                        raise DownloadError(f'ASF burst request returned HTTP {status}')
++                    encoding = response.headers.get('content-encoding', 'identity').lower()
++                    if encoding != 'identity':
++                        raise DownloadError('Encoded response cannot be safely byte-resumed')
++                    ctype = response.headers.get('content-type', '').lower().split(';')[0]
++                    if ctype not in {'application/zip', 'application/octet-stream', 'binary/octet-stream', 'application/x-zip-compressed'}:
++                        raise DownloadError('Expected ZIP bytes, not a login page or JSON error')
++                    disposition = Message(); disposition['content-disposition'] = response.headers.get('content-disposition', '')
++                    returned_name = disposition.get_filename()
++                    if returned_name and returned_name != filename:
++                        raise IntegrityError('Returned burst filename does not match requested identity')
++                    etag = _strong_etag(response.headers.get('etag'))
++                    try:
++                        length = int(response.headers['content-length']) if 'content-length' in response.headers else None
++                    except ValueError:
++                        raise IntegrityError('Invalid Content-Length') from None
++                    if length is not None and length < 0:
++                        raise IntegrityError('Negative Content-Length')
++                    if status == 206:
++                        cr = re.fullmatch(r'bytes (\d+)-(\d+)/(\d+)', response.headers.get('content-range', ''))
++                        if not offset or not cr:
++                            raise IntegrityError('Unsolicited or malformed partial response')
++                        start, end, total = map(int, cr.groups())
++                        if (start != offset or end != total - 1 or end < start
++                                or (length is not None and length != end - start + 1)
++                                or etag != state.get('etag') or total != state.get('total_bytes')):
++                            raise IntegrityError('Content-Range or ETag does not match checkpoint')
++                        resumed_from = offset
++                    else:
++                        total = length
++                        resumed_from = 0
++                        # If-Range not satisfied or Range ignored: replace, never append.
++                        offset, state = 0, {}
++                    if total is not None and total > self.settings.max_archive_bytes:
++                        raise DownloadError('Archive exceeds configured size bound')
++                    state = {'source_url': url, 'etag': etag, 'total_bytes': total}
++                    digest = hashlib.sha256()
++                    if offset:
++                        with part.open('rb') as src:
++                            for block in iter(lambda: src.read(1024**2), b''):
++                                digest.update(block)
++                    def checkpoint(stream):
++                        stream.flush(); os.fsync(stream.fileno())
++                        atomic_json(state_file, {**state, 'bytes': offset, 'sha256': digest.hexdigest()})
++                    with part.open('ab' if offset else 'wb') as stream:
++                        checkpoint(stream)
++                        checkpoint_at = offset
++                        try:
++                            for block in response.iter_raw():
++                                self._remaining()
++                                self.body_bytes += len(block)
++                                if (self.body_bytes > self.settings.max_transfer_bytes
++                                        or offset + len(block) > self.settings.max_archive_bytes):
++                                    raise DownloadError('Transfer/archive byte budget exceeded')
++                                if total is not None and offset + len(block) > total:
++                                    raise IntegrityError('Received more bytes than declared')
++                                check_disk(part.parent, len(block), self.settings.reserve_free_bytes)
++                                stream.write(block); digest.update(block); offset += len(block)
++                                if offset - checkpoint_at >= self.settings.checkpoint_bytes:
++                                    checkpoint(stream); checkpoint_at = offset
++                        finally:
++                            checkpoint(stream)
++                    if total is not None and offset != total:
++                        raise httpx.ReadError('Incomplete response body')
++                    with part.open('rb') as f:
++                        if f.read(4) not in {b'PK\x03\x04', b'PK\x05\x06'}:
++                            raise IntegrityError('Downloaded object is not a ZIP archive')
++                    receipt = {'status': 'ARCHIVE_COMPLETE_UNVALIDATED', 'source_url': url, 'filename': filename,
++                               'bytes': offset, 'sha256': digest.hexdigest(), 'etag': etag,
++                               'asset_response_body_bytes': self.body_bytes, 'request_count': self.request_count,
++                               'resumed_from_bytes': resumed_from, 'resume_requested_from_bytes': requested_from, 'cache_hit': False,
++                               'filename_header_checked': bool(returned_name),
++                               'integrity_scope': 'LOCAL_SHA256_AND_HTTP_LENGTH_NOT_PROVIDER_SIGNATURE'}
++                    # A crash between rename and receipt is detected on next open, not treated as a cache hit.
++                    os.replace(part, final)
++                    atomic_json(receipt_file, receipt)
++                    state_file.unlink(missing_ok=True)
++                    logger.info('burst_archive_received', extra={'count': offset})
++                    return {**receipt, 'path': str(final)}
++            except httpx.TransportError:
++                failures += 1
++                if failures > self.settings.retries:
++                    raise
++                state, offset = self._load_partial(url, part, state_file)
++                self._pause()
+--- /dev/null
++++ b/tests/m02_helpers.py
+@@ -0,0 +1,101 @@
++"""Explicit SYNTHETIC TEST-ONLY SAFE. No simulated scenes/pixels enter runtime."""
++import hashlib
++import io
++import struct
++import zipfile
++from pathlib import Path
++from xml.etree import ElementTree as E
++
++from insar_monitor.models import Scene
++from insar_monitor.planning import canonical_hash
++
++PARENT='S1A_IW_SLC__1SDV_20200101T010050_20200101T010117_030000_037AAA_ABCD'
++GRANULE='S1_123456_IW2_20200101T010101_VV_ABCD-BURST'
++URL=f'https://sentinel1-burst.asf.alaska.edu/{PARENT}/IW2/VV/2.zip'
++
++
++def scene():
++    return Scene(granule_id=GRANULE,platform='Sentinel-1A',direction='DESCENDING',relative_orbit=45,
++        absolute_orbit=30000,polarization='VV',acquired_at='2020-01-01T01:01:01.5Z',
++        product_type='BURST',footprint={'type':'Polygon','coordinates':[[[10,45],[11,45],[11,46],[10,46],[10,45]]]},
++        full_burst_id='045_123456_IW2',subswath='IW2',parent_slc_id=PARENT,burst_index=2,
++        samples_per_burst=8,size_bytes=192,url=URL.removesuffix('.zip')+'.tiff',
++        additional_urls=[URL.removesuffix('.zip')+'.xml'])
++
++
++def plan():
++    s=scene()
++    p={'schema_version':'0.2','kind':'acquisition_plan_not_deformation','provider':'ASF',
++       'subset_status':'PREPARED_METADATA_ONLY','preparation_errors':[], 'full_slc_fallback_allowed':False,
++       'stacks':[{'stack_key':s.stack_key,'subswath':s.subswath,'required_full_burst_ids':[s.full_burst_id],
++                  'epochs':[{'acquisition_id':s.acquisition_id,'complete_burst_set':True,
++                             'missing_full_burst_ids':[],'granule_ids':[s.granule_id]}]}],
++       'burst_products':[s.model_dump(mode='json')]}
++    return rehash(p)
++
++
++def rehash(p):
++    p.pop('manifest_hash',None);p['manifest_hash']=canonical_hash(p);return p
++
++
++def complex_int16_tiff(width=8,height=6):
++    # Classic, little-endian, uncompressed, single-strip, complex signed int16 TIFF.
++    tags=[(256,4,width),(257,4,height),(258,3,32),(259,3,1),(262,3,1),
++          (273,4,0),(277,3,1),(278,4,height),(279,4,width*height*4),(339,3,5)]
++    offset=8+2+len(tags)*12+4
++    result=bytearray(struct.pack('<2sHIH',b'II',42,8,len(tags)))
++    for tag,kind,value in tags:
++        if tag==273:value=offset
++        result.extend(struct.pack('<HHII',tag,kind,1,value))
++    result.extend(struct.pack('<I',0))
++    for row in range(height):
++        for col in range(width):
++            result.extend(struct.pack('<hh',row+col+1,3-col))
++    return bytes(result)
++
++
++def safe_files():
++    header='''<adsHeader><missionId>S1A</missionId><productType>SLC</productType><polarisation>VV</polarisation>
++    <mode>IW</mode><swath>IW2</swath><absoluteOrbitNumber>30000</absoluteOrbitNumber>
++    <startTime>2020-01-01T01:01:01.000000</startTime><stopTime>2020-01-01T01:01:02.250000</stopTime></adsHeader>'''
++    annotation=f'''<product>{header}<imageAnnotation><imageInformation>
++    <numberOfSamples>8</numberOfSamples><numberOfLines>6</numberOfLines>
++    <azimuthTimeInterval>0.25</azimuthTimeInterval></imageInformation></imageAnnotation>
++    <swathTiming><linesPerBurst>6</linesPerBurst><samplesPerBurst>8</samplesPerBurst><burstList count="1">
++    <burst><azimuthTime>2020-01-01T01:01:01.000000</azimuthTime>
++    <firstValidSample count="6">0 0 -1 1 1 0</firstValidSample><lastValidSample count="6">7 7 -1 6 7 7</lastValidSample>
++    </burst></burstList></swathTiming><geolocationGrid><geolocationGridPointList count="1"><geolocationGridPoint>
++    <line>0</line><pixel>0</pixel><latitude>45</latitude><longitude>10</longitude><height>100</height>
++    </geolocationGridPoint></geolocationGridPointList></geolocationGrid></product>'''
++    files={'measurement/synthetic.tiff':complex_int16_tiff(), 'annotation/synthetic.xml':annotation.encode(),
++           'annotation/calibration/calibration-synthetic.xml':f'<calibration>{header}</calibration>'.encode(),
++           'annotation/calibration/noise-synthetic.xml':f'<noise>{header}</noise>'.encode()}
++    return refresh_manifest(files)
++
++
++def refresh_manifest(files):
++    objects=[]
++    for i,(path,data) in enumerate(sorted(files.items())):
++        if path=='manifest.safe':continue
++        digest=hashlib.md5(data).hexdigest()
++        objects.append(f'<dataObject ID="f{i}"><byteStream size="{len(data)}"><fileLocation href="./{path}"/>'
++                       f'<checksum checksumName="MD5">{digest}</checksum></byteStream></dataObject>')
++    files['manifest.safe']=('''<xfdu:XFDU xmlns:xfdu="urn:ccsds:schema:xfdu:1"><metadataSection><orbit>
++    <pass>DESCENDING</pass><relativeOrbitNumber>45</relativeOrbitNumber></orbit></metadataSection>
++    <dataObjectSection>'''+''.join(objects)+'</dataObjectSection></xfdu:XFDU>').encode()
++    return files
++
++
++def safe_zip(files=None,extra=None):
++    b=io.BytesIO()
++    with zipfile.ZipFile(b,'w',zipfile.ZIP_DEFLATED) as z:
++        for name,data in (files or safe_files()).items():z.writestr('SYNTHETIC_TEST_ONLY.SAFE/'+name,data)
++        for name,data in (extra or {}).items():z.writestr(name,data)
++    return b.getvalue()
++
++
++def write_safe(tmp_path,files=None):
++    root=tmp_path/'SYNTHETIC_TEST_ONLY.SAFE';root.mkdir(parents=True)
++    for name,data in (files or safe_files()).items():
++        path=root/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(data)
++    return root
+--- /dev/null
++++ b/tests/test_diagnostics_cli_m02.py
+@@ -0,0 +1,78 @@
++import json
++import socket
++from pathlib import Path
++from types import SimpleNamespace
++import pytest
++from insar_monitor import cli,diagnostics
++from insar_monitor.config import Settings
++from insar_monitor.transfer import Credentials
++from m02_helpers import plan,write_safe
++from test_cli_m01 import invoke
++
++
++def test_doctor_no_secrets_or_download(monkeypatch):
++    monkeypatch.setattr(diagnostics.socket,'getaddrinfo',lambda *a,**kw:[('not-important',)])
++    monkeypatch.setattr(Credentials,'from_environment',classmethod(lambda cls:cls(token='DO_NOT_REPORT_SECRET')))
++    report=diagnostics.doctor()
++    assert not report['download_performed'] and report['credential_mode']=='TOKEN'
++    assert 'DO_NOT_REPORT_SECRET' not in json.dumps(report)
++
++
++def test_doctor_dns_failure_is_visible(monkeypatch):
++    def fail(*a,**kw):raise socket.gaierror(-3,'TEST DNS failure')
++    monkeypatch.setattr(diagnostics.socket,'getaddrinfo',fail)
++    monkeypatch.setattr(Credentials,'from_environment',classmethod(lambda cls:cls()))
++    report=diagnostics.doctor()
++    assert all(x['status']=='DNS_FAILED' for x in report['dns'].values())
++    assert report['credential_mode']=='MISSING'
++
++
++def test_live_check_records_stage_failure_no_fixtures(tmp_path,monkeypatch):
++    monkeypatch.setattr(diagnostics,'doctor',lambda:{'kind':'TEST_ONLY'})
++    def fail(q):raise RuntimeError('signed URL secret should not be persisted')
++    monkeypatch.setattr(diagnostics,'AsfCatalogue',lambda **kw:SimpleNamespace(search=fail))
++    result=diagnostics.live_check(Path('examples/fairbanks_request.json'),tmp_path/'run',Settings())
++    assert result['status']=='FAILED' and result['active_stage']=='SLC_SEARCH'
++    assert result['stages']==[] and not result['download_performed']
++    assert not (tmp_path/'run/slc.json').exists()
++    assert 'secret' not in (tmp_path/'run/validation.json').read_text()
++
++
++def test_cli_preflight_is_explicit_and_offline(tmp_path,monkeypatch,capsys):
++    p=tmp_path/'plan.json';p.write_text(json.dumps(plan()))
++    invoke(monkeypatch,'preflight-burst',p,'--output',tmp_path/'out')
++    output=json.loads(capsys.readouterr().out)
++    assert output['scope']=='ONE_BURST_ONLY_NOT_COMPLETE_EPOCH_OR_STACK'
++    assert not output['network_access_checked']
++
++
++def test_cli_download_only_calls_single_burst(tmp_path,monkeypatch,capsys):
++    p=tmp_path/'plan.json';p.write_text(json.dumps(plan()));calls=[]
++    def do(*args):calls.append(args);return {'test_only':True}
++    monkeypatch.setattr(cli,'download_burst',do)
++    invoke(monkeypatch,'download-burst',p,'--stack','0','--epoch','0','--burst','0','--output',tmp_path/'out')
++    assert calls[0][1:4]==(0,0,0)
++    assert json.loads(capsys.readouterr().out)['test_only']
++
++
++def test_cli_offline_safe_validation(tmp_path,monkeypatch):
++    safe=write_safe(tmp_path);output=tmp_path/'validation.json'
++    invoke(monkeypatch,'validate-safe',safe,'--output',output)
++    result=json.loads(output.read_text())
++    assert result['status']=='SINGLE_BURST_SAFE_STRUCTURALLY_VALIDATED' and not result['expected_identity_checked']
++
++
++def test_cli_live_failure_is_nonzero(tmp_path,monkeypatch):
++    monkeypatch.setattr(cli,'live_check',lambda *a,**kw:{'status':'FAILED'})
++    with pytest.raises(SystemExit) as e:
++        invoke(monkeypatch,'live-check','examples/fairbanks_request.json','--output',tmp_path/'run')
++    assert e.value.code==1
++
++
++def test_cli_live_download_is_opt_in(tmp_path,monkeypatch):
++    calls=[]
++    def check(*a,**kw):calls.append(kw);return {'status':'PASSED'}
++    monkeypatch.setattr(cli,'live_check',check)
++    invoke(monkeypatch,'live-check','examples/fairbanks_request.json','--output',tmp_path/'run')
++    invoke(monkeypatch,'live-check','examples/fairbanks_request.json','--output',tmp_path/'run2','--download-one-burst')
++    assert calls[0]['get_one_burst'] is False and calls[1]['get_one_burst'] is True
+--- /dev/null
++++ b/tests/test_ingestion_m02.py
+@@ -0,0 +1,112 @@
++"""Single-burst pipeline tests use explicit synthetic SAFE bytes, never fake live results."""
++import json
++from pathlib import Path
++import pytest
++from insar_monitor.ingestion import select_burst,preflight_burst,download_burst
++from insar_monitor.download_config import DownloadSettings
++from insar_monitor.transfer import IntegrityError, DownloadError, AuthenticationRequired
++from insar_monitor.provenance import atomic_json
++from m02_helpers import plan,rehash,scene,URL,safe_zip,write_safe
++from test_transfer_m02 import downloader,zip_response,settings
++
++
++def test_select_real_documented_endpoint_not_full_slc():
++    s,url=select_burst(plan(),0,0,0)
++    assert url==URL and s.granule_id==scene().granule_id
++    assert url.endswith('/2.zip') and '/IW2/VV/' in url
++
++
++@pytest.mark.parametrize('change',[
++ lambda p:p.update(subset_status='BLOCKED'),
++ lambda p:p.update(schema_version='0.1'),
++ lambda p:p.update(preparation_errors=['BAD']),
++ lambda p:p.update(full_slc_fallback_allowed=True),
++ lambda p:p['stacks'][0]['epochs'][0].update(complete_burst_set=False),
++ lambda p:p['stacks'][0].update(required_full_burst_ids=['045_999999_IW2']),
++ lambda p:p['burst_products'][0].update(relative_orbit=46),
++ lambda p:p['burst_products'][0].update(burst_index=3),
++ lambda p:p['burst_products'][0].update(parent_slc_id='fake'),
++ lambda p:p['burst_products'][0].update(url='https://evil.example/x.tiff'),
++ lambda p:p['burst_products'].append(p['burst_products'][0]),
++])
++def test_unsafe_or_inconsistent_plan_refused_before_network(change):
++    p=plan();change(p);rehash(p)
++    with pytest.raises(ValueError):select_burst(p,0,0,0)
++
++
++def test_tampered_plan_hash():
++    p=plan();p['unexpected']='change'
++    with pytest.raises(ValueError,match='integrity'):select_burst(p,0,0,0)
++
++
++@pytest.mark.parametrize('indices',[(-1,0,0),(0,0,-1),(100,0,0),(0,0,99),(False,0,0)])
++def test_indices(indices):
++    with pytest.raises(ValueError):select_burst(plan(),*indices)
++
++
++def test_preflight_is_offline_and_not_size_estimate(tmp_path,monkeypatch):
++    result=preflight_burst(plan(),0,0,0,tmp_path/'out',settings(tmp_path))
++    assert result['same_filesystem'] and not result['network_access_checked']
++    assert not result['auth_checked'] and result['catalogued_sample_bytes_hint']==192
++    assert result['disk_checks'][0]['required_additional_bytes']==3*1024**2
++
++
++def test_pipeline_download_validation_and_reuse(tmp_path):
++    d=downloader(tmp_path,lambda r:zip_response(safe_zip()))
++    result=download_burst(plan(),0,0,0,tmp_path/'out',d.settings,downloader=d)
++    assert result['status']=='DOWNLOADED_AND_STRUCTURALLY_VALIDATED'
++    assert result['validation']['tiff']['sample_format']==5
++    assert result['scope']=='ONE_BURST_ONLY_NOT_COMPLETE_EPOCH_OR_STACK'
++    assert result['actual_retained_data_bytes']==result['archive']['bytes']+result['validation']['safe_bytes']
++    again=download_burst(plan(),0,0,0,tmp_path/'out',d.settings,downloader=d)
++    assert again['reused_completed_output'] and again['current_asset_response_body_bytes']==0
++    target=Path(result['validation']['safe_path'])/'measurement/synthetic.tiff'
++    target.write_bytes(b'tampered')
++    with pytest.raises(IntegrityError):download_burst(plan(),0,0,0,tmp_path/'out',d.settings,downloader=d)
++
++
++def test_failed_transfer_writes_failed_evidence_no_success(tmp_path):
++    d=downloader(tmp_path,lambda r:pytest.fail('No request permitted'))
++    def fail(*args):raise AuthenticationRequired('TEST SECRET must not enter report')
++    d.fetch=fail
++    with pytest.raises(AuthenticationRequired):download_burst(plan(),0,0,0,tmp_path/'out',d.settings,downloader=d)
++    path=next((tmp_path/'out/runs').rglob('result.json'));report=json.loads(path.read_text())
++    assert report['status']=='FAILED' and report['error_type']=='AuthenticationRequired'
++    assert 'TEST SECRET' not in path.read_text() and not list((tmp_path/'out').glob('*.SAFE'))
++
++
++def test_bad_archive_does_not_leave_completed_output(tmp_path):
++    d=downloader(tmp_path,lambda r:zip_response(b'PK\x03\x04INVALID'))
++    with pytest.raises(IntegrityError):download_burst(plan(),0,0,0,tmp_path/'out',d.settings,downloader=d)
++    report=json.loads(next((tmp_path/'out/runs').rglob('result.json')).read_text())
++    assert report['status']=='FAILED' and report['archive']['status']=='ARCHIVE_COMPLETE_UNVALIDATED'
++    assert not list((tmp_path/'out').glob('.burst-staging-*'))
++
++
++def test_legacy_unbounded_acquire_no_longer_runs_subprocess(tmp_path):
++    from insar_monitor.acquire import acquire_epoch
++    with pytest.raises(RuntimeError,match='disabled'):acquire_epoch(plan(),0,0,tmp_path)
++
++
++def test_archived_asf_burst_identity_passes_endpoint_validation():
++    from types import SimpleNamespace
++    from insar_monitor.catalogue import normalise_product
++    from insar_monitor.planning import canonical_hash
++    root=Path(__file__).parent/'fixtures/asf'
++    files=list(root.glob('*.json'))
++    actual=None
++    for file in files:
++        raw=json.loads(file.read_text())
++        features=raw.get('features',[]) if isinstance(raw,dict) else []
++        for f in features:
++            if f.get('properties',{}).get('processingLevel')=='BURST':
++                actual=normalise_product(SimpleNamespace(properties=f['properties'],geometry=f['geometry']),'VV')
++    assert actual is not None,'Must use the existing attributed archived ASF metadata fixture'
++    p=plan();p['burst_products']=[actual.model_dump(mode='json')]
++    p['stacks']=[{'stack_key':actual.stack_key,'subswath':actual.subswath,
++                 'required_full_burst_ids':[actual.full_burst_id],
++                 'epochs':[{'acquisition_id':actual.acquisition_id,'complete_burst_set':True,
++                            'missing_full_burst_ids':[],'granule_ids':[actual.granule_id]}]}]
++    _,url=select_burst(rehash(p),0,0,0)
++    assert url.endswith('/IW3/VV/5.zip') and actual.relative_orbit==174
++    # Plan above is test-only projection, not a live prepared stack or downloaded raster.
+--- /dev/null
++++ b/tests/test_safe_validation_m02.py
+@@ -0,0 +1,140 @@
++"""Synthetic archive/raster adversarial tests; NOT real Sentinel-1 pixels."""
++import io
++import json
++import zipfile
++from pathlib import Path
++import pytest
++from insar_monitor.download_config import DownloadSettings
++from insar_monitor.safe_validation import validate_safe, extract_and_validate, safe_member
++from insar_monitor.transfer import IntegrityError
++from m02_helpers import scene, safe_files, safe_zip, write_safe, refresh_manifest
++
++
++def cfg():return DownloadSettings(reserve_free_bytes=0,max_unpacked_bytes=1024**2)
++
++
++def test_valid_single_burst_iq_tiff_and_annotations(tmp_path):
++    report=validate_safe(write_safe(tmp_path),scene(),settings=cfg())
++    assert report['status']=='SINGLE_BURST_SAFE_STRUCTURALLY_VALIDATED'
++    assert report['scientific_readiness']=='NOT_VALIDATED'
++    assert report['tiff']['sample_format']==5 and report['tiff']['bits_per_complex_sample']==32
++    assert report['tiff']['complex_samples_spot_read']==9
++    assert report['manifest_checksums_checked']==4 and report['annotation']['valid_line_count']==5
++    assert not report['tiff']['full_raster_decoded']
++
++
++def test_extract_verified_safe(tmp_path):
++    archive=tmp_path/'x.zip';archive.write_bytes(safe_zip())
++    result=extract_and_validate(archive,tmp_path/'out',scene(),cfg())
++    assert Path(result['safe_path']).is_dir() and archive.exists()
++    assert not list(tmp_path.glob('.burst-staging-*'))
++    with pytest.raises(IntegrityError,match='already exists'):extract_and_validate(archive,tmp_path/'out',scene(),cfg())
++
++
++@pytest.mark.parametrize('path',['../evil','/absolute','a/../../evil','C:/x','a\\evil','a//evil','a/./evil','a/COM1','a/file.','a/file '])
++def test_path_traversal_windows_names_and_ambiguities(path):
++    with pytest.raises(IntegrityError):safe_member(path)
++
++
++def test_traversal_archive_cannot_escape(tmp_path):
++    archive=tmp_path/'a.zip';archive.write_bytes(safe_zip(extra={'../../escaped':b'bad'}))
++    with pytest.raises(IntegrityError):extract_and_validate(archive,tmp_path/'out',scene(),cfg())
++    assert not (tmp_path/'escaped').exists() and not (tmp_path/'out').exists()
++    assert not list(tmp_path.glob('.burst-staging-*'))
++
++
++def test_zip_symlink_refused(tmp_path):
++    archive=tmp_path/'a.zip'
++    info=zipfile.ZipInfo('SYNTHETIC_TEST_ONLY.SAFE/link');info.create_system=3;info.external_attr=0o120777<<16
++    archive.write_bytes(safe_zip())
++    with zipfile.ZipFile(archive,'a') as z:z.writestr(info,'/etc/passwd')
++    with pytest.raises(IntegrityError,match='symlink'):extract_and_validate(archive,tmp_path/'out',scene(),cfg())
++
++
++def test_zip_bomb_size_bound(tmp_path):
++    archive=tmp_path/'a.zip';archive.write_bytes(safe_zip(extra={'SYNTHETIC_TEST_ONLY.SAFE/big':b'0'*(1024**2+1)}))
++    with pytest.raises(IntegrityError,match='uncompressed'):extract_and_validate(archive,tmp_path/'out',scene(),cfg())
++
++
++def test_case_colliding_member(tmp_path):
++    archive=tmp_path/'a.zip';archive.write_bytes(safe_zip(extra={'SYNTHETIC_TEST_ONLY.SAFE/MANIFEST.SAFE':b'x'}))
++    with pytest.raises(IntegrityError,match='colliding'):extract_and_validate(archive,tmp_path/'out',scene(),cfg())
++
++
++def test_entity_xml_never_resolved(tmp_path):
++    files=safe_files();files['annotation/synthetic.xml']=b'<!DOCTYPE product [<!ENTITY x SYSTEM "file:///etc/passwd">]><product>&x;</product>'
++    refresh_manifest(files)
++    with pytest.raises(IntegrityError,match='unsafe XML'):validate_safe(write_safe(tmp_path,files),scene(),settings=cfg())
++
++
++def test_checksum_mismatch_refused(tmp_path):
++    files=safe_files();files['measurement/synthetic.tiff']+=b'bad'
++    with pytest.raises(IntegrityError,match='size mismatch'):validate_safe(write_safe(tmp_path,files),scene(),settings=cfg())
++
++
++def test_manifest_external_reference_never_fetched(tmp_path):
++    files=safe_files();files['manifest.safe']=files['manifest.safe'].replace(b'./measurement/synthetic.tiff',b'https://evil.example/x')
++    with pytest.raises(IntegrityError,match='External'):validate_safe(write_safe(tmp_path,files),scene(),settings=cfg())
++
++
++@pytest.mark.parametrize('old,new,match',[
++ (b'<productType>SLC</productType>',b'<productType>GRD</productType>','Not IW SLC'),
++ (b'<missionId>S1A</missionId>',b'<missionId>S1B</missionId>','identity'),
++ (b'<numberOfSamples>8</numberOfSamples>',b'<numberOfSamples>9</numberOfSamples>','dimensions'),
++ (b'<burstList count="1">',b'<burstList count="2">','exactly one'),
++ (b'0 0 -1 1 1 0',b'0 0 -1 1 1','vector count'),
++ (b'0 0 -1 1 1 0',b'0 0 -1 99 1 0','bounds'),
++ (b'<azimuthTimeInterval>0.25</azimuthTimeInterval>',b'<azimuthTimeInterval>nan</azimuthTimeInterval>','Non-finite'),
++ (b'<latitude>45</latitude>',b'<latitude>100</latitude>','geographic'),
++])
++def test_bad_annotations_fail(tmp_path,old,new,match):
++    files=safe_files();files['annotation/synthetic.xml']=files['annotation/synthetic.xml'].replace(old,new)
++    refresh_manifest(files)
++    with pytest.raises(IntegrityError,match=match):validate_safe(write_safe(tmp_path,files),scene(),settings=cfg())
++
++
++def test_relative_orbit_mismatch(tmp_path):
++    files=safe_files();files['manifest.safe']=files['manifest.safe'].replace(b'>45<',b'>46<')
++    with pytest.raises(IntegrityError,match='relative orbit'):validate_safe(write_safe(tmp_path,files),scene(),settings=cfg())
++
++
++def test_truncated_tiff_not_passing_on_presence_of_manifest(tmp_path):
++    files=safe_files();files['measurement/synthetic.tiff']=files['measurement/synthetic.tiff'][:-10];refresh_manifest(files)
++    with pytest.raises(IntegrityError,match='Truncated'):validate_safe(write_safe(tmp_path,files),scene(),settings=cfg())
++
++
++def test_detected_tiff_cannot_pass_for_complex(tmp_path):
++    import struct
++    files=safe_files();b=bytearray(files['measurement/synthetic.tiff'])
++    # Last IFD tag is SampleFormat=5; replace with unsigned integer=1.
++    struct.pack_into('<I',b,8+2+9*12+8,1)
++    files['measurement/synthetic.tiff']=bytes(b);refresh_manifest(files)
++    with pytest.raises(IntegrityError,match='complex I/Q'):validate_safe(write_safe(tmp_path,files),scene(),settings=cfg())
++
++
++def test_local_safe_symlink_refused(tmp_path):
++    root=write_safe(tmp_path);(root/'unsafe').symlink_to('/etc/passwd')
++    with pytest.raises(IntegrityError,match='Symlinks'):validate_safe(root,scene(),settings=cfg())
++
++
++def test_complex_float_and_nonfinite_sample(tmp_path):
++    import numpy as np
++    import tifffile
++    b=io.BytesIO();pixels=np.ones((6,8),dtype=np.complex64)*(1+2j)
++    tifffile.imwrite(b,pixels,photometric='minisblack',metadata=None)
++    files=safe_files();files['measurement/synthetic.tiff']=b.getvalue();refresh_manifest(files)
++    good=validate_safe(write_safe(tmp_path/'good',files),scene(),settings=cfg())
++    assert good['tiff']['sample_format']==6
++    pixels[0,0]=np.nan+1j
++    b=io.BytesIO();tifffile.imwrite(b,pixels,photometric='minisblack',metadata=None)
++    files['measurement/synthetic.tiff']=b.getvalue();refresh_manifest(files)
++    with pytest.raises(IntegrityError,match='Non-finite complex'):validate_safe(write_safe(tmp_path/'bad',files),scene(),settings=cfg())
++
++
++def test_crc_error_does_not_publish(tmp_path):
++    import struct
++    data=bytearray(safe_zip());offset=data.find(b'PK\x01\x02')
++    old=struct.unpack_from('<I',data,offset+16)[0];struct.pack_into('<I',data,offset+16,old^1)
++    archive=tmp_path/'a.zip';archive.write_bytes(data)
++    with pytest.raises(IntegrityError,match='extraction failed'):extract_and_validate(archive,tmp_path/'out',scene(),cfg())
++    assert not (tmp_path/'out').exists()
+--- /dev/null
++++ b/tests/test_socket_transport_m02.py
+@@ -0,0 +1,59 @@
++"""A real local TCP transfer with redirects, cookie auth, truncation and resume.
++
++This is a protocol integration test, NOT ASF internet integration. The transport
++rewrite is confined to this test file; production rejects arbitrary source hosts.
++"""
++import threading
++from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
++from pathlib import Path
++import httpx
++from insar_monitor.transfer import BurstDownloader, Credentials
++from m02_helpers import URL,GRANULE,safe_zip
++from test_transfer_m02 import settings
++
++
++def test_local_http_interrupted_then_range_resumed(tmp_path):
++    payload=safe_zip();seen=[];partial_sent=False
++    class Handler(BaseHTTPRequestHandler):
++        def log_message(self,*args):pass
++        def do_GET(self):
++            nonlocal partial_sent
++            seen.append((self.path,dict(self.headers)))
++            if self.path.startswith('/METADATA_RAW/'):
++                self.send_response(200)
++                self.send_header('Set-Cookie','asf-urs=LOCAL_TEST; Domain=.asf.alaska.edu; Path=/; Secure')
++                self.send_header('Content-Length','6');self.end_headers();self.wfile.write(b'<xml/>');return
++            if self.path.endswith('/2.zip'):
++                self.send_response(307);self.send_header('Location','https://test-bucket.s3.us-west-2.amazonaws.com/file.zip')
++                self.send_header('Content-Length','0');self.end_headers();return
++            requested_range=self.headers.get('Range')
++            offset=int(requested_range.split('=')[1].split('-')[0]) if requested_range else 0
++            self.send_response(206 if offset else 200)
++            self.send_header('Content-Type','application/zip');self.send_header('ETag','"local-v1"')
++            self.send_header('Content-Length',str(len(payload)-offset))
++            self.send_header('Content-Disposition',f'attachment; filename="{GRANULE}.zip"')
++            if offset:self.send_header('Content-Range',f'bytes {offset}-{len(payload)-1}/{len(payload)}')
++            self.end_headers()
++            if not partial_sent:
++                partial_sent=True;self.wfile.write(payload[:1024]);self.wfile.flush();self.close_connection=True
++            else:self.wfile.write(payload[offset:])
++    server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
++    thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
++    class LocalTransport(httpx.BaseTransport):
++        def __init__(self):self.inner=httpx.HTTPTransport(trust_env=False)
++        def handle_request(self,request):
++            rewritten=httpx.Request(request.method,f'http://127.0.0.1:{server.server_port}{request.url.raw_path.decode()}',
++                                    headers=request.headers,content=request.content,extensions=request.extensions)
++            return self.inner.handle_request(rewritten)
++        def close(self):self.inner.close()
++    try:
++        with httpx.Client(transport=LocalTransport()) as client:
++            d=BurstDownloader(settings(tmp_path),client=client,credentials=Credentials(token='TEST_ONLY'))
++            result=d.fetch(URL,GRANULE+'.zip')
++        assert Path(result['path']).read_bytes()==payload
++        assert any(h.get('Range')=='bytes=1024-' for path,h in seen if path=='/file.zip')
++        assert all('Authorization' not in h and 'Cookie' not in h for path,h in seen if path=='/file.zip')
++        assert result['asset_response_body_bytes']==len(payload)
++        assert result['resumed_from_bytes']==1024
++    finally:
++        server.shutdown();server.server_close();thread.join(timeout=2)
+--- /dev/null
++++ b/tests/test_transfer_m02.py
+@@ -0,0 +1,309 @@
++"""HTTP contract tests only. MockTransport is NOT real ASF/live validation."""
++import json
++from pathlib import Path
++import httpx
++import pytest
++from insar_monitor.download_config import DownloadSettings, load_download_settings
++from insar_monitor.config import load_settings
++from insar_monitor.transfer import (BurstDownloader, Credentials, DownloadError, AuthenticationRequired,
++                                   IntegrityError, COOKIE_URL, file_lock, file_sha256, validate_source)
++from m02_helpers import URL,GRANULE,safe_zip
++
++
++def settings(tmp_path,**kw):
++    return DownloadSettings(cache_dir=tmp_path/'cache',reserve_free_bytes=0,max_archive_bytes=1024**2,
++                            max_transfer_bytes=2*1024**2,max_unpacked_bytes=2*1024**2,
++                            poll_interval_s=0.001,checkpoint_bytes=1024,**kw)
++
++
++def response(status=200,content=None,headers=None,stream=None):
++    return httpx.Response(status,headers=headers or {},stream=stream or httpx.ByteStream(content or b''))
++
++
++def client_for(handler):
++    def wrapped(request):
++        if str(request.url)==COOKIE_URL:
++            return response(content=b'<metadata/>',headers={'set-cookie':'asf-urs=TEST_COOKIE; Domain=.asf.alaska.edu; Path=/; Secure'})
++        return handler(request)
++    return httpx.Client(transport=httpx.MockTransport(wrapped))
++
++
++def zip_response(data,**extra):
++    return response(content=data,headers={'content-type':'application/zip','content-length':str(len(data)),
++                        'etag':'"asset-v1"','content-disposition':f'attachment; filename="{GRANULE}.zip"',**extra})
++
++
++def downloader(tmp_path,handler,**kw):
++    return BurstDownloader(settings(tmp_path,**kw),client=client_for(handler),credentials=Credentials(token='TEST_SECRET_ONLY'))
++
++
++def test_complete_and_verified_cache_does_not_need_credentials(tmp_path):
++    data=safe_zip(); d=downloader(tmp_path,lambda r:zip_response(data))
++    got=d.fetch(URL,GRANULE+'.zip')
++    assert Path(got['path']).read_bytes()==data and got['bytes']==len(data) and not got['cache_hit']
++    assert got['status']=='ARCHIVE_COMPLETE_UNVALIDATED' and got['asset_response_body_bytes']==len(data)
++    assert got['request_count']==2
++    def deny(r):raise AssertionError('Cache hit must not make any request')
++    again=BurstDownloader(d.settings,client=client_for(deny),credentials=Credentials()).fetch(URL,GRANULE+'.zip')
++    assert again['cache_hit'] and again['request_count']==0
++
++
++def test_tampered_cache_refused(tmp_path):
++    d=downloader(tmp_path,lambda r:zip_response(safe_zip()))
++    result=d.fetch(URL,GRANULE+'.zip');Path(result['path']).write_bytes(b'bad')
++    with pytest.raises(IntegrityError,match='Cache integrity'):d.fetch(URL,GRANULE+'.zip')
++
++
++def test_archive_without_receipt_is_not_complete(tmp_path):
++    d=downloader(tmp_path,lambda r:zip_response(safe_zip()))
++    result=d.fetch(URL,GRANULE+'.zip');Path(result['path']).with_name('receipt.json').unlink()
++    with pytest.raises(IntegrityError,match='no completion'):d.fetch(URL,GRANULE+'.zip')
++
++
++class BrokenStream(httpx.SyncByteStream):
++    def __init__(self,data,cut=1024):self.data=data;self.cut=cut
++    def __iter__(self):
++        yield self.data[:self.cut]
++        raise httpx.ReadError('intentional test interruption')
++
++
++def interrupted(tmp_path,etag='"asset-v1"'):
++    data=safe_zip()
++    d=downloader(tmp_path,lambda r:response(headers={'content-type':'application/zip','content-length':str(len(data)),
++                        'etag':etag},stream=BrokenStream(data)),retries=0)
++    with pytest.raises(DownloadError,match='ReadError'):d.fetch(URL,GRANULE+'.zip')
++    return d,data
++
++
++def test_resume_requires_verified_partial_etag_and_content_range(tmp_path):
++    old,data=interrupted(tmp_path)
++    calls=[]
++    def handler(r):
++        calls.append(r)
++        assert r.headers['range']=='bytes=1024-' and r.headers['if-range']=='"asset-v1"'
++        return response(206,data[1024:],{'content-type':'application/zip','content-length':str(len(data)-1024),
++                         'content-range':f'bytes 1024-{len(data)-1}/{len(data)}','etag':'"asset-v1"'})
++    result=downloader(tmp_path,handler).fetch(URL,GRANULE+'.zip')
++    assert result['resumed_from_bytes']==1024 and result['asset_response_body_bytes']==len(data)-1024
++    assert Path(result['path']).read_bytes()==data
++
++
++@pytest.mark.parametrize('etag',[None,'W/"asset-v1"'])
++def test_no_strong_validator_restarts_not_appends(tmp_path,etag):
++    data=safe_zip();headers={'content-type':'application/zip','content-length':str(len(data))}
++    if etag:headers['etag']=etag
++    d=downloader(tmp_path,lambda r:response(headers=headers,stream=BrokenStream(data)),retries=0)
++    with pytest.raises(DownloadError):d.fetch(URL,GRANULE+'.zip')
++    def handler(r):
++        assert 'range' not in r.headers
++        return zip_response(data)
++    result=downloader(tmp_path,handler).fetch(URL,GRANULE+'.zip')
++    assert Path(result['path']).read_bytes()==data
++
++
++def test_range_ignored_replaces_partial(tmp_path):
++    _,data=interrupted(tmp_path)
++    newdata=data+b'valid zip trailing test bytes'
++    result=downloader(tmp_path,lambda r:zip_response(newdata,etag='"new-entity"')).fetch(URL,GRANULE+'.zip')
++    assert Path(result['path']).read_bytes()==newdata
++    assert result['resumed_from_bytes']==0 and result['resume_requested_from_bytes']==1024
++
++
++@pytest.mark.parametrize('header,value',[('content-range','bytes 0-20/21'),('etag','"changed"'),('content-length','1')])
++def test_bad_resume_headers_never_appended(tmp_path,header,value):
++    _,data=interrupted(tmp_path)
++    headers={'content-type':'application/zip','content-length':str(len(data)-1024),
++             'content-range':f'bytes 1024-{len(data)-1}/{len(data)}','etag':'"asset-v1"'}
++    headers[header]=value
++    with pytest.raises(IntegrityError):downloader(tmp_path,lambda r:response(206,data[1024:],headers)).fetch(URL,GRANULE+'.zip')
++    assert not list((tmp_path/'cache').rglob('asset.zip'))
++
++
++def test_corrupted_partial_refused(tmp_path):
++    _,data=interrupted(tmp_path)
++    part=next((tmp_path/'cache').rglob('asset.part'));part.write_bytes(b'X'*1024)
++    with pytest.raises(IntegrityError,match='checkpoint'):downloader(tmp_path,lambda r:zip_response(data)).fetch(URL,GRANULE+'.zip')
++
++
++def test_uncommitted_suffix_trimmed_before_resume(tmp_path):
++    _,data=interrupted(tmp_path)
++    part=next((tmp_path/'cache').rglob('asset.part'))
++    with part.open('ab') as f:f.write(b'UNCOMMITTED')
++    def handler(r):
++        assert r.headers['range']=='bytes=1024-'
++        return response(206,data[1024:],{'content-type':'application/zip','content-length':str(len(data)-1024),
++                         'content-range':f'bytes 1024-{len(data)-1}/{len(data)}','etag':'"asset-v1"'})
++    assert Path(downloader(tmp_path,handler).fetch(URL,GRANULE+'.zip')['path']).read_bytes()==data
++
++
++def test_202_poll_and_redirect_strips_credentials(tmp_path):
++    calls=[];data=safe_zip()
++    def handler(r):
++        calls.append(r)
++        if len(calls)==1:return response(202,headers={'retry-after':'0'})
++        if r.url.host=='sentinel1-burst.asf.alaska.edu':
++            assert 'asf-urs=TEST_COOKIE' in r.headers.get('cookie','')
++            return response(307,headers={'location':'https://test-bucket.s3.us-west-2.amazonaws.com/a.zip?X-Amz-Signature=TEST_SIGNED_SECRET'})
++        assert 'authorization' not in r.headers and 'cookie' not in r.headers
++        return zip_response(data)
++    result=downloader(tmp_path,handler).fetch(URL,GRANULE+'.zip')
++    assert len(calls)==3 and result['bytes']==len(data)
++    texts=''.join(p.read_text() for p in (tmp_path/'cache').rglob('*.json'))
++    assert 'TEST_SIGNED_SECRET' not in texts and 'TEST_SECRET_ONLY' not in texts and 'TEST_COOKIE' not in texts
++
++
++@pytest.mark.parametrize('url',['http://sentinel1-burst.asf.alaska.edu/x','https://evil.example/x','https://127.0.0.1/private',
++                                'https://urs.earthdata.nasa.gov@evil.example/x','https://test.s3.us-west-2.amazonaws.com.evil.example/x'])
++def test_bad_redirect_not_followed(tmp_path,url):
++    with pytest.raises(DownloadError,match='allowlisted'):
++        downloader(tmp_path,lambda r:response(307,headers={'location':url})).fetch(URL,GRANULE+'.zip')
++
++
++@pytest.mark.parametrize('status',[401,403])
++def test_auth_failures_not_empty_success(tmp_path,status):
++    with pytest.raises(AuthenticationRequired):downloader(tmp_path,lambda r:response(status)).fetch(URL,GRANULE+'.zip')
++    assert not list((tmp_path/'cache').rglob('asset.zip'))
++
++
++def test_no_credentials_no_data_requests(tmp_path):
++    def reject(r):raise AssertionError('No request without creds')
++    with pytest.raises(AuthenticationRequired,match='EARTHDATA_AUTH_REQUIRED'):
++        BurstDownloader(settings(tmp_path),client=client_for(reject),credentials=Credentials()).fetch(URL,GRANULE+'.zip')
++
++
++def test_wrong_bootstrap_cookie_is_failure(tmp_path):
++    c=httpx.Client(transport=httpx.MockTransport(lambda r:response(content=b'<xml/>')))
++    with pytest.raises(AuthenticationRequired,match='cookie'):
++        BurstDownloader(settings(tmp_path),client=c,credentials=Credentials(token='TEST')).fetch(URL,GRANULE+'.zip')
++
++
++@pytest.mark.parametrize('headers',[
++ {'content-type':'text/html'}, {'content-type':'application/json'},
++ {'content-type':'application/zip','content-disposition':'attachment; filename="wrong.zip"'},
++ {'content-type':'application/zip','content-encoding':'gzip'},
++ {'content-type':'application/zip','content-length':'-1'},
++ {'content-type':'application/zip','content-length':'9999999999'}])
++def test_unexpected_response_refused(tmp_path,headers):
++    with pytest.raises(DownloadError):downloader(tmp_path,lambda r:response(content=b'BAD',headers=headers)).fetch(URL,GRANULE+'.zip')
++
++
++def test_request_and_transfer_budget(tmp_path):
++    with pytest.raises(DownloadError,match='request budget'):
++        downloader(tmp_path,lambda r:response(202),max_requests=3).fetch(URL,GRANULE+'.zip')
++    cfg=settings(tmp_path/'bytes').model_copy(update={'max_transfer_bytes':1024})
++    d=BurstDownloader(cfg,client=client_for(lambda r:zip_response(safe_zip())),credentials=Credentials(token='TEST'))
++    with pytest.raises(DownloadError,match='byte budget'):d.fetch(URL,GRANULE+'.zip')
++
++
++def test_disk_preflight_before_auth_or_transfer(tmp_path,monkeypatch):
++    from types import SimpleNamespace
++    monkeypatch.setattr('insar_monitor.transfer.shutil.disk_usage',lambda p:SimpleNamespace(free=1))
++    with pytest.raises(DownloadError,match='disk'):
++        downloader(tmp_path,lambda r:pytest.fail('No network after failed disk check')).fetch(URL,GRANULE+'.zip')
++
++
++def test_local_lock_released(tmp_path):
++    lock=tmp_path/'lock'
++    with file_lock(lock):
++        with pytest.raises(DownloadError,match='Another process'):
++            with file_lock(lock):pass
++    with file_lock(lock):pass
++
++
++def test_config_sections_and_env_override(tmp_path,monkeypatch):
++    path=tmp_path/'config.toml';path.write_text('[catalogue]\nretries=1\n[download]\nretries=2\n')
++    monkeypatch.setenv('INSAR_DOWNLOAD_RETRIES','4')
++    assert load_settings(path).retries==1 and load_download_settings(path).retries==4
++    path.write_text('[download]\nbad_key=1\n')
++    with pytest.raises(ValueError):load_download_settings(path)
++
++
++@pytest.mark.parametrize('url',[URL.replace('https:','http:'),URL+'?token=x',URL.replace('/2.zip','/1500.zip'),URL.replace('/IW2/','/EW2/')])
++def test_source_allowlist(url):
++    with pytest.raises(DownloadError):validate_source(url)
++
++
++def test_environment_token_not_exposed_in_repr(monkeypatch):
++    monkeypatch.setenv('EARTHDATA_TOKEN','SUPER_PRIVATE_TEST_TOKEN')
++    creds=Credentials.from_environment()
++    assert creds.mode=='TOKEN' and creds.token=='SUPER_PRIVATE_TEST_TOKEN'
++    assert 'SUPER_PRIVATE_TEST_TOKEN' not in repr(creds)
++
++
++def test_netrc_protected_and_parsed_locally(tmp_path,monkeypatch):
++    monkeypatch.delenv('EARTHDATA_TOKEN',raising=False)
++    monkeypatch.setattr(Path,'home',classmethod(lambda cls:tmp_path))
++    f=tmp_path/'.netrc';f.write_text('machine urs.earthdata.nasa.gov login TEST_USER password TEST_PASSWORD\n');f.chmod(0o600)
++    creds=Credentials.from_environment()
++    assert creds.mode=='USERNAME_PASSWORD' and creds.username=='TEST_USER'
++    f.chmod(0o644)
++    with pytest.raises(AuthenticationRequired,match='600'):Credentials.from_environment()
++
++
++def test_bad_netrc_refused(tmp_path,monkeypatch):
++    monkeypatch.delenv('EARTHDATA_TOKEN',raising=False)
++    monkeypatch.setattr(Path,'home',classmethod(lambda cls:tmp_path))
++    f=tmp_path/'.netrc';f.write_text('not_a_netrc_keyword BAD\n');f.chmod(0o600)
++    with pytest.raises(AuthenticationRequired,match='Invalid Earthdata'):Credentials.from_environment()
++
++
++def test_username_environment_is_last_choice(tmp_path,monkeypatch):
++    monkeypatch.delenv('EARTHDATA_TOKEN',raising=False)
++    monkeypatch.setattr(Path,'home',classmethod(lambda cls:tmp_path))
++    monkeypatch.setenv('EARTHDATA_USERNAME','TEST_USER');monkeypatch.setenv('EARTHDATA_PASSWORD','TEST_PASSWORD')
++    assert Credentials.from_environment().mode=='USERNAME_PASSWORD'
++
++
++def test_basic_auth_sent_only_to_urs(tmp_path):
++    import base64
++    seen=[]
++    def handler(r):
++        seen.append(r)
++        if str(r.url)==COOKIE_URL:
++            assert 'authorization' not in r.headers
++            return response(302,headers={'location':'https://urs.earthdata.nasa.gov/oauth/authorize?TEST=1'})
++        if r.url.host=='urs.earthdata.nasa.gov':
++            assert r.headers['authorization']=='Basic '+base64.b64encode(b'TEST_USER:TEST_PASSWORD').decode()
++            return response(302,headers={'location':'https://sentinel1.asf.alaska.edu/TEST_cookie'})
++        if r.url.path=='/TEST_cookie':
++            assert 'authorization' not in r.headers
++            return response(content=b'<xml/>',headers={'set-cookie':'asf-urs=TEST; Domain=.asf.alaska.edu; Path=/; Secure'})
++        assert 'authorization' not in r.headers
++        return zip_response(safe_zip())
++    d=BurstDownloader(settings(tmp_path),client=httpx.Client(transport=httpx.MockTransport(handler)),
++                      credentials=Credentials(username='TEST_USER',password='TEST_PASSWORD'))
++    assert d.fetch(URL,GRANULE+'.zip')['bytes']>0
++
++
++def test_416_is_restarted_not_inferred_completed(tmp_path):
++    _,data=interrupted(tmp_path)
++    count=0
++    def handler(r):
++        nonlocal count
++        count+=1
++        if count==1:
++            assert 'range' in r.headers
++            return response(416)
++        assert 'range' not in r.headers
++        return zip_response(data)
++    assert Path(downloader(tmp_path,handler).fetch(URL,GRANULE+'.zip')['path']).read_bytes()==data
++
++
++def test_transient_http_error_then_success(tmp_path):
++    count=0
++    def handler(r):
++        nonlocal count
++        count+=1
++        return response(503) if count==1 else zip_response(safe_zip())
++    assert downloader(tmp_path,handler).fetch(URL,GRANULE+'.zip')['bytes']>0
++
++
++def test_repeated_http_failure_exhausts_budget(tmp_path):
++    with pytest.raises(DownloadError,match='retry budget'):
++        downloader(tmp_path,lambda r:response(500),retries=1).fetch(URL,GRANULE+'.zip')
++
++
++def test_pending_download_deadline(tmp_path):
++    cfg=settings(tmp_path).model_copy(update={'deadline_s':0.000001})
++    d=BurstDownloader(cfg,client=client_for(lambda r:response(202)),credentials=Credentials(token='TEST'))
++    with pytest.raises(DownloadError,match='deadline'):d.fetch(URL,GRANULE+'.zip')

@@ -1,0 +1,13 @@
+{
+  "status": "PASSED",
+  "installed_module": "/mnt/data/m01_package_check/insar_monitor/__init__.py",
+  "checks": [
+    "Import from installed wheel outside source tree",
+    "Packaged HTML/CSS/JS resources",
+    "FastAPI TestClient UI and health routes",
+    "Processing route remains HTTP 501",
+    "Installed package CLI --help"
+  ],
+  "dependencies": "Used preinstalled environment. This was not a fresh dependency install.",
+  "scope": "Linux Python 3.13.5. No browser rendering, Docker or live catalogue validation."
+}

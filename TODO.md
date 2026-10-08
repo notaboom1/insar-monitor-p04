@@ -1,0 +1,92 @@
+# Наступні задачі InSAR Monitor
+
+Це backlog реалізації погодженої архітектури, не новий дизайн. TODO-файли вже створені,
+але не підключені як робочі модулі. Поточний код: M0.2 / 0.3.0. Реєстр: FILES.md.
+
+## P0: наступна дозволена невелика задача - перевірка на реальних даних
+
+- [x] **P0.1. Відтворити базову перевірку на машині Codex.** Встановити залежності,
+  виконати `scripts/check_project.py`, pytest, CLI help та HTTP smoke. Нові результати
+  зберегти окремо. Не оновлювати pinned versions або архітектуру без підтвердженої причини.
+- [x] **P0.2. Закрити live metadata.** `doctor`, SLC -> BURST -> subset -> verify/replay
+  для examples/fairbanks_request.json. Критерій: реальні непорожні відповіді, збережені
+  raw metadata, узгоджені parent/epoch/layout, PASSED report, відтворюваний replay.
+  DNS/timeout не замінювати порожнім успіхом чи fixtures. Фіксувати фактичний блокер.
+  Перевірено 07.10.2026 на Windows/Python 3.12.14: 301 passed, 3 skipped;
+  live metadata PASSED (7 SLC, 6 BURST, 2 verified replays). Лише ASC/094:
+  DESC відсутній, BOTH не задоволено повністю; radar payload не завантажувався.
+  Межі та виправлення: docs/P0_VALIDATION_20261007_UK.md.
+- [x] **P0.3. Один справжній burst SAFE.** Після P0.2 виконано окреме локально
+  автентифіковане отримання одного CDSE burst (Earthdata/ASF auth лишається окремим
+  блокером). Перевірено identity, ZIP CRC, manifest/annotations, TIFF та I/Q spot reads;
+  записано HTTP body/ZIP/SAFE bytes і SHA-256. Cache/resume відзначено як непридатні/
+  неперевірені для цього CDSE endpoint. Результат структурний, не InSAR validation;
+  звіт: `docs/P0_VALIDATION_20261008_UK.md`, machine evidence:
+  `work/p03-20261008/cdse-single-burst-validation.json`.
+- [ ] **P0.4. Відтворюване середовище.** Чисте встановлення Python-залежностей,
+  Docker build, браузерні тести, platform matrix Windows/macOS/Linux окремими перевірками.
+  Python частину перевірено 08.10.2026: чисте `.venv-p04`, `pip check`,
+  `scripts/check_project.py`, pytest (321 passed, 3 skipped) та локальний Chrome smoke.
+  CI workflow `.github/workflows/p04-validation.yml` налаштований, але ще не запускався.
+  Папка пакета не має `.git`/remote; локально недоступні Docker і macOS/Linux.
+  Evidence: `work/p04-check-clean-20261008-final.json`,
+  `work/p04-browser-smoke-20261008-final/`, `work/browser-smoke-20261008T115250Z/`.
+  Вказувати, що фактично виконано. Не змінювати constraints лише заради косметики.
+
+Після звіту P0 зупинитися. Наступні розділи є backlog, не дозволом виконати все одразу.
+
+## P1: перший валідований LOS після дозволу користувача
+
+- [ ] **P1.1. Multi-burst acquisition.** `multiburst.py`: burst2safe для повного
+  погодженого layout, cache/quotas, cross-burst/cross-slice continuity, valid-sample
+  coverage AOI, порівняння з parent SLC. CDSE AOI search та завантаження двох
+  явних ASC/DESC UUID не виконують автоматичного temporal/spatial pairing чи повного
+  layout; поточний single-burst validator не є цим gate.
+- [ ] **P1.2. SAR inputs.** `processing/preprocessing.py`: precise orbits, DEM/datum,
+  masks, відтворювана підготовка inputs і обґрунтований master. Без generic image resize.
+- [ ] **P1.3. ISCE2.** `processing/isce2.py`: окремий pinned image, topsStack SLC/IFG,
+  overlap/ESD diagnostics і незалежна перевірка співреєстрації. Спочатку малий test case.
+- [ ] **P1.4. SBAS/MintPy.** `processing/sbas.py`, `processing/mintpy.py`: фактичні
+  baselines, IFG/coherence/unwrapping, closure/component QA, інверсія LOS, corrections,
+  artifacts/quality report і незалежне зіставлення. Не плутати graph QA з SBAS processing.
+
+## P2: погоджені інфраструктура, геодезія та публікація
+
+- [ ] **P2.1. Control plane/storage/jobs.** `projects.py`, `execution.py`, `artifacts.py`,
+  `storage/`, `workers/`: PostgreSQL/PostGIS, durable Celery/RabbitMQ jobs, SQL leases,
+  повторна доставка, idempotence, cancel/restart, S3-compatible artifacts/chunked arrays.
+  Схеми/migrations та worker image digests ще не реалізовані.
+- [ ] **P2.2. Geodetic product.** `controls.py`, `geodesy/`, `quality.py`: GNSS/leveling,
+  reference validation, common datum/spatial/time support, E/U з явною north-моделлю,
+  covariance scope, withheld controls і versioned products.
+- [ ] **P2.3. UI/publication.** `frontend/`, `publication.py`: погоджений React/Next.js
+  map editor, layer/time-series views, run/reference review, tiles та GeoJSON/KML/
+  GeoPackage/CSV exports із units/datum/quality. Не ламати чинний локальний metadata UI.
+- [ ] **P2.4. Production prerequisites.** Права на рівні проєкту, OIDC/TLS, secrets,
+  tenant scratch, retention/quota/cancellation, аудит і перевірка навантаження.
+
+## P3: PS і AUTO
+
+- [ ] **P3.1. Classic PS.** `processing/stamps.py`, `processing/ps.py`: validated
+  ISCE2 merged `slc_stack` bridge, MATLAB/tool licensing environment, phase/PS QA і LOS.
+  Не використовувати незавершений raw-burst bridge як нібито готовий.
+- [ ] **P3.2. AUTO.** `processing/auto.py`: обмежений реальний pilot і пояснюваний вибір
+  за виміряними PS/coherence/coverage/network/resource indicators; відмова за поганих даних.
+
+## P4: окремі наступні розширення
+
+- [ ] **P4.1. Forecast.** `forecasting/`, `workers/forecast.py`: лише accepted immutable
+  products; спершу persistence/linear/Kalman, потім погоджений список моделей.
+  Rolling-origin, однакові horizons, prediction intervals та leakage/data-vintage checks.
+- [x] **P4.2. CDSE.** `providers/cdse.py`: окремий перевірений резервний burst-адаптер;
+  не вигадувати API та не підміняти ним непомітно provenance первинного джерела.
+
+## Що вже є
+
+- [x] Модулі M0.2: catalogue/stack/subset, transfer/cache/resume, single-burst SAFE validator.
+- [x] Математичні primitives, local metadata API/UI, CLI, logging/config та provenance/replay.
+- [x] Локальні unit/contract/socket тести й історичні ASF metadata fixtures.
+- [x] Цей handoff: AGENTS.md, README.md, файловий реєстр, TODO-модулі та перевірка пакета.
+
+Позначка [x] означає наявність реалізації у вказаних межах, не сертифікацію точності,
+не підтверджене завантаження ASF і не production readiness.

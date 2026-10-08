@@ -1,0 +1,1210 @@
+{
+  "schema_version": 1,
+  "snapshot": "M0.2-Codex-handoff",
+  "application_version": "0.3.0",
+  "source_archive": "insar_monitor_m02.zip",
+  "architecture_changed": false,
+  "total_files": 196,
+  "origin_counts": {
+    "NEW": 78,
+    "UPDATED": 3,
+    "COPIED_UNCHANGED": 115
+  },
+  "status_counts": {
+    "CONFIG": 12,
+    "DOC": 23,
+    "INVENTORY": 3,
+    "BUILT_ARTIFACT": 1,
+    "SOURCE_DOCUMENT": 3,
+    "TODO_CONFIG": 1,
+    "TODO": 35,
+    "HISTORICAL_EVIDENCE": 49,
+    "VALIDATION_EVIDENCE": 14,
+    "OPTIONAL_TOOL": 1,
+    "IMPLEMENTED_TOOL": 2,
+    "IMPLEMENTED_LOCAL": 22,
+    "IMPLEMENTED_LIMITED": 4,
+    "TODO_NAMESPACE": 6,
+    "TEST": 16,
+    "TEST_FIXTURE_WITH_PROVENANCE": 4
+  },
+  "note": "Snapshot inventory, not capability/science certification. Hashes: HANDOFF_CHECKSUMS.sha256.",
+  "files": [
+    {
+      "path": ".dockerignore",
+      "origin": "NEW",
+      "purpose": "Не передавати секрети, SAFE та кеші в Docker build context.",
+      "status": "CONFIG"
+    },
+    {
+      "path": ".editorconfig",
+      "origin": "NEW",
+      "purpose": "Єдині UTF-8, LF і відступи для наступних змін.",
+      "status": "CONFIG"
+    },
+    {
+      "path": ".gitattributes",
+      "origin": "NEW",
+      "purpose": "Правила текстових та бінарних файлів у Git.",
+      "status": "CONFIG"
+    },
+    {
+      "path": ".gitignore",
+      "origin": "UPDATED",
+      "purpose": "Виключення секретів, даних, кешів і локальних середовищ із Git.",
+      "status": "CONFIG"
+    },
+    {
+      "path": "AGENTS.md",
+      "origin": "NEW",
+      "purpose": "Контекст, межі архітектури, правила безпеки/науки, команди й порядок роботи Codex.",
+      "status": "DOC"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Історія функціонального інкременту M0.2, незмінна.",
+      "status": "DOC"
+    },
+    {
+      "path": "CODEX_START_PROMPT.txt",
+      "origin": "NEW",
+      "purpose": "Готовий перший prompt для Codex: baseline та metadata-only live gate без SLC download.",
+      "status": "DOC"
+    },
+    {
+      "path": "FILES.md",
+      "origin": "NEW",
+      "purpose": "Повний реєстр кожного файла: походження, статус і призначення.",
+      "status": "DOC"
+    },
+    {
+      "path": "HANDOFF_CHECKSUMS.sha256",
+      "origin": "NEW",
+      "purpose": "SHA256 усіх переданих файлів, окрім самого файла checksums.",
+      "status": "INVENTORY"
+    },
+    {
+      "path": "HANDOFF_MANIFEST.json",
+      "origin": "NEW",
+      "purpose": "Машиночитаний реєстр шляхів, призначення та статусів файлів snapshot.",
+      "status": "INVENTORY"
+    },
+    {
+      "path": "PROJECT_TREE.txt",
+      "origin": "NEW",
+      "purpose": "Повне дерево всіх файлів переданого snapshot, без скорочень.",
+      "status": "INVENTORY"
+    },
+    {
+      "path": "README.md",
+      "origin": "UPDATED",
+      "purpose": "Головний README: scope, установка, UI/API/CLI, конфігурація, тести та межі готовності.",
+      "status": "DOC"
+    },
+    {
+      "path": "TODO.md",
+      "origin": "NEW",
+      "purpose": "Пріоритетний backlog із критеріями готовності та забороною автоматичного переходу далі.",
+      "status": "DOC"
+    },
+    {
+      "path": "config.example.toml",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Наявний приклад catalogue/download settings без credentials.",
+      "status": "CONFIG"
+    },
+    {
+      "path": "deploy/Dockerfile",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Наявний metadata API container recipe; не validated SAR worker image.",
+      "status": "CONFIG"
+    },
+    {
+      "path": "deploy/README.md",
+      "origin": "NEW",
+      "purpose": "Наявний API Dockerfile, обмеження та погоджені TODO контейнерів/інфраструктури.",
+      "status": "DOC"
+    },
+    {
+      "path": "dist/insar_monitor-0.3.0-py3-none-any.whl",
+      "origin": "UPDATED",
+      "purpose": "Зібраний wheel 0.3.0 цього handoff; для Codex використовувати source tree.",
+      "status": "BUILT_ARTIFACT"
+    },
+    {
+      "path": "docs/ADR_0002_SINGLE_BURST_ZIP.md",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Уже погоджене обмеження pilot одним ASF burst ZIP.",
+      "status": "DOC"
+    },
+    {
+      "path": "docs/ARCHITECTURE_APPROVED_UK.md",
+      "origin": "NEW",
+      "purpose": "Повний погоджений архітектурний документ, побайтова копія.",
+      "status": "SOURCE_DOCUMENT"
+    },
+    {
+      "path": "docs/ARCHITECTURE_UK.md",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Незмінний core architecture document із вихідного package.",
+      "status": "DOC"
+    },
+    {
+      "path": "docs/AUDIT_M0_1_UK.md",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Історичний аудит M0/M0.1.",
+      "status": "DOC"
+    },
+    {
+      "path": "docs/CODEX_HANDOFF_UK.md",
+      "origin": "NEW",
+      "purpose": "Локальна передача в Codex, baseline Git, перша задача й межі перевірок.",
+      "status": "DOC"
+    },
+    {
+      "path": "docs/DATA_PIPELINE.md",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Документація наявного metadata/stack/subset pipeline M0.1.",
+      "status": "DOC"
+    },
+    {
+      "path": "docs/HANDOFF_VALIDATION_UK.md",
+      "origin": "NEW",
+      "purpose": "Новий фактичний звіт про тести, imports, пакування і незмінність бази.",
+      "status": "DOC"
+    },
+    {
+      "path": "docs/IMPLEMENTATION_STATUS.md",
+      "origin": "NEW",
+      "purpose": "Матриця архітектурних шарів, реального коду й TODO, значення статусів.",
+      "status": "DOC"
+    },
+    {
+      "path": "docs/ORIGINAL_REQUIREMENTS_UK.txt",
+      "origin": "NEW",
+      "purpose": "Початкові вимоги користувача, побайтова копія.",
+      "status": "SOURCE_DOCUMENT"
+    },
+    {
+      "path": "docs/QUICKSTART_UK.md",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Початкова покрокова інструкція M0.2/Earthdata/local download.",
+      "status": "DOC"
+    },
+    {
+      "path": "docs/README_M01.md",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Збережений README попереднього M0.1.",
+      "status": "DOC"
+    },
+    {
+      "path": "docs/README_M02.md",
+      "origin": "NEW",
+      "purpose": "Незмінна інструкція попереднього інкременту M0.2.",
+      "status": "SOURCE_DOCUMENT"
+    },
+    {
+      "path": "docs/RUNBOOK_UK.md",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Історичний runbook M0; читати разом із актуальним README.",
+      "status": "DOC"
+    },
+    {
+      "path": "docs/SOURCES.md",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Первинні технічні джерела погодженого проєкту.",
+      "status": "DOC"
+    },
+    {
+      "path": "docs/VALIDATION.md",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Історичний фактичний звіт M0.2, включно з live DNS failure.",
+      "status": "DOC"
+    },
+    {
+      "path": "docs/VALIDATION_M01.md",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Історичний звіт M0.1 та походження ASF metadata fixtures.",
+      "status": "DOC"
+    },
+    {
+      "path": "examples/fairbanks_request.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Малий історичний AOI/період для реального metadata live-check.",
+      "status": "CONFIG"
+    },
+    {
+      "path": "examples/search_request.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Приклад request для пошуку й opt-in burst test.",
+      "status": "CONFIG"
+    },
+    {
+      "path": "frontend/README.md",
+      "origin": "NEW",
+      "purpose": "Пояснення TODO frontend і шляху до чинного metadata UI.",
+      "status": "DOC"
+    },
+    {
+      "path": "frontend/package.json",
+      "origin": "NEW",
+      "purpose": "Явно неготовий frontend package; dev/build відмовляють замість фальшивого UI.",
+      "status": "TODO_CONFIG"
+    },
+    {
+      "path": "frontend/src/App.tsx",
+      "origin": "NEW",
+      "purpose": "Композиція погодженого клієнта та станів UI, без SAR-обчислень.",
+      "status": "TODO"
+    },
+    {
+      "path": "frontend/src/api.ts",
+      "origin": "NEW",
+      "purpose": "Typed FastAPI client; не вигадувати endpoints, які ще повертають 404/501.",
+      "status": "TODO"
+    },
+    {
+      "path": "frontend/src/components/AoiEditor.tsx",
+      "origin": "NEW",
+      "purpose": "Полігон на карті, GeoJSON/KML import, AOI/coverage review.",
+      "status": "TODO"
+    },
+    {
+      "path": "frontend/src/components/CatalogueView.tsx",
+      "origin": "NEW",
+      "purpose": "Справжні metadata, обрані ASC/DESC relative-orbit stacks і причини відмови.",
+      "status": "TODO"
+    },
+    {
+      "path": "frontend/src/components/ResultsMap.tsx",
+      "origin": "NEW",
+      "purpose": "Підтверджені signed LOS/East/Up layers, reference, masks/uncertainty/hotspots.",
+      "status": "TODO"
+    },
+    {
+      "path": "frontend/src/components/RunReview.tsx",
+      "origin": "NEW",
+      "purpose": "Ресурсний план, jobs/logs/cancel і review reference без імітації успіху.",
+      "status": "TODO"
+    },
+    {
+      "path": "frontend/src/components/TimeSeriesView.tsx",
+      "origin": "NEW",
+      "purpose": "Фактичні observation dates, quality, reference version і MODEL_EVALUATED dates.",
+      "status": "TODO"
+    },
+    {
+      "path": "migrations/README.md",
+      "origin": "NEW",
+      "purpose": "Явна відсутність DDL/migrations; прив’язка до погодженого entity list.",
+      "status": "DOC"
+    },
+    {
+      "path": "pyproject.toml",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Незмінні project metadata, pinned dependencies/extras, CLI entry point, pytest/package-data.",
+      "status": "CONFIG"
+    },
+    {
+      "path": "reports/README.md",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Історичний покажчик evidence M0.2; новий handoff описано окремо.",
+      "status": "DOC"
+    },
+    {
+      "path": "reports/environment.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0/M0.1: Історична перевірка: версії попереднього середовища.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/handoff/baseline_pytest.txt",
+      "origin": "NEW",
+      "purpose": "Текст нового повтору базових тестів наданого M0.2.",
+      "status": "VALIDATION_EVIDENCE"
+    },
+    {
+      "path": "reports/handoff/baseline_pytest.xml",
+      "origin": "NEW",
+      "purpose": "JUnit XML нового повтору базових тестів M0.2.",
+      "status": "VALIDATION_EVIDENCE"
+    },
+    {
+      "path": "reports/handoff/frontend_placeholder.txt",
+      "origin": "NEW",
+      "purpose": "Expected failure npm dev TODO-клієнта, не fake запущена програма.",
+      "status": "VALIDATION_EVIDENCE"
+    },
+    {
+      "path": "reports/handoff/installed_cli_help.txt",
+      "origin": "NEW",
+      "purpose": "Вивід --help із встановленого wheel поза source tree.",
+      "status": "VALIDATION_EVIDENCE"
+    },
+    {
+      "path": "reports/handoff/installed_smoke.json",
+      "origin": "NEW",
+      "purpose": "Imports усіх installed modules, версії, HTTP 200/501 поза source tree.",
+      "status": "VALIDATION_EVIDENCE"
+    },
+    {
+      "path": "reports/handoff/installed_smoke_stderr.txt",
+      "origin": "NEW",
+      "purpose": "Stderr installed smoke, збережений для аудиту.",
+      "status": "VALIDATION_EVIDENCE"
+    },
+    {
+      "path": "reports/handoff/javascript_syntax.txt",
+      "origin": "NEW",
+      "purpose": "Результат node --check для чинного static UI.",
+      "status": "VALIDATION_EVIDENCE"
+    },
+    {
+      "path": "reports/handoff/preservation.json",
+      "origin": "NEW",
+      "purpose": "SHA256-порівняння handoff із 118 початковими файлами M0.2.",
+      "status": "VALIDATION_EVIDENCE"
+    },
+    {
+      "path": "reports/handoff/project_check.json",
+      "origin": "NEW",
+      "purpose": "Фактичний offline report imports/config/dependencies/paths.",
+      "status": "VALIDATION_EVIDENCE"
+    },
+    {
+      "path": "reports/handoff/pytest.txt",
+      "origin": "NEW",
+      "purpose": "Текст фінального pytest цього handoff.",
+      "status": "VALIDATION_EVIDENCE"
+    },
+    {
+      "path": "reports/handoff/pytest.xml",
+      "origin": "NEW",
+      "purpose": "JUnit XML фінального pytest цього handoff.",
+      "status": "VALIDATION_EVIDENCE"
+    },
+    {
+      "path": "reports/handoff/source_inventory.json",
+      "origin": "NEW",
+      "purpose": "SHA256 архіву M0.2, оригінальних файлів і повної архітектури.",
+      "status": "VALIDATION_EVIDENCE"
+    },
+    {
+      "path": "reports/handoff/wheel_build.txt",
+      "origin": "NEW",
+      "purpose": "Фактичний журнал збірки wheel handoff.",
+      "status": "VALIDATION_EVIDENCE"
+    },
+    {
+      "path": "reports/handoff/wheel_install.txt",
+      "origin": "NEW",
+      "purpose": "Фактичний журнал встановлення wheel в окремий target.",
+      "status": "VALIDATION_EVIDENCE"
+    },
+    {
+      "path": "reports/m01_package_manifest_sha256.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0/M0.1: Історична перевірка: SHA256 snapshot M0.1.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/m02/after_wiring.txt",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0.2: Історична перевірка: проміжний pytest після wiring попереднього інкременту.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/m02/baseline.txt",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0.2: Історична перевірка: baseline до попередніх змін.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/m02/changes_from_m01.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0.2: Історична перевірка: перелік змін M0.1 -> M0.2.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/m02/changes_from_m01.patch",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0.2: Історична перевірка: diff реалізації M0.1 -> M0.2.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/m02/coverage.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0.2: Історична перевірка: statement coverage попередніх локальних tests.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/m02/installed_cli_help.txt",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0.2: Історична перевірка: попередній installed CLI help.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/m02/installed_wheel_smoke.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0.2: Історична перевірка: попередній installed-wheel smoke.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/m02/integration_first.txt",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0.2: Історична перевірка: перший локальний integration test попереднього інкременту.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/m02/live_01/catalogue_runs/6077ffc53a0c4d7497be68155db2582c/manifest.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0.2: Історичний live attempt: manifest невдалого каталожного запуску.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/m02/live_01/catalogue_runs/6077ffc53a0c4d7497be68155db2582c/request.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0.2: Історичний live attempt: реальний input request до невдалого каталожного запуску.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/m02/live_01/doctor.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0.2: Історичний live attempt: DNS/credential diagnostics без секретів.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/m02/live_01/validation.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0.2: Історичний live attempt: failure report live-check, не успішний radar download.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/m02/live_check_exit_code.txt",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0.2: Історичний live attempt: exit code попереднього live-check.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/m02/live_check_stderr.txt",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0.2: Історичний live attempt: stderr попереднього live-check.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/m02/live_check_stdout.txt",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0.2: Історичний live attempt: stdout попереднього live-check.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/m02/new_tests_first.txt",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0.2: Історична перевірка: перший запуск доданих попередніх тестів.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/m02/pytest.txt",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0.2: Історична перевірка: текст результатів tests.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/m02/pytest.xml",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0.2: Історична перевірка: JUnit результати tests.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/m02/summary.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0.2: Історична перевірка: підсумок фактичних попередніх checks.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/m02/unchanged_modules.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0.2: Історична перевірка: hashes незмінених математичних модулів.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/m02/wheel_build.txt",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0.2: Історична перевірка: журнал попередньої wheel build.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/m02/wheel_install.txt",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0.2: Історична перевірка: журнал попереднього встановлення wheel.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/m0_baseline/environment.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0: Історична перевірка: версії попереднього середовища.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/m0_baseline/package_manifest_sha256.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0: Історична перевірка: SHA256 попереднього snapshot, не поточного handoff.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/m0_baseline/pytest.txt",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0: Історична перевірка: текст результатів tests.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/m0_baseline/pytest.xml",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0: Історична перевірка: JUnit результати tests.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/package_manifest_sha256.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0/M0.1: Історична перевірка: SHA256 попереднього snapshot, не поточного handoff.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/pytest.txt",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0/M0.1: Історична перевірка: текст результатів tests.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/pytest.xml",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0/M0.1: Історична перевірка: JUnit результати tests.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/qa/archived_metadata_validation.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0/M0.1: Історична перевірка: результат перевірки historical ASF fixtures.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/qa/browser_server.log",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0/M0.1: Історична перевірка: журнал локального server під час browser attempt.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/qa/browser_smoke.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0/M0.1: Історична перевірка: recorded browser limitation, не visual success.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/qa/coverage.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0/M0.1: Історична перевірка: statement coverage попередніх локальних tests.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/qa/javascript_syntax.txt",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0/M0.1: Історична перевірка: попередній синтаксичний check JavaScript.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/qa/live_exit_code.txt",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0/M0.1: Історичний live attempt: exit code попередніх live tests.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/qa/live_pytest.txt",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0/M0.1: Історичний live attempt: попередні live tests, що завершилися DNS failure.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/qa/live_pytest.xml",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0/M0.1: Історичний live attempt: JUnit попередніх невдалих live tests.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/qa/live_runs/3226623ed7d34e5d834c7326bf13c870/manifest.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0/M0.1: Історичний live attempt: manifest невдалого каталожного запуску.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/qa/live_runs/3226623ed7d34e5d834c7326bf13c870/request.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0/M0.1: Історичний live attempt: реальний input request до невдалого каталожного запуску.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/qa/live_runs/732fa5a7dbee492886678aeffb526d72/manifest.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0/M0.1: Історичний live attempt: manifest невдалого каталожного запуску.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/qa/live_runs/732fa5a7dbee492886678aeffb526d72/request.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0/M0.1: Історичний live attempt: реальний input request до невдалого каталожного запуску.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/qa/pytest.txt",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0/M0.1: Історична перевірка: текст результатів tests.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/qa/pytest.xml",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0/M0.1: Історична перевірка: JUnit результати tests.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/qa/wheel_build.txt",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0/M0.1: Історична перевірка: журнал попередньої wheel build.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/qa/wheel_install.txt",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0/M0.1: Історична перевірка: журнал попереднього встановлення wheel.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/qa/wheel_installed_smoke.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0/M0.1: Історична перевірка: попередній installed-wheel smoke.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "reports/qa/wheel_manifest.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "M0/M0.1: Історична перевірка: SHA256 попередньої збірки wheel.",
+      "status": "HISTORICAL_EVIDENCE"
+    },
+    {
+      "path": "requirements-dev.txt",
+      "origin": "NEW",
+      "purpose": "Одна команда встановлення наявних runtime/test/geodesy/io extras; без нових залежностей.",
+      "status": "CONFIG"
+    },
+    {
+      "path": "requirements-io.lock",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Незмінні reference constraints optional TIFF/XML IO.",
+      "status": "CONFIG"
+    },
+    {
+      "path": "requirements-runtime.lock",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Незмінні reference constraints runtime залежностей, не hash-lock.",
+      "status": "CONFIG"
+    },
+    {
+      "path": "scripts/browser_smoke.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Optional Playwright/Chromium helper, не default test/dependency; не запускається handoff checker.",
+      "status": "OPTIONAL_TOOL"
+    },
+    {
+      "path": "scripts/check_project.py",
+      "origin": "NEW",
+      "purpose": "Offline перевірка синтаксису, runtime imports, залежностей, config, UI assets, entry point та реєстру шляхів.",
+      "status": "IMPLEMENTED_TOOL"
+    },
+    {
+      "path": "scripts/validate_archived_metadata.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Локальна регресійна перевірка атрибутованих historical ASF metadata.",
+      "status": "IMPLEMENTED_TOOL"
+    },
+    {
+      "path": "src/insar_monitor/__init__.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Версія пакета 0.3.0.",
+      "status": "IMPLEMENTED_LOCAL"
+    },
+    {
+      "path": "src/insar_monitor/acquire.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Legacy burst2safe command builder; unbounded acquire навмисно відмовляє.",
+      "status": "IMPLEMENTED_LIMITED"
+    },
+    {
+      "path": "src/insar_monitor/aoi.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Валідація GeoJSON/WGS84, buffering, площі та coverage/intersection.",
+      "status": "IMPLEMENTED_LOCAL"
+    },
+    {
+      "path": "src/insar_monitor/api.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "FastAPI metadata/subset/health і static UI; processing endpoint 501.",
+      "status": "IMPLEMENTED_LOCAL"
+    },
+    {
+      "path": "src/insar_monitor/artifacts.py",
+      "origin": "NEW",
+      "purpose": "Незмінні inputs/outputs manifests та реєстрація перевірених artifacts; не дублювати наявний локальний RunStore.",
+      "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/catalogue.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "ASF metadata normalization, discovery, screening і orchestration збереження runs.",
+      "status": "IMPLEMENTED_LOCAL"
+    },
+    {
+      "path": "src/insar_monitor/cli.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Реальні CLI entry points search/subset/replay/doctor/live-check/preflight/download/validate.",
+      "status": "IMPLEMENTED_LOCAL"
+    },
+    {
+      "path": "src/insar_monitor/config.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Validated catalogue/stack settings, TOML/env precedence.",
+      "status": "IMPLEMENTED_LOCAL"
+    },
+    {
+      "path": "src/insar_monitor/controls.py",
+      "origin": "NEW",
+      "purpose": "Імпорт незалежних controls із CRS, height datum, UTC, units, covariance і withheld validation; не вигадувати unsupported file schema.",
+      "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/diagnostics.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "DNS/dependency/credential-presence doctor і live pipeline із явним звітом.",
+      "status": "IMPLEMENTED_LOCAL"
+    },
+    {
+      "path": "src/insar_monitor/download_config.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Окремі download/disk/timeout/archive constraints.",
+      "status": "IMPLEMENTED_LOCAL"
+    },
+    {
+      "path": "src/insar_monitor/execution.py",
+      "origin": "NEW",
+      "purpose": "Погоджена state machine, SQL leases, idempotence, cancel/checkpoints; queue не є джерелом істини.",
+      "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/forecasting/__init__.py",
+      "origin": "NEW",
+      "purpose": "Окремий прогнозний модуль, не частина InSAR engine.",
+      "status": "TODO_NAMESPACE"
+    },
+    {
+      "path": "src/insar_monitor/forecasting/evaluation.py",
+      "origin": "NEW",
+      "purpose": "Єдині horizons/metrics, intervals, missing/event flags, prefix/data-vintage leakage checks; не виправляти поганий InSAR прогнозом.",
+      "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/forecasting/models.py",
+      "origin": "NEW",
+      "purpose": "Спершу persistence/linear/Kalman, згодом ARIMA/SVR/Random Forest/XGBoost/LSTM/GRU/TCN/Transformer; dependencies лише за потреби.",
+      "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/geodesy/__init__.py",
+      "origin": "NEW",
+      "purpose": "Межа інтеграції reference, datum, колокації і hotspots.",
+      "status": "TODO_NAMESPACE"
+    },
+    {
+      "path": "src/insar_monitor/geodesy/collocation.py",
+      "origin": "NEW",
+      "purpose": "Сумісна physical support, actual dates, спільні velocity interval/model, MODEL_EVALUATED labels і north uncertainty; nearest PS не достатньо.",
+      "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/geodesy/datum.py",
+      "origin": "NEW",
+      "purpose": "Зовнішня прив’язка і versioned reference products; raw LOS не переписується, gauge ambiguity та uncertainty явні.",
+      "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/geodesy/hotspots.py",
+      "origin": "NEW",
+      "purpose": "Physical threshold + uncertainty + temporal persistence + valid cells; unknown не stable, convex hull рідких PS не площа осідання.",
+      "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/geodesy/reference_validation.py",
+      "origin": "NEW",
+      "purpose": "External controls, holdout/cluster sensitivity, alternative reference versioning; internal screening reference.py не доводить нерухомість.",
+      "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/geometry.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Чисельна LOS -> East/Up inversion, conditioning/covariance; не geodetic pipeline.",
+      "status": "IMPLEMENTED_LIMITED"
+    },
+    {
+      "path": "src/insar_monitor/http_source.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Bounded ASF REST transport, retry/timeouts, response budgets, temporal subdivision.",
+      "status": "IMPLEMENTED_LOCAL"
+    },
+    {
+      "path": "src/insar_monitor/ingestion.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Вибір одного burst із плану, preflight, transfer/SAFE orchestration і receipts.",
+      "status": "IMPLEMENTED_LOCAL"
+    },
+    {
+      "path": "src/insar_monitor/logging_setup.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "JSON logging із діагностичним контекстом.",
+      "status": "IMPLEMENTED_LOCAL"
+    },
+    {
+      "path": "src/insar_monitor/models.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Pydantic contracts SearchRequest/Scene/DiscoveryResult та нормалізація дат/ідентичності.",
+      "status": "IMPLEMENTED_LOCAL"
+    },
+    {
+      "path": "src/insar_monitor/multiburst.py",
+      "origin": "NEW",
+      "purpose": "Підключити погоджений burst2safe для повного epoch/layout після single-burst live gate; перевірити overlap/continuity, cache, quotas.",
+      "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/network.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Перевірка графа IFG: connectivity/redundancy; не обчислення SBAS.",
+      "status": "IMPLEMENTED_LIMITED"
+    },
+    {
+      "path": "src/insar_monitor/planning.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Детермінований burst layout plan і canonical hash.",
+      "status": "IMPLEMENTED_LOCAL"
+    },
+    {
+      "path": "src/insar_monitor/processing/__init__.py",
+      "origin": "NEW",
+      "purpose": "Межа погоджених SAR processor adapters і workflows.",
+      "status": "TODO_NAMESPACE"
+    },
+    {
+      "path": "src/insar_monitor/processing/auto.py",
+      "origin": "NEW",
+      "purpose": "Обмежений справжній pilot, виміряні indicators і обґрунтований вибір або відмова; не підмінювати land-cover правилом.",
+      "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/processing/isce2.py",
+      "origin": "NEW",
+      "purpose": "Окремий pinned image, SLC/IFG workflows, ESD/overlap diagnostics, commands/logs/resources; адаптер не виконується в HTTP.",
+      "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/processing/mintpy.py",
+      "origin": "NEW",
+      "purpose": "Приймати валідовані unwrapped IFG/geometry, виконувати inversion/corrections, зберігати native artifacts; не приймати raw SLC як готовий input.",
+      "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/processing/preprocessing.py",
+      "origin": "NEW",
+      "purpose": "Версії precise orbits/DEM, datum, masks, master selection, input manifests; реальні computations тільки через SAR engine.",
+      "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/processing/ps.py",
+      "origin": "NEW",
+      "purpose": "Amplitude/phase PS candidate screening, StaMPS selection/weeding/unwrapping/corrections і LOS QA; не генерувати PS штучно.",
+      "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/processing/sbas.py",
+      "origin": "NEW",
+      "purpose": "Реальні baselines/IFG/coherence/filtering/unwrap, graph/component/closure QA і MintPy; наявний network.py лишається graph primitive.",
+      "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/processing/stamps.py",
+      "origin": "NEW",
+      "purpose": "Validated merged slc_stack bridge, MATLAB/compiled tool environment, native artifacts; не використовувати unfinished slc_stack_burst.",
+      "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/projects.py",
+      "origin": "NEW",
+      "purpose": "Версії проєктів/AOI та доступ до погоджених сутностей через PostgreSQL/PostGIS; без вигаданих готових таблиць.",
+      "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/provenance.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Незмінні local runs, atomic JSON, checksums і verify-run.",
+      "status": "IMPLEMENTED_LOCAL"
+    },
+    {
+      "path": "src/insar_monitor/providers/__init__.py",
+      "origin": "NEW",
+      "purpose": "Межа додаткових погоджених datasource adapters; поточний ASF лишається на старому шляху.",
+      "status": "TODO_NAMESPACE"
+    },
+    {
+      "path": "src/insar_monitor/providers/cdse.py",
+      "origin": "NEW",
+      "purpose": "Реальний незалежний catalog/on-demand adapter, provider-specific UUID/auth/provenance; без автоматичного fake fallback.",
+      "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/publication.py",
+      "origin": "NEW",
+      "purpose": "Публікація accepted products, spatial queries/tiles та GeoJSON/KML/GeoPackage/CSV із quantity/units/datum/quality.",
+      "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/quality.py",
+      "origin": "NEW",
+      "purpose": "Відокремити metadata/structure від phase/geodetic QA; сформувати reason codes і uncertainty scope без штучного HIGH.",
+      "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/reference.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Початковий internal reference screening та robust estimator; не доказ нерухомості.",
+      "status": "IMPLEMENTED_LIMITED"
+    },
+    {
+      "path": "src/insar_monitor/replay.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Явний offline replay перевірених збережених metadata, не automatic fallback.",
+      "status": "IMPLEMENTED_LOCAL"
+    },
+    {
+      "path": "src/insar_monitor/safe_validation.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Bounded ZIP/XML/SAFE/complex-TIFF structural checks для одного burst.",
+      "status": "IMPLEMENTED_LOCAL"
+    },
+    {
+      "path": "src/insar_monitor/stacks.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Acquisition grouping, slice union, spatial/temporal gates і ranking за relative orbit.",
+      "status": "IMPLEMENTED_LOCAL"
+    },
+    {
+      "path": "src/insar_monitor/storage/__init__.py",
+      "origin": "NEW",
+      "purpose": "Межа PostgreSQL/PostGIS, object storage та time-series сховищ.",
+      "status": "TODO_NAMESPACE"
+    },
+    {
+      "path": "src/insar_monitor/storage/object_store.py",
+      "origin": "NEW",
+      "purpose": "Immutable artifacts, staged writes, checksums, isolation і короткоживучі URL; не замінювати локальний validated cache автоматично.",
+      "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/storage/postgres.py",
+      "origin": "NEW",
+      "purpose": "Погоджені metadata/spatial entities, транзакції/leases/індекси; migrations ще треба спроектувати в межах existing entity list.",
+      "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/storage/timeseries.py",
+      "origin": "NEW",
+      "purpose": "Зберегти native HDF5 та versioned chunked arrays, quantity/units/datum/support; формат/версія потребують перевірки, не вигаданого writer.",
+      "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/subset.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Зв’язування вибраних SLC epochs/parents із реальними burst metadata та coverage gate.",
+      "status": "IMPLEMENTED_LOCAL"
+    },
+    {
+      "path": "src/insar_monitor/transfer.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Stream/cache/resume/auth redirect boundaries, budgets, locks і local SHA256.",
+      "status": "IMPLEMENTED_LOCAL"
+    },
+    {
+      "path": "src/insar_monitor/web/app.js",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Виклики чинного API, валідація вводу, metadata/stack display та JSON export.",
+      "status": "IMPLEMENTED_LOCAL"
+    },
+    {
+      "path": "src/insar_monitor/web/index.html",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Форма AOI/dates/polarization/direction і таблиці metadata.",
+      "status": "IMPLEMENTED_LOCAL"
+    },
+    {
+      "path": "src/insar_monitor/web/style.css",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Стилі чинного локального metadata UI.",
+      "status": "IMPLEMENTED_LOCAL"
+    },
+    {
+      "path": "src/insar_monitor/workers/__init__.py",
+      "origin": "NEW",
+      "purpose": "Межа scheduler і окремих SAR/geodesy/forecast workers.",
+      "status": "TODO_NAMESPACE"
+    },
+    {
+      "path": "src/insar_monitor/workers/forecast.py",
+      "origin": "NEW",
+      "purpose": "Працювати з незмінними прийнятими products; forecast artifacts відокремлені від виміряного LOS.",
+      "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/workers/geodesy.py",
+      "origin": "NEW",
+      "purpose": "Підключити validated LOS до reference/common datum/E-U/QA без дублювання geometry.py/reference.py.",
+      "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/workers/sar.py",
+      "origin": "NEW",
+      "purpose": "Immutable manifest -> окремий processor image -> validated artifact manifest, logs/resources; не робити heavy processing у FastAPI.",
+      "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/workers/scheduler.py",
+      "origin": "NEW",
+      "purpose": "Durable queue, PostgreSQL state/leases, bounded CPU/RAM/scratch admission, repeat delivery/cancel; не запускати брокер під час import.",
+      "status": "TODO"
+    },
+    {
+      "path": "tests/conftest.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Явні unit-test fixtures AOI/metadata, без production fallback.",
+      "status": "TEST"
+    },
+    {
+      "path": "tests/fixtures/asf/LICENSE.txt",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Збережений BSD-3-Clause notice Alaska Satellite Facility для fixtures.",
+      "status": "TEST_FIXTURE_WITH_PROVENANCE"
+    },
+    {
+      "path": "tests/fixtures/asf/PROVENANCE.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Commit/source paths, опис перетворень і hashes historical ASF metadata.",
+      "status": "TEST_FIXTURE_WITH_PROVENANCE"
+    },
+    {
+      "path": "tests/fixtures/asf/burst_20180815.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Справжні historical metadata одного DESC174 burst; не live/raw radar.",
+      "status": "TEST_FIXTURE_WITH_PROVENANCE"
+    },
+    {
+      "path": "tests/fixtures/asf/slc_fairbanks_2021.json",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Три historical ASF SLC metadata ASC94; не повний сучасний catalogue.",
+      "status": "TEST_FIXTURE_WITH_PROVENANCE"
+    },
+    {
+      "path": "tests/m02_helpers.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Синтетичний test-only SAFE/TIFF і fixtures для негативних IO випадків.",
+      "status": "TEST"
+    },
+    {
+      "path": "tests/test_aoi.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Unit tests геометрії AOI та coverage.",
+      "status": "TEST"
+    },
+    {
+      "path": "tests/test_catalogue_plans.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Нормалізація metadata, орбіти, burst plans і відмови.",
+      "status": "TEST"
+    },
+    {
+      "path": "tests/test_cli_m01.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Регресії CLI metadata/subset/replay і обробка помилок.",
+      "status": "TEST"
+    },
+    {
+      "path": "tests/test_diagnostics_cli_m02.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Doctor/live-check/CLI diagnostics і чесні failure reports.",
+      "status": "TEST"
+    },
+    {
+      "path": "tests/test_geometry.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Аналітичні тести LOS inversion, north sensitivity та covariance.",
+      "status": "TEST"
+    },
+    {
+      "path": "tests/test_handoff.py",
+      "origin": "NEW",
+      "purpose": "Тести TODO-only modules, source imports, версій, frontend scaffold, HTTP 501 та меж першого Codex prompt.",
+      "status": "TEST"
+    },
+    {
+      "path": "tests/test_ingestion_m02.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Single-burst selection/identity/preflight/receipt/caching orchestration.",
+      "status": "TEST"
+    },
+    {
+      "path": "tests/test_live_catalogue.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Два opt-in read-only live ASF tests; без network за замовчуванням.",
+      "status": "TEST"
+    },
+    {
+      "path": "tests/test_m01.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "AOI/dates/catalogue/stack/pagination/provenance/replay/API/subset edge cases.",
+      "status": "TEST"
+    },
+    {
+      "path": "tests/test_network_api.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Graph QA, HTTP health і неможливість fake processing.",
+      "status": "TEST"
+    },
+    {
+      "path": "tests/test_reference.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Reference estimator та чисельні edge cases, не незалежна geodetic validation.",
+      "status": "TEST"
+    },
+    {
+      "path": "tests/test_safe_validation_m02.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Негативні/позитивні structural checks synthetic ZIP/SAFE/XML/TIFF.",
+      "status": "TEST"
+    },
+    {
+      "path": "tests/test_socket_transport_m02.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Справжній локальний HTTP socket, обрив і Range, synthetic payload.",
+      "status": "TEST"
+    },
+    {
+      "path": "tests/test_transfer_m02.py",
+      "origin": "COPIED_UNCHANGED",
+      "purpose": "Retries/redirect/auth/cache/resume/disk budgets і transfer failure cases.",
+      "status": "TEST"
+    }
+  ]
+}

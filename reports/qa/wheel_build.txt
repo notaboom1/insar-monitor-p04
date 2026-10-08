@@ -1,0 +1,10 @@
+WARNING: The directory '/home/oai/.cache/pip' or its parent directory is not owned or is not writable by the current user. The cache has been disabled. Check the permissions and owner of that directory. If executing pip with sudo, you should use sudo's -H flag.
+Processing /mnt/data/development/insar-monitor-mvp
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Building wheels for collected packages: insar-monitor
+  Building wheel for insar-monitor (pyproject.toml): started
+  Building wheel for insar-monitor (pyproject.toml): finished with status 'done'
+  Created wheel for insar-monitor: filename=insar_monitor-0.2.0-py3-none-any.whl size=47734 sha256=72c12027cdaef4b22fb675051db90e009b3f23cdd4ad0822fe7d72efde8b9b8f
+  Stored in directory: /tmp/pip-ephem-wheel-cache-8cioctdr/wheels/b9/31/7b/dbc2bbbf09edf1af364a1cb394f393ed40b6aa2d23e1331178
+Successfully built insar-monitor

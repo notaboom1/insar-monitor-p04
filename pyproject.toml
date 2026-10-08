@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "insar-monitor"
+version = "0.3.0"
+description = "Sentinel-1 catalogue, stack screening and bounded single-burst SAFE ingestion"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi==0.128.2", "pydantic==2.13.4", "numpy==2.3.5",
+  "httpx==0.28.1", "shapely==2.1.2", "pyproj==3.7.2",
+  "uvicorn==0.48.0"
+]
+
+[project.optional-dependencies]
+io = ["tifffile==2026.5.15", "defusedxml==0.7.1"]
+geodesy = ["scipy==1.17.0"]
+test = ["pytest==9.0.2", "httpx==0.28.1"]
+browser = ["playwright==1.63.0"]
+
+[project.scripts]
+insar-monitor = "insar_monitor.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+markers = ["live: public ASF catalogue integration; opt-in and internet required"]
+
+[tool.setuptools.package-data]
+insar_monitor = ["web/*.html", "web/*.css", "web/*.js"]

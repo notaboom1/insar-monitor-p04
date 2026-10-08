@@ -1,0 +1,9 @@
+Processing /mnt/data/insar-monitor-codex
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Building wheels for collected packages: insar-monitor
+  Building wheel for insar-monitor (pyproject.toml): started
+  Building wheel for insar-monitor (pyproject.toml): finished with status 'done'
+  Created wheel for insar-monitor: filename=insar_monitor-0.3.0-py3-none-any.whl size=89329 sha256=8b920c38c49cc3e4c706ce4970730263e5c4fa0f13469c9f7a213737bcb49bbd
+  Stored in directory: /tmp/pip-ephem-wheel-cache-8idvztoi/wheels/c1/ed/49/36ee709cfd4c93aae716209371b89af9d8faa48afdfe8e3b41
+Successfully built insar-monitor

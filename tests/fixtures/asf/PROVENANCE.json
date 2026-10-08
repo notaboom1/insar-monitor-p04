@@ -1,0 +1,32 @@
+{
+  "kind": "ARCHIVED_PROVIDER_METADATA_FIELD_PROJECTION",
+  "not_live_api_capture": true,
+  "source_repository": "asfadmin/Discovery-asf_search",
+  "source_commit": "0a31fbbe623dac942a99817b90c56f135b9f13b2",
+  "retrieved_during_task": "2026-10-07",
+  "files": [
+    {
+      "local_file": "slc_fairbanks_2021.json",
+      "source_path": "tests/yml_tests/Resources/Fairbanks_S1_stack.yml",
+      "source_git_blob_sha": "2b273aecbc61cdc1549efa81f7f9bdd5272673c9",
+      "records": "first 3",
+      "transformation": "Selected properties and geometry copied from the original fixture; wrapped as GeoJSON FeatureCollection. processingDate retained exactly as properties, not replaced by the differing UMM attribute.",
+      "sha256": "6b6f1d8d6d9797673edde085056ea090e4301dc7fa4685cd18c159c1bcf2f5de",
+      "source_url": "https://github.com/asfadmin/Discovery-asf_search/blob/0a31fbbe623dac942a99817b90c56f135b9f13b2/tests/yml_tests/Resources/Fairbanks_S1_stack.yml"
+    },
+    {
+      "local_file": "burst_20180815.json",
+      "source_path": "tests/yml_tests/Resources/SLC_BURST.yml",
+      "source_git_blob_sha": "ff1b1cb8902121fec58bc7257ab2c635fc560745",
+      "records": "single burst",
+      "transformation": "Selected properties copied. Geometry projected from UMM GPolygon Points as lon/lat, with the same closed boundary. Python None converted to JSON null.",
+      "sha256": "e0e0214ff1b66b2086e21c854fa4f8fe7bb61cfbc4a21c358f76dc0010466ca3",
+      "source_url": "https://github.com/asfadmin/Discovery-asf_search/blob/0a31fbbe623dac942a99817b90c56f135b9f13b2/tests/yml_tests/Resources/SLC_BURST.yml"
+    }
+  ],
+  "limitations": [
+    "These subsets do not attest catalogue completeness for a current query.",
+    "No authenticated asset availability verification, SAR pixels, SAFE or interferometry in these fixtures.",
+    "ASC SLC and DESC burst are separate independent historical cases, not a paired ASC/DESC study."
+  ]
+}

@@ -1,0 +1,33 @@
+usage: cli.py [-h] [--config CONFIG]
+              {search,prepare-subset,plan,replay,verify-run,acquire,preflight-burst,download-burst,validate-safe,doctor,live-check} ...
+
+Sentinel-1 metadata discovery, stack selection and subset planning. No
+simulated InSAR.
+
+positional arguments:
+  {search,prepare-subset,plan,replay,verify-run,acquire,preflight-burst,download-burst,validate-safe,doctor,live-check}
+    search              Query real ASF metadata and select SLC candidate
+                        stacks
+    prepare-subset      Look up real bursts for selected SLC stacks; no data
+                        download
+    plan                Legacy burst-only layout plan; not a full SLC
+                        acquisition pipeline
+    replay              Offline integrity-checked replay, never an automatic
+                        network fallback
+    verify-run          Check hashes in recorded metadata evidence
+    acquire             Disabled legacy whole-epoch download; migrate to
+                        download-burst
+    preflight-burst     Inspect/download ONE explicitly selected burst as an
+                        official SAFE ZIP
+    download-burst      Inspect/download ONE explicitly selected burst as an
+                        official SAFE ZIP
+    validate-safe       Offline single-burst SAFE structural validation, no
+                        InSAR
+    doctor              Check local dependencies, DNS and credential presence;
+                        no secrets or SLC download
+    live-check          Real SLC -> bursts -> replay, optionally ONE
+                        authenticated SAFE; failures are nonzero
+
+options:
+  -h, --help            show this help message and exit
+  --config CONFIG       TOML settings; environment variables take precedence

@@ -1,0 +1,12 @@
+{
+  "aoi": {
+    "type": "Polygon",
+    "coordinates": [[[-99.2, 19.35], [-99.08, 19.35], [-99.08, 19.47], [-99.2, 19.47], [-99.2, 19.35]]]
+  },
+  "start": "2020-01-01T00:00:00Z",
+  "end": "2020-03-01T00:00:00Z",
+  "polarization": "VV",
+  "directions": ["ASCENDING", "DESCENDING"],
+  "reference_buffer_m": 5000,
+  "max_products": 10000
+}

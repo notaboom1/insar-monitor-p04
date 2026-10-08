@@ -1,0 +1,17 @@
+Прочитай AGENTS.md, README.md, docs/IMPLEMENTATION_STATUS.md та розділ P0 у TODO.md.
+Це вже погоджений InSAR Monitor M0.2 / 0.3.0. Не перепроектовуй систему, не перенось
+чинні модулі та не реалізовуй PS/SBAS, forecasting або новий frontend зараз.
+
+Почни з P0.1 і P0.2:
+1. Перевір локальні залежності та встановлення із requirements-dev.txt.
+2. Запусти scripts/check_project.py, наявні pytest, CLI help і HTTP smoke.
+3. Запусти doctor і metadata-only live-check для examples/fairbanks_request.json
+   у новий work/live-codex-* каталог. Збережи справжні raw responses, manifests,
+   перевірку subset і replay. Не підставляй fixtures при помилці мережі.
+4. За підтверджених дефектів внеси лише мінімальні виправлення з regression tests.
+   Не послаблюй validation заради зелених тестів. Не змінюй версії залежностей без причини.
+5. Не завантажуй SLC/burst, не запускай paid jobs і не читай credentials у контекст.
+   Для P0.3 потрібні окремий дозвіл і локально налаштований Earthdata.
+6. Покажи changed files, команди та результати в Completed / Validation / Problems /
+   Next step. Відокрем unit tests, historical fixtures, live metadata та radar payload.
+   Після P0.1/P0.2 зупинись, не переходь автоматично до великого модуля.

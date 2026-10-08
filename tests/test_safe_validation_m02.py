@@ -1,0 +1,172 @@
+"""Synthetic archive/raster adversarial tests; NOT real Sentinel-1 pixels."""
+import io
+import json
+import zipfile
+from pathlib import Path
+import pytest
+from insar_monitor.download_config import DownloadSettings
+from insar_monitor.safe_validation import validate_safe, extract_and_validate, safe_member
+from insar_monitor.transfer import IntegrityError
+from m02_helpers import scene, safe_files, safe_zip, write_safe, refresh_manifest
+
+
+def cfg():return DownloadSettings(reserve_free_bytes=0,max_unpacked_bytes=1024**2)
+
+
+def test_valid_single_burst_iq_tiff_and_annotations(tmp_path):
+    report=validate_safe(write_safe(tmp_path),scene(),settings=cfg())
+    assert report['status']=='SINGLE_BURST_SAFE_STRUCTURALLY_VALIDATED'
+    assert report['scientific_readiness']=='NOT_VALIDATED'
+    assert report['tiff']['sample_format']==5 and report['tiff']['bits_per_complex_sample']==32
+    assert report['tiff']['complex_samples_spot_read']==9
+    assert report['manifest_checksums_checked']==4 and report['annotation']['valid_line_count']==5
+    assert not report['tiff']['full_raster_decoded']
+
+
+def test_extract_verified_safe(tmp_path):
+    archive=tmp_path/'x.zip';archive.write_bytes(safe_zip())
+    result=extract_and_validate(archive,tmp_path/'out',scene(),cfg())
+    assert Path(result['safe_path']).is_dir() and archive.exists()
+    assert not list(tmp_path.glob('.burst-staging-*'))
+    with pytest.raises(IntegrityError,match='already exists'):extract_and_validate(archive,tmp_path/'out',scene(),cfg())
+
+
+@pytest.mark.parametrize('path',['../evil','/absolute','a/../../evil','C:/x','a\\evil','a//evil','a/./evil','a/COM1','a/file.','a/file '])
+def test_path_traversal_windows_names_and_ambiguities(path):
+    with pytest.raises(IntegrityError):safe_member(path)
+
+
+def test_traversal_archive_cannot_escape(tmp_path):
+    archive=tmp_path/'a.zip';archive.write_bytes(safe_zip(extra={'../../escaped':b'bad'}))
+    with pytest.raises(IntegrityError):extract_and_validate(archive,tmp_path/'out',scene(),cfg())
+    assert not (tmp_path/'escaped').exists() and not (tmp_path/'out').exists()
+    assert not list(tmp_path.glob('.burst-staging-*'))
+
+
+def test_zip_symlink_refused(tmp_path):
+    archive=tmp_path/'a.zip'
+    info=zipfile.ZipInfo('SYNTHETIC_TEST_ONLY.SAFE/link');info.create_system=3;info.external_attr=0o120777<<16
+    archive.write_bytes(safe_zip())
+    with zipfile.ZipFile(archive,'a') as z:z.writestr(info,'/etc/passwd')
+    with pytest.raises(IntegrityError,match='symlink'):extract_and_validate(archive,tmp_path/'out',scene(),cfg())
+
+
+def test_zip_bomb_size_bound(tmp_path):
+    archive=tmp_path/'a.zip';archive.write_bytes(safe_zip(extra={'SYNTHETIC_TEST_ONLY.SAFE/big':b'0'*(1024**2+1)}))
+    with pytest.raises(IntegrityError,match='uncompressed'):extract_and_validate(archive,tmp_path/'out',scene(),cfg())
+
+
+def test_case_colliding_member(tmp_path):
+    archive=tmp_path/'a.zip';archive.write_bytes(safe_zip(extra={'SYNTHETIC_TEST_ONLY.SAFE/MANIFEST.SAFE':b'x'}))
+    with pytest.raises(IntegrityError,match='colliding'):extract_and_validate(archive,tmp_path/'out',scene(),cfg())
+
+
+def test_entity_xml_never_resolved(tmp_path):
+    files=safe_files();files['annotation/synthetic.xml']=b'<!DOCTYPE product [<!ENTITY x SYSTEM "file:///etc/passwd">]><product>&x;</product>'
+    refresh_manifest(files)
+    with pytest.raises(IntegrityError,match='unsafe XML'):validate_safe(write_safe(tmp_path,files),scene(),settings=cfg())
+
+
+def test_checksum_mismatch_refused(tmp_path):
+    files=safe_files();files['measurement/synthetic.tiff']+=b'bad'
+    with pytest.raises(IntegrityError,match='size mismatch'):validate_safe(write_safe(tmp_path,files),scene(),settings=cfg())
+
+
+def test_manifest_external_reference_never_fetched(tmp_path):
+    files=safe_files();files['manifest.safe']=files['manifest.safe'].replace(b'./measurement/synthetic.tiff',b'https://evil.example/x')
+    with pytest.raises(IntegrityError,match='External'):validate_safe(write_safe(tmp_path,files),scene(),settings=cfg())
+
+
+@pytest.mark.parametrize('old,new,match',[
+ (b'<productType>SLC</productType>',b'<productType>GRD</productType>','Not IW SLC'),
+ (b'<missionId>S1A</missionId>',b'<missionId>S1B</missionId>','identity'),
+ (b'<numberOfSamples>8</numberOfSamples>',b'<numberOfSamples>9</numberOfSamples>','dimensions'),
+ (b'<burstList count="1">',b'<burstList count="2">','exactly one'),
+ (b'0 0 -1 1 1 0',b'0 0 -1 1 1','vector count'),
+ (b'0 0 -1 1 1 0',b'0 0 -1 99 1 0','bounds'),
+ (b'<azimuthTimeInterval>0.25</azimuthTimeInterval>',b'<azimuthTimeInterval>nan</azimuthTimeInterval>','Non-finite'),
+ (b'<latitude>45</latitude>',b'<latitude>100</latitude>','geographic'),
+])
+def test_bad_annotations_fail(tmp_path,old,new,match):
+    files=safe_files();files['annotation/synthetic.xml']=files['annotation/synthetic.xml'].replace(old,new)
+    refresh_manifest(files)
+    with pytest.raises(IntegrityError,match=match):validate_safe(write_safe(tmp_path,files),scene(),settings=cfg())
+
+
+def test_relative_orbit_mismatch(tmp_path):
+    files=safe_files();files['manifest.safe']=files['manifest.safe'].replace(b'>45<',b'>46<')
+    with pytest.raises(IntegrityError,match='relative orbit'):validate_safe(write_safe(tmp_path,files),scene(),settings=cfg())
+
+
+def test_truncated_tiff_not_passing_on_presence_of_manifest(tmp_path):
+    files=safe_files();files['measurement/synthetic.tiff']=files['measurement/synthetic.tiff'][:-10];refresh_manifest(files)
+    with pytest.raises(IntegrityError,match='Truncated'):validate_safe(write_safe(tmp_path,files),scene(),settings=cfg())
+
+
+def test_detected_tiff_cannot_pass_for_complex(tmp_path):
+    import struct
+    files=safe_files();b=bytearray(files['measurement/synthetic.tiff'])
+    # Last IFD tag is SampleFormat=5; replace with unsigned integer=1.
+    struct.pack_into('<I',b,8+2+9*12+8,1)
+    files['measurement/synthetic.tiff']=bytes(b);refresh_manifest(files)
+    with pytest.raises(IntegrityError,match='complex I/Q'):validate_safe(write_safe(tmp_path,files),scene(),settings=cfg())
+
+
+def test_local_safe_symlink_refused(tmp_path):
+    root=write_safe(tmp_path)
+    target=tmp_path/'outside.txt';target.write_text('TEST ONLY')
+    try:
+        (root/'unsafe').symlink_to(target)
+    except OSError as exc:
+        if getattr(exc, 'winerror', None) == 1314:
+            pytest.skip('Windows account lacks permission to create real symlinks')
+        raise
+    with pytest.raises(IntegrityError,match='Symlinks'):validate_safe(root,scene(),settings=cfg())
+
+
+def test_local_safe_symlink_guard_without_os_privilege(tmp_path, monkeypatch):
+    root=write_safe(tmp_path)
+    unsafe=root/'unsafe';unsafe.write_text('TEST ONLY')
+    original=Path.is_symlink
+    monkeypatch.setattr(Path, 'is_symlink', lambda p: p == unsafe or original(p))
+    with pytest.raises(IntegrityError,match='Symlinks'):
+        validate_safe(root,scene(),settings=cfg())
+
+
+@pytest.mark.parametrize('missing', ['measurement/synthetic.tiff', 'annotation/synthetic.xml',
+                                     'annotation/calibration/calibration-synthetic.xml'])
+def test_unreferenced_safe_file_still_refused(tmp_path, missing):
+    from xml.etree import ElementTree as ET
+    files=safe_files()
+    manifest=ET.fromstring(files['manifest.safe'])
+    for parent in manifest.iter():
+        for obj in list(parent):
+            location=obj.find('byteStream/fileLocation')
+            if location is not None and location.attrib['href'].removeprefix('./') == missing:
+                parent.remove(obj)
+    files['manifest.safe']=ET.tostring(manifest)
+    with pytest.raises(IntegrityError,match='not referenced|Missing manifest reference'):
+        validate_safe(write_safe(tmp_path,files),scene(),settings=cfg())
+
+
+def test_complex_float_and_nonfinite_sample(tmp_path):
+    import numpy as np
+    import tifffile
+    b=io.BytesIO();pixels=np.ones((6,8),dtype=np.complex64)*(1+2j)
+    tifffile.imwrite(b,pixels,photometric='minisblack',metadata=None)
+    files=safe_files();files['measurement/synthetic.tiff']=b.getvalue();refresh_manifest(files)
+    good=validate_safe(write_safe(tmp_path/'good',files),scene(),settings=cfg())
+    assert good['tiff']['sample_format']==6
+    pixels[0,0]=np.nan+1j
+    b=io.BytesIO();tifffile.imwrite(b,pixels,photometric='minisblack',metadata=None)
+    files['measurement/synthetic.tiff']=b.getvalue();refresh_manifest(files)
+    with pytest.raises(IntegrityError,match='Non-finite complex'):validate_safe(write_safe(tmp_path/'bad',files),scene(),settings=cfg())
+
+
+def test_crc_error_does_not_publish(tmp_path):
+    import struct
+    data=bytearray(safe_zip());offset=data.find(b'PK\x01\x02')
+    old=struct.unpack_from('<I',data,offset+16)[0];struct.pack_into('<I',data,offset+16,old^1)
+    archive=tmp_path/'a.zip';archive.write_bytes(data)
+    with pytest.raises(IntegrityError,match='extraction failed'):extract_and_validate(archive,tmp_path/'out',scene(),cfg())
+    assert not (tmp_path/'out').exists()

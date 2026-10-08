@@ -1,0 +1,229 @@
+insar-monitor-codex/
+├── deploy/
+│   ├── Dockerfile
+│   └── README.md
+├── dist/
+│   └── insar_monitor-0.3.0-py3-none-any.whl
+├── docs/
+│   ├── ADR_0002_SINGLE_BURST_ZIP.md
+│   ├── ARCHITECTURE_APPROVED_UK.md
+│   ├── ARCHITECTURE_UK.md
+│   ├── AUDIT_M0_1_UK.md
+│   ├── CODEX_HANDOFF_UK.md
+│   ├── DATA_PIPELINE.md
+│   ├── HANDOFF_VALIDATION_UK.md
+│   ├── IMPLEMENTATION_STATUS.md
+│   ├── ORIGINAL_REQUIREMENTS_UK.txt
+│   ├── QUICKSTART_UK.md
+│   ├── README_M01.md
+│   ├── README_M02.md
+│   ├── RUNBOOK_UK.md
+│   ├── SOURCES.md
+│   ├── VALIDATION.md
+│   └── VALIDATION_M01.md
+├── examples/
+│   ├── fairbanks_request.json
+│   └── search_request.json
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── AoiEditor.tsx
+│   │   │   ├── CatalogueView.tsx
+│   │   │   ├── ResultsMap.tsx
+│   │   │   ├── RunReview.tsx
+│   │   │   └── TimeSeriesView.tsx
+│   │   ├── api.ts
+│   │   └── App.tsx
+│   ├── package.json
+│   └── README.md
+├── migrations/
+│   └── README.md
+├── reports/
+│   ├── handoff/
+│   │   ├── baseline_pytest.txt
+│   │   ├── baseline_pytest.xml
+│   │   ├── frontend_placeholder.txt
+│   │   ├── installed_cli_help.txt
+│   │   ├── installed_smoke.json
+│   │   ├── installed_smoke_stderr.txt
+│   │   ├── javascript_syntax.txt
+│   │   ├── preservation.json
+│   │   ├── project_check.json
+│   │   ├── pytest.txt
+│   │   ├── pytest.xml
+│   │   ├── source_inventory.json
+│   │   ├── wheel_build.txt
+│   │   └── wheel_install.txt
+│   ├── m02/
+│   │   ├── live_01/
+│   │   │   ├── catalogue_runs/
+│   │   │   │   └── 6077ffc53a0c4d7497be68155db2582c/
+│   │   │   │       ├── manifest.json
+│   │   │   │       └── request.json
+│   │   │   ├── doctor.json
+│   │   │   └── validation.json
+│   │   ├── after_wiring.txt
+│   │   ├── baseline.txt
+│   │   ├── changes_from_m01.json
+│   │   ├── changes_from_m01.patch
+│   │   ├── coverage.json
+│   │   ├── installed_cli_help.txt
+│   │   ├── installed_wheel_smoke.json
+│   │   ├── integration_first.txt
+│   │   ├── live_check_exit_code.txt
+│   │   ├── live_check_stderr.txt
+│   │   ├── live_check_stdout.txt
+│   │   ├── new_tests_first.txt
+│   │   ├── pytest.txt
+│   │   ├── pytest.xml
+│   │   ├── summary.json
+│   │   ├── unchanged_modules.json
+│   │   ├── wheel_build.txt
+│   │   └── wheel_install.txt
+│   ├── m0_baseline/
+│   │   ├── environment.json
+│   │   ├── package_manifest_sha256.json
+│   │   ├── pytest.txt
+│   │   └── pytest.xml
+│   ├── qa/
+│   │   ├── live_runs/
+│   │   │   ├── 3226623ed7d34e5d834c7326bf13c870/
+│   │   │   │   ├── manifest.json
+│   │   │   │   └── request.json
+│   │   │   └── 732fa5a7dbee492886678aeffb526d72/
+│   │   │       ├── manifest.json
+│   │   │       └── request.json
+│   │   ├── archived_metadata_validation.json
+│   │   ├── browser_server.log
+│   │   ├── browser_smoke.json
+│   │   ├── coverage.json
+│   │   ├── javascript_syntax.txt
+│   │   ├── live_exit_code.txt
+│   │   ├── live_pytest.txt
+│   │   ├── live_pytest.xml
+│   │   ├── pytest.txt
+│   │   ├── pytest.xml
+│   │   ├── wheel_build.txt
+│   │   ├── wheel_install.txt
+│   │   ├── wheel_installed_smoke.json
+│   │   └── wheel_manifest.json
+│   ├── environment.json
+│   ├── m01_package_manifest_sha256.json
+│   ├── package_manifest_sha256.json
+│   ├── pytest.txt
+│   ├── pytest.xml
+│   └── README.md
+├── scripts/
+│   ├── browser_smoke.py
+│   ├── check_project.py
+│   └── validate_archived_metadata.py
+├── src/
+│   └── insar_monitor/
+│       ├── forecasting/
+│       │   ├── __init__.py
+│       │   ├── evaluation.py
+│       │   └── models.py
+│       ├── geodesy/
+│       │   ├── __init__.py
+│       │   ├── collocation.py
+│       │   ├── datum.py
+│       │   ├── hotspots.py
+│       │   └── reference_validation.py
+│       ├── processing/
+│       │   ├── __init__.py
+│       │   ├── auto.py
+│       │   ├── isce2.py
+│       │   ├── mintpy.py
+│       │   ├── preprocessing.py
+│       │   ├── ps.py
+│       │   ├── sbas.py
+│       │   └── stamps.py
+│       ├── providers/
+│       │   ├── __init__.py
+│       │   └── cdse.py
+│       ├── storage/
+│       │   ├── __init__.py
+│       │   ├── object_store.py
+│       │   ├── postgres.py
+│       │   └── timeseries.py
+│       ├── web/
+│       │   ├── app.js
+│       │   ├── index.html
+│       │   └── style.css
+│       ├── workers/
+│       │   ├── __init__.py
+│       │   ├── forecast.py
+│       │   ├── geodesy.py
+│       │   ├── sar.py
+│       │   └── scheduler.py
+│       ├── __init__.py
+│       ├── acquire.py
+│       ├── aoi.py
+│       ├── api.py
+│       ├── artifacts.py
+│       ├── catalogue.py
+│       ├── cli.py
+│       ├── config.py
+│       ├── controls.py
+│       ├── diagnostics.py
+│       ├── download_config.py
+│       ├── execution.py
+│       ├── geometry.py
+│       ├── http_source.py
+│       ├── ingestion.py
+│       ├── logging_setup.py
+│       ├── models.py
+│       ├── multiburst.py
+│       ├── network.py
+│       ├── planning.py
+│       ├── projects.py
+│       ├── provenance.py
+│       ├── publication.py
+│       ├── quality.py
+│       ├── reference.py
+│       ├── replay.py
+│       ├── safe_validation.py
+│       ├── stacks.py
+│       ├── subset.py
+│       └── transfer.py
+├── tests/
+│   ├── fixtures/
+│   │   └── asf/
+│   │       ├── burst_20180815.json
+│   │       ├── LICENSE.txt
+│   │       ├── PROVENANCE.json
+│   │       └── slc_fairbanks_2021.json
+│   ├── conftest.py
+│   ├── m02_helpers.py
+│   ├── test_aoi.py
+│   ├── test_catalogue_plans.py
+│   ├── test_cli_m01.py
+│   ├── test_diagnostics_cli_m02.py
+│   ├── test_geometry.py
+│   ├── test_handoff.py
+│   ├── test_ingestion_m02.py
+│   ├── test_live_catalogue.py
+│   ├── test_m01.py
+│   ├── test_network_api.py
+│   ├── test_reference.py
+│   ├── test_safe_validation_m02.py
+│   ├── test_socket_transport_m02.py
+│   └── test_transfer_m02.py
+├── .dockerignore
+├── .editorconfig
+├── .gitattributes
+├── .gitignore
+├── AGENTS.md
+├── CHANGELOG.md
+├── CODEX_START_PROMPT.txt
+├── config.example.toml
+├── FILES.md
+├── HANDOFF_CHECKSUMS.sha256
+├── HANDOFF_MANIFEST.json
+├── PROJECT_TREE.txt
+├── pyproject.toml
+├── README.md
+├── requirements-dev.txt
+├── requirements-io.lock
+├── requirements-runtime.lock
+└── TODO.md

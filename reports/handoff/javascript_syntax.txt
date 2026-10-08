@@ -1,0 +1,3 @@
+node --check src/insar_monitor/web/app.js
+exit_code=0
+No TypeScript/React build claimed.

@@ -1,0 +1,9 @@
+{
+  "status": "BLOCKED_ENVIRONMENT",
+  "reason": "System Chromium launched, but opening the local UI was blocked by browser administrator policy: net::ERR_BLOCKED_BY_ADMINISTRATOR. No workaround attempted.",
+  "completed_separately": [
+    "Static UI routes via FastAPI TestClient",
+    "JavaScript syntax via node --check"
+  ],
+  "scope": "NO_BROWSER_VISUAL_OR_INTERACTION_VALIDATION_CLAIMED"
+}

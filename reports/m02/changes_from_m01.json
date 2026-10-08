@@ -1,0 +1,137 @@
+[
+  {
+    "path": "CHANGELOG.md",
+    "change": "modified",
+    "sha256": "9049fb05b73129f91b33b028b68d5a87a3a522aae011053c2ee0ae24c3e5414f"
+  },
+  {
+    "path": "README.md",
+    "change": "modified",
+    "sha256": "de0b362cb1e38753a46d8efbfc322c0523274c4f1ba863e73f2aae9ffa9e38c9"
+  },
+  {
+    "path": "config.example.toml",
+    "change": "modified",
+    "sha256": "40fbc7d5877ce65f195329f98ed8249112169c19f0d4a24e75874ac1d94214d9"
+  },
+  {
+    "path": "docs/ADR_0002_SINGLE_BURST_ZIP.md",
+    "change": "added",
+    "sha256": "b9fa5c0b26b8f3853e2996ab2317897397eb3c4e59f2ad7995efd1928b51bbf8"
+  },
+  {
+    "path": "docs/QUICKSTART_UK.md",
+    "change": "added",
+    "sha256": "510de5f6b709fd1e2f977e130ac354c9e1d1d40c0f81096bcdf960b12edb8fe8"
+  },
+  {
+    "path": "docs/README_M01.md",
+    "change": "added",
+    "sha256": "0eada56bc3b8c3ffd50eb0b267b068587bc69e273f2585d629c2bf2a7031ecb1"
+  },
+  {
+    "path": "docs/VALIDATION.md",
+    "change": "modified",
+    "sha256": "2133b7041ff8f100f711b308eb5bc0de1f130451d3d72b6622383e794905ea21"
+  },
+  {
+    "path": "docs/VALIDATION_M01.md",
+    "change": "added",
+    "sha256": "5ebb8c1ed552c593aeaac3d1fdb50d65be7a26659a0824830ce3b42d8c61a9f7"
+  },
+  {
+    "path": "pyproject.toml",
+    "change": "modified",
+    "sha256": "9db7369ab71f31f1c429b60c08027174120f45bd25b72cd949d4b137ae80f613"
+  },
+  {
+    "path": "requirements-io.lock",
+    "change": "added",
+    "sha256": "d480a53dc7dd35f713a5fdde72c6a0a262f03d04f31fb6004592978317bc63d0"
+  },
+  {
+    "path": "src/insar_monitor/__init__.py",
+    "change": "modified",
+    "sha256": "3cd186d7bcfd075cd2fa0a67b070e7ec289316728b1b647b697da3cc4d1bb56d"
+  },
+  {
+    "path": "src/insar_monitor/acquire.py",
+    "change": "modified",
+    "sha256": "f8afa82e5aea9e1f30f8578ec8d36e5c4b7f3df33c751c6ca66a98d4312e908d"
+  },
+  {
+    "path": "src/insar_monitor/api.py",
+    "change": "modified",
+    "sha256": "3ae3a6f87cf4d536a7b5f2983e827532cb65272f5414570764b74ba00201f4b8"
+  },
+  {
+    "path": "src/insar_monitor/cli.py",
+    "change": "modified",
+    "sha256": "99f9b0967cf35117ac71a23ae538e3259bdef25d18c1ea79b6b8c2db5658bd93"
+  },
+  {
+    "path": "src/insar_monitor/config.py",
+    "change": "modified",
+    "sha256": "4b376200e9611508c973ab31e8d62f7d930f1f630c97007de7734b41af36d5fe"
+  },
+  {
+    "path": "src/insar_monitor/diagnostics.py",
+    "change": "added",
+    "sha256": "1847914d086c10a3ca7f38e80281bfbffc4464ccc43c098a5a8f30845262f143"
+  },
+  {
+    "path": "src/insar_monitor/download_config.py",
+    "change": "added",
+    "sha256": "a4e2cbbcbcc59add3f30cf24c20df1995c73047917af1eb8cf2609f0a0094a1b"
+  },
+  {
+    "path": "src/insar_monitor/http_source.py",
+    "change": "modified",
+    "sha256": "bafa1840846e4951561350146930dab94c024a932c8bed8239a0f974889fdc9c"
+  },
+  {
+    "path": "src/insar_monitor/ingestion.py",
+    "change": "added",
+    "sha256": "0d08550895f3a57de3750d73b312c3b6d4db53ac67e948e5b2c6450a7c4444e9"
+  },
+  {
+    "path": "src/insar_monitor/safe_validation.py",
+    "change": "added",
+    "sha256": "148446a8bb0b555f529d08af9977a849ea2362a22738c2724b1add6a302366a1"
+  },
+  {
+    "path": "src/insar_monitor/transfer.py",
+    "change": "added",
+    "sha256": "605784e36339529880722f39d55fc4c791a537750e1fd6f9d55c596734a02568"
+  },
+  {
+    "path": "tests/m02_helpers.py",
+    "change": "added",
+    "sha256": "013dc125148f1e58e2bce0e379442da32b877cbc68922a3a89a9c346032af24a"
+  },
+  {
+    "path": "tests/test_diagnostics_cli_m02.py",
+    "change": "added",
+    "sha256": "aa77c75044253b3d3d9a0b32557776e46d9b5b19a0cd100cc83fa13fe7a29931"
+  },
+  {
+    "path": "tests/test_ingestion_m02.py",
+    "change": "added",
+    "sha256": "456ca37c6b3c5f2a478adacc72ee757129204cb48795b6969f8c1cc32dd4ff61"
+  },
+  {
+    "path": "tests/test_safe_validation_m02.py",
+    "change": "added",
+    "sha256": "8ed2a0b3cf47932523557ac8e6def473e4da3b1d7da28b23f576d26a6a4ddf5f"
+  },
+  {
+    "path": "tests/test_socket_transport_m02.py",
+    "change": "added",
+    "sha256": "eb9fd0a70b73bffa534b5432d80d5cca641f3f604748ac50391b58f0ab8aef1e"
+  },
+  {
+    "path": "tests/test_transfer_m02.py",
+    "change": "added",
+    "sha256": "5cc4b6ad1d394d2986d873fa065d55e97e732ba3bb9e01e6661cdf79de6d769f"
+  }
+]

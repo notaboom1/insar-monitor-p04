@@ -1,0 +1,25 @@
+# Build only the existing metadata API from deploy/Dockerfile.
+.git
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.coverage
+.env
+.env.*
+.netrc
+_netrc
+*.pem
+*.key
+config.toml
+work
+data
+**/*.SAFE
+**/*.tif
+**/*.tiff
+node_modules
+frontend
+reports
+tests
+dist
+build

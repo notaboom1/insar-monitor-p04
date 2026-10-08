@@ -1,0 +1,33 @@
+{
+  "checked_at": "2026-10-07T15:59:16.104419+00:00",
+  "credential_mode": "MISSING",
+  "dns": {
+    "api.daac.asf.alaska.edu": {
+      "errno": -3,
+      "error_type": "gaierror",
+      "status": "DNS_FAILED"
+    },
+    "sentinel1-burst.asf.alaska.edu": {
+      "errno": -3,
+      "error_type": "gaierror",
+      "status": "DNS_FAILED"
+    },
+    "urs.earthdata.nasa.gov": {
+      "errno": -3,
+      "error_type": "gaierror",
+      "status": "DNS_FAILED"
+    }
+  },
+  "download_performed": false,
+  "kind": "LOCAL_NETWORK_AND_DEPENDENCY_DIAGNOSTICS",
+  "note": "DNS success is not HTTP success; credential presence is not authentication.",
+  "platform": "Linux-6.18.44-x86_64-with-glibc2.41",
+  "python": "3.13.5",
+  "versions": {
+    "defusedxml": "0.7.1",
+    "httpx": "0.28.1",
+    "numpy": "2.3.5",
+    "pydantic": "2.13.4",
+    "tifffile": "2026.5.15"
+  }
+}

@@ -1,0 +1,30 @@
+.........................................................ss............. [ 48%]
+........................................................................ [ 97%]
+...                                                                      [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.13.5-final-0 ________________
+
+Name                                 Stmts   Miss  Cover   Missing
+------------------------------------------------------------------
+src/insar_monitor/__init__.py            1      0   100%
+src/insar_monitor/acquire.py            61     39    36%   19, 32-73
+src/insar_monitor/aoi.py               111     15    86%   22, 37, 50, 56, 60, 71, 73, 76, 78, 80, 82, 84, 90, 118, 126
+src/insar_monitor/api.py                59      8    86%   49-50, 64, 69-71, 76-77
+src/insar_monitor/catalogue.py         160      7    96%   37, 54, 60, 63, 66, 87, 147
+src/insar_monitor/cli.py                55      2    96%   53-54
+src/insar_monitor/config.py             39      1    97%   41
+src/insar_monitor/geometry.py           72      6    92%   34, 55, 63, 65, 102, 104
+src/insar_monitor/http_source.py       107     14    87%   46, 58, 69, 73-74, 83-84, 87, 89, 116, 120, 122, 125-126
+src/insar_monitor/logging_setup.py      20      0   100%
+src/insar_monitor/models.py            135      3    98%   31, 114, 122
+src/insar_monitor/network.py            35      3    91%   11, 13, 27
+src/insar_monitor/planning.py           48      2    96%   25, 31
+src/insar_monitor/provenance.py         64      4    94%   82, 87, 91, 93
+src/insar_monitor/reference.py         154     17    89%   19, 43, 45, 62, 64, 100, 102, 105, 110, 112, 142, 145, 149, 152, 166, 180, 190
+src/insar_monitor/replay.py             38      3    92%   19, 23, 48
+src/insar_monitor/stacks.py             85      4    95%   24, 34, 36, 38
+src/insar_monitor/subset.py             79      4    95%   20, 42-43, 85
+------------------------------------------------------------------
+TOTAL                                 1323    132    90%
+Coverage JSON written to file reports/qa/coverage.json
+145 passed, 2 skipped in 1.50s

@@ -1,0 +1,8 @@
+{
+  "package_version": "0.3.0",
+  "metadata_version": "0.3.0",
+  "health": 200,
+  "ui": 200,
+  "sar_not_implemented": 501,
+  "io_imports": true
+}
