@@ -12,27 +12,27 @@
 
 ## Явне збирання multi-burst SAFE
 
-`insar-monitor acquire` — вимкнена застаріла команда; для multi-burst SAFE вона не
-підходить. Спочатку створіть перевірений subset plan, а потім підготуйте команди для
-обох дат. Це офлайн-перевірка metadata: вона не входить в Earthdata і нічого не
-завантажує.
+`insar-monitor acquire` — вимкнена застаріла команда. Для отримання й збирання пари
+використовуйте `assemble-multiburst-pair`: програма сама виконає обидва запити через
+ASF `burst2safe` і перевірить отримані SAFE. Це явна мережева дія; вона не запускається
+автоматично через API або UI. Спочатку створіть перевірений ASF subset plan і
+налаштуйте Earthdata авторизацію локально в SAR-середовищі.
 
 ```powershell
-insar-monitor prepare-multiburst-pair work\subset.json --stack 0 --reference-epoch 0 --secondary-epoch 1 --output-dir work\pair --output work\multiburst-pair.json
+insar-monitor assemble-multiburst-pair work\subset.json --stack 0 --reference-epoch 0 --secondary-epoch 1 --output-dir work\pair --output work\multiburst-pair-report.json
 ```
 
-Відкрийте `work\multiburst-pair.json` і звірте напрямок, relative orbit, swath,
-поляризацію, однаковий ordered burst layout та дві команди в полях
-`reference.argv` і `secondary.argv`. Запускайте ці команди лише після перевірки
-обсягу диска та налаштування Earthdata авторизації у вашому локальному SAR-середовищі.
-Встановлюйте `burst2safe` окремо від API venv; upstream приймає явні burst granule IDs
-і підтримує Earthdata token або локальні credentials. Не додавайте секрети до команди,
-JSON evidence, Git чи чату. Документовані передумови сумісності burst наведені в
+Команда перевіряє напрямок, relative orbit, swath, поляризацію та однаковий ordered
+burst layout до початку завантаження. Вона запускає reference і secondary послідовно,
+відмовляється перезаписувати наявний output, застосовує deadline/disk reserve/розмірні
+межі з `[download]` і не зберігає stdout/stderr upstream-інструмента. Встановлюйте
+`burst2safe` окремо від API venv; upstream приймає явні burst granule IDs і використовує
+Earthdata token або локальні credentials. Не додавайте секрети до команди, JSON evidence,
+Git чи чату. Документовані передумови сумісності burst наведені в
 [ASF burst2safe](https://github.com/ASFHyP3/burst2safe).
 
-`burst2safe` виконує реальний мережевий запит і створює SAFE. Після успішного запуску
-перевірте обидва результати проти того самого плану командами `validate-multiburst-safe`
-або `validate-multiburst-pair`, наведеними нижче. Це лише структурна перевірка SAFE;
+`assemble-multiburst-pair` виконує реальні мережеві запити, створює SAFE та записує
+результат у звіт. Це лише структурна перевірка SAFE;
 вона не підтверджує AOI valid-sample coverage, parent-SLC equality, фазову неперервність
 чи готовність до InSAR. Фактичні версії та повне середовище потрібно зафіксувати після
 першого успішного integration run.

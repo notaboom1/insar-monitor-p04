@@ -77,10 +77,15 @@
   підготовленого plan; статус пари не означає InSAR readiness. CI run #7 підтвердив
   попередній кодовий increment; CI run #8 підтвердив CLI contract test для обох SAFE
   проти підготовленого plan на Linux/Windows/macOS і Docker build. Структурна перевірка
-  не означає InSAR readiness. `burst2safe` не встановлений локально; у `work/` немає
-  реальної assembled SAFE. Наступний крок потребує справжнього multi-burst SAFE,
-  встановленого окремо `burst2safe` та вимірюваних меж для continuity/AOI coverage;
-  до цього не запускати процесор і не стверджувати наукову готовність.
+  не означає InSAR readiness. Додано явний CLI `assemble-multiburst-pair`: він бере
+  підготовлений ASF plan, послідовно запускає `burst2safe` для reference/secondary без
+  shell, використовує тільки локальну авторизацію, обмежує deadline/output/disk reserve,
+  зберігає лише звіт і структурно перевіряє пару. HTTP/API/UI не запускають download.
+  Для цього command upstream `burst2safe` має бути встановлений окремо та доступний через
+  PATH або `--executable`. Цільові перевірки: 54 passed, 1 skipped; шість архівних тестів
+  виключено через Windows ACL (`WinError 5`) під час очищення staging; project checker
+  PASSED. CI для runner ще очікується. У `work/` немає реальної assembled SAFE;
+  continuity/AOI valid-sample thresholds, parent-SLC equality та InSAR readiness відкриті.
 - [ ] **P1.2. SAR inputs.** `processing/preprocessing.py`: precise orbits, DEM/datum,
   masks, відтворювана підготовка inputs і обґрунтований master. Без generic image resize.
 - [ ] **P1.3. ISCE2.** `processing/isce2.py`: окремий pinned image, topsStack SLC/IFG,

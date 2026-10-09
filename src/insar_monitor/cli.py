@@ -17,6 +17,7 @@ from .subset import prepare_subset
 from .download_config import load_download_settings
 from .ingestion import preflight_burst, download_burst
 from .multiburst import prepare_multiburst_pair_request, prepare_multiburst_request
+from .multiburst_runner import assemble_multiburst_pair
 from .safe_validation import extract_and_validate, validate_safe, validate_multiburst_safe, validate_multiburst_pair
 from .diagnostics import doctor, live_check
 from .providers.cdse import CdseClient, CdseCredentials
@@ -96,6 +97,18 @@ def main() -> None:
         help='burst2safe executable name or absolute path')
     multiburst_pair.add_argument('--output',type=Path,required=True,
         help='JSON pair-candidate evidence; no credentials are included')
+    assemble_pair=sub.add_parser('assemble-multiburst-pair',
+        help='Explicitly retrieve and assemble one prepared ASF pair via burst2safe, then validate both SAFEs')
+    assemble_pair.add_argument('plan',type=Path,help='Integrity-checked PREPARED_METADATA_ONLY subset JSON')
+    assemble_pair.add_argument('--stack',type=int,default=0)
+    assemble_pair.add_argument('--reference-epoch',type=int,required=True)
+    assemble_pair.add_argument('--secondary-epoch',type=int,required=True)
+    assemble_pair.add_argument('--output-dir',type=Path,required=True,
+        help='New directory for both SAFE products; existing paths are refused')
+    assemble_pair.add_argument('--executable',default='burst2safe',
+        help='burst2safe executable name or path in an isolated SAR environment')
+    assemble_pair.add_argument('--output',type=Path,required=True,
+        help='JSON acquisition and validation report; no credentials or raw logs are included')
     safe=sub.add_parser('validate-safe',help='Offline single-burst SAFE structural validation, no InSAR')
     safe.add_argument('safe_dir',type=Path)
     safe.add_argument('--output',type=Path,required=True)
@@ -176,6 +189,13 @@ def main() -> None:
             result=prepare_multiburst_pair_request(
                 plan,args.stack,args.reference_epoch,args.secondary_epoch,args.output_dir,
                 executable=args.executable).model_dump()
+        elif args.command=='assemble-multiburst-pair':
+            plan=json.loads(args.plan.read_text(encoding='utf-8'))
+            result=assemble_multiburst_pair(
+                plan,args.stack,args.reference_epoch,args.secondary_epoch,args.output_dir,args.output,
+                executable=args.executable,settings=load_download_settings(args.config))
+            print(json.dumps(result,indent=2,ensure_ascii=False))
+            return
         elif args.command=='validate-safe':
             result=validate_safe(args.safe_dir,settings=load_download_settings(args.config))
         elif args.command=='validate-multiburst-safe':

@@ -134,6 +134,100 @@ def test_cli_validates_both_safes_against_prepared_pair_plan(tmp_path, monkeypat
     assert report['secondary']['annotation']['identity']['absoluteOrbitNumber']=='30001'
 
 
+def test_assemble_pair_runs_explicit_granules_and_validates_without_retaining_logs(tmp_path, monkeypatch):
+    import shutil
+    from insar_monitor import multiburst_runner
+    from test_multiburst import two_epoch_two_burst_plan
+
+    plan=two_epoch_two_burst_plan()
+    ref_fixture,_=multi_fixture(tmp_path/'source-ref')
+    sec_fixture,_=multi_fixture(tmp_path/'source-sec',day='2020-01-13',absolute_orbit=30001)
+    calls=[]
+
+    def fake_run(argv, output_root, settings, deadline):
+        calls.append(argv)
+        epoch_dir=Path(argv[argv.index('--output-dir')+1])
+        source=ref_fixture if epoch_dir.name=='reference' else sec_fixture
+        shutil.copytree(source,epoch_dir/source.name)
+        return {'exit_code':0,'elapsed_seconds':0.01}
+
+    monkeypatch.setattr(multiburst_runner.shutil,'which',lambda name:'C:/sar-env/Scripts/burst2safe.exe')
+    monkeypatch.setattr(multiburst_runner,'_run_burst2safe',fake_run)
+    out=tmp_path/'assembled-pair'
+    report_path=tmp_path/'assembled-report.json'
+    report=multiburst_runner.assemble_multiburst_pair(
+        plan,0,0,1,out,report_path,settings=cfg())
+
+    assert report['acquisition_status']=='MULTIBURST_PAIR_RECEIVED_AND_STRUCTURALLY_VALIDATED'
+    assert report['scientific_readiness']=='NOT_VALIDATED'
+    assert len(calls)==2
+    assert all(call[0].endswith('burst2safe.exe') and '--output-dir' in call for call in calls)
+    assert calls[0][2].endswith('reference') and calls[1][2].endswith('secondary')
+    assert report_path.is_file() and (out/'reference'/ref_fixture.name).is_dir()
+
+
+def test_assemble_pair_refuses_existing_output_before_execution(tmp_path, monkeypatch):
+    from insar_monitor import multiburst_runner
+    from test_multiburst import two_epoch_two_burst_plan
+
+    out=tmp_path/'already-here';out.mkdir()
+    monkeypatch.setattr(multiburst_runner.shutil,'which',lambda name:pytest.fail('must not start'))
+    with pytest.raises(multiburst_runner.MultiBurstExecutionError,match='already exists'):
+        multiburst_runner.assemble_multiburst_pair(
+            two_epoch_two_burst_plan(),0,0,1,out,tmp_path/'report.json',settings=cfg())
+    assert not (tmp_path/'report.json').exists()
+
+
+def test_burst2safe_subprocess_is_shell_free_and_discards_output(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from insar_monitor import multiburst_runner
+
+    captured={}
+    class Process:
+        codes=iter([None,0])
+        def poll(self): return next(self.codes)
+        def terminate(self): raise AssertionError('successful command should not be terminated')
+        def wait(self,timeout=None): return 0
+        def kill(self): raise AssertionError('successful command should not be killed')
+
+    def fake_popen(argv, **kwargs):
+        captured.update(kwargs)
+        return Process()
+
+    monkeypatch.setattr(multiburst_runner.subprocess,'Popen',fake_popen)
+    monkeypatch.setattr(multiburst_runner.time,'sleep',lambda seconds:None)
+    monkeypatch.setattr(multiburst_runner.shutil,'disk_usage',lambda path:SimpleNamespace(free=10**9))
+    result=multiburst_runner._run_burst2safe(
+        ['burst2safe','--output-dir',str(tmp_path/'safe'),'S1_123456_IW2_20200101T010101_VV_ABCD-BURST'],
+        tmp_path,cfg(),multiburst_runner.time.monotonic()+10)
+
+    assert result['exit_code']==0
+    assert captured['shell'] is False
+    assert captured['stdin'] is multiburst_runner.subprocess.DEVNULL
+    assert captured['stdout'] is multiburst_runner.subprocess.DEVNULL
+    assert captured['stderr'] is multiburst_runner.subprocess.DEVNULL
+
+
+def test_burst2safe_subprocess_stops_at_output_size_limit(tmp_path, monkeypatch):
+    from insar_monitor import multiburst_runner
+
+    (tmp_path/'oversize').write_bytes(b'x'*2048)
+    class Process:
+        stopped=False
+        def poll(self): return None if not self.stopped else -15
+        def terminate(self): self.stopped=True
+        def wait(self,timeout=None): return -15
+        def kill(self): self.stopped=True
+
+    process=Process()
+    monkeypatch.setattr(multiburst_runner.subprocess,'Popen',lambda *args,**kwargs:process)
+    small=cfg().model_copy(update={'max_unpacked_bytes':1024})
+    with pytest.raises(multiburst_runner.MultiBurstExecutionError,match='exceeded max_unpacked_bytes'):
+        multiburst_runner._run_burst2safe(
+            ['burst2safe'],tmp_path,small,multiburst_runner.time.monotonic()+10)
+    assert process.stopped
+
+
 def test_extract_verified_safe(tmp_path):
     archive=tmp_path/'x.zip';archive.write_bytes(safe_zip())
     result=extract_and_validate(archive,tmp_path/'out',scene(),cfg())

@@ -116,6 +116,20 @@ insar-monitor prepare-multiburst-pair work/subset.json --stack 0 --reference-epo
 поляризацією, і формує окремі команди для кожного SAFE. ASCENDING і DESCENDING
 залишаються окремими часовими рядами, а не однією парою для інтерферограми.
 Команда лише створює JSON плану; вона не завантажує та не складає SAFE.
+
+Щоб програма сама отримала й зібрала явну пару через ASF `burst2safe`, викличте
+окрему команду в локальному CLI:
+
+```powershell
+insar-monitor assemble-multiburst-pair work\subset.json --stack 0 --reference-epoch 0 --secondary-epoch 1 --output-dir work\assembled-pair --output work\assembled-pair-report.json
+```
+
+Це явний мережевий запуск: потрібен доступний `burst2safe` у окремому SAR-середовищі
+та локально налаштована Earthdata авторизація. Команда відмовляється перезаписувати
+наявні шляхи, запускає епохи послідовно без shell, обмежує час і розмір виходу
+налаштуваннями `[download]`, зберігає лише безпечний звіт і перевіряє обидві SAFE
+структурно. API/UI не запускають це автоматично; фаза, spatial continuity й AOI
+valid-sample coverage лишаються окремими незакритими науковими gate.
 Окремий явно викликаний replay читає тільки збережені перевірені metadata responses:
 
 ```bash

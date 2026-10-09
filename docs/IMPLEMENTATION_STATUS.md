@@ -91,6 +91,18 @@ code contract, not provider output or science. No real multi-burst SAFE was asse
 checked, and `burst2safe` is not installed in the current local environment. Continuing
 toward spatial-continuity/AOI coverage requires a real assembled SAFE and explicit measurable
 acceptance criteria; processor readiness remains blocked until those checks exist.
+
+The next increment adds the explicit CLI command `assemble-multiburst-pair`. It executes
+the two prepared `burst2safe` granule lists sequentially with `shell=False`, local inherited
+credentials only, a new-output-path requirement, deadline/disk-reserve/output-size guards,
+and no retained upstream console logs. It validates each resulting SAFE and then the pair;
+failure reports retain safe reason text and partial outputs without recording credentials.
+No HTTP route starts this network action. The upstream executable must be installed in a
+separate SAR environment and supplied on PATH or via `--executable`. Local targeted tests:
+54 passed, 1 skipped, with six pre-existing archive-cleanup tests deselected after they hit
+Windows `WinError 5`; the checker passes. Cross-platform CI has not yet run for this increment.
+No authenticated acquisition or actual SAFE assembly was performed. Parent-SLC equality,
+spatial continuity, AOI valid-sample coverage, phase/ESD and InSAR readiness remain open.
 Усі runtime-файли початкового M0.2 залишені на місці; порівняння hashes записано в
 reports/handoff/preservation.json. Повний перелік кожного файла: FILES.md.
 
