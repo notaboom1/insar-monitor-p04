@@ -5,7 +5,11 @@ from pathlib import Path
 
 import pytest
 
-from insar_monitor.multiburst import MultiBurstPlanError, prepare_multiburst_request
+from insar_monitor.multiburst import (
+    MultiBurstPlanError,
+    prepare_multiburst_pair_request,
+    prepare_multiburst_request,
+)
 from insar_monitor.planning import canonical_hash
 from m02_helpers import plan, rehash, scene
 
@@ -30,6 +34,40 @@ def two_burst_plan():
         "processing_coverage_fraction": 0.98,
         "problems": [],
     }]
+    return rehash(value)
+
+
+def two_epoch_two_burst_plan():
+    value = two_burst_plan()
+    stack = value["stacks"][0]
+    secondary_products = []
+    for item in value["burst_products"]:
+        product = deepcopy(item)
+        product["granule_id"] = product["granule_id"].replace("20200101T", "20200113T")
+        product["acquired_at"] = product["acquired_at"].replace("2020-01-01T", "2020-01-13T")
+        product["absolute_orbit"] = 30001
+        new_parent = product["parent_slc_id"].replace("030000", "030001")
+        product["url"] = product["url"].replace(product["parent_slc_id"], new_parent)
+        product["additional_urls"] = [url.replace(product["parent_slc_id"], new_parent)
+                                      for url in product["additional_urls"]]
+        product["parent_slc_id"] = new_parent
+        secondary_products.append(product)
+    secondary_scene = scene().model_copy(update={"absolute_orbit": 30001})
+    stack["epochs"].append({
+        "acquisition_id": secondary_scene.acquisition_id,
+        "acquired_at": min(item["acquired_at"] for item in secondary_products),
+        "complete_burst_set": True,
+        "missing_full_burst_ids": [],
+        "granule_ids": [item["granule_id"] for item in secondary_products],
+    })
+    value["burst_products"].extend(secondary_products)
+    value["epoch_coverage_checks"].append({
+        "stack_key": stack["stack_key"],
+        "acquisition_id": secondary_scene.acquisition_id,
+        "target_coverage_fraction": 0.99,
+        "processing_coverage_fraction": 0.98,
+        "problems": [],
+    })
     return rehash(value)
 
 
@@ -100,4 +138,53 @@ def test_rejects_burst_gap_and_failed_aoi_coverage():
     rehash(value)
     with pytest.raises(MultiBurstPlanError, match="coverage check"):
         prepare_multiburst_request(value, 0, 0, "work/test-output")
+
+
+def test_prepare_same_track_multiburst_pair_without_running_download():
+    request = prepare_multiburst_pair_request(
+        two_epoch_two_burst_plan(), 0, 0, 1, "work/pair",
+    )
+    evidence = request.model_dump()
+    assert evidence["status"] == "MULTIBURST_PAIR_PREPARED_NOT_EXECUTED"
+    assert evidence["direction"] == "DESCENDING"
+    assert evidence["relative_orbit"] == 45
+    assert evidence["full_burst_ids"] == ["045_123456_IW2", "045_123457_IW2"]
+    assert evidence["reference"]["argv"][-2:] == [
+        "S1_123456_IW2_20200101T010101_VV_ABCD-BURST",
+        "S1_123457_IW2_20200101T010104_VV_ABCD-BURST",
+    ]
+    assert evidence["secondary"]["argv"][-2:] == [
+        "S1_123456_IW2_20200113T010101_VV_ABCD-BURST",
+        "S1_123457_IW2_20200113T010104_VV_ABCD-BURST",
+    ]
+    assert evidence["scientific_readiness"] == "NOT_VALIDATED"
+
+
+def test_multiburst_pair_requires_distinct_epochs_in_chronological_order():
+    value = two_epoch_two_burst_plan()
+    with pytest.raises(MultiBurstPlanError, match="different"):
+        prepare_multiburst_pair_request(value, 0, 0, 0, "work/pair")
+    with pytest.raises(MultiBurstPlanError, match="must precede"):
+        prepare_multiburst_pair_request(value, 0, 1, 0, "work/pair")
+
+
+def test_multiburst_pair_rejects_cross_direction_metadata():
+    value = two_epoch_two_burst_plan()
+    value["burst_products"][-1]["direction"] = "ASCENDING"
+    rehash(value)
+    with pytest.raises(MultiBurstPlanError, match="identity does not match"):
+        prepare_multiburst_pair_request(value, 0, 0, 1, "work/pair")
+
+
+def test_multiburst_pair_rejects_epoch_spanning_more_than_two_minutes():
+    value = two_epoch_two_burst_plan()
+    old_id = value["stacks"][0]["epochs"][0]["granule_ids"][1]
+    new_id = old_id.replace("20200101T010104", "20200101T010304")
+    value["stacks"][0]["epochs"][0]["granule_ids"][1] = new_id
+    item = next(product for product in value["burst_products"] if product["granule_id"] == old_id)
+    item["granule_id"] = new_id
+    item["acquired_at"] = item["acquired_at"].replace("01:01:04", "01:03:04")
+    rehash(value)
+    with pytest.raises(MultiBurstPlanError, match="no more than two minutes"):
+        prepare_multiburst_pair_request(value, 0, 0, 1, "work/pair")
 

@@ -105,11 +105,17 @@ insar-monitor search examples/fairbanks_request.json --output work/slc.json
 insar-monitor prepare-subset work/slc.json --output work/subset.json
 insar-monitor preflight-burst work/subset.json --output work/downloads
 insar-monitor prepare-multiburst work/subset.json --stack 0 --epoch 0 --output-dir work/multi-safe --output work/multiburst-request.json
+insar-monitor prepare-multiburst-pair work/subset.json --stack 0 --reference-epoch 0 --secondary-epoch 1 --output-dir work/pair --output work/multiburst-pair.json
 ```
 
 Ці приклади звертаються до реального ASF; tests/fixtures не використовується як fallback.
 `prepare-multiburst` лише перевіряє один повний epoch і записує точний argv для
 `burst2safe`; він не запускає завантаження та не приймає облікові дані.
+`prepare-multiburst-pair` окремо перевіряє reference/secondary epochs того самого
+напрямку та relative orbit, з однаковими впорядкованими burst IDs та VV/HH
+поляризацією, і формує окремі команди для кожного SAFE. ASCENDING і DESCENDING
+залишаються окремими часовими рядами, а не однією парою для інтерферограми.
+Команда лише створює JSON плану; вона не завантажує та не складає SAFE.
 Окремий явно викликаний replay читає тільки збережені перевірені metadata responses:
 
 ```bash

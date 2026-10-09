@@ -52,9 +52,12 @@ extra included in `requirements-dev.txt`; it is installed only in the ignored lo
 so bootstrap, tests, and browser process launch needed an approved elevated runner.
 `.github/workflows/p04-validation.yml` defines the Python/browser test matrix for
 Ubuntu, Windows and macOS plus a separate Docker build. The user's second GitHub Actions
-run (commit `533471c`) completed successfully after the CSP-safe locator fix, closing
-the remote platform matrix and Docker build checks. The local source folder remains a
-handoff snapshot without `.git`; the successful GitHub Actions run is the remote evidence.
+run (commit `533471c`) passed, but a later commit exposed that the workflow invoked the
+duplicate `scripts/browser_smoke.py`, which still used the CSP-blocked JavaScript wait.
+Commit `36a5869` fixed that executed copy. GitHub Actions run #4 passed all
+Linux/Windows/macOS Python/browser jobs and the Docker image build, closing the remote
+platform matrix and Docker checks. This successful run is the remote evidence for the
+final smoke-test source.
 P0.4 is complete.
 P1.1 is in progress. An offline `prepare-multiburst` command now validates the
 integrity-checked subset plan, requires a passing metadata-footprint AOI check, verifies
@@ -67,6 +70,15 @@ On Python 3.12.14, the nine new offline contract tests pass, the full suite pass
 (329 passed, 3 skipped), and `scripts/check_project.py` passes. The suite required a
 short Windows temp path to stay below the machine's path-length limit. No authenticated
 download, SAFE assembly, or live provider check was run in this increment.
+The next offline increment adds `prepare-multiburst-pair`, which validates a
+reference/secondary candidate from one stack and prepares separate `burst2safe` argv
+for both epochs. It rejects cross-direction/cross-relative-orbit mixing, mismatched
+ordered full-burst IDs, cross-polarization pairs, reversed acquisition chronology, and
+epochs spanning over two minutes. ASCENDING and DESCENDING remain independent stacks;
+they are not paired into one interferogram. The JSON status remains
+`MULTIBURST_PAIR_PREPARED_NOT_EXECUTED` / `NOT_VALIDATED`; no download or SAFE assembly
+is executed. Four new offline contract tests pass, 13 total in `tests/test_multiburst.py`.
+Annotation-level cross-slice continuity and valid-sample AOI coverage remain open.
 Усі runtime-файли початкового M0.2 залишені на місці; порівняння hashes записано в
 reports/handoff/preservation.json. Повний перелік кожного файла: FILES.md.
 

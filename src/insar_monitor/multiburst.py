@@ -82,6 +82,49 @@ class MultiBurstRequest:
         }
 
 
+@dataclass(frozen=True)
+class MultiBurstPairRequest:
+    """Offline candidate pair for one same-track, same-swath InSAR epoch pair."""
+
+    stack_key: str
+    direction: str
+    relative_orbit: int
+    subswath: str
+    polarization: str
+    full_burst_ids: tuple[str, ...]
+    reference: MultiBurstRequest
+    secondary: MultiBurstRequest
+    scientific_readiness: str = "NOT_VALIDATED"
+    limitations: tuple[str, ...] = (
+        "No download, SAFE assembly, or SAR processing was performed.",
+        "Burst ID/time checks do not prove annotation-level spatial continuity or valid-sample AOI coverage.",
+        "The pair remains a candidate until both assembled SAFEs pass structural and processor-specific checks.",
+    )
+
+    def model_dump(self) -> dict[str, Any]:
+        return {
+            "status": "MULTIBURST_PAIR_PREPARED_NOT_EXECUTED",
+            "provider": "ASF",
+            "stack_key": self.stack_key,
+            "direction": self.direction,
+            "relative_orbit": self.relative_orbit,
+            "subswath": self.subswath,
+            "polarization": self.polarization,
+            "full_burst_ids": list(self.full_burst_ids),
+            "reference": self.reference.model_dump(),
+            "secondary": self.secondary.model_dump(),
+            "pair_checks": {
+                "same_direction_and_relative_orbit": True,
+                "same_swath_and_polarization": True,
+                "same_ordered_full_burst_ids": True,
+                "reference_acquired_before_secondary": True,
+                "each_epoch_span_seconds_max": 120,
+            },
+            "scientific_readiness": self.scientific_readiness,
+            "limitations": list(self.limitations),
+        }
+
+
 def prepare_multiburst_request(
     plan: dict[str, Any],
     stack_index: int,
@@ -232,4 +275,69 @@ def prepare_multiburst_request(
         catalogued_burst_bytes=sum(scene.size_bytes or 0 for scene in scenes),
         catalogue_footprint_coverage={key: float(value) for key, value in coverage.items()},
         argv=argv,
+    )
+
+
+def prepare_multiburst_pair_request(
+    plan: dict[str, Any],
+    stack_index: int,
+    reference_epoch_index: int,
+    secondary_epoch_index: int,
+    output_dir: Path | str,
+    *,
+    executable: str = "burst2safe",
+) -> MultiBurstPairRequest:
+    """Validate a reference/secondary pair without downloading or assembling data.
+
+    The pair is selected from one stack, so ascending and descending tracks can
+    never be mixed. Both epochs must contain the exact same ordered burst layout,
+    be co-polarized, and each acquisition must span no more than two minutes.
+    """
+    if reference_epoch_index == secondary_epoch_index:
+        raise MultiBurstPlanError("Reference and secondary epochs must be different")
+    base = Path(output_dir)
+    reference = prepare_multiburst_request(
+        plan, stack_index, reference_epoch_index, base / "reference", executable=executable,
+    )
+    secondary = prepare_multiburst_request(
+        plan, stack_index, secondary_epoch_index, base / "secondary", executable=executable,
+    )
+    if reference.polarization not in {"VV", "HH"}:
+        raise MultiBurstPlanError("InSAR pair requires co-polarized VV or HH bursts")
+    if (
+        reference.stack_key != secondary.stack_key
+        or reference.direction != secondary.direction
+        or reference.relative_orbit != secondary.relative_orbit
+        or reference.subswath != secondary.subswath
+        or reference.polarization != secondary.polarization
+    ):
+        raise MultiBurstPlanError("Reference and secondary do not share one orbit stack")
+
+    products = plan.get("burst_products")
+    product_by_id = {item.get("granule_id"): Scene.model_validate(item) for item in products}
+    ref_scenes = [product_by_id[granule_id] for granule_id in reference.granule_ids]
+    sec_scenes = [product_by_id[granule_id] for granule_id in secondary.granule_ids]
+    ref_bursts = tuple(scene.full_burst_id for scene in ref_scenes)
+    sec_bursts = tuple(scene.full_burst_id for scene in sec_scenes)
+    if ref_bursts != sec_bursts:
+        raise MultiBurstPlanError("Reference and secondary full burst IDs/order do not match")
+
+    def span_seconds(scenes: list[Scene]) -> float:
+        times = [scene.acquired_at for scene in scenes]
+        return (max(times) - min(times)).total_seconds()
+
+    if span_seconds(ref_scenes) > 120 or span_seconds(sec_scenes) > 120:
+        raise MultiBurstPlanError("Each acquisition's selected bursts must span no more than two minutes")
+    if max(scene.acquired_at for scene in ref_scenes) >= min(scene.acquired_at for scene in sec_scenes):
+        raise MultiBurstPlanError("All reference bursts must precede all secondary bursts")
+
+    return MultiBurstPairRequest(
+        stack_key=reference.stack_key,
+        direction=reference.direction,
+        relative_orbit=reference.relative_orbit,
+        subswath=reference.subswath,
+        polarization=reference.polarization,
+        full_burst_ids=ref_bursts,
+        reference=reference,
+        secondary=secondary,
     )

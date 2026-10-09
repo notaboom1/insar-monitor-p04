@@ -28,8 +28,10 @@
   Python частину перевірено 08.10.2026: чисте `.venv-p04`, `pip check`,
   `scripts/check_project.py`, pytest (321 passed, 3 skipped) та локальний Playwright smoke.
   CI run #1 виявив CSP-блокування `wait_for_function` в Ubuntu; замінено на Playwright
-  text locator. CI run #2 (commit `533471c`) PASSED повністю: Python/browser на
-  Ubuntu/Windows/macOS та Docker build.
+  text locator у `scripts/browser_smoke.py` (CI workflow запускає саме цей файл).
+  Після окремого виправлення в кореневій копії скрипту CI run на `720a424` ще
+  відтворив CSP-помилку; commit `36a5869` виправив фактично запущений файл.
+  CI run #4 PASSED повністю: Python/browser на Ubuntu/Windows/macOS та Docker build.
   Evidence: `work/p04-check-clean-20261008-final.json`,
   `work/browser-smoke-20261008T133236Z/`.
   Вказувати, що фактично виконано. Не змінювати constraints лише заради косметики.
@@ -49,6 +51,13 @@
   дані; повна SAFE-збірка, bounded cache/quotas і перевірка анотацій/valid-sample
   continuity ще не реалізовані. Перевірки цього increment: 9 нових contract tests;
   повний pytest — 329 passed, 3 skipped; `scripts/check_project.py` PASSED.
+  Наступний offline increment: `prepare-multiburst-pair` формує два окремі `burst2safe`
+  argv для reference/secondary у межах одного напряму й relative orbit. Валідує
+  однакові ordered full burst IDs, співполяризацію VV/HH, порядок дат і максимум
+  120 секунд усередині кожного epoch. ASC/DESC не змішуються в одну пару.
+  Це лише pair candidate: без завантаження/SAFE assembly; annotation continuity,
+  valid-sample AOI coverage і processor checks залишаються відкритими.
+  Офлайн-контракт: 13 тестів разом у `tests/test_multiburst.py`.
 - [ ] **P1.2. SAR inputs.** `processing/preprocessing.py`: precise orbits, DEM/datum,
   masks, відтворювана підготовка inputs і обґрунтований master. Без generic image resize.
 - [ ] **P1.3. ISCE2.** `processing/isce2.py`: окремий pinned image, topsStack SLC/IFG,
