@@ -75,8 +75,12 @@
   full-burst layout та orbit/swath/polarization/platform перед наступною обробкою.
   Сім цільових synthetic tests проходять, включно з end-to-end CLI перевіркою проти
   підготовленого plan; статус пари не означає InSAR readiness. CI run #7 підтвердив
-  попередній кодовий increment. Новий CLI contract test ще треба підтвердити наступним CI.
-  `burst2safe` не встановлений локально; у `work/` немає реальної assembled SAFE.
+  попередній кодовий increment; CI run #8 підтвердив CLI contract test для обох SAFE
+  проти підготовленого plan на Linux/Windows/macOS і Docker build. Структурна перевірка
+  не означає InSAR readiness. `burst2safe` не встановлений локально; у `work/` немає
+  реальної assembled SAFE. Наступний крок потребує справжнього multi-burst SAFE,
+  встановленого окремо `burst2safe` та вимірюваних меж для continuity/AOI coverage;
+  до цього не запускати процесор і не стверджувати наукову готовність.
 - [ ] **P1.2. SAR inputs.** `processing/preprocessing.py`: precise orbits, DEM/datum,
   masks, відтворювана підготовка inputs і обґрунтований master. Без generic image resize.
 - [ ] **P1.3. ISCE2.** `processing/isce2.py`: окремий pinned image, topsStack SLC/IFG,
