@@ -44,7 +44,8 @@
   погодженого layout, cache/quotas, cross-burst/cross-slice continuity, valid-sample
   coverage AOI, порівняння з parent SLC. CDSE AOI search та завантаження двох
   явних ASC/DESC UUID не виконують автоматичного temporal/spatial pairing чи повного
-  layout; поточний single-burst validator не є цим gate.
+  layout; офлайн-валідатори multi-burst SAFE вже є gate після окремого запуску
+  `burst2safe`, але самі не збирають SAFE і не завантажують дані.
   Перший offline increment: `prepare-multiburst` перевіряє hash підготовленого плану,
   повноту одного epoch, AOI footprint check, ідентичності/орбіту/поляризацію та суміжність
   burst IDs; формує точний `burst2safe` argv для всіх granule IDs. Команда не завантажує
@@ -67,8 +68,12 @@
   parent-SLC I/Q equality, cross-slice continuity, AOI coverage, ESD чи InSAR readiness.
   Додано synthetic contract tests; локальний fixture smoke і py_compile пройшли.
   Повний pytest запуск у цьому Codex sandbox обмежений Windows ACL: pytest не може
-  створити/перерахувати тимчасову теку (`WinError 5`); потрібно підтвердити у CI після
-  push. Зібраного реального multi-burst SAFE у цьому середовищі немає.
+  створити/перерахувати тимчасову теку (`WinError 5`); CI run #6 passed after push.
+  Зібраного реального multi-burst SAFE у цьому середовищі немає.
+  Наступний offline increment: `validate-multiburst-pair` перевіряє обидві зібрані
+  SAFE за одним підготовленим reference/secondary планом, звіряє однаковий ordered
+  full-burst layout та orbit/swath/polarization/platform перед наступною обробкою.
+  Шість цільових synthetic tests проходять; статус пари не означає InSAR readiness.
 - [ ] **P1.2. SAR inputs.** `processing/preprocessing.py`: precise orbits, DEM/datum,
   masks, відтворювана підготовка inputs і обґрунтований master. Без generic image resize.
 - [ ] **P1.3. ISCE2.** `processing/isce2.py`: окремий pinned image, topsStack SLC/IFG,

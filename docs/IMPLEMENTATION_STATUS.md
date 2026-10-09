@@ -63,8 +63,8 @@ P1.1 is in progress. An offline `prepare-multiburst` command now validates the
 integrity-checked subset plan, requires a passing metadata-footprint AOI check, verifies
 one complete stack/epoch, checks burst/granule identity and contiguous identifiers, and
 prepares an explicit all-granule request for the upstream `burst2safe` CLI. It does not
-execute the command or download data. Bounded execution/cache quotas, assembled SAFE
-validation, annotation-based cross-slice continuity and valid-sample AOI coverage remain
+execute the command or download data. Bounded execution/cache quotas, annotation-based
+cross-slice continuity, parent-SLC sample comparison, and valid-sample AOI coverage remain
 open; `scientific_readiness` stays `NOT_VALIDATED`.
 On Python 3.12.14, the nine new offline contract tests pass, the full suite passes
 (329 passed, 3 skipped), and `scripts/check_project.py` passes. The suite required a
@@ -79,6 +79,13 @@ they are not paired into one interferogram. The JSON status remains
 `MULTIBURST_PAIR_PREPARED_NOT_EXECUTED` / `NOT_VALIDATED`; no download or SAFE assembly
 is executed. Four new offline contract tests pass, 13 total in `tests/test_multiburst.py`.
 Annotation-level cross-slice continuity and valid-sample AOI coverage remain open.
+The next increment adds offline `validate-multiburst-safe` for one assembled SAFE and
+`validate-multiburst-pair` for the two assembled epochs. They check ordered burst IDs and
+times, annotation/header identity, dimensions and complex TIFF layout, per-burst valid-sample
+vectors, manifest/checksums, and matching pair layout. Both report structural validation only;
+neither proves parent-SLC equality, spatial continuity, AOI valid-sample coverage or InSAR
+readiness. Six targeted synthetic tests pass and CI run #6 passed the Python/browser matrix
+on Linux/Windows/macOS plus Docker build. No real multi-burst SAFE was assembled or checked.
 Усі runtime-файли початкового M0.2 залишені на місці; порівняння hashes записано в
 reports/handoff/preservation.json. Повний перелік кожного файла: FILES.md.
 

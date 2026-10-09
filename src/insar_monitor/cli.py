@@ -17,7 +17,7 @@ from .subset import prepare_subset
 from .download_config import load_download_settings
 from .ingestion import preflight_burst, download_burst
 from .multiburst import prepare_multiburst_pair_request, prepare_multiburst_request
-from .safe_validation import extract_and_validate, validate_safe, validate_multiburst_safe
+from .safe_validation import extract_and_validate, validate_safe, validate_multiburst_safe, validate_multiburst_pair
 from .diagnostics import doctor, live_check
 from .providers.cdse import CdseClient, CdseCredentials
 
@@ -106,6 +106,15 @@ def main() -> None:
     multi_safe.add_argument('--stack',type=int,default=0)
     multi_safe.add_argument('--epoch',type=int,default=0)
     multi_safe.add_argument('--output',type=Path,required=True)
+    multi_pair=sub.add_parser('validate-multiburst-pair',
+        help='Offline structural validation for both assembled SAFEs in a prepared pair; no InSAR')
+    multi_pair.add_argument('reference_safe',type=Path)
+    multi_pair.add_argument('secondary_safe',type=Path)
+    multi_pair.add_argument('plan',type=Path,help='Integrity-checked PREPARED_METADATA_ONLY subset JSON')
+    multi_pair.add_argument('--stack',type=int,default=0)
+    multi_pair.add_argument('--reference-epoch',type=int,required=True)
+    multi_pair.add_argument('--secondary-epoch',type=int,required=True)
+    multi_pair.add_argument('--output',type=Path,required=True)
     burst_archive=sub.add_parser('validate-burst-archive',help='Safely extract and validate one downloaded burst SAFE against catalogue metadata')
     burst_archive.add_argument('archive',type=Path)
     burst_archive.add_argument('expected_scene',type=Path,help='JSON file containing the selected burst Scene metadata')
@@ -177,6 +186,16 @@ def main() -> None:
             by_id={scene.granule_id:scene for scene in scenes}
             ordered=[by_id[granule_id] for granule_id in request.granule_ids]
             result=validate_multiburst_safe(args.safe_dir,ordered,settings=load_download_settings(args.config))
+        elif args.command=='validate-multiburst-pair':
+            plan=json.loads(args.plan.read_text(encoding='utf-8'))
+            request=prepare_multiburst_pair_request(
+                plan,args.stack,args.reference_epoch,args.secondary_epoch,'.')
+            product_by_id={item.get('granule_id'):Scene.model_validate(item) for item in plan['burst_products']}
+            reference=[product_by_id[granule_id] for granule_id in request.reference.granule_ids]
+            secondary=[product_by_id[granule_id] for granule_id in request.secondary.granule_ids]
+            result=validate_multiburst_pair(
+                args.reference_safe,args.secondary_safe,reference,secondary,
+                settings=load_download_settings(args.config))
         elif args.command=='validate-burst-archive':
             expected=Scene.model_validate_json(args.expected_scene.read_text(encoding='utf-8'))
             result=extract_and_validate(args.archive,args.output,expected,load_download_settings(args.config))

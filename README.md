@@ -166,6 +166,17 @@ geolocation grid, manifest/checksums і calibration/noise headers. Це стру
 coregistration, phase continuity чи готовність до InSAR. Вхідний план має бути тим самим
 підготовленим epoch, для якого зібрано SAFE.
 
+Коли зібрані обидві дати, перевірте пару за одним підготовленим парним запитом:
+
+```powershell
+insar-monitor validate-multiburst-pair path\to\reference.SAFE path\to\secondary.SAFE work\subset.json --stack 0 --reference-epoch 0 --secondary-epoch 1 --output work\multi-pair-validation.json
+```
+
+Команда окремо перевіряє обидві SAFE та підтверджує спільний впорядкований burst layout,
+напрямок, relative orbit, платформу, swath і поляризацію. Статус явно лишається
+`NOT_INSAR_READY`: потрібні наступні перевірки parent-SLC, spatial continuity, AOI coverage,
+phase/ESD та coregistration.
+
 ### CDSE burst fallback
 
 CDSE is an explicit independent burst provider. Search its public catalogue

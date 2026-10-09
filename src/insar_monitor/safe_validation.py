@@ -413,6 +413,50 @@ def validate_multiburst_safe(root: Path, expected_bursts: list[Scene], *, settin
     return _validate_safe(root, expected_bursts=expected_bursts, settings=settings)
 
 
+def validate_multiburst_pair(reference_root: Path, secondary_root: Path,
+                             reference_bursts: list[Scene], secondary_bursts: list[Scene], *,
+                             settings: DownloadSettings | None = None):
+    """Validate two assembled SAFEs against a prepared same-track burst pair.
+
+    Both SAFE files are checked independently before their shared layout and ordering are
+    reported. This does not assess phase, ESD, coregistration, or InSAR suitability.
+    """
+    if len(reference_bursts) < 2 or len(secondary_bursts) < 2:
+        raise IntegrityError('Both sides of a multi-burst pair require at least two expected bursts')
+    ref_ids = [scene.full_burst_id for scene in reference_bursts]
+    sec_ids = [scene.full_burst_id for scene in secondary_bursts]
+    if ref_ids != sec_ids:
+        raise IntegrityError('Reference and secondary full burst IDs/order do not match')
+    ref_common = {(s.direction, s.relative_orbit, s.subswath, s.polarization, s.platform) for s in reference_bursts}
+    sec_common = {(s.direction, s.relative_orbit, s.subswath, s.polarization, s.platform) for s in secondary_bursts}
+    if len(ref_common) != 1 or ref_common != sec_common:
+        raise IntegrityError('Reference and secondary do not share one direction, track, platform, swath and polarization')
+    if max(s.acquired_at for s in reference_bursts) >= min(s.acquired_at for s in secondary_bursts):
+        raise IntegrityError('All reference bursts must precede all secondary bursts')
+    settings = settings or DownloadSettings()
+    reference = validate_multiburst_safe(reference_root, reference_bursts, settings=settings)
+    secondary = validate_multiburst_safe(secondary_root, secondary_bursts, settings=settings)
+    for field in ('missionId', 'productType', 'polarisation', 'mode', 'swath'):
+        if reference['annotation']['identity'][field] != secondary['annotation']['identity'][field]:
+            raise IntegrityError(f'Reference and secondary SAFE {field} identities do not match')
+    return {
+        'status': 'MULTIBURST_PAIR_STRUCTURALLY_VALIDATED_NOT_INSAR_READY',
+        'scientific_readiness': 'NOT_VALIDATED',
+        'same_ordered_full_burst_ids': ref_ids,
+        'direction': reference_bursts[0].direction,
+        'relative_orbit': reference_bursts[0].relative_orbit,
+        'subswath': reference_bursts[0].subswath,
+        'polarization': reference_bursts[0].polarization,
+        'reference': reference,
+        'secondary': secondary,
+        'limitations': [
+            'No parent-SLC sample equality or cross-slice spatial continuity was checked.',
+            'No valid-sample support was projected onto the AOI.',
+            'No phase overlap, ESD, coregistration, interferogram or deformation was computed.',
+        ],
+    }
+
+
 def extract_and_validate(archive: Path, output: Path, expected: Scene, settings: DownloadSettings):
     """Extract only to a new private staging directory; publish after validation.
 

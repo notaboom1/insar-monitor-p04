@@ -5,7 +5,8 @@ import zipfile
 from pathlib import Path
 import pytest
 from insar_monitor.download_config import DownloadSettings
-from insar_monitor.safe_validation import validate_safe, validate_multiburst_safe, extract_and_validate, safe_member
+from insar_monitor.safe_validation import (validate_safe, validate_multiburst_safe,
+    validate_multiburst_pair, extract_and_validate, safe_member)
 from insar_monitor.transfer import IntegrityError
 from m02_helpers import scene, safe_files, safe_zip, write_safe, refresh_manifest
 
@@ -13,25 +14,33 @@ from m02_helpers import scene, safe_files, safe_zip, write_safe, refresh_manifes
 def cfg():return DownloadSettings(reserve_free_bytes=0,max_unpacked_bytes=1024**2)
 
 
-def multi_fixture(tmp_path):
+def multi_fixture(tmp_path, day='2020-01-01'):
     import numpy as np
     import tifffile
     from datetime import datetime, timezone
     first=scene()
+    first_date=day.replace('-','')
+    first=first.model_copy(update={
+        'granule_id':first.granule_id.replace('20200101',first_date),
+        'acquired_at':datetime.fromisoformat(f'{day}T01:01:01.500000+00:00'),
+    })
     second=first.model_copy(update={
-        'granule_id':'S1_123457_IW2_20200101T010104_VV_ABCD-BURST',
+        'granule_id':first.granule_id.replace('123456','123457').replace('010101','010104'),
         'full_burst_id':'045_123457_IW2', 'burst_index':3,
-        'acquired_at':datetime(2020,1,1,1,1,4,500000,tzinfo=timezone.utc),
+        'acquired_at':datetime.fromisoformat(f'{day}T01:01:04.500000+00:00'),
     })
     files=safe_files()
     from xml.etree import ElementTree as ET
     annotation=ET.fromstring(files['annotation/synthetic.xml'])
+    for node in annotation.iter():
+        if node.text and '2020-01-01' in node.text:
+            node.text=node.text.replace('2020-01-01',day)
     annotation.find('imageAnnotation/imageInformation/numberOfLines').text='12'
-    annotation.find('adsHeader/stopTime').text='2020-01-01T01:01:05.250000'
+    annotation.find('adsHeader/stopTime').text=f'{day}T01:01:05.250000'
     burst_list=annotation.find('swathTiming/burstList')
     burst_list.attrib['count']='2'
     second_burst=ET.fromstring(ET.tostring(burst_list.find('burst')))
-    second_burst.find('azimuthTime').text='2020-01-01T01:01:04.000000'
+    second_burst.find('azimuthTime').text=f'{day}T01:01:04.000000'
     burst_list.append(second_burst)
     files['annotation/synthetic.xml']=ET.tostring(annotation)
     pixels=np.ones((12,8),dtype=np.complex64)*(1+2j)
@@ -83,6 +92,24 @@ def test_single_burst_entry_point_still_rejects_multi_burst_safe(tmp_path):
     root,expected=multi_fixture(tmp_path)
     with pytest.raises(IntegrityError,match='dimensions'):
         validate_safe(root,expected[0],settings=cfg())
+
+
+def test_valid_pair_of_assembled_multiburst_safes(tmp_path):
+    ref_root,reference=multi_fixture(tmp_path/'reference')
+    sec_root,secondary=multi_fixture(tmp_path/'secondary',day='2020-01-13')
+    report=validate_multiburst_pair(ref_root,sec_root,reference,secondary,settings=cfg())
+    assert report['status']=='MULTIBURST_PAIR_STRUCTURALLY_VALIDATED_NOT_INSAR_READY'
+    assert report['same_ordered_full_burst_ids']==['045_123456_IW2','045_123457_IW2']
+    assert report['reference']['status']=='MULTI_BURST_SAFE_STRUCTURALLY_VALIDATED'
+    assert report['secondary']['status']=='MULTI_BURST_SAFE_STRUCTURALLY_VALIDATED'
+
+
+def test_multiburst_pair_rejects_different_ordered_layout(tmp_path):
+    ref_root,reference=multi_fixture(tmp_path/'reference')
+    sec_root,secondary=multi_fixture(tmp_path/'secondary',day='2020-01-13')
+    secondary[0]=secondary[0].model_copy(update={'full_burst_id':'045_123455_IW2'})
+    with pytest.raises(IntegrityError,match='IDs/order'):
+        validate_multiburst_pair(ref_root,sec_root,reference,secondary,settings=cfg())
 
 
 def test_extract_verified_safe(tmp_path):
