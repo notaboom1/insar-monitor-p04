@@ -58,6 +58,17 @@
   Це лише pair candidate: без завантаження/SAFE assembly; annotation continuity,
   valid-sample AOI coverage і processor checks залишаються відкритими.
   Офлайн-контракт: 13 тестів разом у `tests/test_multiburst.py`.
+  Наступний offline increment: додано `validate-multiburst-safe` для вже зібраного
+  `burst2safe` SAFE та того самого підготовленого плану/epoch. Перевіряються повний
+  впорядкований burst set, узгоджені granule/fullBurstID, same-track/swath/polarization,
+  часи bursts і product header, розмір concatenated TIFF, valid-sample vectors кожного
+  burst, bounded manifest/checksums, geolocation-grid raster bounds та I/Q spot reads
+  у кожному burst. Одноберстова команда залишається суворою і окремою. Це не є перевіркою
+  parent-SLC I/Q equality, cross-slice continuity, AOI coverage, ESD чи InSAR readiness.
+  Додано synthetic contract tests; локальний fixture smoke і py_compile пройшли.
+  Повний pytest запуск у цьому Codex sandbox обмежений Windows ACL: pytest не може
+  створити/перерахувати тимчасову теку (`WinError 5`); потрібно підтвердити у CI після
+  push. Зібраного реального multi-burst SAFE у цьому середовищі немає.
 - [ ] **P1.2. SAR inputs.** `processing/preprocessing.py`: precise orbits, DEM/datum,
   masks, відтворювана підготовка inputs і обґрунтований master. Без generic image resize.
 - [ ] **P1.3. ISCE2.** `processing/isce2.py`: окремий pinned image, topsStack SLC/IFG,

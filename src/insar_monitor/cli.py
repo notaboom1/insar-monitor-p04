@@ -17,7 +17,7 @@ from .subset import prepare_subset
 from .download_config import load_download_settings
 from .ingestion import preflight_burst, download_burst
 from .multiburst import prepare_multiburst_pair_request, prepare_multiburst_request
-from .safe_validation import extract_and_validate, validate_safe
+from .safe_validation import extract_and_validate, validate_safe, validate_multiburst_safe
 from .diagnostics import doctor, live_check
 from .providers.cdse import CdseClient, CdseCredentials
 
@@ -99,6 +99,13 @@ def main() -> None:
     safe=sub.add_parser('validate-safe',help='Offline single-burst SAFE structural validation, no InSAR')
     safe.add_argument('safe_dir',type=Path)
     safe.add_argument('--output',type=Path,required=True)
+    multi_safe=sub.add_parser('validate-multiburst-safe',
+        help='Offline assembled multi-burst SAFE structural validation against a prepared epoch; no InSAR')
+    multi_safe.add_argument('safe_dir',type=Path)
+    multi_safe.add_argument('plan',type=Path,help='Integrity-checked PREPARED_METADATA_ONLY subset JSON')
+    multi_safe.add_argument('--stack',type=int,default=0)
+    multi_safe.add_argument('--epoch',type=int,default=0)
+    multi_safe.add_argument('--output',type=Path,required=True)
     burst_archive=sub.add_parser('validate-burst-archive',help='Safely extract and validate one downloaded burst SAFE against catalogue metadata')
     burst_archive.add_argument('archive',type=Path)
     burst_archive.add_argument('expected_scene',type=Path,help='JSON file containing the selected burst Scene metadata')
@@ -162,6 +169,14 @@ def main() -> None:
                 executable=args.executable).model_dump()
         elif args.command=='validate-safe':
             result=validate_safe(args.safe_dir,settings=load_download_settings(args.config))
+        elif args.command=='validate-multiburst-safe':
+            plan=json.loads(args.plan.read_text(encoding='utf-8'))
+            request=prepare_multiburst_request(plan,args.stack,args.epoch,'.')
+            wanted=set(request.granule_ids)
+            scenes=[Scene.model_validate(item) for item in plan['burst_products'] if item.get('granule_id') in wanted]
+            by_id={scene.granule_id:scene for scene in scenes}
+            ordered=[by_id[granule_id] for granule_id in request.granule_ids]
+            result=validate_multiburst_safe(args.safe_dir,ordered,settings=load_download_settings(args.config))
         elif args.command=='validate-burst-archive':
             expected=Scene.model_validate_json(args.expected_scene.read_text(encoding='utf-8'))
             result=extract_and_validate(args.archive,args.output,expected,load_download_settings(args.config))

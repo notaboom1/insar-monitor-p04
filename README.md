@@ -153,6 +153,19 @@ insar-monitor validate-safe path/to/product.SAFE --output work/safe-validation.j
 і не потрапляють у Git. Старий unbounded `acquire` навмисно вимкнений.
 Single-burst SAFE не означає повне AOI, coregistration або виміряну деформацію.
 
+Для зібраного `burst2safe` SAFE перевіряйте його проти того самого повного epoch у плані:
+
+```powershell
+insar-monitor validate-multiburst-safe path\to\assembled.SAFE work\subset.json --stack 0 --epoch 0 --output work\multi-safe-validation.json
+```
+
+Команда перевіряє послідовність і кількість burst-анотацій, час кожного burst ID,
+розміри спільного complex TIFF, valid-sample vectors окремо для кожного burst,
+geolocation grid, manifest/checksums і calibration/noise headers. Це структурна перевірка:
+вона не порівнює всі I/Q значення з parent SLC і не перевіряє AOI coverage, ESD,
+coregistration, phase continuity чи готовність до InSAR. Вхідний план має бути тим самим
+підготовленим epoch, для якого зібрано SAFE.
+
 ### CDSE burst fallback
 
 CDSE is an explicit independent burst provider. Search its public catalogue

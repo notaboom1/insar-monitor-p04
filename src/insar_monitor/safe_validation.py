@@ -106,7 +106,7 @@ def _values(root, path, count):
     return values
 
 
-def _annotation(root, expected: Scene | None):
+def _annotation(root, expected: Scene | None, expected_bursts: list[Scene] | None = None):
     if root.tag != 'product':
         raise IntegrityError('Expected a Sentinel-1 product annotation')
     identity = {k: _text(root, 'adsHeader/' + k) for k in
@@ -125,37 +125,83 @@ def _annotation(root, expected: Scene | None):
     height = _integer(root, 'imageAnnotation/imageInformation/numberOfLines')
     lines = _integer(root, 'swathTiming/linesPerBurst')
     samples = _integer(root, 'swathTiming/samplesPerBurst')
-    if min(width, height, lines, samples) <= 0 or width != samples or height != lines:
-        raise IntegrityError('Single-burst SAFE dimensions are inconsistent')
+    burst_count = len(expected_bursts) if expected_bursts is not None else 1
+    if min(width, height, lines, samples) <= 0 or width != samples or height != lines * burst_count:
+        raise IntegrityError('SAFE dimensions are inconsistent with its burst count')
     if expected is not None and expected.samples_per_burst is not None and width != expected.samples_per_burst:
         raise IntegrityError('TIFF/annotation width does not match catalogue samplesPerBurst')
     burst_list = root.find('swathTiming/burstList')
-    if burst_list is None or len(burst_list.findall('burst')) != 1 or burst_list.attrib.get('count') != '1':
-        raise IntegrityError('This pilot validates exactly one burst, not a parent multi-burst SLC')
-    burst = burst_list.find('burst')
-    first = _values(burst, 'firstValidSample', lines)
-    last = _values(burst, 'lastValidSample', lines)
-    good_rows = []
-    valid_pixels = 0
-    for row, (lo, hi) in enumerate(zip(first, last)):
-        if lo == hi == -1:
-            continue
-        if not 0 <= lo <= hi < samples:
-            raise IntegrityError('Invalid firstValidSample/lastValidSample bounds')
-        good_rows.append(row); valid_pixels += hi - lo + 1
-    if not good_rows:
-        raise IntegrityError('Burst has no valid-sample support')
+    bursts = burst_list.findall('burst') if burst_list is not None else []
+    if burst_list is None or len(bursts) != burst_count or burst_list.attrib.get('count') != str(burst_count):
+        if expected_bursts is None:
+            raise IntegrityError('This validator requires exactly one burst; use multi-burst validation for assembled SAFE')
+        raise IntegrityError('SAFE burst count does not match the expected ordered burst set')
     dt = _finite(root, 'imageAnnotation/imageInformation/azimuthTimeInterval')
     if dt <= 0:
         raise IntegrityError('Invalid azimuth time interval')
-    start = _utc(_text(burst, 'azimuthTime'))
+    burst_reports = []
+    locations = []
+    total_valid_pixels = 0
+    starts = []
+    for index, burst in enumerate(bursts):
+        first = _values(burst, 'firstValidSample', lines)
+        last = _values(burst, 'lastValidSample', lines)
+        good_rows = []
+        valid_pixels = 0
+        for row, (lo, hi) in enumerate(zip(first, last)):
+            if lo == hi == -1:
+                continue
+            if not 0 <= lo <= hi < samples:
+                raise IntegrityError('Invalid firstValidSample/lastValidSample bounds')
+            good_rows.append(row); valid_pixels += hi - lo + 1
+        if not good_rows:
+            raise IntegrityError('Burst has no valid-sample support')
+        start = _utc(_text(burst, 'azimuthTime'))
+        starts.append(start)
+        rows = sorted({good_rows[0], good_rows[len(good_rows) // 2], good_rows[-1]})
+        locations.extend((index * lines + row, col) for row in rows
+                         for col in sorted({first[row], (first[row] + last[row]) // 2, last[row]}))
+        burst_reports.append({'index': index, 'azimuth_start_utc': start.isoformat(),
+                              'valid_sample_count': valid_pixels, 'valid_line_count': len(good_rows)})
+        total_valid_pixels += valid_pixels
+    if any(right <= left for left, right in zip(starts, starts[1:])):
+        raise IntegrityError('SAFE bursts are not in strictly increasing azimuth-time order')
+    start = starts[0]
     header_start = _utc(_text(root, 'adsHeader/startTime'))
     header_stop = _utc(_text(root, 'adsHeader/stopTime'))
     if header_stop < header_start or abs((header_start - start).total_seconds()) > 1:
         raise IntegrityError('Burst and header start/stop times disagree')
-    if abs((header_stop - start).total_seconds() - (lines - 1) * dt) > 1:
+    if abs((header_stop - starts[-1]).total_seconds() - (lines - 1) * dt) > 1:
         raise IntegrityError('Header stopTime disagrees with burst line timing')
-    if expected is not None:
+    if expected_bursts is not None:
+        if len({s.granule_id for s in expected_bursts}) != burst_count or len({s.full_burst_id for s in expected_bursts}) != burst_count:
+            raise IntegrityError('Expected burst and full burst IDs must be unique')
+        common = {(s.platform, s.polarization, s.acquisition_mode, s.subswath,
+                   s.absolute_orbit, s.relative_orbit, s.direction) for s in expected_bursts}
+        if len(common) != 1:
+            raise IntegrityError('Expected bursts do not form one same-track, same-swath, co-polarized set')
+        widths = {s.samples_per_burst for s in expected_bursts if s.samples_per_burst is not None}
+        if widths and (len(widths) != 1 or width not in widths):
+            raise IntegrityError('TIFF/annotation width does not match catalogue samplesPerBurst')
+        burst_numbers = []
+        for scene, actual_start in zip(expected_bursts, starts):
+            match = re.fullmatch(r'S1_(\d+)_(IW[123])_(\d{8}T\d{6})_(VV|VH|HH|HV)_[A-Fa-f0-9]{4}-BURST', scene.granule_id)
+            full_match = re.fullmatch(r'(\d{3})_(\d+)_(IW[123])', scene.full_burst_id or '')
+            if not match or not full_match:
+                raise IntegrityError('Invalid expected burst ID')
+            if (match[1] != full_match[2] or match[2] != full_match[3] or match[2] != scene.subswath
+                    or match[4] != scene.polarization or int(full_match[1]) != scene.relative_orbit):
+                raise IntegrityError('Expected granule and full burst identities disagree')
+            burst_numbers.append(int(match[1]))
+            nominal = datetime.strptime(match[3], '%Y%m%dT%H%M%S').replace(tzinfo=timezone.utc)
+            if not 0 <= (actual_start - nominal).total_seconds() < 1.000001:
+                raise IntegrityError('SAFE burst time/order does not match requested burst IDs')
+            elapsed = (scene.acquired_at - actual_start).total_seconds()
+            if not -1 <= elapsed <= lines * dt + 1:
+                raise IntegrityError('Catalogue startTime lies outside burst timing support')
+        if any(right != left + 1 for left, right in zip(burst_numbers, burst_numbers[1:])):
+            raise IntegrityError('Expected full burst sequence is not contiguous and ordered')
+    elif expected is not None:
         # Provider acquired_at can be the first valid line, not the padded burst start.
         match = re.fullmatch(r'S1_\d+_IW[123]_(\d{8}T\d{6})_(?:VV|VH|HH|HV)_[A-Fa-f0-9]{4}-BURST', expected.granule_id)
         if not match:
@@ -174,12 +220,15 @@ def _annotation(root, expected: Scene | None):
         lat, lon = _finite(point, 'latitude'), _finite(point, 'longitude')
         if not -90 <= lat <= 90 or not -180 <= lon <= 180:
             raise IntegrityError('Geolocation coordinate outside geographic bounds')
-        _finite(point, 'height'); _finite(point, 'line'); _finite(point, 'pixel')
-    rows = sorted({good_rows[0], good_rows[len(good_rows) // 2], good_rows[-1]})
-    locations = [(row, col) for row in rows for col in sorted({first[row], (first[row] + last[row]) // 2, last[row]})]
+        _finite(point, 'height')
+        line, pixel = _finite(point, 'line'), _finite(point, 'pixel')
+        if not 0 <= line < height or not 0 <= pixel < width:
+            raise IntegrityError('Geolocation grid point lies outside assembled image bounds')
     return {'identity': identity, 'width': width, 'height': height,
-            'azimuth_start_utc': start.isoformat(), 'valid_sample_count': valid_pixels,
-            'valid_line_count': len(good_rows), 'geolocation_grid_points': len(points)}, locations
+            'azimuth_start_utc': start.isoformat(), 'valid_sample_count': total_valid_pixels,
+            'valid_line_count': sum(b['valid_line_count'] for b in burst_reports),
+            'burst_count': burst_count, 'bursts': burst_reports,
+            'geolocation_grid_points': len(points)}, locations
 
 
 def inspect_complex_tiff(path: Path, width: int, height: int, locations: list[tuple[int, int]]):
@@ -236,7 +285,8 @@ def inspect_complex_tiff(path: Path, width: int, height: int, locations: list[tu
         raise IntegrityError('Cannot parse/decode TIFF structure') from None
 
 
-def validate_safe(root: Path, expected: Scene | None = None, *, settings: DownloadSettings | None = None):
+def _validate_safe(root: Path, expected: Scene | None = None, *, expected_bursts: list[Scene] | None = None,
+                   settings: DownloadSettings | None = None):
     settings = settings or DownloadSettings()
     require_io_dependencies()
     if root.is_symlink() or not root.is_dir() or not root.name.endswith('.SAFE'):
@@ -298,14 +348,18 @@ def validate_safe(root: Path, expected: Scene | None = None, *, settings: Downlo
             checksums += 1
     measured = sorted((root / 'measurement').glob('*.tif*'))
     if len(measured) != 1:
-        raise IntegrityError('Single-burst pilot requires exactly one measurement TIFF')
+        raise IntegrityError('SAFE validator requires exactly one measurement TIFF for this swath/polarization')
     tiff = measured[0]
     annotation_file = root / 'annotation' / (tiff.stem + '.xml')
     for path in (tiff, annotation_file):
         if path.relative_to(root).as_posix() not in referenced:
             raise IntegrityError('Measurement/product annotation is not referenced in manifest')
     annotation = _xml(annotation_file, settings.max_xml_bytes)
-    product, locations = _annotation(annotation, expected)
+    if expected_bursts is not None:
+        if not expected_bursts:
+            raise IntegrityError('Expected burst sequence cannot be empty')
+        expected = expected_bursts[0]
+    product, locations = _annotation(annotation, expected, expected_bursts)
     aux_checked = []
     for kind in ('calibration', 'noise'):
         f = root / 'annotation' / 'calibration' / f'{kind}-{tiff.stem}.xml'
@@ -331,7 +385,7 @@ def validate_safe(root: Path, expected: Scene | None = None, *, settings: Downlo
     raster = inspect_complex_tiff(tiff, product['width'], product['height'], locations)
     artifacts = [{'path': str(f.relative_to(root)), 'bytes': f.stat().st_size, 'sha256': file_sha256(f)}
                  for f in sorted(all_files)]
-    return {'status': 'SINGLE_BURST_SAFE_STRUCTURALLY_VALIDATED',
+    return {'status': 'MULTI_BURST_SAFE_STRUCTURALLY_VALIDATED' if expected_bursts is not None else 'SINGLE_BURST_SAFE_STRUCTURALLY_VALIDATED',
             'scientific_readiness': 'NOT_VALIDATED', 'expected_identity_checked': expected is not None,
             'safe_name': root.name, 'safe_bytes': total, 'files': artifacts,
             'manifest_references_checked': len(referenced), 'manifest_checksums_checked': checksums,
@@ -341,7 +395,22 @@ def validate_safe(root: Path, expected: Scene | None = None, *, settings: Downlo
                            'XML checks are structural/semantic, not full ESA XSD conformance.',
                            'Calibration/noise headers checked; vector values not scientifically validated.',
                            'Geolocation grid checked, not valid-sample coverage projected to AOI.',
-                           'Single burst does not establish a complete epoch/stack or ESD overlap.']}
+                           'Structural checks do not establish a complete epoch/stack or ESD overlap.']}
+
+
+def validate_safe(root: Path, expected: Scene | None = None, *, settings: DownloadSettings | None = None):
+    """Validate one-burst SAFE; kept as the strict single-burst public entry point."""
+    return _validate_safe(root, expected, settings=settings)
+
+
+def validate_multiburst_safe(root: Path, expected_bursts: list[Scene], *, settings: DownloadSettings | None = None):
+    """Structurally validate an assembled SAFE against an explicit ordered burst set.
+
+    This does not compare image values against the parent SLC or establish scientific readiness.
+    """
+    if len(expected_bursts) < 2:
+        raise IntegrityError('Multi-burst SAFE validation requires at least two expected bursts')
+    return _validate_safe(root, expected_bursts=expected_bursts, settings=settings)
 
 
 def extract_and_validate(archive: Path, output: Path, expected: Scene, settings: DownloadSettings):

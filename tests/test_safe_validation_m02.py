@@ -5,12 +5,40 @@ import zipfile
 from pathlib import Path
 import pytest
 from insar_monitor.download_config import DownloadSettings
-from insar_monitor.safe_validation import validate_safe, extract_and_validate, safe_member
+from insar_monitor.safe_validation import validate_safe, validate_multiburst_safe, extract_and_validate, safe_member
 from insar_monitor.transfer import IntegrityError
 from m02_helpers import scene, safe_files, safe_zip, write_safe, refresh_manifest
 
 
 def cfg():return DownloadSettings(reserve_free_bytes=0,max_unpacked_bytes=1024**2)
+
+
+def multi_fixture(tmp_path):
+    import numpy as np
+    import tifffile
+    from datetime import datetime, timezone
+    first=scene()
+    second=first.model_copy(update={
+        'granule_id':'S1_123457_IW2_20200101T010104_VV_ABCD-BURST',
+        'full_burst_id':'045_123457_IW2', 'burst_index':3,
+        'acquired_at':datetime(2020,1,1,1,1,4,500000,tzinfo=timezone.utc),
+    })
+    files=safe_files()
+    from xml.etree import ElementTree as ET
+    annotation=ET.fromstring(files['annotation/synthetic.xml'])
+    annotation.find('imageAnnotation/imageInformation/numberOfLines').text='12'
+    annotation.find('adsHeader/stopTime').text='2020-01-01T01:01:05.250000'
+    burst_list=annotation.find('swathTiming/burstList')
+    burst_list.attrib['count']='2'
+    second_burst=ET.fromstring(ET.tostring(burst_list.find('burst')))
+    second_burst.find('azimuthTime').text='2020-01-01T01:01:04.000000'
+    burst_list.append(second_burst)
+    files['annotation/synthetic.xml']=ET.tostring(annotation)
+    pixels=np.ones((12,8),dtype=np.complex64)*(1+2j)
+    out=io.BytesIO();tifffile.imwrite(out,pixels,photometric='minisblack',metadata=None)
+    files['measurement/synthetic.tiff']=out.getvalue()
+    refresh_manifest(files)
+    return write_safe(tmp_path,files),[first,second]
 
 
 def test_valid_single_burst_iq_tiff_and_annotations(tmp_path):
@@ -21,6 +49,40 @@ def test_valid_single_burst_iq_tiff_and_annotations(tmp_path):
     assert report['tiff']['complex_samples_spot_read']==9
     assert report['manifest_checksums_checked']==4 and report['annotation']['valid_line_count']==5
     assert not report['tiff']['full_raster_decoded']
+
+
+def test_valid_explicit_two_burst_assembled_safe(tmp_path):
+    root,expected=multi_fixture(tmp_path)
+    report=validate_multiburst_safe(root,expected,settings=cfg())
+    assert report['status']=='MULTI_BURST_SAFE_STRUCTURALLY_VALIDATED'
+    assert report['annotation']['burst_count']==2
+    assert report['annotation']['height']==12
+    assert [b['azimuth_start_utc'] for b in report['annotation']['bursts']]==[
+        '2020-01-01T01:01:01+00:00','2020-01-01T01:01:04+00:00']
+    assert report['tiff']['height']==12 and report['tiff']['complex_samples_spot_read']==18
+    assert report['scientific_readiness']=='NOT_VALIDATED'
+
+
+def test_multiburst_validator_refuses_missing_burst(tmp_path):
+    root,expected=multi_fixture(tmp_path)
+    files=safe_files()
+    files['annotation/synthetic.xml']=files['annotation/synthetic.xml'].replace(b'<burstList count="1">',b'<burstList count="2">')
+    refresh_manifest(files)
+    broken=write_safe(tmp_path/'broken',files)
+    with pytest.raises(IntegrityError,match='burst count'):
+        validate_multiburst_safe(broken,expected,settings=cfg())
+
+
+def test_multiburst_validator_refuses_reversed_expected_order(tmp_path):
+    root,expected=multi_fixture(tmp_path)
+    with pytest.raises(IntegrityError,match='time/order'):
+        validate_multiburst_safe(root,list(reversed(expected)),settings=cfg())
+
+
+def test_single_burst_entry_point_still_rejects_multi_burst_safe(tmp_path):
+    root,expected=multi_fixture(tmp_path)
+    with pytest.raises(IntegrityError,match='dimensions'):
+        validate_safe(root,expected[0],settings=cfg())
 
 
 def test_extract_verified_safe(tmp_path):
