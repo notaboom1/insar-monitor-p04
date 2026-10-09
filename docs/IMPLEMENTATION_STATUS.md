@@ -84,8 +84,11 @@ The next increment adds offline `validate-multiburst-safe` for one assembled SAF
 times, annotation/header identity, dimensions and complex TIFF layout, per-burst valid-sample
 vectors, manifest/checksums, and matching pair layout. Both report structural validation only;
 neither proves parent-SLC equality, spatial continuity, AOI valid-sample coverage or InSAR
-readiness. Six targeted synthetic tests pass and CI run #6 passed the Python/browser matrix
-on Linux/Windows/macOS plus Docker build. No real multi-burst SAFE was assembled or checked.
+readiness. CI run #6 passed the single-epoch validator and run #7 passed the pair validator
+on Linux/Windows/macOS plus Docker build. Seven targeted synthetic tests now pass locally,
+including a CLI-level pair-plan test added after run #7; that latest test still needs remote
+CI confirmation. No real multi-burst SAFE was assembled or checked, and `burst2safe` is not
+installed in the current local environment.
 Усі runtime-файли початкового M0.2 залишені на місці; порівняння hashes записано в
 reports/handoff/preservation.json. Повний перелік кожного файла: FILES.md.
 

@@ -14,7 +14,7 @@ from m02_helpers import scene, safe_files, safe_zip, write_safe, refresh_manifes
 def cfg():return DownloadSettings(reserve_free_bytes=0,max_unpacked_bytes=1024**2)
 
 
-def multi_fixture(tmp_path, day='2020-01-01'):
+def multi_fixture(tmp_path, day='2020-01-01', absolute_orbit=30000):
     import numpy as np
     import tifffile
     from datetime import datetime, timezone
@@ -23,6 +23,7 @@ def multi_fixture(tmp_path, day='2020-01-01'):
     first=first.model_copy(update={
         'granule_id':first.granule_id.replace('20200101',first_date),
         'acquired_at':datetime.fromisoformat(f'{day}T01:01:01.500000+00:00'),
+        'absolute_orbit':absolute_orbit,
     })
     second=first.model_copy(update={
         'granule_id':first.granule_id.replace('123456','123457').replace('010101','010104'),
@@ -35,6 +36,7 @@ def multi_fixture(tmp_path, day='2020-01-01'):
     for node in annotation.iter():
         if node.text and '2020-01-01' in node.text:
             node.text=node.text.replace('2020-01-01',day)
+    annotation.find('adsHeader/absoluteOrbitNumber').text=str(absolute_orbit)
     annotation.find('imageAnnotation/imageInformation/numberOfLines').text='12'
     annotation.find('adsHeader/stopTime').text=f'{day}T01:01:05.250000'
     burst_list=annotation.find('swathTiming/burstList')
@@ -110,6 +112,26 @@ def test_multiburst_pair_rejects_different_ordered_layout(tmp_path):
     secondary[0]=secondary[0].model_copy(update={'full_burst_id':'045_123455_IW2'})
     with pytest.raises(IntegrityError,match='IDs/order'):
         validate_multiburst_pair(ref_root,sec_root,reference,secondary,settings=cfg())
+
+
+def test_cli_validates_both_safes_against_prepared_pair_plan(tmp_path, monkeypatch):
+    import sys
+    from insar_monitor.cli import main
+    from test_multiburst import two_epoch_two_burst_plan
+    plan=two_epoch_two_burst_plan()
+    plan_path=tmp_path/'subset.json';plan_path.write_text(json.dumps(plan),encoding='utf-8')
+    reference,_=multi_fixture(tmp_path/'reference')
+    secondary,_=multi_fixture(tmp_path/'secondary',day='2020-01-13',absolute_orbit=30001)
+    report_path=tmp_path/'pair-validation.json'
+    monkeypatch.setattr(sys,'argv',[
+        'insar-monitor','validate-multiburst-pair',str(reference),str(secondary),str(plan_path),
+        '--reference-epoch','0','--secondary-epoch','1','--output',str(report_path),
+    ])
+    main()
+    report=json.loads(report_path.read_text(encoding='utf-8'))
+    assert report['status']=='MULTIBURST_PAIR_STRUCTURALLY_VALIDATED_NOT_INSAR_READY'
+    assert report['reference']['annotation']['identity']['absoluteOrbitNumber']=='30000'
+    assert report['secondary']['annotation']['identity']['absoluteOrbitNumber']=='30001'
 
 
 def test_extract_verified_safe(tmp_path):

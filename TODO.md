@@ -73,7 +73,10 @@
   Наступний offline increment: `validate-multiburst-pair` перевіряє обидві зібрані
   SAFE за одним підготовленим reference/secondary планом, звіряє однаковий ordered
   full-burst layout та orbit/swath/polarization/platform перед наступною обробкою.
-  Шість цільових synthetic tests проходять; статус пари не означає InSAR readiness.
+  Сім цільових synthetic tests проходять, включно з end-to-end CLI перевіркою проти
+  підготовленого plan; статус пари не означає InSAR readiness. CI run #7 підтвердив
+  попередній кодовий increment. Новий CLI contract test ще треба підтвердити наступним CI.
+  `burst2safe` не встановлений локально; у `work/` немає реальної assembled SAFE.
 - [ ] **P1.2. SAR inputs.** `processing/preprocessing.py`: precise orbits, DEM/datum,
   masks, відтворювана підготовка inputs і обґрунтований master. Без generic image resize.
 - [ ] **P1.3. ISCE2.** `processing/isce2.py`: окремий pinned image, topsStack SLC/IFG,
