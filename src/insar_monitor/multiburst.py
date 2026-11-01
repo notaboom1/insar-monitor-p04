@@ -84,7 +84,7 @@ class MultiBurstRequest:
 
 @dataclass(frozen=True)
 class MultiBurstPairRequest:
-    """Offline candidate pair for one same-track, same-swath InSAR epoch pair."""
+    """Offline candidate pair for one same-track InSAR epoch pair."""
 
     stack_key: str
     direction: str
@@ -115,6 +115,7 @@ class MultiBurstPairRequest:
             "secondary": self.secondary.model_dump(),
             "pair_checks": {
                 "same_direction_and_relative_orbit": True,
+                "same_platform": self.reference.platform == self.secondary.platform,
                 "same_swath_and_polarization": True,
                 "same_ordered_full_burst_ids": True,
                 "reference_acquired_before_secondary": True,
@@ -292,6 +293,7 @@ def prepare_multiburst_pair_request(
     The pair is selected from one stack, so ascending and descending tracks can
     never be mixed. Both epochs must contain the exact same ordered burst layout,
     be co-polarized, and each acquisition must span no more than two minutes.
+    Sentinel-1A/B cross-platform pairs are allowed on the same relative orbit.
     """
     if reference_epoch_index == secondary_epoch_index:
         raise MultiBurstPlanError("Reference and secondary epochs must be different")

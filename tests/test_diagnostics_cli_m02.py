@@ -13,9 +13,25 @@ from test_cli_m01 import invoke
 def test_doctor_no_secrets_or_download(monkeypatch):
     monkeypatch.setattr(diagnostics.socket,'getaddrinfo',lambda *a,**kw:[('not-important',)])
     monkeypatch.setattr(Credentials,'from_environment',classmethod(lambda cls:cls(token='DO_NOT_REPORT_SECRET')))
+    monkeypatch.setattr(diagnostics.shutil,'which',lambda name:'C:/sar-env/Scripts/burst2safe.exe')
     report=diagnostics.doctor()
     assert not report['download_performed'] and report['credential_mode']=='TOKEN'
+    assert report['multi_burst_acquisition']['executable_status']=='FOUND'
+    assert report['multi_burst_acquisition']['credential_status']=='TOKEN_CONFIGURED_NOT_VALIDATED'
+    assert not report['multi_burst_acquisition']['download_performed']
     assert 'DO_NOT_REPORT_SECRET' not in json.dumps(report)
+
+
+def test_doctor_detects_upstream_earthdata_environment_without_reporting_values(monkeypatch):
+    monkeypatch.setattr(diagnostics.socket,'getaddrinfo',lambda *a,**kw:[('not-important',)])
+    monkeypatch.setattr(Credentials,'from_environment',classmethod(lambda cls:cls()))
+    monkeypatch.setattr(diagnostics.shutil,'which',lambda name:None)
+    monkeypatch.setenv('EARTHDATA_USERNAME','private-user')
+    monkeypatch.setenv('EARTHDATA_PASSWORD','private-password')
+    report=diagnostics.doctor()
+    encoded=json.dumps(report)
+    assert report['multi_burst_acquisition']['credential_status']=='USERNAME_PASSWORD_CONFIGURED_NOT_VALIDATED'
+    assert 'private-user' not in encoded and 'private-password' not in encoded
 
 
 def test_doctor_dns_failure_is_visible(monkeypatch):
@@ -25,6 +41,8 @@ def test_doctor_dns_failure_is_visible(monkeypatch):
     report=diagnostics.doctor()
     assert all(x['status']=='DNS_FAILED' for x in report['dns'].values())
     assert report['credential_mode']=='MISSING'
+    assert report['multi_burst_acquisition']['executable_status']=='MISSING'
+    assert report['multi_burst_acquisition']['credential_status']=='MISSING'
 
 
 def test_live_check_records_stage_failure_no_fixtures(tmp_path,monkeypatch):

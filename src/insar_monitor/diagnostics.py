@@ -2,7 +2,9 @@
 from __future__ import annotations
 import importlib.metadata
 import json
+import os
 import platform
+import shutil
 import socket
 import sys
 from datetime import datetime, timezone
@@ -31,6 +33,19 @@ def doctor() -> dict:
         auth = Credentials.from_environment().mode
     except RuntimeError:
         auth = 'LOCAL_CREDENTIAL_CONFIG_INVALID'
+    burst2safe = shutil.which('burst2safe')
+    if os.environ.get('EARTHDATA_TOKEN'):
+        burst_auth = 'TOKEN_CONFIGURED_NOT_VALIDATED'
+    elif auth == 'LOCAL_CREDENTIAL_CONFIG_INVALID':
+        burst_auth = auth
+    elif auth == 'TOKEN':
+        burst_auth = 'TOKEN_CONFIGURED_NOT_VALIDATED'
+    elif auth == 'USERNAME_PASSWORD':
+        burst_auth = 'LOCAL_NETRC_CONFIGURED_NOT_VALIDATED'
+    elif os.environ.get('EARTHDATA_USERNAME') and os.environ.get('EARTHDATA_PASSWORD'):
+        burst_auth = 'USERNAME_PASSWORD_CONFIGURED_NOT_VALIDATED'
+    else:
+        burst_auth = auth
     versions = {}
     for name in ('httpx', 'pydantic', 'numpy', 'tifffile', 'defusedxml'):
         try:
@@ -40,6 +55,12 @@ def doctor() -> dict:
     return {'kind': 'LOCAL_NETWORK_AND_DEPENDENCY_DIAGNOSTICS',
             'checked_at': datetime.now(timezone.utc).isoformat(), 'python': sys.version.split()[0],
             'platform': platform.platform(), 'dns': hosts, 'credential_mode': auth,
+            'multi_burst_acquisition': {
+                'executable': burst2safe,
+                'executable_status': 'FOUND' if burst2safe else 'MISSING',
+                'credential_status': burst_auth,
+                'download_performed': False,
+            },
             'versions': versions, 'download_performed': False,
             'note': 'DNS success is not HTTP success; credential presence is not authentication.'}
 

@@ -1,5 +1,7 @@
 # InSAR Monitor - готовий source tree для Codex
 
+Windows quick start: [START_WINDOWS_UK.md](START_WINDOWS_UK.md).
+
 **База: M0.2 / application version 0.3.0.** Цей пакет додає контекст для передачі,
 структуру погоджених TODO-модулів і перевірки цілісності проєкту, а не новий InSAR engine.
 Погоджена архітектура і наявні runtime modules збережені.
@@ -130,6 +132,9 @@ insar-monitor assemble-multiburst-pair work\subset.json --stack 0 --reference-ep
 налаштуваннями `[download]`, зберігає лише безпечний звіт і перевіряє обидві SAFE
 структурно. API/UI не запускають це автоматично; фаза, spatial continuity й AOI
 valid-sample coverage лишаються окремими незакритими науковими gate.
+Додайте `--keep-files`, щоб зберегти саме вибрані проміжні burst TIFF/XML для
+офлайн-порівняння пікселів після складання; вони враховуються в ліміті розміру.
+Це не завантажує повні сцени й не доводить самостійно parent-SLC походження.
 Окремий явно викликаний replay читає тільки збережені перевірені metadata responses:
 
 ```bash
@@ -248,6 +253,52 @@ Live pytest opt-in: `INSAR_LIVE_TEST=1`; запускати тільки для 
 `--browser-executable` дозволяє використати вже встановлений Chrome/Chromium.
 
 ## Що ще не реалізовано
+
+### Локальне повторне використання multi-burst SAFE
+
+Для вже отриманої пари у каталозі з підкаталогами `reference` і `secondary`
+(по одному SAFE безпосередньо в кожному) доступна явна offline-реєстрація.
+Вона перевіряє підготовлений план, структуру SAFE та SHA-256 усіх файлів;
+публікує лише новий `completed-epochs.json`, не змінює radar payload.
+
+```powershell
+$env:PYTHONPATH = 'src'
+python -m insar_monitor.cli checkpoint-multiburst-pair PLAN.json --reference-epoch 0 --secondary-epoch 1 --output-dir PAIR_DIR
+python -m insar_monitor.cli assemble-multiburst-pair PLAN.json --reference-epoch 0 --secondary-epoch 1 --output-dir PAIR_DIR --resume --offline --output NEW_REPORT.json
+```
+
+Використовуйте Python із залежностями проєкту та поточний checkout. `--offline`
+забороняє виклик burst2safe; неповний checkpoint завершується помилкою. Без
+`--offline` відсутня епоха може потребувати окремо дозволеного завантаження.
+Опція `--keep-files` при реєстрації та reuse має збігатися. Partial-епохи
+зберігаються, але не використовуються автоматично. Це reuse завершених SAFE,
+не докачування окремих TIFF/XML і не наукова валідація.
+
+Для окремо дозволеного повторного отримання перерваної епохи доступне
+`--resume --retry-partial` (несумісне з `--offline`). Перервана спроба залишається
+у своєму каталозі, а нова отримує порожній `<epoch>-attempt-<uuid>`; завершені
+епохи повторно перевіряються та використовуються з cache. Файли всіх спроб
+враховуються в ліміті вихідного розміру; автоматичного очищення немає.
+Це restart епохи з початку, не byte-range resume. Потрібен новий шлях звіту.
+
+Контрольоване отримання inputs доступне окремою командою:
+
+```powershell
+$env:PYTHONPATH = 'src'
+python -m insar_monitor.cli --config LIMITS.toml assemble-controlled-pair PLAN.json --reference-epoch 0 --secondary-epoch 1 --sar-python SAR_PYTHON --output-dir NEW_PAIR_DIR --output NEW_REPORT.json --offline
+```
+
+Власний transport перевіряє канонічні TIFF/XML URLs, використовує SHA-256 cache,
+strong-ETag range-resume та спільні deadline/request/body budgets. `--offline`
+дозволяє лише готові cache inputs. Без нього команда може завантажувати inputs
+і потребує окремої авторизації для конкретної пари та лімітів. Upstream
+`local2safe` працює в окремому SAR Python із забороною socket-запитів; inputs
+не видаляються. Для Windows новостворені manifest-посилання нормалізуються,
+оригінальний manifest і receipt залишаються поруч. Сувора SAFE-валідація збережена.
+Ліміт `max_unpacked_bytes` охоплює input cache разом із поточним output;
+налаштуйте його для одночасного зберігання TIFF/XML і зібраних SAFE.
+Облік transfer означає прочитані raw response-body bytes, без headers/TLS та
+непрочитаного socket-prefetch; блок, який перетнув ліміт, враховується й відхиляється.
 
 Multi-burst assembly, precise orbit/DEM prep, ISCE2/StaMPS/MintPy integrations, PS/SBAS/AUTO,
 production PostgreSQL/PostGIS/queue/storage/workers, external datum/control integration,

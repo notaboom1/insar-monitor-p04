@@ -7,14 +7,19 @@ or evidence.
 from __future__ import annotations
 
 import shutil
+import hashlib
+import json
 import subprocess
 import time
+import re
+import uuid
 from pathlib import Path
 from typing import Any
 
 from .download_config import DownloadSettings
 from .multiburst import MultiBurstPlanError, prepare_multiburst_pair_request
 from .provenance import atomic_json
+from .planning import canonical_hash
 from .safe_validation import validate_multiburst_pair, validate_multiburst_safe
 
 
@@ -22,10 +27,31 @@ class MultiBurstExecutionError(RuntimeError):
     """A bounded acquisition or structural validation failed."""
 
 
+def _safe_inventory(root: Path, deadline: float) -> dict[str, str]:
+    """Stream hashes; reject linked files and keep verification time bounded."""
+    inventory = {}
+    if root.is_symlink() or root.is_junction() or not root.is_dir():
+        raise MultiBurstExecutionError("Cached SAFE is missing or linked")
+    for path in sorted(root.rglob("*")):
+        if path.is_symlink() or path.is_junction():
+            raise MultiBurstExecutionError("Linked cache content is refused")
+        if path.is_file():
+            digest = hashlib.sha256()
+            with path.open("rb") as stream:
+                while chunk := stream.read(1024 * 1024):
+                    if time.monotonic() >= deadline:
+                        raise MultiBurstExecutionError("Cache verification exceeded deadline")
+                    digest.update(chunk)
+            inventory[path.relative_to(root).as_posix()] = digest.hexdigest()
+    if not inventory:
+        raise MultiBurstExecutionError("Cached SAFE is empty")
+    return inventory
+
+
 def _tree_bytes(root: Path) -> int:
     total = 0
     for path in root.rglob("*"):
-        if path.is_symlink():
+        if path.is_symlink() or path.is_junction():
             raise MultiBurstExecutionError("Symlink appeared in acquisition output; stopping safely")
         if path.is_file():
             total += path.stat().st_size
@@ -58,7 +84,6 @@ def _run_burst2safe(argv: list[str], output_root: Path, settings: DownloadSettin
                     raise MultiBurstExecutionError(
                         f"burst2safe failed with exit code {code}; output is retained for inspection"
                     )
-                return {"exit_code": code, "elapsed_seconds": round(time.monotonic() - started, 3)}
 
             if time.monotonic() >= deadline:
                 raise MultiBurstExecutionError("Multi-burst pair exceeded the configured deadline; partial output was retained")
@@ -67,6 +92,8 @@ def _run_burst2safe(argv: list[str], output_root: Path, settings: DownloadSettin
                 raise MultiBurstExecutionError("Acquisition output exceeded max_unpacked_bytes; partial output was retained")
             if shutil.disk_usage(output_root).free < settings.reserve_free_bytes:
                 raise MultiBurstExecutionError("Disk reserve would be breached; partial output was retained")
+            if code is not None:
+                return {"exit_code": code, "elapsed_seconds": round(time.monotonic() - started, 3)}
             time.sleep(min(1.0, max(0.05, deadline - time.monotonic())))
     except Exception:
         _stop(process)
@@ -82,18 +109,31 @@ def assemble_multiburst_pair(
     report_path: Path,
     *,
     executable: str = "burst2safe",
+    keep_files: bool = False,
+    resume: bool = False,
+    offline: bool = False,
+    retry_partial: bool = False,
     settings: DownloadSettings | None = None,
 ) -> dict[str, Any]:
     """Download/assemble one explicitly selected pair, then validate both SAFEs.
 
-    The output directory must be new. The subprocess has no shell, no inherited
+    Optionally preserve burst2safe's selected input TIFF/XML for audit.
+    The output directory must be new unless explicit resume verifies a checkpoint.
+    Resume reuses complete SAFE epochs, never partially downloaded files.
+    The subprocess has no shell, no inherited
     stdin, and no retained console output. Total runtime and output size are
     bounded by local DownloadSettings; partial products are preserved on failure.
     """
     settings = settings or DownloadSettings()
+    if offline and not resume:
+        raise MultiBurstExecutionError("Offline reuse requires --resume")
+    if retry_partial and (not resume or offline):
+        raise MultiBurstExecutionError("Partial retry requires --resume and cannot be offline")
     if not isinstance(output_dir, Path) or not isinstance(report_path, Path):
         raise MultiBurstExecutionError("Output and report paths must be Path values")
-    if output_dir.exists() or output_dir.is_symlink():
+    if output_dir.is_symlink() or output_dir.is_junction():
+        raise MultiBurstExecutionError("Linked output directory is refused")
+    if output_dir.exists() and not resume:
         raise MultiBurstExecutionError("Output directory already exists; choose a new path")
     if report_path.exists() or report_path.is_symlink():
         raise MultiBurstExecutionError("Report path already exists; choose a new path")
@@ -114,25 +154,88 @@ def assemble_multiburst_pair(
     if estimated_bytes > settings.max_transfer_bytes:
         raise MultiBurstExecutionError("Catalogue size estimate exceeds max_transfer_bytes")
     resolved_output.parent.mkdir(parents=True, exist_ok=True)
-    if shutil.disk_usage(resolved_output.parent).free < estimated_bytes + settings.reserve_free_bytes:
-        raise MultiBurstExecutionError("Insufficient free disk for catalogue estimate plus configured reserve")
-
-    resolved_executable = shutil.which(executable)
-    if resolved_executable is None:
-        raise MultiBurstExecutionError(
-            "burst2safe executable was not found; install it in a separate SAR environment "
-            "or pass its path with --executable"
-        )
-
-    resolved_output.mkdir(parents=False, exist_ok=False)
+    if resume and not resolved_output.is_dir():
+        raise MultiBurstExecutionError("Resume output directory is missing")
+    resolved_output.mkdir(parents=False, exist_ok=resume)
     started = time.monotonic()
     deadline = started + settings.deadline_s
+    checkpoint_path = resolved_output / "completed-epochs.json"
+    identity = canonical_hash({"plan": plan, "stack": stack_index,
+        "reference": reference_epoch_index, "secondary": secondary_epoch_index,
+        "keep_files": keep_files})
+    checkpoint = {"identity": identity, "epochs": {}}
+    if resume:
+        if checkpoint_path.is_symlink() or not checkpoint_path.is_file():
+            raise MultiBurstExecutionError("Resume requires a completed-epoch checkpoint")
+        checkpoint = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+        if checkpoint.get("identity") != identity:
+            raise MultiBurstExecutionError("Resume checkpoint does not match selected plan and options")
+        if not isinstance(checkpoint.get("epochs"), dict) or set(checkpoint["epochs"]) - {"reference", "secondary"}:
+            raise MultiBurstExecutionError("Invalid checkpoint epoch schema")
+    else:
+        # Bind an interrupted first epoch to its plan before starting upstream.
+        atomic_json(checkpoint_path, checkpoint)
     commands: list[dict[str, Any]] = []
     try:
+        # Verify every cached epoch and every missing-epoch condition before
+        # allowing any upstream execution, irrespective of epoch order.
+        verified = {}
+        epoch_directories = {}
+        missing_bytes = 0
         for name, request in (("reference", pair.reference), ("secondary", pair.secondary)):
             epoch_dir = resolved_output / name
+            if epoch_dir.is_symlink() or epoch_dir.is_junction():
+                raise MultiBurstExecutionError("Linked epoch directory is refused")
+            cached = checkpoint["epochs"].get(name)
+            if cached is not None:
+                if not isinstance(cached, dict) or not isinstance(cached.get("safe_name"), str) or not isinstance(cached.get("sha256"), dict):
+                    raise MultiBurstExecutionError("Invalid checkpoint SAFE schema")
+                directory_name = cached.get("epoch_directory", name)
+                if not isinstance(directory_name, str) or not re.fullmatch(re.escape(name) + r"(?:-attempt-[0-9a-f]{32})?", directory_name):
+                    raise MultiBurstExecutionError("Invalid checkpoint epoch directory")
+                epoch_dir = resolved_output / directory_name
+                if epoch_dir.is_symlink() or epoch_dir.is_junction():
+                    raise MultiBurstExecutionError("Linked epoch directory is refused")
+                safe_path = epoch_dir / cached["safe_name"]
+                if safe_path.parent != epoch_dir or not safe_path.name.endswith(".SAFE") or safe_path.is_junction():
+                    raise MultiBurstExecutionError("Invalid checkpoint SAFE path")
+                if _tree_bytes(resolved_output) > settings.max_unpacked_bytes:
+                    raise MultiBurstExecutionError("Cached output exceeds max_unpacked_bytes")
+                if shutil.disk_usage(resolved_output).free < settings.reserve_free_bytes:
+                    raise MultiBurstExecutionError("Disk reserve would be breached")
+                if _safe_inventory(safe_path, deadline) != cached["sha256"]:
+                    raise MultiBurstExecutionError("Cached SAFE integrity mismatch; no download was started")
+                validate_multiburst_safe(safe_path, _scenes_for_request(plan, request), settings=settings)
+                verified[name] = safe_path
+            else:
+                if epoch_dir.exists():
+                    if not retry_partial:
+                        raise MultiBurstExecutionError("Uncheckpointed partial epoch is retained; use a fresh output directory or explicit partial retry")
+                    # Preserve every byte of the failed attempt. Upstream gets
+                    # an empty directory, so existence-based reuse is impossible.
+                    epoch_dir = resolved_output / (name + "-attempt-" + uuid.uuid4().hex)
+                if offline:
+                    raise MultiBurstExecutionError("Offline cache is incomplete; no download was started")
+                missing_bytes += request.catalogued_burst_bytes
+            epoch_directories[name] = epoch_dir
+        if _tree_bytes(resolved_output) > settings.max_unpacked_bytes:
+            raise MultiBurstExecutionError("Retained output exceeds max_unpacked_bytes")
+        if shutil.disk_usage(resolved_output).free < missing_bytes + settings.reserve_free_bytes:
+            raise MultiBurstExecutionError("Insufficient free disk for missing epochs plus configured reserve")
+        for name, request in (("reference", pair.reference), ("secondary", pair.secondary)):
+            epoch_dir = epoch_directories[name]
+            if name in verified:
+                commands.append({"epoch": name, "granule_count": len(request.granule_ids),
+                    "safe_path": str(verified[name]), "cache_hit": True})
+                continue
+            resolved_executable = shutil.which(executable)
+            if resolved_executable is None:
+                raise MultiBurstExecutionError("burst2safe executable was not found")
             epoch_dir.mkdir()
-            argv = [resolved_executable, "--output-dir", str(epoch_dir), *request.granule_ids]
+            argv = [resolved_executable]
+            if keep_files:
+                argv.append("--keep-files")
+            argv.extend(["--output-dir", str(epoch_dir), *request.granule_ids])
             metrics = _run_burst2safe(argv, resolved_output, settings, deadline)
             safe_dirs = [p for p in epoch_dir.rglob("*.SAFE") if p.is_dir() and not p.is_symlink()]
             if len(safe_dirs) != 1:
@@ -140,10 +243,16 @@ def assemble_multiburst_pair(
                     f"burst2safe {name} epoch did not produce exactly one SAFE; output is retained"
                 )
             validate_multiburst_safe(safe_dirs[0], _scenes_for_request(plan, request), settings=settings)
+            checkpoint["epochs"][name] = {"safe_name": safe_dirs[0].name,
+                "epoch_directory": epoch_dir.name,
+                "sha256": _safe_inventory(safe_dirs[0], deadline)}
+            atomic_json(checkpoint_path, checkpoint)
             commands.append({
                 "epoch": name,
                 "granule_count": len(request.granule_ids),
                 "safe_path": str(safe_dirs[0]),
+                "cache_hit": False,
+                "epoch_directory": epoch_dir.name,
                 **metrics,
             })
 
@@ -157,14 +266,18 @@ def assemble_multiburst_pair(
             "provider": "ASF",
             "estimated_catalogued_bytes": estimated_bytes,
             "actual_output_bytes": _tree_bytes(resolved_output),
+            "intermediate_burst_files_retained": bool(keep_files),
             "commands": commands,
             "limitations": list(report.get("limitations", [])) + [
-                "Provider data were retrieved by upstream burst2safe using local credentials; credentials and raw tool logs were not retained.",
+                "New epochs use upstream burst2safe with local credentials; completed cache hits use local SAFE files and do not invoke upstream.",
+                "Cache reuse verifies completed SAFE files only; explicit partial retry uses a fresh epoch directory and retains failed attempts. Actual upstream HTTP bytes are not metered.",
                 "Structural validation does not prove parent-SLC sample equality, spatial continuity, AOI valid-sample coverage or InSAR readiness.",
             ],
         })
         if report["actual_output_bytes"] > settings.max_unpacked_bytes:
             raise MultiBurstExecutionError("Completed pair exceeds max_unpacked_bytes; output was retained")
+        if time.monotonic() >= deadline or shutil.disk_usage(resolved_output).free < settings.reserve_free_bytes:
+            raise MultiBurstExecutionError("Pair validation exceeded deadline or disk reserve")
         atomic_json(resolved_report, report)
         return report
     except Exception as exc:
@@ -193,3 +306,58 @@ def _scenes_for_request(plan: dict[str, Any], request) -> list:
     from .models import Scene
     products = {item.get("granule_id"): Scene.model_validate(item) for item in plan["burst_products"]}
     return [products[granule_id] for granule_id in request.granule_ids]
+
+
+def checkpoint_local_multiburst_pair(
+    plan: dict[str, Any], stack_index: int, reference_epoch_index: int,
+    secondary_epoch_index: int, output_dir: Path, *, keep_files: bool = False,
+    settings: DownloadSettings | None = None,
+) -> dict[str, Any]:
+    """Explicit offline registration of an existing pair; never invoke upstream.
+
+    Existing SAFE contents are read only. A new checkpoint is published only
+    after both epochs pass structural checks and a stable two-pass inventory.
+    """
+    settings = settings or DownloadSettings()
+    if output_dir.is_symlink() or output_dir.is_junction() or not output_dir.is_dir():
+        raise MultiBurstExecutionError("Local pair root is missing or linked")
+    root = output_dir.resolve()
+    target = root / "completed-epochs.json"
+    if target.exists() or target.is_symlink():
+        raise MultiBurstExecutionError("Checkpoint already exists; existing evidence is preserved")
+    deadline = time.monotonic() + settings.deadline_s
+    pair = prepare_multiburst_pair_request(plan, stack_index, reference_epoch_index,
+        secondary_epoch_index, root)
+    if _tree_bytes(root) > settings.max_unpacked_bytes:
+        raise MultiBurstExecutionError("Local pair exceeds max_unpacked_bytes")
+    if shutil.disk_usage(root).free < settings.reserve_free_bytes:
+        raise MultiBurstExecutionError("Disk reserve would be breached")
+    epochs = {}
+    safes = []
+    for name, request in (("reference", pair.reference), ("secondary", pair.secondary)):
+        directory = root / name
+        if directory.is_symlink() or directory.is_junction():
+            raise MultiBurstExecutionError("Linked epoch directory is refused")
+        candidates = list(directory.glob("*.SAFE"))
+        if len(candidates) != 1:
+            raise MultiBurstExecutionError("Each local epoch must contain exactly one direct SAFE")
+        safe = candidates[0]
+        inventory = _safe_inventory(safe, deadline)
+        validate_multiburst_safe(safe, _scenes_for_request(plan, request), settings=settings)
+        epochs[name] = {"safe_name": safe.name, "sha256": inventory}
+        safes.append(safe)
+    validate_multiburst_pair(safes[0], safes[1], _scenes_for_request(plan, pair.reference),
+        _scenes_for_request(plan, pair.secondary), settings=settings)
+    for name, safe in zip(("reference", "secondary"), safes):
+        if _safe_inventory(safe, deadline) != epochs[name]["sha256"]:
+            raise MultiBurstExecutionError("SAFE changed during local registration")
+    if time.monotonic() >= deadline:
+        raise MultiBurstExecutionError("Local registration exceeded deadline")
+    checkpoint = {"identity": canonical_hash({"plan": plan, "stack": stack_index,
+        "reference": reference_epoch_index, "secondary": secondary_epoch_index,
+        "keep_files": keep_files}), "epochs": epochs,
+        "origin": "EXPLICIT_OFFLINE_LOCAL_REGISTRATION"}
+    atomic_json(target, checkpoint)
+    return {"status": "LOCAL_PAIR_CHECKPOINTED", "checkpoint_path": str(target),
+        "epoch_file_counts": {name: len(value["sha256"]) for name, value in epochs.items()},
+        "scientific_readiness": "NOT_VALIDATED", "downloads": 0}

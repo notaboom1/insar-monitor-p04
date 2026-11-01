@@ -188,6 +188,34 @@ def test_unexpected_response_refused(tmp_path,headers):
     with pytest.raises(DownloadError):downloader(tmp_path,lambda r:response(content=b'BAD',headers=headers)).fetch(URL,GRANULE+'.zip')
 
 
+@pytest.mark.parametrize(('requested_pol','safe_pol'), [('VV','SV'),('VH','SV'),('HH','SH'),('HV','SH')])
+def test_asf_burst_zip_accepts_matching_generated_safe_filename(tmp_path,requested_pol,safe_pol):
+    requested=GRANULE.replace('_VV_',f'_{requested_pol}_')+'.zip'
+    returned=f'attachment; filename="S1A_IW_SLC__1S{safe_pol}_20200101T010101_20200101T010102_030000_037AAA_A1C9.zip"'
+    d=downloader(tmp_path,lambda r:zip_response(safe_zip(),**{'content-disposition':returned}))
+    try:
+        got=d.fetch(URL,requested)
+        assert got['status']=='ARCHIVE_COMPLETE_UNVALIDATED'
+        assert got['filename']==requested
+    finally:
+        d.close()
+
+
+@pytest.mark.parametrize('returned', [
+    'S1A_IW_SLC__1SSV_20200101T010102_20200101T010102_030000_037AAA_A1C9.zip',
+    'S1A_IW_SLC__1SSH_20200101T010101_20200101T010101_030000_037AAA_A1C9.zip',
+    '../S1A_IW_SLC__1SSV_20200101T010101_20200101T010101_030000_037AAA_A1C9.zip',
+    'unrelated.zip',
+])
+def test_asf_generated_safe_filename_still_must_match_burst_identity(tmp_path,returned):
+    d=downloader(tmp_path,lambda r:None)
+    try:
+        with pytest.raises(IntegrityError,match='filename'):
+            d._check_filename(GRANULE+'.zip',returned)
+    finally:
+        d.close()
+
+
 def test_request_and_transfer_budget(tmp_path):
     with pytest.raises(DownloadError,match='request budget'):
         downloader(tmp_path,lambda r:response(202),max_requests=3).fetch(URL,GRANULE+'.zip')

@@ -95,7 +95,7 @@ def test_bad_archive_does_not_leave_completed_output(tmp_path):
     with pytest.raises(IntegrityError):download_burst(plan(),0,0,0,tmp_path/'out',d.settings,downloader=d)
     report=json.loads(next((tmp_path/'out/runs').rglob('result.json')).read_text())
     assert report['status']=='FAILED' and report['archive']['status']=='ARCHIVE_COMPLETE_UNVALIDATED'
-    assert not list((tmp_path/'out').glob('.burst-staging-*'))
+    assert not list((tmp_path/'out').glob('b-*'))
 
 
 def test_legacy_unbounded_acquire_no_longer_runs_subprocess(tmp_path):

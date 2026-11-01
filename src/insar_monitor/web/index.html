@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>InSAR Monitor · Sentinel-1</title><link rel="stylesheet" href="style.css"><script src="app.js" defer></script></head>
+<title>InSAR Monitor · Sentinel-1</title><link rel="stylesheet" href="style.css"><script src="app.js" defer></script><script src="diagnostic_report.js" defer></script></head>
 <body><header><span class="eyebrow">InSAR Monitor / M0.1</span><h1>Пошук Sentinel-1 SLC</h1>
 <p>Реальні metadata ASF, перевірка покриття та окремі орбітальні стеки. Без завантаження SLC і без розрахунку деформацій.</p></header>
 <main><section><h2>1. Область та період</h2><form id="search-form">
@@ -26,4 +26,4 @@
 <div class="table-wrap"><table><thead><tr><th>Дата, UTC</th><th>Супутник</th><th>Напрям</th><th>Relative orbit</th><th>Поляризації</th><th>Тип</th><th>Покриття AOI</th><th>Доступність</th><th>Spatial coverage</th></tr></thead><tbody id="scenes"></tbody></table></div>
 <details><summary>Причини виключення та попередження</summary><pre id="warnings"></pre></details>
 <div id="subset-result" hidden><h3>3. План subset</h3><pre id="plan"></pre><button id="export-plan" type="button">Зберегти план JSON</button></div></section>
-</main><footer>Локальний metadata-модуль. Наявність у каталозі не підтверджує доступність завантаження, phase coverage або придатність для PS/SBAS.</footer></body></html>
+<section id="diagnostic-report"></section></main><footer>Локальний metadata-модуль. Наявність у каталозі не підтверджує доступність завантаження, phase coverage або придатність для PS/SBAS.</footer></body></html>

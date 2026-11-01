@@ -11,9 +11,10 @@ import re
 import shutil
 import stat
 import struct
-import tempfile
+import uuid
 import zipfile
 from datetime import datetime, timezone
+from fractions import Fraction
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 
@@ -106,6 +107,66 @@ def _values(root, path, count):
     return values
 
 
+def _burst_overlap_diagnostics(starts, masks, interval):
+    """Intersect valid row cells in one SAFE's shared time/range grid.
+
+    This measures annotation support only, without reading or comparing phase.
+    Half-open row cells extend half an azimuth interval around each line centre.
+    Rational arithmetic avoids reporting overlap at an exactly touching edge.
+    """
+    step = Fraction(str(interval))
+
+    def cells(mask, offset):
+        first, last = mask
+        for row, (lo, hi) in enumerate(zip(first, last)):
+            if lo >= 0:
+                begin = offset + (Fraction(row) - Fraction(1, 2)) * step
+                yield begin, begin + step, lo, hi
+
+    pairs = []
+    for index in range(len(starts) - 1):
+        delta = starts[index + 1] - starts[index]
+        offset = Fraction(delta.days * 86400 + delta.seconds) + Fraction(delta.microseconds, 1000000)
+        left_cells = iter(cells(masks[index], Fraction(0)))
+        right_cells = iter(cells(masks[index + 1], offset))
+        left, right = next(left_cells, None), next(right_cells, None)
+        common_time, support = Fraction(0), Fraction(0)
+        max_range = 0
+        while left is not None and right is not None:
+            duration = min(left[1], right[1]) - max(left[0], right[0])
+            samples = min(left[3], right[3]) - max(left[2], right[2]) + 1
+            if duration > 0 and samples > 0:
+                common_time += duration
+                support += duration * samples
+                max_range = max(max_range, samples)
+            left_end, right_end = left[1], right[1]
+            if left_end <= right_end:
+                left = next(left_cells, None)
+            if right_end <= left_end:
+                right = next(right_cells, None)
+        pairs.append({
+            'left_burst_index': index, 'right_burst_index': index + 1,
+            'has_common_valid_support': support > 0,
+            'common_azimuth_seconds': float(common_time),
+            'equivalent_azimuth_lines': float(common_time / step),
+            'max_common_range_samples': max_range,
+            'common_support_sample_seconds': float(support),
+        })
+    present = all(pair['has_common_valid_support'] for pair in pairs) if pairs else None
+    return {
+        'status': ('NOT_APPLICABLE_SINGLE_BURST' if not pairs else
+                   'COMMON_VALID_SUPPORT_PRESENT' if present else 'COMMON_VALID_SUPPORT_MISSING'),
+        'scope': 'ANNOTATION_TIME_RANGE_SUPPORT_ONLY',
+        'all_adjacent_pairs_have_common_valid_support': present,
+        'pairs': pairs,
+        'limitations': [
+            'Support uses annotated row cells and the shared range-sample grid within one SAFE.',
+            'Positive support is not a phase, spatial continuity, AOI coverage or ESD validation.',
+            'No minimum overlap threshold for a SAR processor was applied.',
+        ],
+    }
+
+
 def _annotation(root, expected: Scene | None, expected_bursts: list[Scene] | None = None):
     if root.tag != 'product':
         raise IntegrityError('Expected a Sentinel-1 product annotation')
@@ -143,6 +204,7 @@ def _annotation(root, expected: Scene | None, expected_bursts: list[Scene] | Non
     locations = []
     total_valid_pixels = 0
     starts = []
+    masks = []
     for index, burst in enumerate(bursts):
         first = _values(burst, 'firstValidSample', lines)
         last = _values(burst, 'lastValidSample', lines)
@@ -158,6 +220,7 @@ def _annotation(root, expected: Scene | None, expected_bursts: list[Scene] | Non
             raise IntegrityError('Burst has no valid-sample support')
         start = _utc(_text(burst, 'azimuthTime'))
         starts.append(start)
+        masks.append((first, last))
         rows = sorted({good_rows[0], good_rows[len(good_rows) // 2], good_rows[-1]})
         locations.extend((index * lines + row, col) for row in rows
                          for col in sorted({first[row], (first[row] + last[row]) // 2, last[row]}))
@@ -222,13 +285,16 @@ def _annotation(root, expected: Scene | None, expected_bursts: list[Scene] | Non
             raise IntegrityError('Geolocation coordinate outside geographic bounds')
         _finite(point, 'height')
         line, pixel = _finite(point, 'line'), _finite(point, 'pixel')
-        if not 0 <= line < height or not 0 <= pixel < width:
+        # Sentinel-1 SLC geolocation grids may place their final tie point at
+        # the end boundary of the last burst (line == numberOfLines).
+        if not 0 <= line <= height or not 0 <= pixel < width:
             raise IntegrityError('Geolocation grid point lies outside assembled image bounds')
     return {'identity': identity, 'width': width, 'height': height,
             'azimuth_start_utc': start.isoformat(), 'valid_sample_count': total_valid_pixels,
             'valid_line_count': sum(b['valid_line_count'] for b in burst_reports),
             'burst_count': burst_count, 'bursts': burst_reports,
-            'geolocation_grid_points': len(points)}, locations
+            'geolocation_grid_points': len(points),
+            'burst_overlap_diagnostics': _burst_overlap_diagnostics(starts, masks, dt)}, locations
 
 
 def inspect_complex_tiff(path: Path, width: int, height: int, locations: list[tuple[int, int]]):
@@ -319,7 +385,7 @@ def _validate_safe(root: Path, expected: Scene | None = None, *, expected_bursts
         if urlsplit(href).scheme or urlsplit(href).netloc:
             raise IntegrityError('External manifest file reference refused')
         href = unquote(href)
-        if href.startswith('./'):
+        while href.startswith('./'):
             href = href[2:]
         rel = str(safe_member(href))
         file = root / rel
@@ -427,16 +493,16 @@ def validate_multiburst_pair(reference_root: Path, secondary_root: Path,
     sec_ids = [scene.full_burst_id for scene in secondary_bursts]
     if ref_ids != sec_ids:
         raise IntegrityError('Reference and secondary full burst IDs/order do not match')
-    ref_common = {(s.direction, s.relative_orbit, s.subswath, s.polarization, s.platform) for s in reference_bursts}
-    sec_common = {(s.direction, s.relative_orbit, s.subswath, s.polarization, s.platform) for s in secondary_bursts}
+    ref_common = {(s.direction, s.relative_orbit, s.subswath, s.polarization) for s in reference_bursts}
+    sec_common = {(s.direction, s.relative_orbit, s.subswath, s.polarization) for s in secondary_bursts}
     if len(ref_common) != 1 or ref_common != sec_common:
-        raise IntegrityError('Reference and secondary do not share one direction, track, platform, swath and polarization')
+        raise IntegrityError('Reference and secondary do not share one direction, track, swath and polarization')
     if max(s.acquired_at for s in reference_bursts) >= min(s.acquired_at for s in secondary_bursts):
         raise IntegrityError('All reference bursts must precede all secondary bursts')
     settings = settings or DownloadSettings()
     reference = validate_multiburst_safe(reference_root, reference_bursts, settings=settings)
     secondary = validate_multiburst_safe(secondary_root, secondary_bursts, settings=settings)
-    for field in ('missionId', 'productType', 'polarisation', 'mode', 'swath'):
+    for field in ('productType', 'polarisation', 'mode', 'swath'):
         if reference['annotation']['identity'][field] != secondary['annotation']['identity'][field]:
             raise IntegrityError(f'Reference and secondary SAFE {field} identities do not match')
     return {
@@ -447,6 +513,9 @@ def validate_multiburst_pair(reference_root: Path, secondary_root: Path,
         'relative_orbit': reference_bursts[0].relative_orbit,
         'subswath': reference_bursts[0].subswath,
         'polarization': reference_bursts[0].polarization,
+        'reference_platform': reference_bursts[0].platform,
+        'secondary_platform': secondary_bursts[0].platform,
+        'same_platform': reference_bursts[0].platform == secondary_bursts[0].platform,
         'reference': reference,
         'secondary': secondary,
         'limitations': [
@@ -467,7 +536,12 @@ def extract_and_validate(archive: Path, output: Path, expected: Scene, settings:
     if output.is_symlink() or output.exists():
         raise IntegrityError('SAFE output already exists; verify its receipt or use a new output')
     output.parent.mkdir(parents=True, exist_ok=True)
-    staging = Path(tempfile.mkdtemp(prefix='.burst-staging-', dir=output.parent))
+    # Create with inherited parent ACLs. tempfile.mkdtemp can create a
+    # directory inaccessible to this sandboxed Windows process. Keep the
+    # random staging name short too: nested SAFE members can otherwise exceed
+    # the legacy Windows path limit before validation has a chance to run.
+    staging = output.parent / f'b-{uuid.uuid4().hex[:16]}'
+    staging.mkdir()
     try:
         with zipfile.ZipFile(archive) as z:
             items = z.infolist()
@@ -496,7 +570,11 @@ def extract_and_validate(archive: Path, output: Path, expected: Scene, settings:
             unpacked = sum(i.file_size for i in items)
             if unpacked > settings.max_unpacked_bytes:
                 raise IntegrityError('ZIP exceeds configured uncompressed-size bound')
-            check_disk(staging, unpacked, settings.reserve_free_bytes)
+            # Free space is a filesystem property; inspect the already-known
+            # output parent rather than the private staging directory. Some
+            # restricted Windows environments deny volume queries on that
+            # newly-created temporary directory.
+            check_disk(staging.parent, unpacked, settings.reserve_free_bytes)
             actual = 0
             for entry, rel in zip(items, paths):
                 destination = staging / str(rel)
@@ -511,7 +589,7 @@ def extract_and_validate(archive: Path, output: Path, expected: Scene, settings:
                         actual += len(block); written += len(block)
                         if actual > settings.max_unpacked_bytes or written > entry.file_size:
                             raise IntegrityError('Unpacked bytes exceed archive declarations/limits')
-                        check_disk(staging, len(block), settings.reserve_free_bytes)
+                        check_disk(staging.parent, len(block), settings.reserve_free_bytes)
                         dst.write(block)
                 if written != entry.file_size:
                     raise IntegrityError('Truncated ZIP member')

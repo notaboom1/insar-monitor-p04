@@ -146,6 +146,7 @@ def test_prepare_same_track_multiburst_pair_without_running_download():
     )
     evidence = request.model_dump()
     assert evidence["status"] == "MULTIBURST_PAIR_PREPARED_NOT_EXECUTED"
+    assert evidence["pair_checks"]["same_platform"] is True
     assert evidence["direction"] == "DESCENDING"
     assert evidence["relative_orbit"] == 45
     assert evidence["full_burst_ids"] == ["045_123456_IW2", "045_123457_IW2"]
@@ -174,6 +175,23 @@ def test_multiburst_pair_rejects_cross_direction_metadata():
     rehash(value)
     with pytest.raises(MultiBurstPlanError, match="identity does not match"):
         prepare_multiburst_pair_request(value, 0, 0, 1, "work/pair")
+
+
+def test_multiburst_pair_accepts_cross_platform_epochs_on_same_track():
+    value = two_epoch_two_burst_plan()
+    for product in value["burst_products"][-2:]:
+        product["platform"] = "Sentinel-1B"
+        product["parent_slc_id"] = product["parent_slc_id"].replace("S1A_", "S1B_")
+        product["url"] = product["url"].replace("S1A_", "S1B_")
+        product["additional_urls"] = [url.replace("S1A_", "S1B_") for url in product["additional_urls"]]
+    secondary_acquisition = "Sentinel-1B:30001"
+    value["stacks"][0]["epochs"][1]["acquisition_id"] = secondary_acquisition
+    value["epoch_coverage_checks"][-1]["acquisition_id"] = secondary_acquisition
+    rehash(value)
+    request = prepare_multiburst_pair_request(value, 0, 0, 1, "work/pair")
+    assert request.reference.platform == "Sentinel-1A"
+    assert request.secondary.platform == "Sentinel-1B"
+    assert request.model_dump()["pair_checks"]["same_platform"] is False
 
 
 def test_multiburst_pair_rejects_epoch_spanning_more_than_two_minutes():

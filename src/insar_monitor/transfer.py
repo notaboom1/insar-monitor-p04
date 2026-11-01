@@ -13,6 +13,8 @@ import os
 import re
 import shutil
 import time
+import threading
+from datetime import datetime, timedelta
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from email.message import Message
@@ -37,6 +39,15 @@ COOKIE_URL = ('https://sentinel1.asf.alaska.edu/METADATA_RAW/SA/'
               'S1A_IW_RAW__0SSV_20141229T072718_20141229T072750_003931_004B96_B79F.iso.xml')
 SOURCE_RE = re.compile(r'/S1[ABCD]_IW_SLC__1S(?:SV|SH|DV|DH)_\d{8}T\d{6}_\d{8}T\d{6}_\d{6}_[A-Fa-f0-9]{6}_[A-Fa-f0-9]{4}/IW[123]/(?:VV|VH|HH|HV)/\d{1,4}\.zip')
 logger = logging.getLogger('insar_monitor.download')
+
+_BURST_ZIP_NAME = re.compile(
+    r'^S1_(?P<burst>\d+)_(?P<swath>IW[123])_(?P<time>\d{8}T\d{6})_'
+    r'(?P<polarization>VV|VH|HH|HV)_[A-Fa-f0-9]{4}-BURST\.zip$'
+)
+_ASF_SAFE_ZIP_NAME = re.compile(
+    r'^S1[ABCD]_IW_SLC__1S(?P<polarization>SV|SH)_(?P<start>\d{8}T\d{6})_'
+    r'(?P<stop>\d{8}T\d{6})_\d{6}_[A-Fa-f0-9]{6}_[A-Fa-f0-9]{4}\.zip$'
+)
 
 
 class DownloadError(RuntimeError):
@@ -69,6 +80,69 @@ class AuthenticationRequired(DownloadError):
 
 class IntegrityError(DownloadError):
     pass
+
+
+class ResponseBodyBudget:
+    """Shared consumed raw-body budget, including failed attempts and auth.
+
+    This counts bytes delivered by HTTPX, not headers/TLS or unread socket data.
+    A crossing chunk is counted before refusal; network prefetch is not bounded
+    by this application-level accounting. No request URLs or headers are stored.
+    """
+    def __init__(self, maximum: int):
+        if type(maximum) is not int or maximum <= 0:
+            raise ValueError("Response body budget must be a positive integer")
+        self.maximum = maximum
+        self.consumed = 0
+        self.responses = 0
+        self._lock = threading.Lock()
+
+    def charge(self, size: int):
+        if type(size) is not int or size < 0:
+            raise ValueError("Response byte count must be a nonnegative integer")
+        with self._lock:
+            self.consumed += size
+            if self.consumed > self.maximum:
+                raise DownloadError("Shared HTTP response byte budget exceeded")
+
+    def require_available(self):
+        with self._lock:
+            if self.consumed >= self.maximum:
+                raise DownloadError("Shared HTTP response byte budget exhausted before request")
+
+    def receipt(self):
+        with self._lock:
+            return {"scope": "CONSUMED_RAW_HTTP_RESPONSE_BODY_BYTES",
+                    "maximum_bytes": self.maximum, "consumed_bytes": self.consumed,
+                    "responses_observed": self.responses,
+                    "exceeded": self.consumed > self.maximum}
+
+    def observe(self, response: httpx.Response):
+        marker = "insar_response_budget_" + str(id(self))
+        if response.extensions.get(marker):
+            return
+        response.extensions[marker] = True
+        with self._lock:
+            self.responses += 1
+        if response.is_stream_consumed:
+            self.charge(len(response.content))
+            return
+        budget = self
+        original = response.stream
+        if not isinstance(original, httpx.SyncByteStream):
+            raise DownloadError("Response budget requires a synchronous HTTP stream")
+        class CountedStream(httpx.SyncByteStream):
+            def __iter__(self):
+                for block in original:
+                    try:
+                        budget.charge(len(block))
+                    except DownloadError:
+                        original.close()
+                        raise
+                    yield block
+            def close(self):
+                original.close()
+        response.stream = CountedStream()
 
 
 def _classify_earthdata_error(response) -> str:
@@ -214,19 +288,56 @@ def _strong_etag(value):
 
 
 class BurstDownloader:
+    completion_status = 'ARCHIVE_COMPLETE_UNVALIDATED'
+
+    def _check_content_type(self, content_type):
+        if content_type not in {'application/zip', 'application/octet-stream', 'binary/octet-stream', 'application/x-zip-compressed'}:
+            raise DownloadError('Expected ZIP bytes, not a login page or JSON error')
+
+    def _check_filename(self, filename, returned):
+        if not returned or returned == filename:
+            return
+        requested = _BURST_ZIP_NAME.fullmatch(filename)
+        safe = _ASF_SAFE_ZIP_NAME.fullmatch(returned)
+        if requested and safe:
+            # ASF's ZIP extractor can name the response after its generated
+            # single-burst SAFE instead of the catalog BURST granule. This
+            # header is only a plausibility check: SAFE validation after the
+            # transfer still checks the selected mission, orbit, polarization,
+            # swath, dimensions, and burst timing against catalogue metadata.
+            expected_pol = 'S' + requested.group('polarization')[0]
+            nominal = datetime.strptime(requested.group('time'), '%Y%m%dT%H%M%S')
+            latest_stop = (nominal + timedelta(seconds=1)).strftime('%Y%m%dT%H%M%S')
+            if (safe.group('polarization') == expected_pol
+                    and safe.group('start') == requested.group('time')
+                    and safe.group('stop') in {requested.group('time'), latest_stop}):
+                return
+        raise IntegrityError('Returned burst filename does not match requested identity')
+
+    def _verify_payload(self, path):
+        with path.open('rb') as stream:
+            if stream.read(4) not in {b'PK\x03\x04', b'PK\x05\x06'}:
+                raise IntegrityError('Downloaded object is not a ZIP archive')
+
     def __init__(self, settings: DownloadSettings, *, client: httpx.Client | None = None,
-                 credentials: Credentials | None = None):
+                 credentials: Credentials | None = None,
+                 response_budget: ResponseBodyBudget | None = None):
         self.settings = settings
         self.credentials = credentials or Credentials.from_environment()
         self._owned = client is None
         # Disable transparent netrc auth and redirects; credentials are host-scoped.
         self.client = client or httpx.Client(follow_redirects=False, trust_env=True)
+        self.response_budget = response_budget or ResponseBodyBudget(settings.max_transfer_bytes)
+        self._budget_hook = lambda response: self.response_budget.observe(response)
+        self.client.event_hooks['response'].append(self._budget_hook)
         self.request_count = 0
         self.body_bytes = 0
         self._authenticated = False
         self._deadline = 0.0
 
     def close(self):
+        if self._budget_hook in self.client.event_hooks['response']:
+            self.client.event_hooks['response'].remove(self._budget_hook)
         if self._owned:
             self.client.close()
 
@@ -253,6 +364,7 @@ class BurstDownloader:
         current = url
         for _ in range(12):
             _allowed_redirect(current)
+            self.response_budget.require_available()
             r = self._remaining()
             self.request_count += 1
             if self.request_count > self.settings.max_requests:
@@ -384,7 +496,8 @@ class BurstDownloader:
                         or receipt.get('sha256') != file_sha256(final)):
                     raise IntegrityError('Cache integrity check failed; no cached data accepted')
                 return {**receipt, 'path': str(final), 'cache_hit': True, 'asset_response_body_bytes': 0,
-                        'request_count': 0, 'resumed_from_bytes': 0, 'resume_requested_from_bytes': 0}
+                        'request_count': 0, 'resumed_from_bytes': 0, 'resume_requested_from_bytes': 0,
+                        'response_body_budget': self.response_budget.receipt()}
             check_disk(root, self.settings.max_archive_bytes, self.settings.reserve_free_bytes)
             logger.info('burst_archive_download_started')
             try:
@@ -448,12 +561,10 @@ class BurstDownloader:
                     if encoding != 'identity':
                         raise DownloadError('Encoded response cannot be safely byte-resumed')
                     ctype = response.headers.get('content-type', '').lower().split(';')[0]
-                    if ctype not in {'application/zip', 'application/octet-stream', 'binary/octet-stream', 'application/x-zip-compressed'}:
-                        raise DownloadError('Expected ZIP bytes, not a login page or JSON error')
+                    self._check_content_type(ctype)
                     disposition = Message(); disposition['content-disposition'] = response.headers.get('content-disposition', '')
                     returned_name = disposition.get_filename()
-                    if returned_name and returned_name != filename:
-                        raise IntegrityError('Returned burst filename does not match requested identity')
+                    self._check_filename(filename, returned_name)
                     etag = _strong_etag(response.headers.get('etag'))
                     try:
                         length = int(response.headers['content-length']) if 'content-length' in response.headers else None
@@ -507,12 +618,11 @@ class BurstDownloader:
                             checkpoint(stream)
                     if total is not None and offset != total:
                         raise httpx.ReadError('Incomplete response body')
-                    with part.open('rb') as f:
-                        if f.read(4) not in {b'PK\x03\x04', b'PK\x05\x06'}:
-                            raise IntegrityError('Downloaded object is not a ZIP archive')
-                    receipt = {'status': 'ARCHIVE_COMPLETE_UNVALIDATED', 'source_url': url, 'filename': filename,
+                    self._verify_payload(part)
+                    receipt = {'status': self.completion_status, 'source_url': url, 'filename': filename,
                                'bytes': offset, 'sha256': digest.hexdigest(), 'etag': etag,
                                'asset_response_body_bytes': self.body_bytes, 'request_count': self.request_count,
+                               'response_body_budget': self.response_budget.receipt(),
                                'resumed_from_bytes': resumed_from, 'resume_requested_from_bytes': requested_from, 'cache_hit': False,
                                'filename_header_checked': bool(returned_name),
                                'integrity_scope': 'LOCAL_SHA256_AND_HTTP_LENGTH_NOT_PROVIDER_SIGNATURE'}

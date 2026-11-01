@@ -32,3 +32,8 @@ node_modules/
 frontend/dist/
 .DS_Store
 Thumbs.db
+
+# Local validation runtime artifacts and machine input list
+/caltops14/
+/SAFE_files.txt
+/isce.log

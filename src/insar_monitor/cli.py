@@ -17,8 +17,10 @@ from .subset import prepare_subset
 from .download_config import load_download_settings
 from .ingestion import preflight_burst, download_burst
 from .multiburst import prepare_multiburst_pair_request, prepare_multiburst_request
-from .multiburst_runner import assemble_multiburst_pair
+from .multiburst_runner import assemble_multiburst_pair, checkpoint_local_multiburst_pair
+from .controlled_pair import assemble_controlled_pair
 from .safe_validation import extract_and_validate, validate_safe, validate_multiburst_safe, validate_multiburst_pair
+from .safe_support import inspect_multiburst_pair_aoi_support
 from .diagnostics import doctor, live_check
 from .providers.cdse import CdseClient, CdseCredentials
 
@@ -104,9 +106,35 @@ def main() -> None:
     assemble_pair.add_argument('--reference-epoch',type=int,required=True)
     assemble_pair.add_argument('--secondary-epoch',type=int,required=True)
     assemble_pair.add_argument('--output-dir',type=Path,required=True,
-        help='New directory for both SAFE products; existing paths are refused')
+        help='New directory for both SAFEs, or checkpointed directory with --resume')
     assemble_pair.add_argument('--executable',default='burst2safe',
         help='burst2safe executable name or path in an isolated SAR environment')
+    assemble_pair.add_argument('--keep-files',action='store_true',
+        help='Preserve selected burst TIFF/XML inputs after SAFE assembly for offline audit')
+    assemble_pair.add_argument('--resume',action='store_true',
+        help='Reuse completed epochs only after SHA-256 and structural checks; partial epochs are refused')
+    assemble_pair.add_argument('--offline',action='store_true',
+        help='Require a complete local checkpoint; never invoke upstream or download')
+    assemble_pair.add_argument('--retry-partial',action='store_true',
+        help='With --resume, retry interrupted epochs in fresh directories while preserving failed attempts')
+    checkpoint_pair = sub.add_parser('checkpoint-multiburst-pair',
+        help='Register an existing local reference/secondary SAFE pair for offline reuse')
+    checkpoint_pair.add_argument('plan',type=Path)
+    checkpoint_pair.add_argument('--stack',type=int,default=0)
+    checkpoint_pair.add_argument('--reference-epoch',type=int,required=True)
+    checkpoint_pair.add_argument('--secondary-epoch',type=int,required=True)
+    checkpoint_pair.add_argument('--output-dir',type=Path,required=True)
+    checkpoint_pair.add_argument('--keep-files',action='store_true')
+    controlled = sub.add_parser('assemble-controlled-pair',
+        help='Metered project TIFF/XML transport followed by network-disabled upstream local2safe')
+    controlled.add_argument('plan',type=Path)
+    controlled.add_argument('--stack',type=int,default=0)
+    controlled.add_argument('--reference-epoch',type=int,required=True)
+    controlled.add_argument('--secondary-epoch',type=int,required=True)
+    controlled.add_argument('--output-dir',type=Path,required=True)
+    controlled.add_argument('--output',type=Path,required=True)
+    controlled.add_argument('--sar-python',type=Path,required=True)
+    controlled.add_argument('--offline',action='store_true')
     assemble_pair.add_argument('--output',type=Path,required=True,
         help='JSON acquisition and validation report; no credentials or raw logs are included')
     safe=sub.add_parser('validate-safe',help='Offline single-burst SAFE structural validation, no InSAR')
@@ -128,6 +156,48 @@ def main() -> None:
     multi_pair.add_argument('--reference-epoch',type=int,required=True)
     multi_pair.add_argument('--secondary-epoch',type=int,required=True)
     multi_pair.add_argument('--output',type=Path,required=True)
+    support=sub.add_parser('inspect-multiburst-aoi-support',
+        help='Offline sampled AOI support estimate for a structurally validated pair; no scientific gate')
+    support.add_argument('reference_safe',type=Path)
+    support.add_argument('secondary_safe',type=Path)
+    support.add_argument('plan',type=Path,help='Integrity-checked prepared subset; uses query.aoi')
+    support.add_argument('--stack',type=int,default=0)
+    support.add_argument('--reference-epoch',type=int,required=True)
+    support.add_argument('--secondary-epoch',type=int,required=True)
+    support.add_argument('--spacing-m',type=float,default=20,help='AOI sampling spacing in metres')
+    support.add_argument('--output',type=Path,required=True)
+    equal=sub.add_parser('compare-safe-snap-samples',help='Exact offline SAFE TIFF vs declared SNAP split/orbit int16 I/Q')
+    equal.add_argument('tiff',type=Path)
+    equal.add_argument('i_band',type=Path)
+    equal.add_argument('q_band',type=Path)
+    equal.add_argument('--target-stage',choices=['split','orbit'],default='split',
+                       help='Declared target stage; equality does not validate processing provenance')
+    equal.add_argument('--output',type=Path,required=True)
+    parent_equal=sub.add_parser('compare-parent-slc-samples',
+        help='Exact offline TIFF comparison; parent identity is caller-declared and not verified')
+    parent_equal.add_argument('assembled_tiff',type=Path)
+    parent_equal.add_argument('parent_slc_tiff',type=Path)
+    parent_equal.add_argument('--output',type=Path,required=True)
+    burst_equal=sub.add_parser('compare-burst-source-samples',
+        help='Exact offline equality between ordered burst TIFFs and an assembled SAFE TIFF')
+    burst_equal.add_argument('assembled_tiff',type=Path)
+    burst_equal.add_argument('burst_tiffs',type=Path,nargs='+')
+    burst_equal.add_argument('--output',type=Path,required=True)
+    esd=sub.add_parser('inspect-snap-esd',help='Offline SNAP DIMAP ESD estimates; no scientific acceptance gate')
+    esd.add_argument('dimap',type=Path)
+    esd.add_argument('--output',type=Path,required=True)
+    raster=sub.add_parser('inspect-raster-aoi-support',help='Offline declared-grid binary signal support; no scientific acceptance')
+    raster.add_argument('signal_band',type=Path,help='Unscaled single-band ENVI 0/1 complex-signal flags')
+    raster.add_argument('grid',type=Path,help='JSON with aoi, crs and six GDAL geotransform coefficients')
+    raster.add_argument('--phase-band',type=Path,help='Optional aligned ENVI phase band; numeric zero is preserved')
+    raster.add_argument('--require-georeferencing',action='store_true',help='Require matching north-up WGS84 UTM ENVI header grids')
+    raster.add_argument('--signal-nodata',type=float,help='Explicit signal NoData sentinel (including nan); 0/1 forbidden')
+    raster.add_argument('--phase-nodata',type=float,help='Explicit phase NoData; must agree with ENVI header if present')
+    raster.add_argument('--output',type=Path,required=True)
+    raster_verify=sub.add_parser('verify-raster-report',help='Rehash raster-report inputs inside explicitly supplied local roots')
+    raster_verify.add_argument('report',type=Path)
+    raster_verify.add_argument('--input-root',type=Path,action='append',required=True)
+    raster_verify.add_argument('--output',type=Path,required=True)
     burst_archive=sub.add_parser('validate-burst-archive',help='Safely extract and validate one downloaded burst SAFE against catalogue metadata')
     burst_archive.add_argument('archive',type=Path)
     burst_archive.add_argument('expected_scene',type=Path,help='JSON file containing the selected burst Scene metadata')
@@ -193,7 +263,22 @@ def main() -> None:
             plan=json.loads(args.plan.read_text(encoding='utf-8'))
             result=assemble_multiburst_pair(
                 plan,args.stack,args.reference_epoch,args.secondary_epoch,args.output_dir,args.output,
-                executable=args.executable,settings=load_download_settings(args.config))
+                executable=args.executable,keep_files=args.keep_files,resume=args.resume,offline=args.offline,retry_partial=args.retry_partial,
+                settings=load_download_settings(args.config))
+            print(json.dumps(result,indent=2,ensure_ascii=False))
+            return
+        elif args.command=='checkpoint-multiburst-pair':
+            plan=json.loads(args.plan.read_text(encoding='utf-8'))
+            result=checkpoint_local_multiburst_pair(plan,args.stack,args.reference_epoch,
+                args.secondary_epoch,args.output_dir,keep_files=args.keep_files,
+                settings=load_download_settings(args.config))
+            print(json.dumps(result,indent=2,ensure_ascii=False))
+            return
+        elif args.command=='assemble-controlled-pair':
+            plan=json.loads(args.plan.read_text(encoding='utf-8'))
+            result=assemble_controlled_pair(plan,args.stack,args.reference_epoch,args.secondary_epoch,
+                args.output_dir,args.output,sar_python=args.sar_python,
+                settings=load_download_settings(args.config),offline=args.offline)
             print(json.dumps(result,indent=2,ensure_ascii=False))
             return
         elif args.command=='validate-safe':
@@ -206,20 +291,69 @@ def main() -> None:
             by_id={scene.granule_id:scene for scene in scenes}
             ordered=[by_id[granule_id] for granule_id in request.granule_ids]
             result=validate_multiburst_safe(args.safe_dir,ordered,settings=load_download_settings(args.config))
-        elif args.command=='validate-multiburst-pair':
+        elif args.command in {'validate-multiburst-pair','inspect-multiburst-aoi-support'}:
             plan=json.loads(args.plan.read_text(encoding='utf-8'))
             request=prepare_multiburst_pair_request(
                 plan,args.stack,args.reference_epoch,args.secondary_epoch,'.')
             product_by_id={item.get('granule_id'):Scene.model_validate(item) for item in plan['burst_products']}
             reference=[product_by_id[granule_id] for granule_id in request.reference.granule_ids]
             secondary=[product_by_id[granule_id] for granule_id in request.secondary.granule_ids]
-            result=validate_multiburst_pair(
-                args.reference_safe,args.secondary_safe,reference,secondary,
-                settings=load_download_settings(args.config))
+            if args.command=='inspect-multiburst-aoi-support':
+                result=inspect_multiburst_pair_aoi_support(
+                    args.reference_safe,args.secondary_safe,reference,secondary,
+                    plan.get('query',{}).get('aoi'),spacing_m=args.spacing_m,
+                    settings=load_download_settings(args.config))
+            else:
+                result=validate_multiburst_pair(
+                    args.reference_safe,args.secondary_safe,reference,secondary,
+                    settings=load_download_settings(args.config))
         elif args.command=='validate-burst-archive':
             expected=Scene.model_validate_json(args.expected_scene.read_text(encoding='utf-8'))
             result=extract_and_validate(args.archive,args.output,expected,load_download_settings(args.config))
             print(json.dumps(result,indent=2,ensure_ascii=False))
+            return
+        elif args.command=='compare-safe-snap-samples':
+            from .sample_equality import compare_safe_snap_split_samples
+            result=compare_safe_snap_split_samples(args.tiff,args.i_band,args.q_band,target_stage=args.target_stage)
+            atomic_json(args.output,result)
+            print(str(args.output))
+            if result['mismatching_complex_samples']:
+                parser.exit(1,'SAFE/SNAP sample mismatch; inspect the retained comparison report.\n')
+            return
+        elif args.command=='compare-parent-slc-samples':
+            from .sample_equality import compare_parent_slc_samples
+            result=compare_parent_slc_samples(args.assembled_tiff,args.parent_slc_tiff)
+            atomic_json(args.output,result)
+            print(str(args.output))
+            if result['mismatching_complex_samples']:
+                parser.exit(1,'Parent-SLC sample mismatch; inspect the retained comparison report.\n')
+            return
+        elif args.command=='compare-burst-source-samples':
+            from .sample_equality import compare_assembled_to_burst_sources
+            result=compare_assembled_to_burst_sources(args.assembled_tiff,args.burst_tiffs)
+            atomic_json(args.output,result)
+            print(str(args.output))
+            if result['mismatching_complex_samples']:
+                parser.exit(1,'Burst-source sample mismatch; inspect the retained comparison report.\n')
+            return
+        elif args.command=='inspect-snap-esd':
+            from .snap_diagnostics import inspect_snap_esd
+            result=inspect_snap_esd(args.dimap)
+        elif args.command=='inspect-raster-aoi-support':
+            from .raster_diagnostics import inspect_raster_aoi_support
+            result=inspect_raster_aoi_support(args.signal_band,args.grid,phase_band=args.phase_band,
+                                            require_georeferencing=args.require_georeferencing,
+                                            signal_nodata=args.signal_nodata,phase_nodata=args.phase_nodata)
+        elif args.command=='verify-raster-report':
+            from .raster_diagnostics import verify_raster_report
+            result=verify_raster_report(args.report,args.input_root)
+            protected=[args.report.resolve(),*[Path(item['path']).resolve() for item in result['input_checks']]]
+            if args.output.resolve() in protected:
+                raise ValueError('Verification output must not overwrite its report or evidence inputs')
+            atomic_json(args.output,result)
+            print(str(args.output))
+            if result['failed_input_checks']:
+                parser.exit(1,'Raster report inputs changed or are missing; inspect the verification report.\n')
             return
         elif args.command=='doctor': result=doctor()
         elif args.command=='live-check':

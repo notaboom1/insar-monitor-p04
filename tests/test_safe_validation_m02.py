@@ -14,7 +14,7 @@ from m02_helpers import scene, safe_files, safe_zip, write_safe, refresh_manifes
 def cfg():return DownloadSettings(reserve_free_bytes=0,max_unpacked_bytes=1024**2)
 
 
-def multi_fixture(tmp_path, day='2020-01-01', absolute_orbit=30000):
+def multi_fixture(tmp_path, day='2020-01-01', absolute_orbit=30000, platform='Sentinel-1A'):
     import numpy as np
     import tifffile
     from datetime import datetime, timezone
@@ -24,6 +24,7 @@ def multi_fixture(tmp_path, day='2020-01-01', absolute_orbit=30000):
         'granule_id':first.granule_id.replace('20200101',first_date),
         'acquired_at':datetime.fromisoformat(f'{day}T01:01:01.500000+00:00'),
         'absolute_orbit':absolute_orbit,
+        'platform':platform,
     })
     second=first.model_copy(update={
         'granule_id':first.granule_id.replace('123456','123457').replace('010101','010104'),
@@ -33,6 +34,7 @@ def multi_fixture(tmp_path, day='2020-01-01', absolute_orbit=30000):
     files=safe_files()
     from xml.etree import ElementTree as ET
     annotation=ET.fromstring(files['annotation/synthetic.xml'])
+    annotation.find('adsHeader/missionId').text='S1'+platform[-1]
     for node in annotation.iter():
         if node.text and '2020-01-01' in node.text:
             node.text=node.text.replace('2020-01-01',day)
@@ -45,6 +47,9 @@ def multi_fixture(tmp_path, day='2020-01-01', absolute_orbit=30000):
     second_burst.find('azimuthTime').text=f'{day}T01:01:04.000000'
     burst_list.append(second_burst)
     files['annotation/synthetic.xml']=ET.tostring(annotation)
+    if platform != 'Sentinel-1A':
+        files={name:data.replace(b'<missionId>S1A</missionId>',b'<missionId>S1B</missionId>')
+               for name,data in files.items()}
     pixels=np.ones((12,8),dtype=np.complex64)*(1+2j)
     out=io.BytesIO();tifffile.imwrite(out,pixels,photometric='minisblack',metadata=None)
     files['measurement/synthetic.tiff']=out.getvalue()
@@ -68,10 +73,34 @@ def test_valid_explicit_two_burst_assembled_safe(tmp_path):
     assert report['status']=='MULTI_BURST_SAFE_STRUCTURALLY_VALIDATED'
     assert report['annotation']['burst_count']==2
     assert report['annotation']['height']==12
+    assert report['annotation']['burst_overlap_diagnostics']['status']=='COMMON_VALID_SUPPORT_MISSING'
     assert [b['azimuth_start_utc'] for b in report['annotation']['bursts']]==[
         '2020-01-01T01:01:01+00:00','2020-01-01T01:01:04+00:00']
     assert report['tiff']['height']==12 and report['tiff']['complex_samples_spot_read']==18
     assert report['scientific_readiness']=='NOT_VALIDATED'
+
+
+def safe_with_final_grid_line(tmp_path, line):
+    root,expected=multi_fixture(tmp_path/'source')
+    files={p.relative_to(root).as_posix():p.read_bytes() for p in root.rglob('*') if p.is_file()}
+    from xml.etree import ElementTree as ET
+    annotation=ET.fromstring(files['annotation/synthetic.xml'])
+    annotation.find('geolocationGrid/geolocationGridPointList/geolocationGridPoint/line').text=str(line)
+    files['annotation/synthetic.xml']=ET.tostring(annotation)
+    refresh_manifest(files)
+    return write_safe(tmp_path/'updated',files),expected
+
+
+def test_multiburst_geolocation_grid_accepts_last_burst_end_boundary(tmp_path):
+    root,expected=safe_with_final_grid_line(tmp_path,12)
+    report=validate_multiburst_safe(root,expected,settings=cfg())
+    assert report['annotation']['height']==12
+
+
+def test_multiburst_geolocation_grid_rejects_point_beyond_image(tmp_path):
+    root,expected=safe_with_final_grid_line(tmp_path,13)
+    with pytest.raises(IntegrityError,match='Geolocation grid point lies outside'):
+        validate_multiburst_safe(root,expected,settings=cfg())
 
 
 def test_multiburst_validator_refuses_missing_burst(tmp_path):
@@ -98,12 +127,15 @@ def test_single_burst_entry_point_still_rejects_multi_burst_safe(tmp_path):
 
 def test_valid_pair_of_assembled_multiburst_safes(tmp_path):
     ref_root,reference=multi_fixture(tmp_path/'reference')
-    sec_root,secondary=multi_fixture(tmp_path/'secondary',day='2020-01-13')
+    sec_root,secondary=multi_fixture(tmp_path/'secondary',day='2020-01-13',platform='Sentinel-1B')
     report=validate_multiburst_pair(ref_root,sec_root,reference,secondary,settings=cfg())
     assert report['status']=='MULTIBURST_PAIR_STRUCTURALLY_VALIDATED_NOT_INSAR_READY'
     assert report['same_ordered_full_burst_ids']==['045_123456_IW2','045_123457_IW2']
     assert report['reference']['status']=='MULTI_BURST_SAFE_STRUCTURALLY_VALIDATED'
     assert report['secondary']['status']=='MULTI_BURST_SAFE_STRUCTURALLY_VALIDATED'
+    assert report['reference_platform']=='Sentinel-1A'
+    assert report['secondary_platform']=='Sentinel-1B'
+    assert report['same_platform'] is False
 
 
 def test_multiburst_pair_rejects_different_ordered_layout(tmp_path):
@@ -156,13 +188,16 @@ def test_assemble_pair_runs_explicit_granules_and_validates_without_retaining_lo
     out=tmp_path/'assembled-pair'
     report_path=tmp_path/'assembled-report.json'
     report=multiburst_runner.assemble_multiburst_pair(
-        plan,0,0,1,out,report_path,settings=cfg())
+        plan,0,0,1,out,report_path,keep_files=True,settings=cfg())
 
     assert report['acquisition_status']=='MULTIBURST_PAIR_RECEIVED_AND_STRUCTURALLY_VALIDATED'
     assert report['scientific_readiness']=='NOT_VALIDATED'
     assert len(calls)==2
     assert all(call[0].endswith('burst2safe.exe') and '--output-dir' in call for call in calls)
-    assert calls[0][2].endswith('reference') and calls[1][2].endswith('secondary')
+    assert all('--keep-files' in call for call in calls)
+    assert report['intermediate_burst_files_retained'] is True
+    assert calls[0][calls[0].index('--output-dir')+1].endswith('reference')
+    assert calls[1][calls[1].index('--output-dir')+1].endswith('secondary')
     assert report_path.is_file() and (out/'reference'/ref_fixture.name).is_dir()
 
 
@@ -228,11 +263,19 @@ def test_burst2safe_subprocess_stops_at_output_size_limit(tmp_path, monkeypatch)
     assert process.stopped
 
 
-def test_extract_verified_safe(tmp_path):
+def test_extract_verified_safe(tmp_path,monkeypatch):
+    import insar_monitor.safe_validation as validation
+    checked=[]
+    check_disk=validation.check_disk
+    def record_disk_check(path,required,reserve):
+        checked.append(Path(path))
+        return check_disk(path,required,reserve)
+    monkeypatch.setattr(validation,'check_disk',record_disk_check)
     archive=tmp_path/'x.zip';archive.write_bytes(safe_zip())
     result=extract_and_validate(archive,tmp_path/'out',scene(),cfg())
     assert Path(result['safe_path']).is_dir() and archive.exists()
-    assert not list(tmp_path.glob('.burst-staging-*'))
+    assert checked and set(checked)=={tmp_path}
+    assert not list(tmp_path.glob('b-*'))
     with pytest.raises(IntegrityError,match='already exists'):extract_and_validate(archive,tmp_path/'out',scene(),cfg())
 
 
@@ -245,7 +288,7 @@ def test_traversal_archive_cannot_escape(tmp_path):
     archive=tmp_path/'a.zip';archive.write_bytes(safe_zip(extra={'../../escaped':b'bad'}))
     with pytest.raises(IntegrityError):extract_and_validate(archive,tmp_path/'out',scene(),cfg())
     assert not (tmp_path/'escaped').exists() and not (tmp_path/'out').exists()
-    assert not list(tmp_path.glob('.burst-staging-*'))
+    assert not list(tmp_path.glob('b-*'))
 
 
 def test_zip_symlink_refused(tmp_path):
@@ -280,6 +323,12 @@ def test_checksum_mismatch_refused(tmp_path):
 def test_manifest_external_reference_never_fetched(tmp_path):
     files=safe_files();files['manifest.safe']=files['manifest.safe'].replace(b'./measurement/synthetic.tiff',b'https://evil.example/x')
     with pytest.raises(IntegrityError,match='External'):validate_safe(write_safe(tmp_path,files),scene(),settings=cfg())
+
+
+def test_manifest_repeated_current_directory_prefix_is_normalized(tmp_path):
+    files=safe_files();files['manifest.safe']=files['manifest.safe'].replace(
+        b'./measurement/synthetic.tiff',b'././measurement/synthetic.tiff')
+    assert validate_safe(write_safe(tmp_path,files),scene(),settings=cfg())['status']=='SAFE_VALIDATED'
 
 
 @pytest.mark.parametrize('old,new,match',[
