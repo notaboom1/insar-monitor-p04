@@ -1,0 +1,32 @@
+{
+  "wheel": "insar_monitor-0.3.0-py3-none-any.whl",
+  "wheel_sha256": "8b920c38c49cc3e4c706ce4970730263e5c4fa0f13469c9f7a213737bcb49bbd",
+  "missing": [
+    "insar_monitor/controlled_pair.py",
+    "insar_monitor/raster_diagnostics.py",
+    "insar_monitor/amplitude_diagnostics.py",
+    "insar_monitor/phase_diagnostics.py",
+    "insar_monitor/sample_equality.py",
+    "insar_monitor/multiburst_runner.py",
+    "insar_monitor/snap_diagnostics.py",
+    "insar_monitor/safe_support.py",
+    "insar_monitor/deburst_diagnostics.py",
+    "insar_monitor/burst_assets.py",
+    "insar_monitor/raster_support.py",
+    "insar_monitor/pair_review.py",
+    "insar_monitor/esd_block_diagnostics.py",
+    "insar_monitor/web/diagnostic_report.js"
+  ],
+  "different": [
+    "insar_monitor/ingestion.py",
+    "insar_monitor/diagnostics.py",
+    "insar_monitor/safe_validation.py",
+    "insar_monitor/multiburst.py",
+    "insar_monitor/transfer.py",
+    "insar_monitor/cli.py",
+    "insar_monitor/web/index.html",
+    "insar_monitor/processing/preprocessing.py",
+    "insar_monitor/providers/__init__.py",
+    "insar_monitor/providers/cdse.py"
+  ]
+}

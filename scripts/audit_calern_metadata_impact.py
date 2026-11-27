@@ -4,11 +4,13 @@ import json,sys
 import xml.etree.ElementTree as ET
 import numpy as np
 REPO=Path(__file__).resolve().parents[1];BASE=REPO/'work/paris-validation/calern-metadata-search'
-sys.path[:0]=[str(BASE),str(REPO/'src')]
-import run_calern_tops_deramp as m
+sys.path.insert(0,str(REPO/'src'))
+from insar_monitor.diagnostic_helpers import load_tracked_helper
 from insar_monitor.sample_equality import _envi
 
 def main():
+    global m
+    m=load_tracked_helper(REPO, "scripts/helpers/run_calern_tops_deramp.py")
     root=REPO/'work/cx14';record=json.loads((root/'metadata-isolation.json').read_text())
     assert record['status']=='THREE_CONTROLLED_METADATA_INTERVENTIONS_COMPLETED_NOT_SCIENTIFIC_ACCEPTANCE'
     assert m.digest(REPO/'scripts/isolate_calern_phase_metadata.py')==record['script_sha256']

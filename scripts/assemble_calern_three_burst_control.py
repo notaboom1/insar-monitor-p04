@@ -3,13 +3,14 @@ from pathlib import Path
 import json,subprocess,os,hashlib,time
 import xml.etree.ElementTree as ET
 import sys
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'work/paris-validation/calern-metadata-search'))
-import run_calern_tops_deramp as m
-sys.path.insert(0,str(m.ROOT.parents[2]/'src'))
+REPO=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(REPO/'src'))
+from insar_monitor.diagnostic_helpers import load_tracked_helper
 from insar_monitor.sample_equality import compare_assembled_to_burst_sources
-REPO=m.ROOT.parents[2]
 OUT=REPO/"work/cb314"
 def main():
+    global m
+    m=load_tracked_helper(REPO, "scripts/helpers/run_calern_tops_deramp.py")
     OUT.mkdir(exist_ok=False)
     report=dict(status="FAILED",scientific_readiness="NOT_VALIDATED",network_requests=0,scope="THREE_BURSTS_PER_DATE_MIXED_ASF_CDSE_WITH_ORIGINAL_PARENT_METADATA",epochs=[])
     receipt=json.loads((m.ROOT/"downloads/asf-parent-metadata/receipt.json").read_text())

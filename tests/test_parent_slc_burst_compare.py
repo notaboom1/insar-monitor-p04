@@ -279,6 +279,7 @@ def _trailing_directory_archive(directory=17 * 1024 * 1024):
     target = dict(file_name='synthetic.tiff', burst_index=1, lines=1, samples=samples,
                   row_bytes=samples*4, source_byteorder='<', source_sha256='synthetic',
                   source_meta=dict(dtype='complex64', bits_per_sample=32, samples_per_pixel=1,
+                                   sample_format=5,
                                    dataoffsets=(0,)), source_stream=io.BytesIO(pixels[12:24]))
     return Session(data), data, info, target
 

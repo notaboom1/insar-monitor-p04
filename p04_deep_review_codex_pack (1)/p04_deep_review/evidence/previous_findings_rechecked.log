@@ -1,0 +1,59 @@
+{
+  "scope": "OFFLINE_SYNTHETIC_NEGATIVE_CONTRACT_PROBES_NOT_SCIENCE_VALIDATION",
+  "source_modified": false,
+  "checks": [
+    {
+      "name": "no_annotation_or_manifest",
+      "accepted": true,
+      "status": "INPUTS_VERIFIED",
+      "scientific_readiness": "NOT_VALIDATED",
+      "detail": "Both acquisitions contain only SLC_BURST assets. Declared byte hashes verify; no annotation/SAFE manifest required."
+    },
+    {
+      "name": "mixed_swath_polarization_and_burst_layout",
+      "accepted": true,
+      "status": "INPUTS_VERIFIED",
+      "scientific_readiness": "NOT_VALIDATED",
+      "detail": "IW2/VV and IW1/HH are accepted in one preparation request; relative orbit/direction have no schema fields."
+    },
+    {
+      "name": "singular_grid",
+      "accepted": true,
+      "status": "INPUTS_VERIFIED",
+      "scientific_readiness": "NOT_VALIDATED",
+      "detail": "Zero determinant affine accepted despite being a structurally degenerate grid."
+    },
+    {
+      "name": "invalid_crs",
+      "accepted": true,
+      "status": "INPUTS_VERIFIED",
+      "scientific_readiness": "NOT_VALIDATED",
+      "detail": "Nonempty arbitrary text accepted as a CRS."
+    },
+    {
+      "name": "checksum_mismatch_control",
+      "accepted": false,
+      "error_type": "PreparationError",
+      "error": "ASSET_SHA256_MISMATCH at dem.asset: file checksum differs from declared SHA-256",
+      "detail": "Must reject. Demonstrates file-byte integrity checks are active."
+    },
+    {
+      "name": "zero_exit_missing_outputs",
+      "status": "GEOMETRIC_PHASE_CONTROL_COMPLETED_NOT_PHASE_ACCEPTED",
+      "output_sha256": {},
+      "error": null,
+      "scientific_readiness": "NOT_VALIDATED",
+      "detail": "Only the external engine boundary is stubbed. No output DIMAP/raster was produced. Actual runner.main returned normally."
+    },
+    {
+      "name": "integer_cycle_gauge_mathematical_example",
+      "epochs": 30,
+      "interferograms": 435,
+      "triangles": 4060,
+      "max_CB": 0.0,
+      "max_wrapped_phasor_difference": 9.550499576785472e-16,
+      "max_closure_difference_rad": 1.887379141862766e-15,
+      "detail": "Synthetic algebraic example. Node-wise 2pi integer shifts cannot be seen from wrapped observations or temporal closure alone. Not an audit of missing ZEGV products."
+    }
+  ]
+}

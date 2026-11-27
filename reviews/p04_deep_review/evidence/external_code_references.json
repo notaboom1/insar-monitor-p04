@@ -1,0 +1,207 @@
+[
+  {
+    "path": "scripts/acquire_authorized_layout_bursts.py",
+    "line": 13,
+    "text": "sys.path.insert(0, str(repo / \"src\"))"
+  },
+  {
+    "path": "scripts/acquire_p11_xml_and_orbits_20261012.py",
+    "line": 19,
+    "text": "sys.path.insert(0, str(REPO / \"src\"))"
+  },
+  {
+    "path": "scripts/acquire_remaining_p11_burst_xml_20261012.py",
+    "line": 10,
+    "text": "sys.path.insert(0, str(REPO / \"src\"))"
+  },
+  {
+    "path": "scripts/assemble_calern_three_burst_control.py",
+    "line": 6,
+    "text": "sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'work/paris-validation/calern-metadata-search'))"
+  },
+  {
+    "path": "scripts/assemble_calern_three_burst_control.py",
+    "line": 8,
+    "text": "sys.path.insert(0,str(m.ROOT.parents[2]/'src'))"
+  },
+  {
+    "path": "scripts/assemble_p11_all_january_epochs_20261012.py",
+    "line": 13,
+    "text": "sys.path.insert(0, str(REPO / \"src\"))"
+  },
+  {
+    "path": "scripts/audit_calern_metadata_impact.py",
+    "line": 57,
+    "text": "        evidence_sha256={**hashes,**{str(p):m.digest(p) for p in (root/'metadata-isolation.json',REPO/'scripts/audit_calern_metadata_impact.py',REPO/'work/ce14/execution.json',REPO/'work/cf14/execution.json',REPO/'work/cb14/execution.json')}})"
+  },
+  {
+    "path": "scripts/audit_calern_phase_residual_closeout.py",
+    "line": 7,
+    "text": "REPO=Path(__file__).resolve().parents[1];sys.path.insert(0,str(REPO/'scripts'))"
+  },
+  {
+    "path": "scripts/audit_calern_three_burst_esd.py",
+    "line": 5,
+    "text": "REPO=Path(__file__).resolve().parents[1];sys.path.insert(0,str(REPO/'src'))"
+  },
+  {
+    "path": "scripts/audit_phase_orbit_interpolation.py",
+    "line": 30,
+    "text": "    exec(compile(code[:code.index(\"burst_models = {\")],str(source),\"exec\"),context)"
+  },
+  {
+    "path": "scripts/audit_same_platform_geometric_phase.py",
+    "line": 51,
+    "text": "    exec(compile(text[:text.index(\"burst_models = {\")],str(model_path),\"exec\"),context)"
+  },
+  {
+    "path": "scripts/check_bounded_third_epoch.py",
+    "line": 15,
+    "text": "sys.path.insert(0, str(repo / \"src\"))"
+  },
+  {
+    "path": "scripts/check_bounded_xml_resume.py",
+    "line": 16,
+    "text": "sys.path.insert(0, str(repo / \"src\"))"
+  },
+  {
+    "path": "scripts/check_calern_height_geometry.py",
+    "line": 8,
+    "text": "sys.path.insert(0,str(B));import derive_calern_reflector_orientation as o"
+  },
+  {
+    "path": "scripts/check_calern_matched_residual_registration.py",
+    "line": 8,
+    "text": "sys.path.insert(0,str(REPO/'src'))"
+  },
+  {
+    "path": "scripts/check_calern_phase_reference_budget.py",
+    "line": 8,
+    "text": "sys.path.insert(0,str(B))"
+  },
+  {
+    "path": "scripts/check_calern_residual_registration.py",
+    "line": 8,
+    "text": "sys.path.insert(0,str(REPO/'src'))"
+  },
+  {
+    "path": "scripts/check_common_ground_radar_mapping.py",
+    "line": 24,
+    "text": "    exec(compile(code[:code.index(\"burst_models = {\")], str(source), \"exec\"), context)"
+  },
+  {
+    "path": "scripts/check_observed_amplitude_correspondence.py",
+    "line": 16,
+    "text": "sys.path.insert(0, str(repo / \"src\"))"
+  },
+  {
+    "path": "scripts/check_p11_closeout.py",
+    "line": 8,
+    "text": "sys.path.insert(0, str(repo / \"src\"))"
+  },
+  {
+    "path": "scripts/check_pilot_aoi_ground_mapping.py",
+    "line": 14,
+    "text": "sys.path.insert(0, str(repo / \"src\"))"
+  },
+  {
+    "path": "scripts/check_pilot_aoi_ground_mapping.py",
+    "line": 49,
+    "text": "    exec(compile(code[:code.index(\"burst_models = {\")], str(selected_source), \"exec\"), context)"
+  },
+  {
+    "path": "scripts/check_project.py",
+    "line": 115,
+    "text": "    sys.path.insert(0, str(root / 'src'))"
+  },
+  {
+    "path": "scripts/check_within_epoch_common_ground.py",
+    "line": 14,
+    "text": "    exec(compile(code[:code.index(\"burst_models = {\")],str(source),\"exec\"),context)"
+  },
+  {
+    "path": "scripts/estimate_p11_january_aoi_support.py",
+    "line": 11,
+    "text": "sys.path.insert(0, str(REPO / \"src\"))"
+  },
+  {
+    "path": "scripts/fetch_selected_precise_orbits.py",
+    "line": 20,
+    "text": "sys.path.insert(0, str(repo / \"src\"))"
+  },
+  {
+    "path": "scripts/fetch_third_epoch_orbit.py",
+    "line": 14,
+    "text": "sys.path.insert(0, str(repo / \"src\"))"
+  },
+  {
+    "path": "scripts/p11_metadata_preflight_20261012.py",
+    "line": 15,
+    "text": "sys.path.insert(0, str(REPO / \"src\"))"
+  },
+  {
+    "path": "scripts/reconcile_p11_burst_xml_inputs_20261012.py",
+    "line": 11,
+    "text": "sys.path.insert(0, str(REPO / \"src\"))"
+  },
+  {
+    "path": "scripts/run_calern_direct_esd_blocks.py",
+    "line": 15,
+    "text": "    sys.path.insert(0,str(control.repo/\"work/jpype-runtime\"))"
+  },
+  {
+    "path": "scripts/run_calern_three_burst_esd_blocks.py",
+    "line": 15,
+    "text": "    sys.path.insert(0,str(control.repo/\"work/jpype-runtime\"))"
+  },
+  {
+    "path": "scripts/run_calern_three_burst_esd_control.py",
+    "line": 7,
+    "text": "sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'work/paris-validation/calern-metadata-search'))"
+  },
+  {
+    "path": "scripts/run_calern_three_burst_esd_control.py",
+    "line": 10,
+    "text": "sys.path.insert(0,str(REPO/\"scripts\"))"
+  },
+  {
+    "path": "scripts/run_direct_snap_esd_blocks.py",
+    "line": 14,
+    "text": "    sys.path.insert(0,str(control.repo/\"work/jpype-runtime\"))"
+  },
+  {
+    "path": "scripts/run_same_platform_snap_control.py",
+    "line": 22,
+    "text": "sys.path.insert(0, str(repo / \"src\"))"
+  },
+  {
+    "path": "scripts/run_workspace_pytest.py",
+    "line": 18,
+    "text": "sys.path.insert(0, str(repo))"
+  },
+  {
+    "path": "scripts/run_workspace_pytest.py",
+    "line": 19,
+    "text": "sys.path.insert(0, str(repo / \"src\"))"
+  },
+  {
+    "path": "scripts/summarize_amplitude_correspondence.py",
+    "line": 7,
+    "text": "sys.path.insert(0, str(repo / \"src\"))"
+  },
+  {
+    "path": "scripts/verify_controlled_pair_offline.py",
+    "line": 8,
+    "text": "sys.path.insert(0, str(repo / \"src\"))"
+  },
+  {
+    "path": "scripts/verify_controlled_pair_samples.py",
+    "line": 8,
+    "text": "sys.path.insert(0, str(repo / \"src\"))"
+  },
+  {
+    "path": "scripts/verify_local_pair_cache.py",
+    "line": 12,
+    "text": "sys.path.insert(0, str(repo / \"src\"))"
+  }
+]

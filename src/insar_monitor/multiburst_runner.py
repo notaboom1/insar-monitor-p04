@@ -9,7 +9,10 @@ from __future__ import annotations
 import shutil
 import hashlib
 import json
+import os
+import signal
 import subprocess
+import sys
 import time
 import re
 import uuid
@@ -58,46 +61,252 @@ def _tree_bytes(root: Path) -> int:
     return total
 
 
-def _stop(process: subprocess.Popen) -> None:
-    if process.poll() is not None:
-        return
-    process.terminate()
+class _ProcessTree:
+    """Own one native process tree without matching unrelated processes."""
+
+    def __init__(self, process: subprocess.Popen):
+        self.process = process
+        self.job = None
+        self.target_pid: int | None = None
+        if os.name == "nt" and hasattr(process, "_handle"):
+            import ctypes
+            from ctypes import wintypes
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+            kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+            kernel32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int,
+                                                          ctypes.c_void_p, wintypes.DWORD]
+            kernel32.SetInformationJobObject.restype = wintypes.BOOL
+            kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+            kernel32.AssignProcessToJobObject.restype = wintypes.BOOL
+            kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+            kernel32.CloseHandle.restype = wintypes.BOOL
+            job = kernel32.CreateJobObjectW(None, None)
+            if not job:
+                raise OSError(ctypes.get_last_error(), "CreateJobObjectW failed")
+            class BasicLimit(ctypes.Structure):
+                _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64),
+                            ("PerJobUserTimeLimit", ctypes.c_int64),
+                            ("LimitFlags", wintypes.DWORD),
+                            ("MinimumWorkingSetSize", ctypes.c_size_t),
+                            ("MaximumWorkingSetSize", ctypes.c_size_t),
+                            ("ActiveProcessLimit", wintypes.DWORD),
+                            ("Affinity", ctypes.c_size_t),
+                            ("PriorityClass", wintypes.DWORD),
+                            ("SchedulingClass", wintypes.DWORD)]
+            class IoCounters(ctypes.Structure):
+                _fields_ = [(name, ctypes.c_uint64) for name in
+                            ("ReadOperationCount", "WriteOperationCount", "OtherOperationCount",
+                             "ReadTransferCount", "WriteTransferCount", "OtherTransferCount")]
+            class ExtendedLimit(ctypes.Structure):
+                _fields_ = [("BasicLimitInformation", BasicLimit), ("IoInfo", IoCounters),
+                            ("ProcessMemoryLimit", ctypes.c_size_t), ("JobMemoryLimit", ctypes.c_size_t),
+                            ("PeakProcessMemoryUsed", ctypes.c_size_t), ("PeakJobMemoryUsed", ctypes.c_size_t)]
+            info = ExtendedLimit()
+            info.BasicLimitInformation.LimitFlags = 0x00002000  # KILL_ON_JOB_CLOSE
+            if not kernel32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info)):
+                kernel32.CloseHandle(job)
+                raise OSError(ctypes.get_last_error(), "SetInformationJobObject failed")
+            if not kernel32.AssignProcessToJobObject(job, wintypes.HANDLE(process._handle)):
+                kernel32.CloseHandle(job)
+                raise OSError(ctypes.get_last_error(), "AssignProcessToJobObject failed")
+            self.job = job
+
+    def stop(self, grace: float = 5.0) -> None:
+        process = self.process
+        if os.name == "nt" and self.job is not None:
+            import ctypes
+            from ctypes import wintypes
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel32.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
+            kernel32.TerminateJobObject.restype = wintypes.BOOL
+            kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+            kernel32.CloseHandle.restype = wintypes.BOOL
+            # Exact PID tree fallback is needed in hosts whose outer Job uses
+            # SILENT_BREAKAWAY_OK.  The gate wrapper remains alive, so taskkill
+            # can still identify its descendants; no name/port matching occurs.
+            subprocess.run(["taskkill.exe", "/PID", str(process.pid), "/T", "/F"],
+                           shell=False, stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=grace, check=False)
+            if self.target_pid is not None:
+                _terminate_windows_descendants(self.target_pid)
+            if not kernel32.TerminateJobObject(self.job, 1):
+                raise OSError(ctypes.get_last_error(), "TerminateJobObject failed")
+            if process.poll() is None:
+                try:
+                    process.wait(timeout=grace)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=grace)
+            self.close()
+            return
+        if os.name != "nt" and hasattr(process, "pid"):
+            try:
+                os.killpg(process.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            try:
+                process.wait(timeout=grace)
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                process.wait(timeout=grace)
+            return
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=grace)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=grace)
+
+    def close(self) -> None:
+        if self.job is not None:
+            import ctypes
+            from ctypes import wintypes
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel32.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
+            kernel32.TerminateJobObject.restype = wintypes.BOOL
+            kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+            kernel32.CloseHandle.restype = wintypes.BOOL
+            if not kernel32.TerminateJobObject(self.job, 0):
+                raise OSError(ctypes.get_last_error(), "TerminateJobObject failed")
+            kernel32.CloseHandle(self.job)
+            self.job = None
+        elif os.name != "nt" and hasattr(self.process, "pid"):
+            try:
+                os.killpg(self.process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+
+
+def _stop(process: subprocess.Popen, tree: _ProcessTree | None = None) -> None:
+    (tree or _ProcessTree(process)).stop()
+
+
+def _terminate_windows_descendants(root_pid: int) -> None:
+    """Terminate the exact recorded PID ancestry, even after its parent exited."""
+    import ctypes
+    from ctypes import wintypes
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+    kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    snapshot = kernel32.CreateToolhelp32Snapshot(0x00000002, 0)
+    if snapshot == wintypes.HANDLE(-1).value:
+        raise OSError(ctypes.get_last_error(), "CreateToolhelp32Snapshot failed")
+    class ProcessEntry(ctypes.Structure):
+        _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD),
+                    ("th32ProcessID", wintypes.DWORD), ("th32DefaultHeapID", ctypes.c_size_t),
+                    ("th32ModuleID", wintypes.DWORD), ("cntThreads", wintypes.DWORD),
+                    ("th32ParentProcessID", wintypes.DWORD), ("pcPriClassBase", ctypes.c_long),
+                    ("dwFlags", wintypes.DWORD), ("szExeFile", wintypes.WCHAR * 260)]
+    kernel32.Process32FirstW.argtypes = [wintypes.HANDLE, ctypes.POINTER(ProcessEntry)]
+    kernel32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(ProcessEntry)]
+    entry = ProcessEntry(); entry.dwSize = ctypes.sizeof(entry)
+    parent: dict[int, int] = {}
     try:
-        process.wait(timeout=5)
-    except subprocess.TimeoutExpired:
-        process.kill()
-        process.wait(timeout=5)
+        ok = kernel32.Process32FirstW(snapshot, ctypes.byref(entry))
+        while ok:
+            parent[int(entry.th32ProcessID)] = int(entry.th32ParentProcessID)
+            ok = kernel32.Process32NextW(snapshot, ctypes.byref(entry))
+    finally:
+        kernel32.CloseHandle(snapshot)
+    descendants = {root_pid}
+    changed = True
+    while changed:
+        changed = False
+        for pid, ppid in parent.items():
+            if ppid in descendants and pid not in descendants:
+                descendants.add(pid); changed = True
+    for pid in sorted(descendants, reverse=True):
+        handle = kernel32.OpenProcess(0x0001, False, pid)
+        if handle:
+            kernel32.TerminateProcess(handle, 1)
+            kernel32.CloseHandle(handle)
 
 
 def _run_burst2safe(argv: list[str], output_root: Path, settings: DownloadSettings,
                     deadline: float) -> dict[str, Any]:
     started = time.monotonic()
-    process = subprocess.Popen(
-        argv, cwd=output_root, shell=False,
-        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
-    try:
-        while True:
-            code = process.poll()
-            if code is not None:
-                if code != 0:
-                    raise MultiBurstExecutionError(
-                        f"burst2safe failed with exit code {code}; output is retained for inspection"
-                    )
+    log_id = uuid.uuid4().hex
+    stdout_path = output_root / f"native-{log_id}.stdout.log"
+    stderr_path = output_root / f"native-{log_id}.stderr.log"
+    creation = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
+    gate = output_root / f"native-{log_id}.start"
+    status_path = output_root / f"native-{log_id}.exit"
+    pid_path = output_root / f"native-{log_id}.pid"
+    launch_argv = argv
+    if os.name == "nt":
+        # Popen returns after CreateProcess, so a fast parent could spawn before
+        # AssignProcessToJobObject.  A tiny gate wrapper cannot spawn the real
+        # command until assignment is complete.
+        wrapper = ("import json,pathlib,subprocess,sys,time; g=pathlib.Path(sys.argv[1]); s=pathlib.Path(sys.argv[2]); p=pathlib.Path(sys.argv[3]); "
+                   "deadline=time.monotonic()+30; "
+                   "\nwhile not g.exists():\n"
+                   "  time.sleep(.01)\n"
+                   "  if time.monotonic()>deadline: raise SystemExit(124)\n"
+                   "proc=subprocess.Popen(json.loads(sys.argv[4]), shell=False); p.write_text(str(proc.pid),encoding='ascii'); code=proc.wait(); "
+                   "s.write_text(str(code),encoding='ascii'); "
+                   "\nwhile True: time.sleep(60)")
+        launch_argv = [sys.executable, "-c", wrapper, str(gate), str(status_path), str(pid_path), json.dumps(argv)]
+    with stdout_path.open("xb") as stdout, stderr_path.open("xb") as stderr:
+        process = subprocess.Popen(
+            launch_argv, cwd=output_root, shell=False, stdin=subprocess.DEVNULL,
+            stdout=stdout, stderr=stderr, **creation,
+        )
+        tree = _ProcessTree(process)
+        if os.name == "nt":
+            gate.write_text("assigned", encoding="ascii")
+        try:
+            while True:
+                if os.name == "nt" and tree.target_pid is None and pid_path.is_file():
+                    pid_text = pid_path.read_text(encoding="ascii").strip()
+                    if pid_text:
+                        tree.target_pid = int(pid_text)
+                if os.name == "nt" and status_path.is_file():
+                    code = int(status_path.read_text(encoding="ascii"))
+                else:
+                    code = process.poll()
+                if code is not None:
+                    if code != 0:
+                        if os.name == "nt":
+                            _stop(process, tree)
+                        raise MultiBurstExecutionError(
+                            f"burst2safe failed with exit code {code}; bounded native logs were retained"
+                        )
 
-            if time.monotonic() >= deadline:
-                raise MultiBurstExecutionError("Multi-burst pair exceeded the configured deadline; partial output was retained")
-            current_bytes = _tree_bytes(output_root)
-            if current_bytes > settings.max_unpacked_bytes:
-                raise MultiBurstExecutionError("Acquisition output exceeded max_unpacked_bytes; partial output was retained")
-            if shutil.disk_usage(output_root).free < settings.reserve_free_bytes:
-                raise MultiBurstExecutionError("Disk reserve would be breached; partial output was retained")
-            if code is not None:
-                return {"exit_code": code, "elapsed_seconds": round(time.monotonic() - started, 3)}
-            time.sleep(min(1.0, max(0.05, deadline - time.monotonic())))
-    except Exception:
-        _stop(process)
-        raise
+                if time.monotonic() >= deadline:
+                    raise MultiBurstExecutionError("Multi-burst pair exceeded the configured deadline; partial output was retained")
+                current_bytes = _tree_bytes(output_root)
+                if current_bytes > settings.max_unpacked_bytes:
+                    raise MultiBurstExecutionError("Acquisition output exceeded max_unpacked_bytes; partial output was retained")
+                if shutil.disk_usage(output_root).free < settings.reserve_free_bytes:
+                    raise MultiBurstExecutionError("Disk reserve would be breached; partial output was retained")
+                if code is not None:
+                    if os.name == "nt" and tree.job is not None:
+                        _stop(process, tree)
+                    else:
+                        tree.close()  # Kills any descendant that survived a successful parent.
+                    stdout.flush(); stderr.flush()
+                    return {"exit_code": code, "elapsed_seconds": round(time.monotonic() - started, 3),
+                            "stdout_log": stdout_path.name, "stderr_log": stderr_path.name,
+                            "stdout_sha256": hashlib.sha256(stdout_path.read_bytes()).hexdigest(),
+                            "stderr_sha256": hashlib.sha256(stderr_path.read_bytes()).hexdigest()}
+                time.sleep(min(settings.poll_interval_s, max(0.01, deadline - time.monotonic())))
+        except Exception:
+            _stop(process, tree)
+            raise
+        finally:
+            gate.unlink(missing_ok=True)
+            status_path.unlink(missing_ok=True)
+            pid_path.unlink(missing_ok=True)
 
 
 def assemble_multiburst_pair(

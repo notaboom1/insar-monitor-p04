@@ -499,6 +499,14 @@ def discover_tiff_metadata(session, url, archive_size, info, member_start, progr
     return meta, compressed_position
 
 
+def _sample_format(page) -> int | tuple[int, ...]:
+    tag = page.tags.get("SampleFormat")
+    value = tag.value if tag is not None else 1
+    if isinstance(value, (tuple, list)):
+        return tuple(int(item) for item in value)
+    return int(value)
+
+
 def parse_tiff_prefix(prefix, diagnostics: dict[str, Any] | None = None):
     try:
         with tifffile.TiffFile(prefix if isinstance(prefix, MetadataWindow) else BytesIO(prefix)) as tif:
@@ -513,6 +521,7 @@ def parse_tiff_prefix(prefix, diagnostics: dict[str, Any] | None = None):
                 "databytecounts": tuple(map(int, page.databytecounts)),
                 "bits_per_sample": int(page.bitspersample),
                 "samples_per_pixel": int(page.samplesperpixel),
+                "sample_format": _sample_format(page),
             }
     except Exception as exc:
         if diagnostics is not None:
@@ -525,6 +534,9 @@ def parse_tiff_prefix(prefix, diagnostics: dict[str, Any] | None = None):
 def validate_raster_layout(meta: dict[str, Any], lines: int, samples: int, label: str) -> int:
     if meta["shape"] != (lines, samples):
         raise CompareError(f"{label} shape {meta['shape']} disagrees with annotation {(lines, samples)}.")
+    if (meta.get("dtype") != "complex64" or meta.get("bits_per_sample") != 32
+            or meta.get("samples_per_pixel") != 1 or meta.get("sample_format") != 5):
+        raise CompareError(f"{label} TIFF is not the validated complex-integer I/Q sample layout.")
     if meta["compression"] != int(tifffile.COMPRESSION.NONE):
         raise CompareError(f"{label} TIFF has internal compression; refusing unplanned decoding.")
     if meta["rows_per_strip"] != 1 or len(meta["dataoffsets"]) != lines:
@@ -551,6 +563,7 @@ def source_metadata(path: Path, lines: int, samples: int) -> tuple[dict[str, Any
             "databytecounts": tuple(map(int, page.databytecounts)),
             "bits_per_sample": int(page.bitspersample),
             "samples_per_pixel": int(page.samplesperpixel),
+            "sample_format": _sample_format(page),
         }
     return meta, validate_raster_layout(meta, lines, samples, f"Source {path.name}")
 
@@ -618,8 +631,8 @@ def stream_and_compare(session, url: str, archive_size: int, info: zipfile.ZipIn
     row_bytes = validate_raster_layout(page_meta, parent_lines, parent_samples, "Parent SLC")
     if page_meta["byteorder"] != targets[0]["source_byteorder"]:
         raise CompareError("Parent/source TIFF byte orders differ; exact raw-word comparison is not enabled.")
-    if page_meta["bits_per_sample"] != 32 or page_meta["samples_per_pixel"] != 1:
-        raise CompareError("Parent TIFF is not the expected packed complex-32-bit sample layout.")
+    if page_meta["sample_format"] != 5:
+        raise CompareError("Parent TIFF is not encoded as packed complex-integer I/Q samples.")
     for target in targets:
         if target["samples"] != parent_samples or target["row_bytes"] != row_bytes:
             raise CompareError("Burst/source dimensions disagree with parent measurement TIFF.")
@@ -628,6 +641,7 @@ def stream_and_compare(session, url: str, archive_size: int, info: zipfile.ZipIn
             or target["source_byteorder"] != page_meta["byteorder"]
             or target["source_meta"]["bits_per_sample"] != page_meta["bits_per_sample"]
             or target["source_meta"]["samples_per_pixel"] != page_meta["samples_per_pixel"]
+            or target["source_meta"]["sample_format"] != page_meta["sample_format"]
         ):
             raise CompareError("Parent/source TIFF sample layouts differ; exact raw-word comparison is unsafe.")
         first_row = target["burst_index"] * target["lines"]
@@ -1010,9 +1024,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, default=root / "work/parent-slcs-burst-sample-comparison-20261010.json")
     args = parser.parse_args(argv)
     try:
+        from insar_monitor.artifacts import protect_output, new_json
+        inputs = [args.inputs, args.probe, args.catalogue, args.reference_comparison, args.secondary_comparison]
+        protect_output(args.output, inputs)
+        protect_output(args.output.with_name(args.output.stem + ".partial" + args.output.suffix), inputs)
         result = run(args)
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+        new_json(args.output, result)
         partial_path = args.output.with_name(args.output.stem + ".partial" + args.output.suffix)
         if partial_path.exists():
             partial_path.unlink()
@@ -1045,6 +1063,16 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Mismatching complex samples: {result['mismatching_complex_samples']}")
     print(f"Measurement range bytes: {result['measurement_bytes_read']} / {result['measurement_transfer_bytes_upper_bound']}")
     print(f"Report: {args.output}")
+    if isinstance(result.get("mismatching_complex_samples"), int) and result["mismatching_complex_samples"] > 0:
+        return 1
+    if (type(result.get("mismatching_complex_samples")) is not int
+            or result["mismatching_complex_samples"] != 0
+            or type(result.get("complex_samples_compared")) is not int
+            or type(result.get("expected_complex_samples")) is not int
+            or result.get("status") != "EXACT_PARENT_SLC_BURST_SAMPLES_MATCH"
+            or result.get("complex_samples_compared", 0) <= 0
+            or result.get("complex_samples_compared") != result.get("expected_complex_samples")):
+        return 2
     return 0
 
 

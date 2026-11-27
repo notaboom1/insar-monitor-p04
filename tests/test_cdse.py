@@ -264,3 +264,207 @@ def test_download_orbit_pair_preserves_success_when_other_direction_fails(tmp_pa
     assert result["items"][1]["reason_code"] == "CDSE_AUTH_REQUIRED"
     assert not (output_dir / f"DESC-{descending_id}.zip").exists()
 
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("BurstId", -3),
+    ("BurstId", 3.7),
+    ("BurstId", True),
+    ("AbsoluteBurstId", 12.8),
+    ("RelativeOrbitNumber", 999),
+    ("RelativeOrbitNumber", 94.5),
+])
+def test_burst_record_rejects_non_integer_or_out_of_range_ids(field, value):
+    from insar_monitor.providers.cdse import CdseBurst
+
+    record = dict(RECORD)
+    record[field] = value
+    with pytest.raises(CdseProtocolError) as caught:
+        CdseBurst.from_record(record)
+    assert caught.value.reason_code == "CDSE_INVALID_BURST_METADATA"
+
+
+@pytest.mark.parametrize(("start", "end"), [
+    ("2021-01-02T03:20:40", "2021-01-02T03:20:41Z"),
+    ("2021-01-02T03:20:40Z", "2021-01-02T03:20:39Z"),
+    (None, "2021-01-02T03:20:41Z"),
+    ("2021-01-02T03:20:40Z", None),
+])
+def test_burst_record_requires_ordered_explicit_utc_times(start, end):
+    from insar_monitor.providers.cdse import CdseBurst
+
+    record = {**RECORD, "ContentDate": {"Start": start, "End": end}}
+    with pytest.raises(CdseProtocolError) as caught:
+        CdseBurst.from_record(record)
+    assert caught.value.reason_code == "CDSE_INVALID_BURST_METADATA"
+
+
+def test_cdse_json_stream_stops_at_configured_response_limit(tmp_path):
+    class Chunks(httpx.SyncByteStream):
+        def __iter__(self):
+            yield b'{"value":[]}'
+            yield b" " * 1024
+
+        def close(self):
+            pass
+
+    def handler(request):
+        return httpx.Response(200, stream=Chunks(), headers={"Content-Type": "application/json"}, request=request)
+
+    with client_for(handler, tmp_path) as client:
+        client.max_response_bytes = 64
+        with pytest.raises(CdseProtocolError) as caught:
+            client.search_bursts(top=2)
+    assert caught.value.reason_code == "CDSE_RESPONSE_TOO_LARGE"
+
+
+def test_cdse_streaming_body_obeys_overall_deadline(tmp_path):
+    import time
+    from insar_monitor.download_config import DownloadSettings
+
+    class SlowChunks(httpx.SyncByteStream):
+        def __iter__(self):
+            time.sleep(0.06)
+            yield b'{"value":[]}'
+
+        def close(self):
+            pass
+
+    def handler(request):
+        return httpx.Response(200, stream=SlowChunks(), headers={"Content-Type": "application/json"}, request=request)
+
+    http = httpx.Client(transport=httpx.MockTransport(handler))
+    settings_obj = DownloadSettings(cache_dir=tmp_path / "cache", reserve_free_bytes=0, deadline_s=0.03)
+    with CdseClient(client=http, credentials=CdseCredentials(token="TOKEN"), settings=settings_obj) as client:
+        with pytest.raises(CdseError) as caught:
+            client.search_bursts(top=2)
+    assert caught.value.reason_code == "CDSE_DEADLINE_EXCEEDED"
+
+
+def test_cdse_archive_stream_without_length_is_byte_bounded(tmp_path):
+    class Chunks(httpx.SyncByteStream):
+        def __iter__(self):
+            yield b"PK\x03\x04"
+            yield b"x" * (1024 * 1024)
+
+        def close(self):
+            pass
+
+    def handler(request):
+        return httpx.Response(200, stream=Chunks(), headers={"Content-Type": "application/zip"}, request=request)
+
+    output = tmp_path / "too-large.zip"
+    with client_for(handler, tmp_path) as client, pytest.raises(CdseError) as caught:
+        client.download_burst(BURST_ID, output, validate_catalogue=False)
+    assert caught.value.reason_code == "CDSE_ARCHIVE_TOO_LARGE"
+    assert not output.exists()
+    assert not output.with_name(output.name + ".part").exists()
+
+
+def test_cdse_pair_uses_one_deadline_for_metadata_and_downloads(tmp_path):
+    import time
+    from insar_monitor.download_config import DownloadSettings
+
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        time.sleep(0.03)
+        record = dict(RECORD)
+        record["Id"] = "aafd2d64-bd2c-4e92-9797-8321c7861ac9" if len(calls) == 2 else BURST_ID
+        record["OrbitDirection"] = "DESCENDING" if len(calls) == 2 else "ASCENDING"
+        return httpx.Response(200, json=record, request=request)
+
+    http = httpx.Client(transport=httpx.MockTransport(handler))
+    config = DownloadSettings(cache_dir=tmp_path / "cache", reserve_free_bytes=0, deadline_s=0.05)
+    with CdseClient(client=http, credentials=CdseCredentials(token="TOKEN"), settings=config) as client:
+        with pytest.raises(CdseError) as caught:
+            client.download_orbit_pair(BURST_ID, "aafd2d64-bd2c-4e92-9797-8321c7861ac9", tmp_path / "pair")
+    assert caught.value.reason_code == "CDSE_DEADLINE_EXCEEDED"
+    assert len(calls) == 2
+    assert client.request_count == 2
+
+
+def test_cdse_disk_preflight_rejects_before_network(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import insar_monitor.providers.cdse as cdse_module
+
+    def handler(request):
+        pytest.fail("disk preflight must run before starting the download")
+
+    monkeypatch.setattr(cdse_module.shutil, "disk_usage", lambda _path: SimpleNamespace(free=0))
+    output = tmp_path / "disk-full.zip"
+    with client_for(handler, tmp_path) as client, pytest.raises(CdseError) as caught:
+        client.download_burst(BURST_ID, output, validate_catalogue=False)
+    assert caught.value.reason_code == "CDSE_DISK_PREFLIGHT_FAILED"
+
+
+def test_cdse_redirect_attempts_consume_physical_request_budget(tmp_path):
+    calls = []
+    from insar_monitor.download_config import DownloadSettings
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(302, headers={"Location": "https://zipper.dataspace.copernicus.eu/job/1"}, request=request)
+
+    http = httpx.Client(transport=httpx.MockTransport(handler))
+    config = DownloadSettings(cache_dir=tmp_path / "cache", reserve_free_bytes=0, max_requests=2)
+    with CdseClient(client=http, credentials=CdseCredentials(token="TOKEN"), settings=config) as client:
+        with pytest.raises(CdseError) as caught:
+            client.download_burst(BURST_ID, tmp_path / "redirect.zip", validate_catalogue=False)
+    assert caught.value.reason_code == "CDSE_REQUEST_BUDGET"
+    assert len(calls) == 2
+    assert client.request_count == 2
+
+
+def test_cdse_download_never_overwrites_output_created_during_request(tmp_path):
+    payload = zip_bytes()
+    output = tmp_path / "raced.zip"
+
+    def handler(request):
+        output.write_bytes(b"winner")
+        return httpx.Response(200, headers={"Content-Type": "application/zip"}, content=payload, request=request)
+
+    with client_for(handler, tmp_path) as client, pytest.raises(CdseError) as caught:
+        client.download_burst(BURST_ID, output, validate_catalogue=False)
+    assert caught.value.reason_code == "CDSE_OUTPUT_EXISTS"
+    assert output.read_bytes() == b"winner"
+    assert not output.with_name(output.name + ".part").exists()
+
+
+def test_cdse_two_writers_cannot_publish_over_each_other(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    payload = zip_bytes()
+    output = tmp_path / "concurrent.zip"
+
+    def handler(request):
+        return httpx.Response(200, headers={"Content-Type": "application/zip"}, content=payload, request=request)
+
+    def download():
+        with client_for(handler, tmp_path) as client:
+            try:
+                return client.download_burst(BURST_ID, output, validate_catalogue=False)["status"]
+            except CdseError as exc:
+                return exc.reason_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _index: download(), range(2)))
+
+    assert results.count("CDSE_BURST_ARCHIVE_RECEIVED") == 1
+    assert sum(value in {"CDSE_OUTPUT_EXISTS", "CDSE_OUTPUT_PARTIAL_EXISTS"} for value in results) == 1
+    assert output.read_bytes() == payload
+    assert not output.with_name(output.name + ".part").exists()
+
+
+def test_cdse_download_preserves_unowned_partial_and_does_not_request(tmp_path):
+    def handler(request):
+        pytest.fail("stale partial must fail closed before network access")
+
+    output = tmp_path / "stale.zip"
+    partial = output.with_name(output.name + ".part")
+    partial.write_bytes(b"unowned")
+    with client_for(handler, tmp_path) as client, pytest.raises(CdseError) as caught:
+        client.download_burst(BURST_ID, output, validate_catalogue=False)
+    assert caught.value.reason_code == "CDSE_OUTPUT_PARTIAL_EXISTS"
+    assert partial.read_bytes() == b"unowned"
+

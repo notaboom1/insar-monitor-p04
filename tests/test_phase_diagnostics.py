@@ -76,6 +76,27 @@ def test_circular_difference_handles_pi_branch():
     assert report['circular_phase_error_rad']['max_absolute']==pytest.approx(2e-5)
 
 
+def test_circular_mean_does_not_cancel_across_wrapped_branch_cut():
+    reference = np.ones((1, 2), dtype=complex)
+    observed = np.exp(1j * np.deg2rad(np.array([[179.0, -179.0]])))
+    report = inspect(reference, reference, observed, np.zeros((1, 2)))
+    mean = report['circular_phase_error_rad']['mean_signed']
+    assert abs(mean) == pytest.approx(np.pi, abs=1e-12)
+    assert report['circular_phase_error_rad']['mean_signed_defined']
+    assert report['phase_error_unit_phasor_concentration'] > 0.99
+
+
+@pytest.mark.parametrize('angles', [[0.0, np.pi], [0.0, np.pi / 2, np.pi, -np.pi / 2]])
+def test_circular_mean_is_undefined_for_antipodal_or_uniform_phases(angles):
+    reference = np.ones((1, len(angles)), dtype=complex)
+    observed = np.exp(1j * np.asarray(angles).reshape(1, -1))
+    report = inspect(reference, reference, observed, np.zeros(reference.shape))
+    phase = report['circular_phase_error_rad']
+    assert phase['mean_signed'] is None
+    assert not phase['mean_signed_defined']
+    assert report['phase_error_unit_phasor_concentration'] <= 16 * np.finfo(float).eps
+
+
 def test_complex_arithmetic_overflow_fails_without_success_report():
     with pytest.raises(ValueError):
         inspect(np.full((1,1),1e200),np.full((1,1),1e200),np.ones((1,1)),np.zeros((1,1)))

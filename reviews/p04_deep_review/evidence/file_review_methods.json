@@ -1,0 +1,2759 @@
+[
+  {
+    "path": ".dockerignore",
+    "bytes": 258,
+    "lines": 25,
+    "sha256": "9ca4d5f96af0b1a390ef7a40763793cdc60f30574dd302a99aa85b8d81728394",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": ".editorconfig",
+    "bytes": 162,
+    "lines": 11,
+    "sha256": "b5fceae9e8bb09ad13f69e164e25e2ee5d8928b35f0729f24783d131b2137c03",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": ".gitattributes",
+    "bytes": 139,
+    "lines": 7,
+    "sha256": "19d9fe7f143124deee988d4fe656d387dfea944b89d90a469981868a6c353dcf",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": ".github/workflows/p04-validation.yml",
+    "bytes": 1653,
+    "lines": 62,
+    "sha256": "30182f6bbce9c740593acd705608c243a4f6c0cabf2d611450fa1a841e7bf787",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; ручний config/path/dependency review",
+    "findings": [
+      "D23"
+    ]
+  },
+  {
+    "path": ".gitignore",
+    "bytes": 456,
+    "lines": 39,
+    "sha256": "2ab61adba288a3bc1212f0b7477399bdd299178dac26f8be088e10dd09c1fdad",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; ручний config/path/dependency review",
+    "findings": [
+      "D10"
+    ]
+  },
+  {
+    "path": "AGENTS.md",
+    "bytes": 7228,
+    "lines": 115,
+    "sha256": "f1249be4c26da8cbb9ada7576203f750c2b7619e8b091eb483d46323ac654fc9",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; прочитаний контекст/межі/архітектура",
+    "findings": []
+  },
+  {
+    "path": "CHANGELOG.md",
+    "bytes": 1578,
+    "lines": 25,
+    "sha256": "9049fb05b73129f91b33b028b68d5a87a3a522aae011053c2ee0ae24c3e5414f",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "CODEX_START_PROMPT.txt",
+    "bytes": 1759,
+    "lines": 17,
+    "sha256": "29f405c97754ca80b8da2ba6562a26c6b93514bfb242cb6e7e19cd8237d7a815",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "FILES.md",
+    "bytes": 34507,
+    "lines": 207,
+    "sha256": "dce1d1ff62c398582d818fb7959ad0670dcf5b5354ab38761c2c7195f98df4c8",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "HANDOFF_CHECKSUMS.sha256",
+    "bytes": 18957,
+    "lines": 195,
+    "sha256": "8448db2860779070a07b6c398560cdd8d96932559812f96f65a0b25de62bb021",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "HANDOFF_MANIFEST.json",
+    "bytes": 49004,
+    "lines": 1210,
+    "sha256": "ef7b77f912d5e449a5f33026f5c5aec4740f99824239466a3266a70837ffe7e6",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "IMPLEMENTATION_STATUS.md",
+    "bytes": 13787,
+    "lines": 161,
+    "sha256": "214b8c991cdcc63aed39da1ae58b1d092db8cfcb278ca18b29349810b99d0242",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "PROJECT_TREE.txt",
+    "bytes": 8103,
+    "lines": 229,
+    "sha256": "e541bf1368d8cd88a807ba5feee19993c080af5d8b36c872497cfc4ad540a196",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "README.md",
+    "bytes": 21984,
+    "lines": 323,
+    "sha256": "d81562f82ff73db01a9447312a27345368ee1efa0c72342dca73fe126fff2d0e",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; прочитаний контекст/межі/архітектура",
+    "findings": [
+      "D09"
+    ]
+  },
+  {
+    "path": "START_WINDOWS_UK.md",
+    "bytes": 3274,
+    "lines": 59,
+    "sha256": "e12e5bd8ada0e6d610e045cbb93ecda9e9257641c99a1ca28a644b364d88824d",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "TODO.md",
+    "bytes": 173335,
+    "lines": 1800,
+    "sha256": "b17eb6e44abc0b27fc76c5973b1eaa32410bc089be823d3869f0d0b667a2d8b5",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; прочитаний контекст/межі/архітектура",
+    "findings": []
+  },
+  {
+    "path": "browser_smoke.py",
+    "bytes": 4296,
+    "lines": 77,
+    "sha256": "11af8f88a828facf0d58f6d67e46830d36be0b32d7d606e7d7e482d80bf1cc8a",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "config.example.toml",
+    "bytes": 794,
+    "lines": 30,
+    "sha256": "40fbc7d5877ce65f195329f98ed8249112169c19f0d4a24e75874ac1d94214d9",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "deploy/Dockerfile",
+    "bytes": 570,
+    "lines": 12,
+    "sha256": "f4b1fc4ae2ae807a321f05508490110a330cb99dbf3d572e7ecce12c93eebfde",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; ручний config/path/dependency review",
+    "findings": []
+  },
+  {
+    "path": "deploy/README.md",
+    "bytes": 1099,
+    "lines": 20,
+    "sha256": "fef12a60106b8116471d67381b371600cd9c58a8ae7cca82549be087400cba3e",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "dist/insar_monitor-0.3.0-py3-none-any.whl",
+    "bytes": 89329,
+    "lines": null,
+    "sha256": "8b920c38c49cc3e4c706ce4970730263e5c4fa0f13469c9f7a213737bcb49bbd",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; ZIP/package manifest і побайтове source comparison",
+    "findings": []
+  },
+  {
+    "path": "docs/ADR_0002_SINGLE_BURST_ZIP.md",
+    "bytes": 2263,
+    "lines": 36,
+    "sha256": "b9fa5c0b26b8f3853e2996ab2317897397eb3c4e59f2ad7995efd1928b51bbf8",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "docs/ARCHITECTURE_APPROVED_UK.md",
+    "bytes": 57090,
+    "lines": 461,
+    "sha256": "8597e430c6c4100fc0e547648876b3ffb82389028799f2b10b0151bdac1330c5",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; прочитаний контекст/межі/архітектура",
+    "findings": []
+  },
+  {
+    "path": "docs/ARCHITECTURE_UK.md",
+    "bytes": 48147,
+    "lines": 386,
+    "sha256": "89ea37500b05efefb69a9ec739fe4a57e0225f260620451ba10eb645c486c6b0",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "docs/AUDIT_M0_1_UK.md",
+    "bytes": 10546,
+    "lines": 58,
+    "sha256": "b7ac5c6b527f3a648404d5a87261c0e083013fa1a17e473bf8570da539333c42",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "docs/CDSE_ORBIT_PAIR_VALIDATION_20261008_UK.md",
+    "bytes": 4204,
+    "lines": 27,
+    "sha256": "ff224f0a1c23ad88c4882d664b00a7514e00ba8125d2d394213fd74a23494cbd",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "docs/CODEX_HANDOFF_UK.md",
+    "bytes": 3504,
+    "lines": 50,
+    "sha256": "ba7477d0f79935d507e18da43bacb8984bf1e1fbb0a5eb80cd38d1c867c2bfae",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "docs/CURRENT_CAPABILITIES_UK.md",
+    "bytes": 13632,
+    "lines": 126,
+    "sha256": "9b31a8894f09bb7b989484b22f509362a8a10e7c4811e740e687afe20741e5b8",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; прочитаний контекст/межі/архітектура",
+    "findings": []
+  },
+  {
+    "path": "docs/DATA_PIPELINE.md",
+    "bytes": 9069,
+    "lines": 63,
+    "sha256": "8c399a6aa6445f50a6fd857ed8f1cd0be51a95f594bc98a10c17e9bbcce81c56",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "docs/GPT_PRO_REVIEW_SCOPE_UK.md",
+    "bytes": 3161,
+    "lines": 17,
+    "sha256": "50e4ff90bf44b03db7d1b0b14cd3297df2352ccf75244df7502d47d3f5190fb4",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; прочитаний контекст/межі/архітектура",
+    "findings": []
+  },
+  {
+    "path": "docs/HANDOFF_VALIDATION_UK.md",
+    "bytes": 5481,
+    "lines": 71,
+    "sha256": "f5f508ba4b3ec0bbdb25894b486dc7e2a24a48fb7f1baae92072258887aa8afa",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "docs/IMPLEMENTATION_STATUS.md",
+    "bytes": 170136,
+    "lines": 2186,
+    "sha256": "5ebb1f4427304873bbe896559864238ffc763befa8424fd66243962574fc7664",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; прочитаний контекст/межі/архітектура",
+    "findings": []
+  },
+  {
+    "path": "docs/ORIGINAL_REQUIREMENTS_UK.txt",
+    "bytes": 15485,
+    "lines": 530,
+    "sha256": "d9edd429f58cb5d5bbdeeb076f0f7534241bfa8dea2a5142bd4693d810c956e4",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "docs/P0_VALIDATION_20261007_UK.md",
+    "bytes": 10588,
+    "lines": 140,
+    "sha256": "8f9a1cb36abc9c4c471931b5155f8172a967fb2996448edd8ab58217eb72ebab",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "docs/P0_VALIDATION_20261008_UK.md",
+    "bytes": 4500,
+    "lines": 60,
+    "sha256": "9450a0e36347aefe347787bebfdfa4bfc82545a9c6a7ff9aef9531073142114c",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "docs/P1.2_PREPROCESSING_CONTRACT_UK.md",
+    "bytes": 10712,
+    "lines": 124,
+    "sha256": "0fce80d913a5559510ff76d6161f3b38b612830536a1f37ff20c9b715287e895",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; прочитаний контекст/межі/архітектура",
+    "findings": []
+  },
+  {
+    "path": "docs/P11_ENGINEERING_CLOSEOUT_20261013.md",
+    "bytes": 5969,
+    "lines": 55,
+    "sha256": "f4f2e9dae77a62b5d769c9a06ca85972c1692f60a139af11d86a8dfab1eb6883",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "docs/P11_EXTERNAL_CASE_STUDIES_20261014.md",
+    "bytes": 14740,
+    "lines": 132,
+    "sha256": "316d12ab3179ad09813f38b105310828454fc97c50ac55965b9561edfb06d113",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "docs/P11_SAME_PLATFORM_CONTROL_20261011.md",
+    "bytes": 38348,
+    "lines": 415,
+    "sha256": "6bfcb59302b099f4ea575d2b94c5024c3d7f8ad0ea4c86264eb71be5376cf575",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "docs/P11_SCIENTIFIC_DECISION_20261013.md",
+    "bytes": 14052,
+    "lines": 128,
+    "sha256": "247b3bb0d0b9ec336bbb36487366def9bb39088667d92aeb63011594cd0cd0a4",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "docs/POLISH_GEODETIC_VALIDATION_PLAN_UK.md",
+    "bytes": 5017,
+    "lines": 52,
+    "sha256": "e9b8d6788681dd4b233496d903f463683d54d2d5c6d33bb4549b3f2a6efd648e",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "docs/QUICKSTART_UK.md",
+    "bytes": 7366,
+    "lines": 121,
+    "sha256": "510de5f6b709fd1e2f977e130ac354c9e1d1d40c0f81096bcdf960b12edb8fe8",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "docs/README_M01.md",
+    "bytes": 8031,
+    "lines": 99,
+    "sha256": "0eada56bc3b8c3ffd50eb0b267b068587bc69e273f2585d629c2bf2a7031ecb1",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "docs/README_M02.md",
+    "bytes": 7913,
+    "lines": 153,
+    "sha256": "de0b362cb1e38753a46d8efbfc322c0523274c4f1ba863e73f2aae9ffa9e38c9",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "docs/RUNBOOK_UK.md",
+    "bytes": 26811,
+    "lines": 392,
+    "sha256": "2638976078a2cc789db741c14fb1be370b1b7a40eb3998149017319ccf5a4dec",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "docs/SOURCES.md",
+    "bytes": 6145,
+    "lines": 40,
+    "sha256": "8b90a3d2bff84531697f1a6c2eb03d6cb7983f2c10b8edcf4901dbf55d947e3c",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "docs/VALIDATION.md",
+    "bytes": 18329,
+    "lines": 246,
+    "sha256": "2133b7041ff8f100f711b308eb5bc0de1f130451d3d72b6622383e794905ea21",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "docs/VALIDATION_M01.md",
+    "bytes": 10512,
+    "lines": 102,
+    "sha256": "5ebb8c1ed552c593aeaac3d1fdb50d65be7a26659a0824830ce3b42d8c61a9f7",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "docs/WINDOWS_ISCE2_SETUP_UK.md",
+    "bytes": 5835,
+    "lines": 56,
+    "sha256": "55c7b3ba9fbc13c896a5404d3499b4f31acce2a0026dfadb9336f3eb3b48d04a",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "examples/fairbanks_request.json",
+    "bytes": 506,
+    "lines": 35,
+    "sha256": "5e9b4205e82415fcd8844af3eb4b92148b317d441d3edfa39fed174833887721",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "examples/search_request.json",
+    "bytes": 338,
+    "lines": 12,
+    "sha256": "98864efbbf8541354063093ee92e55b3a66d43441a070769d01df07cb6bd6dc6",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "frontend/README.md",
+    "bytes": 1296,
+    "lines": 15,
+    "sha256": "7b86be8673a066a9b3a8934dacfb5e8f240739345728eae3d18cb8c0e4f1f88e",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; межі TODO frontend, не запущений React app",
+    "findings": []
+  },
+  {
+    "path": "frontend/package.json",
+    "bytes": 456,
+    "lines": 10,
+    "sha256": "cef016a2d9601dda94fc18ff9cbb3ae30b5d48be8feecea0d8176fcd2e690b20",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; межі TODO frontend, не запущений React app",
+    "findings": []
+  },
+  {
+    "path": "frontend/src/App.tsx",
+    "bytes": 330,
+    "lines": 7,
+    "sha256": "6b3f96bb6bb143485ac759fbf643a835d69f6b9384c44ff8ff41c29739ded682",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; межі TODO frontend, не запущений React app",
+    "findings": []
+  },
+  {
+    "path": "frontend/src/api.ts",
+    "bytes": 319,
+    "lines": 7,
+    "sha256": "b8b3d409dd4a51ac98b51d69781279021f77842913577882fec95bcf5b54db7e",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; межі TODO frontend, не запущений React app",
+    "findings": []
+  },
+  {
+    "path": "frontend/src/components/AoiEditor.tsx",
+    "bytes": 291,
+    "lines": 7,
+    "sha256": "c3d995d0c5ff121d4070bf593aa3a8f94e5c679800e76c1c2c007d05547b7406",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; межі TODO frontend, не запущений React app",
+    "findings": []
+  },
+  {
+    "path": "frontend/src/components/CatalogueView.tsx",
+    "bytes": 323,
+    "lines": 7,
+    "sha256": "03445a65e57b871b606e51494d14cced5b545b69ad3a71d4a3f8736c66869661",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; межі TODO frontend, не запущений React app",
+    "findings": []
+  },
+  {
+    "path": "frontend/src/components/ResultsMap.tsx",
+    "bytes": 309,
+    "lines": 7,
+    "sha256": "3cdb50685dfd0fd40044995c380c96b0b1bc9703e57b2b7cfa788c1b8d80855f",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; межі TODO frontend, не запущений React app",
+    "findings": []
+  },
+  {
+    "path": "frontend/src/components/RunReview.tsx",
+    "bytes": 322,
+    "lines": 7,
+    "sha256": "90eaedeffcb75bfa38771548d2be3d2c167e3b1dd847be86fe34ab3cc51bebe1",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; межі TODO frontend, не запущений React app",
+    "findings": []
+  },
+  {
+    "path": "frontend/src/components/TimeSeriesView.tsx",
+    "bytes": 307,
+    "lines": 7,
+    "sha256": "ee63ff0581e843a97de14cca778fb405433a6d8fa92ee52cceb9d7308f4f121a",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; межі TODO frontend, не запущений React app",
+    "findings": []
+  },
+  {
+    "path": "migrations/README.md",
+    "bytes": 621,
+    "lines": 10,
+    "sha256": "04ab604c09ddb92dd8e0974316d6d803d52388db062411e38020e792fb1e1486",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "pyproject.toml",
+    "bytes": 998,
+    "lines": 36,
+    "sha256": "67f29772b62f069cb256573bf622fb99a6a958473ee98cc7e0431d3067de3250",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; ручний config/path/dependency review",
+    "findings": [
+      "D09",
+      "D23"
+    ]
+  },
+  {
+    "path": "reports/README.md",
+    "bytes": 442,
+    "lines": 9,
+    "sha256": "0a4fe79dd62c3913b177ab440ba68226c24a5857ce8e00f103cd99376b3e83c6",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/environment.json",
+    "bytes": 861,
+    "lines": 33,
+    "sha256": "2165a4f90aa1ae94c596b887f3af3de9b6597ce65b14ae9dcb38c7a663e56459",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/handoff/baseline_pytest.txt",
+    "bytes": 351,
+    "lines": 5,
+    "sha256": "aeb0ad5537ff3c144c70b1ebaf6ad4372a4830ce8645b72405fe6784b17c78d4",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/handoff/baseline_pytest.xml",
+    "bytes": 29861,
+    "lines": 1,
+    "sha256": "33994ee062666892a78b636742458e82b5b34d134b05dd017f8d7c060543e6f3",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/handoff/frontend_placeholder.txt",
+    "bytes": 256,
+    "lines": 7,
+    "sha256": "913e6555c195722d734e85e80ad019a1b8659f59e7e47f74c26812427bf252d6",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/handoff/installed_cli_help.txt",
+    "bytes": 1782,
+    "lines": 33,
+    "sha256": "92b8b7700b902fb08c4fdcb236b3c06eaa5e0cd0235add940b8b23885fae5beb",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/handoff/installed_smoke.json",
+    "bytes": 2233,
+    "lines": 71,
+    "sha256": "212ab44df3526f0cdcf2dbe2ca572eac73eb689fd6736df9cd81ab0170c21bf4",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/handoff/installed_smoke_stderr.txt",
+    "bytes": 1260,
+    "lines": 6,
+    "sha256": "f666064be3c7f16d301903966cb3aa98875c0ede17840f6853c2468050887356",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/handoff/javascript_syntax.txt",
+    "bytes": 89,
+    "lines": 3,
+    "sha256": "f10f9cbbbbf8d6defdf4a9675d9d2aa75507f9582ae6133dea6d47f5acb30ded",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/handoff/preservation.json",
+    "bytes": 4989,
+    "lines": 134,
+    "sha256": "a83e1b6004ceace9f18c8842c2e5e6ffd8f01cdc416a0a6c88095a22ab43874e",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/handoff/project_check.json",
+    "bytes": 4369,
+    "lines": 135,
+    "sha256": "17eda592ade4ca369da5805ce053f587dfd899c364dc7ed3814c3a6c415c9b45",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/handoff/pytest.txt",
+    "bytes": 431,
+    "lines": 6,
+    "sha256": "158ad68dced948242a1733b4b933512c63bb0738b4a3ad3040869fd43ff2d104",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/handoff/pytest.xml",
+    "bytes": 35542,
+    "lines": 1,
+    "sha256": "d85d33b0d00d61578f2471d62674d0c0714ceb77fb6e2c39fef8916b8e879443",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/handoff/source_inventory.json",
+    "bytes": 12756,
+    "lines": 126,
+    "sha256": "592b3d5f0e49522cba53cbe53a3c7934614e577f2e86a053aad16269db88aeea",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/handoff/wheel_build.txt",
+    "bytes": 674,
+    "lines": 9,
+    "sha256": "d6fc701d78834cf03c723558f59c94ce16d539df351e5048be7ee3312aa81d2e",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/handoff/wheel_install.txt",
+    "bytes": 405,
+    "lines": 4,
+    "sha256": "3709898bd66978d21cf1261bbabead8f518caf4db91be5dfae558f1f57f6df1c",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/m01_package_manifest_sha256.json",
+    "bytes": 7897,
+    "lines": 79,
+    "sha256": "53e60951eac92ffc55046a0843e92ad6139d8eafd5558f6d5debd7911cd6fb9d",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/m02/after_wiring.txt",
+    "bytes": 271,
+    "lines": 4,
+    "sha256": "52db96fdfc37d743ace466c2a2e2a054952bb2dda7fcccf5b4cf0a5384afc402",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/m02/baseline.txt",
+    "bytes": 271,
+    "lines": 4,
+    "sha256": "3f3bdefe5b25c1fa65113606860796307888cefcdb38c9ccaaae848feca1fe3e",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/m02/changes_from_m01.json",
+    "bytes": 4205,
+    "lines": 137,
+    "sha256": "1ed2883c92fdfff78581ea8247ebd3f09b88364103e7a388dba416e06360ef64",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/m02/changes_from_m01.patch",
+    "bytes": 191788,
+    "lines": 3149,
+    "sha256": "652f899ae936ca188f31c1c50c0cb7753ee6028c05a00ada507d763bb56f2ecd",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/m02/coverage.json",
+    "bytes": 98641,
+    "lines": 1,
+    "sha256": "dc2e4c4357f74db8a61bd3a5116fc59977b90951382501f707c96dcab598f28b",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/m02/installed_cli_help.txt",
+    "bytes": 1782,
+    "lines": 33,
+    "sha256": "92b8b7700b902fb08c4fdcb236b3c06eaa5e0cd0235add940b8b23885fae5beb",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/m02/installed_wheel_smoke.json",
+    "bytes": 146,
+    "lines": 8,
+    "sha256": "404c562624f0160e7df46b686318bf5baea5e345b703d91a8d80143167e829cc",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/m02/integration_first.txt",
+    "bytes": 99,
+    "lines": 2,
+    "sha256": "76ce6b94279c03e25f2fe25fbfd4e995bce925b39020a129893d82c4dcee20c6",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/m02/live_01/catalogue_runs/6077ffc53a0c4d7497be68155db2582c/manifest.json",
+    "bytes": 920,
+    "lines": 31,
+    "sha256": "ad27fe09149a5222bdef5a3ea3b7ab8291de9f86214f4238ce0f17b875360cd4",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/m02/live_01/catalogue_runs/6077ffc53a0c4d7497be68155db2582c/request.json",
+    "bytes": 882,
+    "lines": 49,
+    "sha256": "4d8e068a8160116dfce96f2271988ce0444f010e4dfc8e652407364cf6772773",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/m02/live_01/doctor.json",
+    "bytes": 863,
+    "lines": 33,
+    "sha256": "c69ce85f0a2eb5f52141ed6998b59227f17d2718ac24a5ce4bbd69692d6581ca",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/m02/live_01/validation.json",
+    "bytes": 537,
+    "lines": 25,
+    "sha256": "043bae15bfcd5c31ed6f8112e068312313446155ab4a8f5ad67e5b2277febda6",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/m02/live_check_exit_code.txt",
+    "bytes": 2,
+    "lines": 1,
+    "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/m02/live_check_stderr.txt",
+    "bytes": 488,
+    "lines": 3,
+    "sha256": "9f0c798638c82db906a4d1b8a42202e7631eacfb0e0c57a427ba8e8912e6446d",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/m02/live_check_stdout.txt",
+    "bytes": 36,
+    "lines": 1,
+    "sha256": "57c5fc43a3620aab30a449d1fa76456c9a79987da3d48b250bfbab74865d19d2",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/m02/new_tests_first.txt",
+    "bytes": 99,
+    "lines": 2,
+    "sha256": "ccdd043c32edc78c22384b8d9c13c6b11be37a4f1cd6fa34f437bc6fa2dcfdda",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/m02/pytest.txt",
+    "bytes": 2163,
+    "lines": 36,
+    "sha256": "d54267f6dcfea5e2935caa3f9d36c63237e2d2fb32c2c262cbce46700939aaa1",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/m02/pytest.xml",
+    "bytes": 29853,
+    "lines": 1,
+    "sha256": "51089882f3e942e37279d89dd4f3469b125b34ce49463bae095d7795287d51ed",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/m02/summary.json",
+    "bytes": 2475,
+    "lines": 83,
+    "sha256": "a15b81835edf7f212679c8b4432346008dbda570da0fd0cec1870b8385c33a8b",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/m02/unchanged_modules.json",
+    "bytes": 657,
+    "lines": 17,
+    "sha256": "c5be943700b996a7d5ccea8f1f756666d927ea1b54e83d3d96f2ef70d3d99b2a",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/m02/wheel_build.txt",
+    "bytes": 6758,
+    "lines": 110,
+    "sha256": "bfac2948b1a50e2f5babdfa07ff9a30394de3cf84dc8fa7c82632b4f840df938",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/m02/wheel_install.txt",
+    "bytes": 405,
+    "lines": 4,
+    "sha256": "3709898bd66978d21cf1261bbabead8f518caf4db91be5dfae558f1f57f6df1c",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/m0_baseline/environment.json",
+    "bytes": 804,
+    "lines": 24,
+    "sha256": "0d18eaa5433379c546885c8e7f2cdb2cd33b6301482e37d17f585df7c21cc2cb",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/m0_baseline/package_manifest_sha256.json",
+    "bytes": 2898,
+    "lines": 32,
+    "sha256": "2cefaa3af029185bfaeb9102bf3754a4842c48ec154bf97484a2924c5a96da67",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/m0_baseline/pytest.txt",
+    "bytes": 110,
+    "lines": 2,
+    "sha256": "f4ac57863d305c655898c1fd36dbf5d98fbcdba4c863fb664aa0bf916ffbd688",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/m0_baseline/pytest.xml",
+    "bytes": 7616,
+    "lines": 1,
+    "sha256": "63f951dd44af678371b448ed996113471ae11919b0e46d88dcd4a49ba023607d",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/package_manifest_sha256.json",
+    "bytes": 17700,
+    "lines": 474,
+    "sha256": "ebdab564fcc497a5b151b4568d417763f19e59320a6a7d2958019c6ff6aeb662",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/pytest.txt",
+    "bytes": 2184,
+    "lines": 30,
+    "sha256": "c3238f1c08767bfa4a83999c769f9eb9e60cbd3ae60b216bda9de934075b5e90",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/pytest.xml",
+    "bytes": 15838,
+    "lines": 1,
+    "sha256": "1a18fd0b9f62698beaa630d6ec05e85a245bd02b9ef96e2cefdf872cbb6caaf2",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/qa/archived_metadata_validation.json",
+    "bytes": 2083,
+    "lines": 63,
+    "sha256": "a28cf7c2fe9d723c9905b38c6d1ebfda5112f302a28d81156d8a7725bdddb2cb",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/qa/browser_server.log",
+    "bytes": 612,
+    "lines": 10,
+    "sha256": "7a8b1821fd147f7e99249cc789cc60813161668f9f2db284b99e2f24c3db9bd3",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/qa/browser_smoke.json",
+    "bytes": 396,
+    "lines": 9,
+    "sha256": "ae57b4658f3f4ff833de4e17dc59ed87202f46019765bf3f21774510c35b4f66",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/qa/coverage.json",
+    "bytes": 65073,
+    "lines": 1,
+    "sha256": "1145c7fbf582c918e33d7f6b099b8aa332dfe71fbafea55e75ab402d08af634e",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/qa/javascript_syntax.txt",
+    "bytes": 21,
+    "lines": 1,
+    "sha256": "8f80c417b743a75aa395765a6e013cbd1719efb3ed7d1c8104ef4a5ca1b374ad",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/qa/live_exit_code.txt",
+    "bytes": 2,
+    "lines": 1,
+    "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/qa/live_pytest.txt",
+    "bytes": 8766,
+    "lines": 144,
+    "sha256": "9a74206d379b47358d580185a7f320ac174bb4dc0524998130abb55f71fe16af",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/qa/live_pytest.xml",
+    "bytes": 8402,
+    "lines": 131,
+    "sha256": "9bd4d0cfe051bd50f51cea359c5ed0ce09e3e0e241323f295bcfa3c27a247b6a",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/qa/live_runs/3226623ed7d34e5d834c7326bf13c870/manifest.json",
+    "bytes": 905,
+    "lines": 31,
+    "sha256": "ab0f8c5d122151e5d20af0c64d200cb8dd362192cbbc243c4187d4a812328019",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/qa/live_runs/3226623ed7d34e5d834c7326bf13c870/request.json",
+    "bytes": 886,
+    "lines": 49,
+    "sha256": "3795f25eea97ecccd1c7b7c284bda003403f3da6e5948a48cc125ad223afd069",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/qa/live_runs/732fa5a7dbee492886678aeffb526d72/manifest.json",
+    "bytes": 905,
+    "lines": 31,
+    "sha256": "e4e36b614ada56e55535c82e8a6535207602acfa19cf5eba04d7dd83f208c6c1",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/qa/live_runs/732fa5a7dbee492886678aeffb526d72/request.json",
+    "bytes": 882,
+    "lines": 49,
+    "sha256": "4d8e068a8160116dfce96f2271988ce0444f010e4dfc8e652407364cf6772773",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/qa/pytest.txt",
+    "bytes": 2184,
+    "lines": 30,
+    "sha256": "c3238f1c08767bfa4a83999c769f9eb9e60cbd3ae60b216bda9de934075b5e90",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/qa/pytest.xml",
+    "bytes": 15838,
+    "lines": 1,
+    "sha256": "1a18fd0b9f62698beaa630d6ec05e85a245bd02b9ef96e2cefdf872cbb6caaf2",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/qa/wheel_build.txt",
+    "bytes": 946,
+    "lines": 10,
+    "sha256": "31782f7c191a6a727c1450c21f331ccd9efef2fd8fec9d0715a0cd4d096a51ee",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/qa/wheel_install.txt",
+    "bytes": 405,
+    "lines": 4,
+    "sha256": "df3bdb96d8a64b420b900ebcdcbdca95d2a4bb164a0f42639cd314ddb9fdaca1",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/qa/wheel_installed_smoke.json",
+    "bytes": 526,
+    "lines": 13,
+    "sha256": "51a8621d3a03c4341f759e8b202dd7932fee958a37bb0501d9b32670304c8d36",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "reports/qa/wheel_manifest.json",
+    "bytes": 160,
+    "lines": 5,
+    "sha256": "1230417e453d943733befa664eccc3a4667c00cf42557637d7dcd7f079d2551a",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; історичний evidence, не нове виконання",
+    "findings": []
+  },
+  {
+    "path": "requirements-dev.txt",
+    "bytes": 295,
+    "lines": 6,
+    "sha256": "589c65f00adc264eb4880533b10959cdaa026fcb55c6af292bf53ce71005c29f",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; ручний config/path/dependency review",
+    "findings": []
+  },
+  {
+    "path": "requirements-io.lock",
+    "bytes": 201,
+    "lines": 4,
+    "sha256": "d480a53dc7dd35f713a5fdde72c6a0a262f03d04f31fb6004592978317bc63d0",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; ручний config/path/dependency review",
+    "findings": []
+  },
+  {
+    "path": "requirements-runtime.lock",
+    "bytes": 483,
+    "lines": 21,
+    "sha256": "a9bfa1d7fd8c2929ea2e70a6f12898214783b9e943897513a1103b3b4345f183",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; ручний config/path/dependency review",
+    "findings": []
+  },
+  {
+    "path": "scripts/Enable-IsceWsl1.ps1",
+    "bytes": 1730,
+    "lines": 29,
+    "sha256": "954f449fe93515c523e578ffb26611010e6618230337c6f86307ea9b0a0eb713",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "scripts/Enable-IsceWslPrerequisites.ps1",
+    "bytes": 1610,
+    "lines": 26,
+    "sha256": "bb9378292353a4d818e316c52d0f122e67c0be1ba64b94cc6b14ac123397daf2",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "scripts/acquire_authorized_layout_bursts.py",
+    "bytes": 14090,
+    "lines": 282,
+    "sha256": "3ad41f0c47fea10907a02227cc06a975881e0eca8f7f4d99ee9f106fe939a893",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/acquire_p11_xml_and_orbits_20261012.py",
+    "bytes": 16341,
+    "lines": 311,
+    "sha256": "82d022786a11e29d6a4450d1c703055961f252d3d10455b2e10549a936949e5a",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/acquire_remaining_p11_burst_xml_20261012.py",
+    "bytes": 4819,
+    "lines": 98,
+    "sha256": "fb8221c125c8d556cc6c3737300ee1361ca9073c1bd789a186fd08cf1eaef62e",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/assemble_calern_three_burst_control.py",
+    "bytes": 3967,
+    "lines": 51,
+    "sha256": "a5d6f3fc61cf5e92da461cfc5aed3d83f69781a840a31657e798055131b569cb",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/assemble_p11_all_january_epochs_20261012.py",
+    "bytes": 9957,
+    "lines": 191,
+    "sha256": "45f6661ba1f83e628c5e1210de316bc830d80680a81e9ac60c022a1224fe9e7d",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/audit_calern_direct_esd_blocks.py",
+    "bytes": 4844,
+    "lines": 68,
+    "sha256": "e6bb784292bfc0051fdfe323660de29d4d5d435d8a604f5bcc1b52516d8495ca",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/audit_calern_metadata_impact.py",
+    "bytes": 5163,
+    "lines": 61,
+    "sha256": "d77b233dc585031494358871d9597effc1e4f374ff59a08f4aeabb621e860727",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "scripts/audit_calern_phase_residual_closeout.py",
+    "bytes": 5958,
+    "lines": 68,
+    "sha256": "5bf90cb7bf071e77a057804ba9cb9ec6055b2452f289d1494768db5d2fb91731",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "scripts/audit_calern_three_burst_esd.py",
+    "bytes": 7630,
+    "lines": 86,
+    "sha256": "93294c57ee8bffa61a04e36dce4466155c118e0f2b5f9d5f21c647bb0baff010",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/audit_direct_snap_esd_blocks.py",
+    "bytes": 4793,
+    "lines": 67,
+    "sha256": "21b73413cf145bd32bd5a593641ceae2dc4f9aad476b20ea1a78c0bed269daf4",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/audit_parent_burst_metadata.py",
+    "bytes": 5261,
+    "lines": 81,
+    "sha256": "c2dbf3b1439060711381f2d587df5be20634d2a9b3e162b1a53019cd34f6040e",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "scripts/audit_phase_orbit_interpolation.py",
+    "bytes": 7443,
+    "lines": 96,
+    "sha256": "e1a471d16f20a043c746e41db38bf2d89494970b34edfe457624233d4d2fefd5",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "scripts/audit_same_platform_esd_control.py",
+    "bytes": 5343,
+    "lines": 71,
+    "sha256": "ef0ac6104515a6c6ba492c37eafb459e243321081ddb641ae6c498517d8ffd56",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/audit_same_platform_geometric_phase.py",
+    "bytes": 7377,
+    "lines": 90,
+    "sha256": "9e41e2a7502655b8b7e3be40d57b8fdb5b5887319e19d51fb3b0000f0143b453",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/audit_same_platform_overlap_phase.py",
+    "bytes": 3932,
+    "lines": 47,
+    "sha256": "8887cc596084bca8350c4bc6bb615ec824f9f868acbedf575c381b421b4cc879",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/browser_smoke.py",
+    "bytes": 4296,
+    "lines": 77,
+    "sha256": "11af8f88a828facf0d58f6d67e46830d36be0b32d7d606e7d7e482d80bf1cc8a",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/check_bounded_third_epoch.py",
+    "bytes": 6728,
+    "lines": 107,
+    "sha256": "da6ef95a16610092092d5e063a9855bd822d8c035037ca8d414aa105c62f0fbc",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "scripts/check_bounded_xml_resume.py",
+    "bytes": 5702,
+    "lines": 102,
+    "sha256": "f38c8d8225bbc3641c232ba40d4497256e2bb96ca0c0cd19e4aaffc890172c83",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D03"
+    ]
+  },
+  {
+    "path": "scripts/check_calern_canonical_provider_phase.py",
+    "bytes": 5526,
+    "lines": 61,
+    "sha256": "be79f1af34c63e1f71a92446491ed4fd08d43ba6c04863ab8df0c0f5f7bd6c2a",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/check_calern_complex_phase.py",
+    "bytes": 4453,
+    "lines": 62,
+    "sha256": "0e7cac4dd0f4d57376c06a9dcdd450db38fecdd72ddf2163a4a8381bd522ce4c",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "scripts/check_calern_gnss_reference.py",
+    "bytes": 2776,
+    "lines": 33,
+    "sha256": "79a7fcf594e363c48c974fc512be06f4e76ce8d13490dfc11b06eac74d64c66e",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D21"
+    ]
+  },
+  {
+    "path": "scripts/check_calern_height_geometry.py",
+    "bytes": 4915,
+    "lines": 61,
+    "sha256": "caad20dd67195fdd13243550fd93216b64cab45b5f1b1af21dc2b16871eee8cf",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D20"
+    ]
+  },
+  {
+    "path": "scripts/check_calern_matched_residual_registration.py",
+    "bytes": 9712,
+    "lines": 133,
+    "sha256": "97254f354088a2a182c2ce062393589bcc757b2bd96ed4e6852634d7daec9831",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/check_calern_phase_reference_budget.py",
+    "bytes": 5283,
+    "lines": 64,
+    "sha256": "3d81759cf2d9efc0c84ceb5a1d62e4927e1dcb003d2bc5140b6fbc5cc8fa1ba4",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D20",
+      "D21"
+    ]
+  },
+  {
+    "path": "scripts/check_calern_provider_deramp.py",
+    "bytes": 4264,
+    "lines": 51,
+    "sha256": "731919440f9956b1e1e1a74fec2c83f2a3c137405ad90aa4e4e2d84070377bc3",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": [
+      "D10"
+    ]
+  },
+  {
+    "path": "scripts/check_calern_residual_registration.py",
+    "bytes": 9038,
+    "lines": 125,
+    "sha256": "65aabb0485e1c376537b9c7242f783815804a43540ad4f50e7d71d426ead5423",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/check_calern_three_burst_amplitude.py",
+    "bytes": 3541,
+    "lines": 44,
+    "sha256": "8d317811a15facd9e1acb8152be20064619035aeeb6c7588574263a09cf40763",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/check_calern_troposphere.py",
+    "bytes": 4187,
+    "lines": 51,
+    "sha256": "bc4c41f185acccb3d31008bd625d7fd21b64c63354657493c51573993892ecee",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D21"
+    ]
+  },
+  {
+    "path": "scripts/check_common_ground_radar_mapping.py",
+    "bytes": 5798,
+    "lines": 74,
+    "sha256": "b313ee972b215f665aaea21e524ce2d319ed566952ff622d8f238b72b077d227",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D10"
+    ]
+  },
+  {
+    "path": "scripts/check_isce2_runtime.py",
+    "bytes": 3078,
+    "lines": 68,
+    "sha256": "15ecc7555f9a72c2f84794e73d8946ced572eea8e8bd7625d3acfb4634ae9c65",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "scripts/check_observed_amplitude_correspondence.py",
+    "bytes": 13963,
+    "lines": 186,
+    "sha256": "f26862445717732fdf7ad9e08454cf35c3ffc2c52abb3ed19a31931e4813bfd9",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/check_p11_closeout.py",
+    "bytes": 24717,
+    "lines": 306,
+    "sha256": "430c0c14d4ed49cfe34cf4662002155365fb7e703f9646c6275a243fb7253750",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "G02"
+    ]
+  },
+  {
+    "path": "scripts/check_pilot_aoi_ground_mapping.py",
+    "bytes": 5437,
+    "lines": 89,
+    "sha256": "9f6e4652f3e50e79fb39a1b1af16ee8b5e0119793ba768c160431f0a6e7f0e46",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "scripts/check_project.py",
+    "bytes": 9704,
+    "lines": 203,
+    "sha256": "cd32de70e191e13c22349386cef645485d0bdcb23715de7defa7f7479290a584",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "scripts/check_within_epoch_common_ground.py",
+    "bytes": 5536,
+    "lines": 63,
+    "sha256": "15c6a964be1618972ff0ac41f1c9b7da3d44387da3cd98b8e68e09d248ca9e64",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "scripts/compare_calern_provider_phase.py",
+    "bytes": 5615,
+    "lines": 72,
+    "sha256": "5539326d62bdac349e18008fa22c05589043d05c83e08b3e2295628b78d70eda",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/compare_fm_alignment_control.py",
+    "bytes": 5293,
+    "lines": 83,
+    "sha256": "9b2cadc70112df64a836f0a9d440e854a263caaf66a542de514f72e053358db0",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/compare_fm_control_interferogram_overlap.py",
+    "bytes": 4326,
+    "lines": 59,
+    "sha256": "5894b368d82a288aade832a3846457c6e46497f538237e1287225e0a05c458bb",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/compare_parent_slc_bursts.py",
+    "bytes": 53429,
+    "lines": 1052,
+    "sha256": "7cd2a7401cd36b8f7f1ed11bebc1e7330e0ab528b5ea19910b3d14496b197378",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D03",
+      "D22"
+    ]
+  },
+  {
+    "path": "scripts/compare_phase_orbit_controls.py",
+    "bytes": 5608,
+    "lines": 58,
+    "sha256": "7ad5f463183d6b7ae69432652acf507bd5717b80048f047a2ebb557ce38de720",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/compare_same_platform_esd_estimators.py",
+    "bytes": 3386,
+    "lines": 48,
+    "sha256": "2854ee9e3272abccf247c4658c7cfb7d147d92d1850d59c394b0df9bd20fea06",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/continue_same_platform_snap_control.py",
+    "bytes": 2462,
+    "lines": 44,
+    "sha256": "9c9de803d8235326da47943c4f2d879f15562377bcb385f6bff8e398887496ff",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D02"
+    ]
+  },
+  {
+    "path": "scripts/diagnose_p11_within_epoch_burst_overlap.py",
+    "bytes": 11935,
+    "lines": 215,
+    "sha256": "da3f0fc325f67b62294ec2826756ccfd03da5874f6b970aea97862d88a992030",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/estimate_p11_january_aoi_support.py",
+    "bytes": 3812,
+    "lines": 74,
+    "sha256": "e52ca78aa17d31ac1089b17c454d3f19eee079802791b64d9ad7679cbebc7ee3",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "scripts/fetch_ign_paris_controls.py",
+    "bytes": 2966,
+    "lines": 70,
+    "sha256": "001587cf62911257693d951e3575883514aff0e83612d94b14266fc0cdb26aa0",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/fetch_ign_paris_selected_fiches.py",
+    "bytes": 1998,
+    "lines": 48,
+    "sha256": "369ee4e66d2b9b91299c7ffdaa8db2621b398e8fec82b3f9dc40cbf205ebe178",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/fetch_selected_precise_orbits.py",
+    "bytes": 8890,
+    "lines": 143,
+    "sha256": "9f30f7f56fd0860fd4013c9a1632e0fcd565afd410b3b3151806a0610c9b61a5",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/fetch_snap_bridge.py",
+    "bytes": 2490,
+    "lines": 54,
+    "sha256": "8454a6ef3f637a4b4bb3f1ac72260e271002d705ef58e3772fb75a32d0065c0c",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "scripts/fetch_third_epoch_orbit.py",
+    "bytes": 2990,
+    "lines": 65,
+    "sha256": "afe637c5bbbbe9239c62a2af42038ea470dc3187aa69818f91373ab24a6e9a3c",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/inspect_cdse_paris_pair_metadata.py",
+    "bytes": 2099,
+    "lines": 50,
+    "sha256": "084de608f5e18556bc37b829b3ad268d02937a1abc53cc06abea1d4fb64cb169",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/isolate_calern_phase_metadata.py",
+    "bytes": 6751,
+    "lines": 83,
+    "sha256": "cfdef48be88baad2d5dcde05590baeefb2746c4a38791b89d72c0f00acd18c93",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "scripts/p11_metadata_preflight_20261012.py",
+    "bytes": 10269,
+    "lines": 207,
+    "sha256": "ea6bc0f12ec79b9a4c7aace0a0ce7cf8180a0d391a919f36653a7e07141342cd",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": [
+      "D03"
+    ]
+  },
+  {
+    "path": "scripts/prepare_same_platform_geometry.py",
+    "bytes": 2189,
+    "lines": 43,
+    "sha256": "8adeacce432bf4257016f6a603e1629f0c72d9a4bb1943c1628c03cf04c85c27",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "scripts/probe_parent_slc_archives.py",
+    "bytes": 10956,
+    "lines": 278,
+    "sha256": "c08140d0b769def5c4523af1959c351c30778b4f1f207e6deaee094d7af7a7e4",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/probe_parent_slc_ranges_windows.ps1",
+    "bytes": 1136,
+    "lines": 26,
+    "sha256": "40b801e45a011fe2eddbdab46dc6fc6a59aabbc2f7975901e0a796cf6d83f1bd",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "scripts/read_p11_january_safe_valid_windows_isce2.py",
+    "bytes": 7940,
+    "lines": 139,
+    "sha256": "861c1ea1f90df7d87139142f1dd658b57b67379b44730562c5e6ce7f1f588739",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "scripts/read_p11_january_safes_isce2.py",
+    "bytes": 5099,
+    "lines": 102,
+    "sha256": "a55a69293f97d2a3f4b33c2a8a31325ae37cdc1558c1b423a76694803e67b6c6",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "scripts/reconcile_p11_burst_xml_inputs_20261012.py",
+    "bytes": 5003,
+    "lines": 101,
+    "sha256": "0e094a9e079e04b76bea7b45717f1ac9f1af4c885025402aea7eeeedd9a6b159",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/run_calern_direct_esd_blocks.py",
+    "bytes": 11424,
+    "lines": 182,
+    "sha256": "a58e559d8a8102777e2565684bc1a233f08f31bac0a75414d29a474d5572c795",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "scripts/run_calern_matched_geometry_control.py",
+    "bytes": 3730,
+    "lines": 50,
+    "sha256": "2b3d13ff5bf7734ec61c7228633b8f0054e88fa5e1c30f938ea52fe08b7a3beb",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/run_calern_three_burst_esd_blocks.py",
+    "bytes": 11594,
+    "lines": 182,
+    "sha256": "c8b28342472fb7e1c824edcb42931374b07fc4878f823140393be8e4de2f92dd",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/run_calern_three_burst_esd_control.py",
+    "bytes": 7112,
+    "lines": 82,
+    "sha256": "91244cab5709b38d222a45b96ff71afe291de8a0f165d64c769a917b50f987c8",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D02",
+      "D11",
+      "D12"
+    ]
+  },
+  {
+    "path": "scripts/run_direct_snap_esd_blocks.py",
+    "bytes": 11396,
+    "lines": 181,
+    "sha256": "689ec2c9ba8500172802a8b666f75b41790b0e96c568c130452bb345c632c161",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "scripts/run_local2safe_offline.py",
+    "bytes": 2431,
+    "lines": 59,
+    "sha256": "9680391cb9206c9f87a57a83472baa59de23754a8fadf6b3e62b07ac5ec251f8",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "scripts/run_official_orbit_geometry_diagnostic.py",
+    "bytes": 3124,
+    "lines": 44,
+    "sha256": "2cd05813dba521ef613d3f02f7c1f9b1c825ff1c3c42aace2538b3f4b3d80878",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D10"
+    ]
+  },
+  {
+    "path": "scripts/run_same_platform_esd_control.py",
+    "bytes": 3478,
+    "lines": 53,
+    "sha256": "7963e306d3d302ae116c89940685bedeeed89b98b46b15cb7bfb04a4dbf2605f",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/run_same_platform_geometric_phase.py",
+    "bytes": 5150,
+    "lines": 76,
+    "sha256": "403894f0dded71cd0d608d07fffd3830f3b608fea5d2401f46a11476bc325e28",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D02"
+    ]
+  },
+  {
+    "path": "scripts/run_same_platform_snap_control.py",
+    "bytes": 10021,
+    "lines": 183,
+    "sha256": "113357d8918290e98ad7966d5a16a860a0c3989493361d1ea7a7642f8f031a74",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "scripts/run_workspace_pytest.py",
+    "bytes": 1649,
+    "lines": 52,
+    "sha256": "5d71ffb9fdbaa75f111c3052d396df679c989a1e0e579389698735ef21f63784",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "scripts/safe_manifest_paths.py",
+    "bytes": 2643,
+    "lines": 52,
+    "sha256": "35cf806b7e58ff9b67c3e3deb9a832a6824e3d02d78de55fb286470ee3e08838",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "scripts/start_windows.cmd",
+    "bytes": 115,
+    "lines": 3,
+    "sha256": "4aac5dd65daefe920eacd48a5c0679547e2e921a1fe1c3499b797f000a912e41",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "scripts/start_windows.ps1",
+    "bytes": 1950,
+    "lines": 50,
+    "sha256": "551e440acf610e3a2ceabfe4868b000daf662befdf8ae85be25595d9aa8013ac",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "scripts/summarize_amplitude_correspondence.py",
+    "bytes": 3188,
+    "lines": 37,
+    "sha256": "89be1a65f787ddc44fe8ee72278f460d54addb3e72fc0efc4736c06dd28d51ff",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D27"
+    ]
+  },
+  {
+    "path": "scripts/summarize_same_platform_snap_control.py",
+    "bytes": 4074,
+    "lines": 51,
+    "sha256": "64a6f7104b620cf9a3940e797ed24e1f0c3ac26c20e5c118112e2794fa8c4c27",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/validate_archived_metadata.py",
+    "bytes": 3813,
+    "lines": 66,
+    "sha256": "b3e044b7c94fe0a4802fe68828f2c8b5206ae85168a8c48e6644d22565d38fa2",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "scripts/validate_multiburst_pair_windows.ps1",
+    "bytes": 2711,
+    "lines": 69,
+    "sha256": "cbfb0450475dc0942e5d2e6e4aa42704e9fdc2940417e3ef5b31f8224aae2c2b",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; ручний config/path/dependency review",
+    "findings": [
+      "D26"
+    ]
+  },
+  {
+    "path": "scripts/verify_controlled_pair_offline.py",
+    "bytes": 2923,
+    "lines": 54,
+    "sha256": "529ab3d8bd8116bab48aeef4916ca248d356b0a051898ff95b5bac909e031d8d",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D10"
+    ]
+  },
+  {
+    "path": "scripts/verify_controlled_pair_samples.py",
+    "bytes": 1990,
+    "lines": 36,
+    "sha256": "0189c44730a5170914890a714f8639be2ae3c688163018e52a43c8669a384924",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "scripts/verify_local_pair_cache.py",
+    "bytes": 4294,
+    "lines": 82,
+    "sha256": "e603ce35fcab02c7e4d7f9386f5fbb1f4e323a13cf0e7ef4e93364f7bc31fe1a",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/__init__.py",
+    "bytes": 107,
+    "lines": 2,
+    "sha256": "3cd186d7bcfd075cd2fa0a67b070e7ec289316728b1b647b697da3cc4d1bb56d",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/acquire.py",
+    "bytes": 1596,
+    "lines": 33,
+    "sha256": "f8afa82e5aea9e1f30f8578ec8d36e5c4b7f3df33c751c6ca66a98d4312e908d",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/amplitude_diagnostics.py",
+    "bytes": 3366,
+    "lines": 64,
+    "sha256": "1e33759d0092c9dd07dc5ca32102589bbbf58b70b2bd0824703769380d30a1ab",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D25"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/aoi.py",
+    "bytes": 6809,
+    "lines": 134,
+    "sha256": "8247e84be10149b23fdddd46c0f5c803af4beaea79c48a504c4b1a5eeae37787",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/api.py",
+    "bytes": 3591,
+    "lines": 84,
+    "sha256": "3ae3a6f87cf4d536a7b5f2983e827532cb65272f5414570764b74ba00201f4b8",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/artifacts.py",
+    "bytes": 638,
+    "lines": 13,
+    "sha256": "6e4506a6b148e204433518ee248d34ba637a30df3005e81077ca315c323d5f41",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": [
+      "G01"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/burst_assets.py",
+    "bytes": 7813,
+    "lines": 144,
+    "sha256": "6bef8bb1bd34d0b5008bc08192776e8006c9239eb2eee89bed2a906602d85a55",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D13"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/catalogue.py",
+    "bytes": 12707,
+    "lines": 227,
+    "sha256": "7b8168ed216df849dcc4ed877fb70fdac4b8503ac0e9bac9bbc081d22ee24860",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/cli.py",
+    "bytes": 27229,
+    "lines": 404,
+    "sha256": "ed3ed3fd43ec0b23e8523d5208f8000627937b8dcf23579ec41e05982dd753c2",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D01"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/config.py",
+    "bytes": 2166,
+    "lines": 47,
+    "sha256": "4b376200e9611508c973ab31e8d62f7d930f1f630c97007de7734b41af36d5fe",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/controlled_pair.py",
+    "bytes": 6827,
+    "lines": 108,
+    "sha256": "99cd99d324b4c08bff790b4af16eb547682a4844567bd78a26f43b1fc19ade0d",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D09"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/controls.py",
+    "bytes": 640,
+    "lines": 13,
+    "sha256": "e9290f94423d2479e303e6ddd12dbce387c419b082721fbc9feefd6c48ae4f72",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": [
+      "G04"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/deburst_diagnostics.py",
+    "bytes": 9330,
+    "lines": 154,
+    "sha256": "dfd2f2010c5127e0dfabeb33d010860bf9608e834930cd9ccd6622358392c2a1",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D19"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/diagnostics.py",
+    "bytes": 6248,
+    "lines": 125,
+    "sha256": "998f464fc30b80d248f83d10b62cd11e80293ded4e98624d062d53a2ec677bab",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/download_config.py",
+    "bytes": 1938,
+    "lines": 40,
+    "sha256": "a4e2cbbcbcc59add3f30cf24c20df1995c73047917af1eb8cf2609f0a0094a1b",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/esd_block_diagnostics.py",
+    "bytes": 3935,
+    "lines": 70,
+    "sha256": "4bdc2a43dc0cee5cb2411e740611293a58b5c81259a17f552ff91f404e680f14",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/execution.py",
+    "bytes": 594,
+    "lines": 13,
+    "sha256": "933708d2c18930e1f5011c82d09e91c8d477f1c30d599ceb2650940f188d6363",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": [
+      "G01"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/forecasting/__init__.py",
+    "bytes": 193,
+    "lines": 6,
+    "sha256": "e14b42f49cf8128ce7f8ec2d4b7a4c89ff05e6f2ce1a1fc6ab857ead2a128dd8",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/forecasting/evaluation.py",
+    "bytes": 645,
+    "lines": 13,
+    "sha256": "d17458cd413bdadbf886c21b228adc99fde734d883a410c9d690377c69cdc0f5",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": [
+      "G06"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/forecasting/models.py",
+    "bytes": 629,
+    "lines": 13,
+    "sha256": "2c6c1155ded33602955039e2f71f7b9cb7c122cd150ca96287b32a9a58da0cab",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів; TODO boundary перевірено, не runtime capability",
+    "findings": [
+      "G06"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/geodesy/__init__.py",
+    "bytes": 189,
+    "lines": 6,
+    "sha256": "91da7148b171a8c6c1e407b123a69f46adb5f23fe37a90f41bfb2e5ea2c8c4ea",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/geodesy/collocation.py",
+    "bytes": 654,
+    "lines": 13,
+    "sha256": "11fd200ea09604c5b82e3e1b0baba0758adb2f9dc1065c894b43866fea10d42f",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": [
+      "G04"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/geodesy/datum.py",
+    "bytes": 626,
+    "lines": 13,
+    "sha256": "01bf9fedf4085a3c3005a3a7d5c26a3d270a5bef9a10a0d82a6cb942013dd916",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": [
+      "G04"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/geodesy/hotspots.py",
+    "bytes": 631,
+    "lines": 13,
+    "sha256": "508b87a237d2acc887a92c14658549b77d17950ebb7190dca431e19a5ffccfad",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/geodesy/reference_validation.py",
+    "bytes": 638,
+    "lines": 13,
+    "sha256": "97b44e633b0fee989b760cf8e40abd3c4fb7dd91ec00e8377915b7f94220a4e2",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": [
+      "G04"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/geometry.py",
+    "bytes": 5722,
+    "lines": 108,
+    "sha256": "5b44255771b8bd6018fa38a827dd8d560ace9ef8347e4f1b183c5db5171174bb",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/http_source.py",
+    "bytes": 6889,
+    "lines": 130,
+    "sha256": "bafa1840846e4951561350146930dab94c024a932c8bed8239a0f974889fdc9c",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D17"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/ingestion.py",
+    "bytes": 10869,
+    "lines": 170,
+    "sha256": "8083131829ca6daf7a906a962008402e0a79cc583ca224f572d711b39e777d5c",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/logging_setup.py",
+    "bytes": 1163,
+    "lines": 26,
+    "sha256": "3a8c0b5f99810f50857ae36b0b7297c88ccdc2615e98f1d8291bb216df7898cf",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/models.py",
+    "bytes": 6457,
+    "lines": 157,
+    "sha256": "3df048ce6f90ccea3b6630095ac39d855171a7e0108aabc9429401cce3088427",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/multiburst.py",
+    "bytes": 15513,
+    "lines": 345,
+    "sha256": "84bca22bb46bce00cbf615bf9b9dcf89acbdb0693f7eeccac4514ae395de3cb5",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D07"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/multiburst_runner.py",
+    "bytes": 19257,
+    "lines": 363,
+    "sha256": "87c20de54a50704b1ed15d995260f56578a0aeb5c7835761b26763f6d11468eb",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D11",
+      "D12"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/network.py",
+    "bytes": 2324,
+    "lines": 43,
+    "sha256": "55bb90144d2f07761f840f0e8f66e1b283852f75ef965feeebe015479a7de5a4",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/pair_review.py",
+    "bytes": 12639,
+    "lines": 174,
+    "sha256": "5d8e3ee27ea3982ccb626c45451dbf8411e4cc842645967c11e794a6a3c9369e",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D24"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/phase_diagnostics.py",
+    "bytes": 4675,
+    "lines": 74,
+    "sha256": "86bee0d3a5a0748d31dc7a9674ecf07565ca1e339c5767f86570b7639b81c401",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D18"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/planning.py",
+    "bytes": 4373,
+    "lines": 82,
+    "sha256": "0ace6634146083a22462fcd37f5c6da7e78f1a4d2d89e23528606043f4d4353a",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D04"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/processing/__init__.py",
+    "bytes": 176,
+    "lines": 6,
+    "sha256": "46ae91cc10c35b6e9990475b34a52cfd6c0cd9277f4e701ab7beb6d98a266e62",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/processing/auto.py",
+    "bytes": 664,
+    "lines": 13,
+    "sha256": "ac2e994026a844f45d555f25a8c62beb036d3c5f6fd9c8300d786867c8ad0d6b",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": [
+      "G06"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/processing/isce2.py",
+    "bytes": 623,
+    "lines": 13,
+    "sha256": "a551836b94ca2b96464099a656744e4a68ab433c348802f7df4908221e95596c",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": [
+      "G03"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/processing/mintpy.py",
+    "bytes": 676,
+    "lines": 13,
+    "sha256": "9068448636ba5dbb282cd7be58fe7496937397a4f02fbb537f1df65e895f3ab7",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": [
+      "G03"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/processing/preprocessing.py",
+    "bytes": 20264,
+    "lines": 434,
+    "sha256": "e285b6476f4bcec16ab28f2025133e246630989c45dd2de249801012f5d825b9",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D05",
+      "D06",
+      "D24"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/processing/ps.py",
+    "bytes": 613,
+    "lines": 13,
+    "sha256": "853bb2e5168cc818d035cbfd228f17045e546f83c360eb08050182f1494fa897",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": [
+      "G03"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/processing/sbas.py",
+    "bytes": 622,
+    "lines": 13,
+    "sha256": "94c539840d35ad5c534fdf2e8306b194af86289cbfd3b2d042e559bbc6c64892",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": [
+      "G03"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/processing/stamps.py",
+    "bytes": 632,
+    "lines": 13,
+    "sha256": "fb48f1f74430e6efc8a717a97a8151abc9eb5febdefa5edef974e862f786ae97",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": [
+      "G03"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/projects.py",
+    "bytes": 652,
+    "lines": 13,
+    "sha256": "a493f65e646fe8d882e578788556489821a8e499bf916ee868a0a59a27f39263",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": [
+      "G05"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/provenance.py",
+    "bytes": 4456,
+    "lines": 94,
+    "sha256": "d998d3b5aeee64437b5ab7f037801e3cd5c4dfff596a76fad138c6a8eabd460d",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D01",
+      "D08"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/providers/__init__.py",
+    "bytes": 341,
+    "lines": 10,
+    "sha256": "a6de48b967cd898ac5df73cdc81512f0a73b03f3f9af57995eeb772243493397",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/providers/cdse.py",
+    "bytes": 30214,
+    "lines": 567,
+    "sha256": "1abcd11dcee3a4213d27797fdd9d0e67123f8aa9b297528a3e386fd115fbd018",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D14",
+      "D15",
+      "D16"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/publication.py",
+    "bytes": 606,
+    "lines": 13,
+    "sha256": "8c69189271cacfc90360057bc9d4a82f80b630b030e79562f252cc2bf8e994e2",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": [
+      "G05"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/quality.py",
+    "bytes": 628,
+    "lines": 13,
+    "sha256": "017607f97ca81f17048ffe49c959998ad9a2932decda52b2573e58792f703067",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": [
+      "G02"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/raster_diagnostics.py",
+    "bytes": 12694,
+    "lines": 227,
+    "sha256": "22211a4ea2b284d13b7ea6ed560a913a966461ce987524d5016e1746641c0e41",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/raster_support.py",
+    "bytes": 2566,
+    "lines": 53,
+    "sha256": "fa5fb04523e41dc9317c218197ac8ab76e7830419dc644ad339cfb2eadcd806a",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D06"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/reference.py",
+    "bytes": 11775,
+    "lines": 213,
+    "sha256": "45b570e5a1880b298f5a08b1abc1ba11014948d6d9efd0e1e8aaa6b5679df0e0",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/replay.py",
+    "bytes": 2616,
+    "lines": 49,
+    "sha256": "9aaaf40ddead76ff8154f3b535a1d8b25d8ba4b184ce871a9da085336e743b93",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/safe_support.py",
+    "bytes": 10456,
+    "lines": 190,
+    "sha256": "3a265246084e6046b78b4c5f66e6e4b71904e9d65b8fe7eb64235e78c2354c29",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/safe_validation.py",
+    "bytes": 34139,
+    "lines": 607,
+    "sha256": "6068c5971d64b6340153bc0d353381df996dd8327a5cd2eaaa82d0bf010ab883",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/sample_equality.py",
+    "bytes": 18215,
+    "lines": 312,
+    "sha256": "b150023ce71fb12876a877991a9b102987c269474a6ec374ad9d2d7cf343957f",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/snap_diagnostics.py",
+    "bytes": 5922,
+    "lines": 121,
+    "sha256": "e1471ea18a3fa8dc74460bccfcecf7c337a743bf0b2f7bcd395089bc3ee7f368",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/stacks.py",
+    "bytes": 7341,
+    "lines": 117,
+    "sha256": "8f1c8a552b1595c8bd0e6fbe4ace87ef3a5827997369b6150179888e55a9e8bb",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/storage/__init__.py",
+    "bytes": 184,
+    "lines": 6,
+    "sha256": "4948856280e46090a4e7599d6784d129bb311703f02cf2cb8809c7f94cf2d348",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/storage/object_store.py",
+    "bytes": 656,
+    "lines": 13,
+    "sha256": "cc7da4d7d0401acb264374e5bc11a8cfda3801cd7e31985c701a20f0db955ef4",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": [
+      "G05"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/storage/postgres.py",
+    "bytes": 655,
+    "lines": 13,
+    "sha256": "8ee599fc2e0e9e075c600ec352cb6ae6022bfda9c0b9ea614f16abeedda4ada4",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": [
+      "G05"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/storage/timeseries.py",
+    "bytes": 665,
+    "lines": 13,
+    "sha256": "ae77b7f5ec507f2970bb16230873fe19a9acaae5f15a0a1e6e08e2b56a97de5f",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": [
+      "G05"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/subset.py",
+    "bytes": 7298,
+    "lines": 105,
+    "sha256": "94c3e35c6da087128f1382004efb9ffb29205966b88af70753850f1970d920ff",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": [
+      "D04"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/transfer.py",
+    "bytes": 33411,
+    "lines": 640,
+    "sha256": "b3462eab2dd35663efbdc828a52966cba8727974218cff37058899d746ff4436",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; поглиблений ручний review коду/контрактів",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/web/app.js",
+    "bytes": 6813,
+    "lines": 74,
+    "sha256": "6e631bb2f53af6499c5ef3154c5a69209a350ea4997b8d82f9f13af78ebaa936",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; ручний flow review і Node syntax check",
+    "findings": [
+      "D28"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/web/diagnostic_report.js",
+    "bytes": 8675,
+    "lines": 103,
+    "sha256": "8a50001aa991ed2c4240e70ab646b1cf71ef2321545d47db7d0a7d58836347f7",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті; ручний flow review і Node syntax check",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/web/index.html",
+    "bytes": 4695,
+    "lines": 29,
+    "sha256": "3ecddf95cb561ca2ee2757d7e6b49144f58f49325072e1daa47bd81673928fb5",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/web/style.css",
+    "bytes": 1914,
+    "lines": 1,
+    "sha256": "ffc1c4d68b9d8df71bdff5d7844e7852ebe87c42ad48adf3ef355e5fa0ac80c2",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/workers/__init__.py",
+    "bytes": 176,
+    "lines": 6,
+    "sha256": "8ab8073146c8a318a8401e3ae3c8abc6bdece79a115c8462af81fa3fb2323987",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/workers/forecast.py",
+    "bytes": 629,
+    "lines": 13,
+    "sha256": "d33da0b7a930c6a2cafa737f3924a5a2d8bed5c29b95b503e22613e37b34559c",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/workers/geodesy.py",
+    "bytes": 591,
+    "lines": 13,
+    "sha256": "aa60693aaae184d39d0383c6b4d89914affacead9af646f4e256c3479bf1fac5",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": []
+  },
+  {
+    "path": "src/insar_monitor/workers/sar.py",
+    "bytes": 619,
+    "lines": 13,
+    "sha256": "ac20c73624384a586388270b2684f51ae361c7039f454b127b6492b51a0683d6",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": [
+      "G01"
+    ]
+  },
+  {
+    "path": "src/insar_monitor/workers/scheduler.py",
+    "bytes": 635,
+    "lines": 13,
+    "sha256": "c424b194c7363e3b286f62f6c83e389c7562ffbfbc7566c6471508e2f9042819",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; TODO boundary перевірено, не runtime capability",
+    "findings": [
+      "G01"
+    ]
+  },
+  {
+    "path": "tests/conftest.py",
+    "bytes": 2112,
+    "lines": 42,
+    "sha256": "ab3eff0d3c5a205d3a36f0de9a311304ff9265f4c4f18e467794c96ec4e0d4d5",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/fixtures/asf/LICENSE.txt",
+    "bytes": 1533,
+    "lines": 29,
+    "sha256": "85dc710c57c9945b97efe286b74c9981267b7cbfdeaf18a50627c86d87add9bd",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "tests/fixtures/asf/PROVENANCE.json",
+    "bytes": 1936,
+    "lines": 32,
+    "sha256": "ed558ed0e261a20e29ad0951f126193517b5e5105dc4de5b3de4d216638f60f9",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "tests/fixtures/asf/burst_20180815.json",
+    "bytes": 2048,
+    "lines": 74,
+    "sha256": "e0e0214ff1b66b2086e21c854fa4f8fe7bb61cfbc4a21c358f76dc0010466ca3",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "tests/fixtures/asf/slc_fairbanks_2021.json",
+    "bytes": 4217,
+    "lines": 149,
+    "sha256": "6b6f1d8d6d9797673edde085056ea090e4301dc7fa4685cd18c159c1bcf2f5de",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "tests/js/test_diagnostic_report.cjs",
+    "bytes": 2115,
+    "lines": 24,
+    "sha256": "b2dbc7fd1226db093cca9703b274e36a38923156f7760e6460510b9adc11bbef",
+    "review_method": "Inventory, bytes/SHA256; перевірка ролі в пакеті",
+    "findings": []
+  },
+  {
+    "path": "tests/m02_helpers.py",
+    "bytes": 5229,
+    "lines": 101,
+    "sha256": "013dc125148f1e58e2bce0e379442da32b877cbc68922a3a89a9c346032af24a",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_amplitude_diagnostics.py",
+    "bytes": 3284,
+    "lines": 80,
+    "sha256": "7d3ebacf4c75462a47983e43d505e4433cf57ed3903f071ea31d29d72cb16322",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_aoi.py",
+    "bytes": 1444,
+    "lines": 42,
+    "sha256": "426aff4add1c674870769720327862a35719619f770d394942c23ba9376ea11e",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_burst_assets.py",
+    "bytes": 4739,
+    "lines": 105,
+    "sha256": "87ba214879af76de1b1da77dd677418736ec693082b4878e8a3476758e29bc50",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_burst_overlap_support.py",
+    "bytes": 2631,
+    "lines": 62,
+    "sha256": "0ff614372b96ad7b2e468d092847e646d1e765f3f1f47d41c9d7b84d4ceb9d73",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_catalogue_plans.py",
+    "bytes": 5612,
+    "lines": 135,
+    "sha256": "cfedf0c500f3f6d63752010be98982342d79dd4c20fb9a88459d3158d6442f3f",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_cdse.py",
+    "bytes": 11475,
+    "lines": 266,
+    "sha256": "0d6eab2e4c10a9f166f4099799a596ecf072de9fa3e2f6b429653d4e42e7c5b0",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_cli_m01.py",
+    "bytes": 3706,
+    "lines": 88,
+    "sha256": "35923e606fce8a61bb1b6c1fbe68e81814b6f160548f607c82fe198ccbb2bbbc",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_controlled_pair.py",
+    "bytes": 2613,
+    "lines": 48,
+    "sha256": "eefe0332942c06c882335901c83b3ab557ff81ee70eb5619cbd0cc525845bab4",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_deburst_diagnostics.py",
+    "bytes": 3659,
+    "lines": 79,
+    "sha256": "5d65175275b571b6da3ffabe00c6322d29378a53491f9e4654598d4321337cf5",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_diagnostics_cli_m02.py",
+    "bytes": 5073,
+    "lines": 96,
+    "sha256": "6b4b49f21631dae661a944b607791fe5c689c403a096b12cb8a5c31f078e0e7c",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_esd_block_diagnostics.py",
+    "bytes": 2423,
+    "lines": 63,
+    "sha256": "2f61f8db2a76279699460da5a60cc9a78f2f7ceaf4adc76c6a3eeb394370ce1b",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_esd_control_runner.py",
+    "bytes": 1530,
+    "lines": 31,
+    "sha256": "9511fb1d3be637237cbb410bb9ce8a36685d61b74c4ada3c8596ffebb50692bf",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_geometry.py",
+    "bytes": 3168,
+    "lines": 87,
+    "sha256": "3a0cfc28ba26ee1a84fb5cc50b08e47f140250a2bce360791de54a337564cdac",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_handoff.py",
+    "bytes": 3900,
+    "lines": 92,
+    "sha256": "9815e1e4be9da82d4e8529729e6a8d0504bea8ea30884a0d0d778d0660a2d712",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests; TODO boundary перевірено, не runtime capability",
+    "findings": []
+  },
+  {
+    "path": "tests/test_ingestion_m02.py",
+    "bytes": 6868,
+    "lines": 127,
+    "sha256": "0f87ccca9bbaff5514f8638aeeaaceb631638c645f36ec29f489f4fbad774a52",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_live_catalogue.py",
+    "bytes": 1652,
+    "lines": 28,
+    "sha256": "5ab8f9d9eacd5cf3ee72b73fea2fd1c609fcc4a432157acd1fba80339b1529d3",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_m01.py",
+    "bytes": 20954,
+    "lines": 420,
+    "sha256": "593341f9ac580a5bda1ed7005e123c6dd1cf7c2df12ce3d23c6092947b3b2509",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_multiburst.py",
+    "bytes": 9600,
+    "lines": 208,
+    "sha256": "f2058b85064f324d65135b29513cee151f3629cd28830963d86e8155850d0299",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_multiburst_completion_limits.py",
+    "bytes": 1712,
+    "lines": 34,
+    "sha256": "20f03a66fccdfbdc30fe620e41e08308dcd422b1dc72c5af849a09b7821b3610",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_multiburst_epoch_resume.py",
+    "bytes": 5467,
+    "lines": 84,
+    "sha256": "ae7fb1dda7055cd5217a8e70ef57d9db2295b65d0e34678ae3527441d2740052",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_multiburst_partial_restart.py",
+    "bytes": 4157,
+    "lines": 73,
+    "sha256": "15adf7ad18aaa89dc7469999a0058f1db6f3141dc0a4069c7cd33917702f076b",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_network_api.py",
+    "bytes": 2071,
+    "lines": 53,
+    "sha256": "a40162dc46c133752c274b84d106d67480cbccfed9d41c229e7c65f9445a3ca2",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_parent_slc_burst_compare.py",
+    "bytes": 23220,
+    "lines": 558,
+    "sha256": "0de318ad68cfcd1434eef40b8b477a2a16ebf4646f4c78bd7cd8d4313a0ac225",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_phase_diagnostics.py",
+    "bytes": 3289,
+    "lines": 81,
+    "sha256": "8c64dcb328a3bf2eb7c9128b40b7e6ed9a195eccc3d20a3eb9593664d02a20a2",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_raster_diagnostics.py",
+    "bytes": 8774,
+    "lines": 172,
+    "sha256": "c273b42b353b0256a68e05cbd8a7b52e99c3b58916f710211136003fa988a5c5",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_raster_report_verification.py",
+    "bytes": 2343,
+    "lines": 56,
+    "sha256": "469952834886c70dd51bf529680ca52b82a9d38975f3cabb73bd2989dc6fc100",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_raster_support.py",
+    "bytes": 1896,
+    "lines": 48,
+    "sha256": "188cfefa499a2710e3cc13dd45e3c38f4f826dc29ce0ef798351acd312141473",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_reference.py",
+    "bytes": 3280,
+    "lines": 96,
+    "sha256": "95c1b07cbf003a33e29c5aba94a4bec048e20c74ef5e4292b412afd72afeabe6",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_response_body_budget.py",
+    "bytes": 4299,
+    "lines": 98,
+    "sha256": "9d9ff6939a8ce9c0496e964fb3d8387d0688671da989a96310a456edda2d1445",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_safe_manifest_paths.py",
+    "bytes": 1321,
+    "lines": 28,
+    "sha256": "6ec6dafcb1a17bb189b0ed0e754d57aa8374debec27c9f3fc9c5da4dd7b5fa4d",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_safe_support.py",
+    "bytes": 5631,
+    "lines": 126,
+    "sha256": "44c404fa811fcd559c1a6107e3b31648fe2a71878af9b22c09d8a628225f3411",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_safe_validation_m02.py",
+    "bytes": 21506,
+    "lines": 426,
+    "sha256": "3d2498cecd11c61bb85cc4ec6f127d2f7e8efb71e741790d3169c3a6fd03e402",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": [
+      "D23"
+    ]
+  },
+  {
+    "path": "tests/test_sample_equality.py",
+    "bytes": 12329,
+    "lines": 254,
+    "sha256": "9878ccc894ce6c8b35faa5e4438a2449bf5361f9d8286cc9b3727e793af60596",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_snap_diagnostics.py",
+    "bytes": 4737,
+    "lines": 104,
+    "sha256": "e9a8b2aaecde404281e5c4781ce287ff22c731f02009e06e8755982b8748f326",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_socket_transport_m02.py",
+    "bytes": 3526,
+    "lines": 59,
+    "sha256": "eb9fd0a70b73bffa534b5432d80d5cca641f3f604748ac50391b58f0ab8aef1e",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_transfer_m02.py",
+    "bytes": 24785,
+    "lines": 489,
+    "sha256": "4c9b8ec02569e0a6f10617fe7e9eab21779e06b1b6ac203d34db79c64cc3c741",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  },
+  {
+    "path": "tests/test_windows_launcher.py",
+    "bytes": 1327,
+    "lines": 37,
+    "sha256": "c71e24930184b92993cd58a4969663d71e48fd7c467584e8f8e5b8191f6809c2",
+    "review_method": "AST: синтаксис, imports, definitions, sensitive calls, assert, top-level effects; suite execution/collection (окремі skips/failures у JUnit), вибірковий огляд tests",
+    "findings": []
+  }
+]

@@ -4,13 +4,15 @@ import numpy as np
 
 
 def deburst_row_candidates(burst_start_seconds, lines_per_burst, interval_seconds,
-                           target_rows, *, target_start_seconds=0.0, timing_uncertainty_seconds=0.0):
-    """Predict nearest stored rows; retain both seam candidates within declared timing uncertainty."""
+                           target_rows, *, end_policy=None, target_start_seconds=0.0,
+                           timing_uncertainty_seconds=0.0):
+    """Predict stored rows under an explicit terminal-sample time-domain policy."""
     starts = list(burst_start_seconds)
     rows = list(target_rows)
     dt = interval_seconds
     uncertainty = timing_uncertainty_seconds
-    if (not starts or len(starts) > 64 or type(lines_per_burst) is not int or lines_per_burst < 2
+    if (end_policy not in ('sample_center_inclusive', 'half_open')
+            or not starts or len(starts) > 64 or type(lines_per_burst) is not int or lines_per_burst < 2
             or len(rows) > 100000 or any(type(y) is not int or y < 0 for y in rows)
             or rows != sorted(set(rows)) or not math.isfinite(dt) or dt <= 0
             or not math.isfinite(target_start_seconds) or not math.isfinite(uncertainty)
@@ -22,7 +24,9 @@ def deburst_row_candidates(burst_start_seconds, lines_per_burst, interval_second
     mapping = []
     for y in rows:
         time = target_start_seconds + y * dt
-        available = [j for j in range(len(starts)) if starts[j] <= time < ends[j]]
+        available = [j for j in range(len(starts))
+                     if starts[j] <= time and (time <= ends[j] if end_policy == 'sample_center_inclusive'
+                                                else time < ends[j])]
         if len(available) > 2:
             raise ValueError('More than two overlapping bursts are unsupported')
         ambiguous = False
@@ -38,7 +42,8 @@ def deburst_row_candidates(burst_start_seconds, lines_per_burst, interval_second
         if any(index < j * lines_per_burst or index >= (j + 1) * lines_per_burst
                for index,j in zip(indices, available)):
             raise ValueError('Nearest row would leave burst bounds')
-        mapping.append({'target_row': y, 'source_rows': indices, 'timing_ambiguous': ambiguous})
+        mapping.append({'target_row': y, 'source_rows': indices, 'timing_ambiguous': ambiguous,
+                        'terminal_sample_time_policy': end_policy})
     return mapping
 
 
@@ -57,11 +62,16 @@ def compare_deburst_components(source_i, source_q, target_i, target_q, row_mappi
     first = None
     selections = []
     seen = set()
+    policies = {entry.get('terminal_sample_time_policy') for entry in row_mapping}
+    if len(policies) != 1 or next(iter(policies)) not in ('sample_center_inclusive', 'half_open'):
+        raise ValueError('Row mapping must carry one explicit terminal sample time policy')
+    terminal_policy = next(iter(policies))
     width = column_stop-column_start
     for entry in row_mapping:
         y = entry['target_row']; candidates = entry['source_rows']
         flag = entry['timing_ambiguous']
-        if (type(y) is not int or y in seen or not 0 <= y < ti.shape[0]
+        if (entry.get('terminal_sample_time_policy') != terminal_policy
+                or type(y) is not int or y in seen or not 0 <= y < ti.shape[0]
                 or type(flag) is not bool or len(candidates) > 2
                 or len(set(candidates)) != len(candidates)
                 or len(candidates) == 2 and not flag
@@ -93,6 +103,7 @@ def compare_deburst_components(source_i, source_q, target_i, target_q, row_mappi
                   'DEBURST_COPY_COMPONENTS_INCOMPLETE' if unsupported else
                   'DEBURST_COPY_COMPONENTS_EQUAL_NOT_INSAR_READY',
         'scientific_validation':'NOT_VALIDATED',
+        'terminal_sample_time_policy': terminal_policy,
         'column_interval_half_open':[column_start,column_stop],
         'target_rows_requested':len(row_mapping),'unsupported_target_rows':unsupported,
         'complex_samples_compared':compared,'mismatching_complex_samples':mismatch,
@@ -102,6 +113,7 @@ def compare_deburst_components(source_i, source_q, target_i, target_q, row_mappi
         'row_selections':selections,
         'limitations':[
             'Exact copies are checked only in the declared rectangle and supplied row mapping.',
+            'Terminal sample policy is explicit caller input and remains unverified against native processor output.',
             'At explicitly timing-ambiguous seams, either declared candidate may match; this is not a uniquely predicted row.',
             'Equal zero samples do not provide phase evidence; nonfinite values count as mismatches.',
             'No independent geometric accuracy, burst seam continuity or original parent-SLC equality is established.',

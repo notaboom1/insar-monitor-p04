@@ -78,3 +78,31 @@ def test_large_finite_amplitude_does_not_overflow_correlation():
 def test_complex_signal_is_refused_instead_of_discarding_phase():
     with pytest.raises(ValueError):
         normalized_window_search(np.ones((3, 3), complex), np.ones((3, 3)), np.ones((3, 3), bool), np.ones((3, 3), bool))
+
+
+def test_work_budget_refuses_before_scanning_candidates():
+    a = np.arange(9).reshape(3, 3)
+    result = normalized_window_search(a, np.ones((7, 7)), np.ones((3, 3), bool),
+                                      np.ones((7, 7), bool), max_element_visits=100)
+    assert result["status"] == "WORK_BUDGET_EXCEEDED"
+    assert result["estimated_element_visits"] == 225
+    assert result["candidate_windows_evaluated"] == 0
+    assert result["elapsed_seconds"] >= 0
+    assert "sampled_peak_rss_bytes" in result
+
+
+def test_expired_deadline_stops_search():
+    import time
+    a = np.arange(9).reshape(3, 3)
+    result = normalized_window_search(a, np.ones((7, 7)), np.ones((3, 3), bool),
+                                      np.ones((7, 7), bool), deadline=time.monotonic() - 1)
+    assert result["status"] == "DEADLINE_EXCEEDED"
+
+
+def test_largest_allowed_search_is_rejected_by_work_budget_before_scan():
+    a = np.arange(255 * 255, dtype=float).reshape(255, 255)
+    b = np.zeros((511, 511))
+    result = normalized_window_search(a, b, np.ones(a.shape, bool), np.ones(b.shape, bool))
+    assert result["status"] == "WORK_BUDGET_EXCEEDED"
+    assert result["estimated_element_visits"] == 257 * 257 * 255 * 255
+    assert result["candidate_windows_evaluated"] == 0

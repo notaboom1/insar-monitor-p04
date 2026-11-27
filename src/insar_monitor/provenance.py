@@ -11,6 +11,9 @@ from pathlib import Path
 from typing import Any
 
 
+_SOURCE_SUFFIXES = {".py", ".html", ".css", ".js"}
+
+
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -28,9 +31,41 @@ def atomic_json(path: Path, value: Any) -> None:
         tmp.unlink(missing_ok=True)
 
 
+def source_identity(root: Path | None = None) -> dict[str, Any]:
+    """Return a deterministic identity for executable/package source.
+
+    Installed distributions hash the complete package tree.  A checkout may
+    additionally pass its root to bind tracked scripts and build configuration.
+    Runtime output, caches, ``work/`` and review evidence are deliberately not
+    inputs to this identity.
+    """
+    package = Path(__file__).resolve().parent
+    roots: list[tuple[str, Path]] = [("src/insar_monitor", package)]
+    if root is not None:
+        checkout = Path(root).resolve()
+        expected = checkout / "src" / "insar_monitor"
+        if package != expected.resolve():
+            raise ValueError("The supplied checkout root does not own the imported package")
+        scripts = checkout / "scripts"
+        if scripts.is_dir():
+            roots.append(("scripts", scripts))
+    entries: list[tuple[str, bytes]] = []
+    for prefix, tree in roots:
+        for path in tree.rglob("*"):
+            if path.is_file() and path.suffix.lower() in _SOURCE_SUFFIXES and "__pycache__" not in path.parts:
+                relative = Path(prefix) / path.relative_to(tree)
+                entries.append((relative.as_posix(), path.read_bytes()))
+    if root is not None:
+        config = Path(root).resolve() / "pyproject.toml"
+        if config.is_file():
+            entries.append(("pyproject.toml", config.read_bytes()))
+    entries.sort(key=lambda item: item[0])
+    digest = sha256(b"".join(name.encode("utf-8") + b"\0" + data + b"\0" for name, data in entries))
+    return {"sha256": digest, "files": len(entries), "paths": [name for name, _ in entries]}
+
+
 def code_hash() -> str:
-    files = sorted(Path(__file__).parent.glob("*.py"))
-    return sha256(b"".join(p.name.encode()+b"\0"+p.read_bytes()+b"\0" for p in files))
+    return source_identity()["sha256"]
 
 
 class RunStore:

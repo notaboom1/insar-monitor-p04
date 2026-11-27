@@ -1,0 +1,13 @@
+catalogue_retry
+catalogue_retry
+Status: PARENT_SLC_BURST_SAMPLE_MISMATCH
+Complex samples compared: 10
+Mismatching complex samples: 1
+Measurement range bytes: 0 / 1024
+Report: /tmp/p04-review-47tz_gvk/mismatch.json
+/tmp/p04-review-47tz_gvk/cli/SYNTHETIC_TEST_ONLY.SAFE/manifest.safe
+{
+  "count": 17,
+  "reproduced": 17,
+  "probe_errors": []
+}

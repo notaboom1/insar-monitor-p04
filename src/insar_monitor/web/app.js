@@ -2,6 +2,7 @@
 const byId = id => document.getElementById(id);
 let discovery = null;
 let subsetPlan = null;
+let searchGeneration = 0;
 function message(text, error = false) { byId("message").textContent = text; byId("message").classList.toggle("error", error); }
 function make(tag, text, className) { const el = document.createElement(tag); if (text !== undefined) el.textContent = text; if (className) el.className = className; return el; }
 function polygons(value) {
@@ -36,7 +37,7 @@ byId("use-bbox").addEventListener("click", () => { try {
   if (![w,s,e,n].every(Number.isFinite) || w >= e || s >= n) throw new Error("Перевір межі прямокутника.");
   byId("aoi").value=JSON.stringify({type:"Polygon",coordinates:[[[w,s],[e,s],[e,n],[w,n],[w,s]]]},null,2); preview();
 } catch(error) {message(error.message,true);} });
-byId("preview-button").addEventListener("click", () => {try {preview();}catch(error){message(error.message,true);}});
+byId("preview-button").addEventListener("click", () => {try {preview();}catch(error){if(generation===searchGeneration)message(error.message,true);}});
 byId("geojson-file").addEventListener("change", async event => { try {
   const file=event.target.files[0];if(!file)return;if(file.size>1000000)throw new Error("GeoJSON перевищує 1 MB. Спрости AOI.");
   byId("aoi").value=await file.text();preview();
@@ -58,17 +59,17 @@ function render(result) {
   byId("subset").disabled=!Object.keys(result.selected_stacks).length;
 }
 byId("search-form").addEventListener("submit", async event => {
-  event.preventDefault();discovery=null;subsetPlan=null;byId("results").hidden=true;byId("subset-result").hidden=true;byId("search-button").disabled=true;
+  event.preventDefault();const generation=++searchGeneration;discovery=null;subsetPlan=null;byId("results").hidden=true;byId("subset-result").hidden=true;byId("search-button").disabled=true;
   try {preview();message("Виконується запит metadata до ASF. Завантаження SLC не запускається.");
-    discovery=await post("/v1/catalogue/search",{aoi:JSON.parse(byId("aoi").value),start:byId("start").value,end:byId("end").value,
+    const result=await post("/v1/catalogue/search",{aoi:JSON.parse(byId("aoi").value),start:byId("start").value,end:byId("end").value,
       polarization:byId("polarization").value,orbit_direction:byId("direction").value,reference_buffer_m:Number(byId("buffer").value)});
-    render(discovery);message(`Пошук завершено. ${discovery.selection_status}. Доступність самих файлів не перевірена.`);
-  }catch(error){message(`Пошук не виконано: ${error.message}. Підставні сцени не використовуються.`,true);}
-  finally{byId("search-button").disabled=false;}
+    if(generation!==searchGeneration)return;discovery=result;render(discovery);message(`Пошук завершено. ${discovery.selection_status}. Доступність самих файлів не перевірена.`);
+  }catch(error){if(generation===searchGeneration)message(`Пошук не виконано: ${error.message}. Підставні сцени не використовуються.`,true);}
+  finally{if(generation===searchGeneration)byId("search-button").disabled=false;}
 });
-byId("subset").addEventListener("click",async()=>{if(!discovery)return;byId("subset").disabled=true;try{
-  message("Пошук metadata bursts для обраних стеків. SLC-пікселі не завантажуються.");subsetPlan=await post("/v1/subsets/prepare",discovery);
+byId("subset").addEventListener("click",async()=>{if(!discovery)return;const generation=searchGeneration,source=discovery;byId("subset").disabled=true;try{
+  message("Пошук metadata bursts для обраних стеків. SLC-пікселі не завантажуються.");const result=await post("/v1/subsets/prepare",source);if(generation!==searchGeneration||source!==discovery)return;subsetPlan=result;
   byId("subset-result").hidden=false;byId("plan").textContent=JSON.stringify(subsetPlan,null,2);message(`Subset: ${subsetPlan.subset_status}. Це план, не оброблений SLC.`,subsetPlan.subset_status==="BLOCKED");
-}catch(error){message(error.message,true);}finally{byId("subset").disabled=false;}});
+}catch(error){if(generation===searchGeneration)message(error.message,true);}finally{if(generation===searchGeneration)byId("subset").disabled=false;}});
 byId("export").addEventListener("click",()=>{if(discovery)save(discovery,"sentinel1-discovery.json");});
 byId("export-plan").addEventListener("click",()=>{if(subsetPlan)save(subsetPlan,"sentinel1-subset-plan.json");});

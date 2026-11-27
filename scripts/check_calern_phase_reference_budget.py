@@ -1,16 +1,19 @@
 """External LOS reference budget and corrected target phase sensitivity, no residual claim."""
 from pathlib import Path
-from datetime import datetime
 import sys,json,hashlib,math
 import numpy as np
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from review_time_contracts import utc_epoch_seconds
 import check_calern_complex_phase as phase
 R=Path(__file__).resolve().parents[1];B=R/'work/paris-validation/calern-metadata-search'
 sys.path.insert(0,str(B))
 import derive_calern_reflector_orientation as orbit
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+def require_hash(path,expected):
+    if sha(Path(path))!=expected:raise ValueError(f'Input checksum mismatch: {path}')
 def main():
     src=R/'work/cphase14/external-gnss-reference.json';g=json.loads(src.read_text())
-    for p,h in g['input_sha256'].items():assert sha(Path(p))==h
+    for p,h in g['input_sha256'].items():require_hash(p,h)
     raw=g['rows'][0]['source_row'].split();lat=math.radians(float(raw[20]));lon=math.radians(float(raw[21]));h=float(raw[22])
     a=6378137.;e2=6.6943799901413165e-3;n=a/math.sqrt(1-e2*math.sin(lat)**2)
     xyz=((n+h)*math.cos(lat)*math.cos(lon),(n+h)*math.cos(lat)*math.sin(lon),(n*(1-e2)+h)*math.sin(lat))
@@ -18,8 +21,8 @@ def main():
     paths=[src,Path(orbit.__file__),Path(__file__)];looks=[]
     for date,guess,name in orbit.SCENES:
         p=B/'orbits'/name;paths.append(p)
-        stamp,look=orbit.zero_doppler_state(orbit.parse_orbit(p),datetime.fromisoformat(guess).timestamp())
-        assert abs(np.linalg.norm(look)-1)<1e-12
+        stamp,look=orbit.zero_doppler_state(orbit.parse_orbit(p),utc_epoch_seconds(guess))
+        if abs(np.linalg.norm(look)-1)>=1e-12:raise ValueError('Orbit look vector is not a finite unit vector')
         looks.append(dict(date=date,zero_doppler_timestamp_utc=stamp,ground_to_satellite_enu=list(look)))
     # Fixed secondary-date LOS basis: avoids projecting absolute ENU coordinate offsets.
     u=np.array(looks[1]['ground_to_satellite_enu']);delta=np.array(g['delta_secondary_minus_reference_enu_m'])
@@ -31,7 +34,7 @@ def main():
     # Verify source rasters against retained output audit before interpreting target.
     audit_path=R/'work/cf14/output-check.json';audit=json.loads(audit_path.read_text());paths.append(audit_path)
     for p in paths:
-        if p.suffix=='.img':assert sha(p)==audit['bands'][p.name]['sha256']
+        if p.suffix=='.img':require_hash(p,audit['bands'][p.name]['sha256'])
     row,col=1498+671,11968-11600;records=[]
     for dr in (-1,0,1):
         for dc in (-1,0,1):

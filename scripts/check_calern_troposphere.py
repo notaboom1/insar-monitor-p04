@@ -9,22 +9,30 @@ def parse(text,doy):
     segment=text.split('+TROP/SOLUTION\n')[1].split('-TROP/SOLUTION')[0];rows=[]
     for line in segment.splitlines():
         if line.startswith('*') or not line.strip():continue
-        v=line.split();assert v[0]=='GRAS' and len(v)==12
-        y,day,seconds=map(int,v[1].split(':'));assert y==19 and day==doy
+        v=line.split()
+        if v[0]!='GRAS' or len(v)!=12:raise ValueError('Unexpected SINEX troposphere station row')
+        y,day,seconds=map(int,v[1].split(':'))
+        if y!=19 or day!=doy:raise ValueError('SINEX troposphere row date does not match the requested day')
         rows.append([seconds,*map(float,v[2:])])
-    a=np.array(rows);assert len(a)==288 and np.all(np.diff(a[:,0])==300)
+    a=np.array(rows)
+    if a.shape!=(288,11) or not np.all(np.isfinite(a)) or not np.all(np.diff(a[:,0])==300):
+        raise ValueError('SINEX troposphere series must contain 288 five-minute records')
     return a
 def main():
-    receipt=json.loads((D/'receipt.json').read_text());p=D/'GRAS.2019.trop.zip';assert sha(p)==receipt['sha256']
+    receipt=json.loads((D/'receipt.json').read_text());p=D/'GRAS.2019.trop.zip'
+    if sha(p)!=receipt['sha256']:raise ValueError('GNSS troposphere archive checksum mismatch')
     budgetpath=R/'work/cbudget14/phase-reference-budget.json';budget=json.loads(budgetpath.read_text());results=[]
     with zipfile.ZipFile(p) as z:
         for doy,look in zip((222,234),budget['look_vectors']):
-            name=f'GRAS.2019.{doy:03d}.trop.gz';data=gzip.decompress(z.read(name));assert len(data)<1000000
-            retained=D/name[:-3];assert retained.read_bytes()==data
+            name=f'GRAS.2019.{doy:03d}.trop.gz';data=gzip.decompress(z.read(name))
+            if len(data)>=1000000:raise ValueError('Compressed troposphere member exceeds its size limit')
+            retained=D/name[:-3]
+            if retained.read_bytes()!=data:raise ValueError('Retained troposphere member differs from archive bytes')
             a=parse(data.decode(),doy);stamp=look['zero_doppler_timestamp_utc'];t=datetime.fromtimestamp(stamp,timezone.utc)
             seconds=t.hour*3600+t.minute*60+t.second+t.microsecond/1e6;scenarios=[]
             for offset in (0,18):
-                s=seconds+offset;j=int(np.searchsorted(a[:,0],s));assert 0<j<len(a)
+                s=seconds+offset;j=int(np.searchsorted(a[:,0],s))
+                if not 0<j<len(a):raise ValueError('SAR epoch is outside the GNSS interpolation interval')
                 lo,hi=a[j-1],a[j];w=(s-lo[0])/(hi[0]-lo[0]);value=lo*(1-w)+hi*w
                 # Do not assume unreported covariance between neighboring estimates.
                 scenarios.append(dict(assumed_label_offset_from_utc_seconds=offset,query_seconds_of_day=s,bracket_seconds=[lo[0],hi[0]],

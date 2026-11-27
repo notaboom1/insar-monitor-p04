@@ -5,11 +5,14 @@ Sparse geometric diagnostic only: no observed registration or phase acceptance.
 import hashlib
 import json
 from pathlib import Path
+import sys
 
 import numpy as np
 from scipy.optimize import brentq
 
 repo = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(repo / "src"))
+from insar_monitor.diagnostic_helpers import require_tracked_helper
 base = repo / "work/snap-windows-pair-20261009"
 source = base / "audit_cross_epoch_official_eof_20261010.py"
 report_path = base / "cross-epoch-official-eof-20261010.json"
@@ -17,11 +20,8 @@ output = repo / "work/common-ground-radar-mapping-v2-20261010.json"
 
 
 def main():
-    code = source.read_text(encoding="utf-8")
-    # Reuse the retained diagnostic model without running its report-writing
-    # section. The original inputs, report and rasters remain unchanged.
-    context = {"__file__": str(source), "__name__": "retained_geometry_model"}
-    exec(compile(code[:code.index("burst_models = {")], str(source), "exec"), context)
+    require_tracked_helper(repo, "scripts/helpers/calern_geometry_model.py")
+    raise RuntimeError("BLOCKED: tracked calern geometry helper has not been supplied")
     report = json.loads(report_path.read_text(encoding="utf-8"))
     models = [context["open_parent_burst"](context["sec_parent_a"], 8), context["open_parent_burst"](context["sec_parent_b"], 0)]
     times, states, label, epoch = context["get_orbit"]("secondary")

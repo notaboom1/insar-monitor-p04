@@ -1,0 +1,10 @@
+{
+  "review_pack_validation": "PASSED_LOCAL_ARTIFACT_CHECKS",
+  "original_unchanged": 328,
+  "modified_original": [],
+  "findings": 34,
+  "prompt_files": 21,
+  "json_parsing": "PASS",
+  "evidence_script_syntax": "PASS",
+  "note": "This validates review files, not repaired project or scientific correctness."
+}

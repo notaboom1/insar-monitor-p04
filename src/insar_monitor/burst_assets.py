@@ -43,35 +43,65 @@ class BurstAssetDownloader(BurstDownloader):
             raise DownloadError("Local input exceeds asset quota")
         if root.is_symlink() or root.is_junction():
             raise IntegrityError("Linked input cache refused")
-        if root.exists():
-            return self.fetch_asset(scene, kind, offline=True)
-        root.mkdir(parents=True)
+        root.mkdir(parents=True, exist_ok=True)
         final = root / ("asset." + kind)
         temporary = root / "import.part"
-        check_disk(root, source.stat().st_size, self.settings.reserve_free_bytes)
-        deadline = time.monotonic() + self.settings.deadline_s
-        digest = hashlib.sha256()
-        count = 0
-        with source.open("rb") as inp, temporary.open("xb") as out:
-            while block := inp.read(1024**2):
-                count += len(block)
-                if count > limit or time.monotonic() >= deadline:
-                    raise DownloadError("Local cache import exceeded quota/deadline")
-                check_disk(root, len(block), self.settings.reserve_free_bytes)
-                out.write(block)
-                digest.update(block)
-            out.flush()
-            os.fsync(out.fileno())
+        receipt_path = root / "receipt.json"
         self.kind = kind
-        self._verify_payload(temporary)
-        if file_sha256(source) != digest.hexdigest():
-            raise IntegrityError("Source changed during cache import")
-        os.replace(temporary, final)
-        receipt = {"status": self.completion_status, "source_url": url, "filename": filename,
-                   "bytes": count, "sha256": digest.hexdigest(), "etag": None,
-                   "origin": "EXPLICIT_LOCAL_INPUT_COPY_NOT_LIVE_DOWNLOAD"}
-        atomic_json(root / "receipt.json", receipt)
-        return {**receipt, "path": str(final), "cache_hit": True}
+        with file_lock(root / ".lock"):
+            allowed = {".lock", temporary.name, final.name, receipt_path.name}
+            unexpected = [path.name for path in root.iterdir() if path.name not in allowed]
+            if unexpected:
+                raise IntegrityError("Local cache entry contains undeclared files; manual quarantine required")
+            if final.is_file() and receipt_path.is_file():
+                receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+                if (receipt.get("source_url") != url or receipt.get("filename") != filename
+                        or receipt.get("status") != self.completion_status
+                        or receipt.get("bytes") != final.stat().st_size
+                        or receipt.get("sha256") != file_sha256(final)):
+                    raise IntegrityError("Cached burst input integrity mismatch")
+                self._verify_payload(final)
+                return {**receipt, "path": str(final), "cache_hit": True}
+            # Only this import API owns import.part.  An interrupted/invalid
+            # attempt is replaceable under the per-key lock; source is untouched.
+            temporary.unlink(missing_ok=True)
+            if final.exists():
+                # Crash after publish but before receipt: recover only if the
+                # immutable source still proves the exact final bytes.
+                self._verify_payload(final)
+                digest_value = file_sha256(final)
+                if final.stat().st_size != source.stat().st_size or file_sha256(source) != digest_value:
+                    raise IntegrityError("Receipt-less cache asset does not match the supplied source")
+                count = final.stat().st_size
+            else:
+                check_disk(root, source.stat().st_size, self.settings.reserve_free_bytes)
+                deadline = time.monotonic() + self.settings.deadline_s
+                digest = hashlib.sha256()
+                count = 0
+                try:
+                    with source.open("rb") as inp, temporary.open("xb") as out:
+                        while block := inp.read(1024**2):
+                            count += len(block)
+                            if count > limit or time.monotonic() >= deadline:
+                                raise DownloadError("Local cache import exceeded quota/deadline")
+                            check_disk(root, len(block), self.settings.reserve_free_bytes)
+                            out.write(block)
+                            digest.update(block)
+                        out.flush()
+                        os.fsync(out.fileno())
+                    self._verify_payload(temporary)
+                    if file_sha256(source) != digest.hexdigest():
+                        raise IntegrityError("Source changed during cache import")
+                    os.replace(temporary, final)
+                    digest_value = digest.hexdigest()
+                except Exception:
+                    temporary.unlink(missing_ok=True)
+                    raise
+            receipt = {"status": self.completion_status, "source_url": url, "filename": filename,
+                       "bytes": count, "sha256": digest_value, "etag": None,
+                       "origin": "EXPLICIT_LOCAL_INPUT_COPY_NOT_LIVE_DOWNLOAD"}
+            atomic_json(receipt_path, receipt)
+            return {**receipt, "path": str(final), "cache_hit": True}
 
     def _check_content_type(self, content_type):
         allowed = {"application/octet-stream", "binary/octet-stream"}

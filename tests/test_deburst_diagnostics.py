@@ -1,7 +1,12 @@
 import numpy as np
 import pytest
-from insar_monitor.deburst_diagnostics import (deburst_row_candidates as mapping,
+from insar_monitor.deburst_diagnostics import (deburst_row_candidates as _mapping,
     compare_deburst_components as compare, inspect_deburst_border_support as borders)
+
+
+def mapping(*args, **kwargs):
+    kwargs.setdefault('end_policy', 'sample_center_inclusive')
+    return _mapping(*args, **kwargs)
 
 
 def test_midpoint_selection_and_declared_precision_ambiguity():
@@ -14,6 +19,14 @@ def test_midpoint_selection_and_declared_precision_ambiguity():
 
 def test_gap_is_not_extrapolated():
     assert mapping([0,20],10,1,[12])[0]['source_rows']==[]
+
+
+def test_terminal_row_policy_must_be_explicit_and_keeps_last_sample_center():
+    with pytest.raises(ValueError, match='timing inputs'):
+        _mapping([0], 10, 1, [9])
+    assert _mapping([0], 10, 1, [9], end_policy='sample_center_inclusive')[0]['source_rows'] == [9]
+    assert _mapping([0], 10, 1, [9], end_policy='half_open')[0]['source_rows'] == []
+    assert _mapping([0], 10, 1, [10], end_policy='sample_center_inclusive')[0]['source_rows'] == []
 
 
 def test_exact_copy_and_ambiguous_candidate_accounting():
@@ -37,7 +50,8 @@ def test_unsupported_row_is_incomplete_even_when_no_mismatch():
 
 def test_zeros_and_nonfinite_are_not_phase_agreement():
     a=np.array([[0.,np.nan]])
-    r=compare(a,a,a,a,[dict(target_row=0,source_rows=[0],timing_ambiguous=False)],column_start=0,column_stop=2)
+    r=compare(a,a,a,a,[dict(target_row=0,source_rows=[0],timing_ambiguous=False,
+                            terminal_sample_time_policy='sample_center_inclusive')],column_start=0,column_stop=2)
     assert r['mismatching_complex_samples']==1
     assert r['equal_zero_complex_samples']==1
     assert r['nonzero_phase_support_samples']==0

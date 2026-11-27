@@ -1,0 +1,80 @@
+........................................................................ [ 12%]
+........................................................................ [ 24%]
+.................................................ss..................... [ 36%]
+........................................................................ [ 48%]
+..........F...........FF.........F...................................... [ 60%]
+........................................................................ [ 73%]
+..............................F......................................... [ 85%]
+........................................................................ [ 97%]
+............sss                                                          [100%]
+=================================== FAILURES ===================================
+______ test_cloudfront_redirect_strips_authorization_and_preserves_range _______
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f4009c9af20>
+
+    def test_cloudfront_redirect_strips_authorization_and_preserves_range(monkeypatch) -> None:
+>       import asf_search
+E       ModuleNotFoundError: No module named 'asf_search'
+
+tests/test_parent_slc_burst_compare.py:86: ModuleNotFoundError
+_______________ test_session_refuses_measurement_budget_overrun ________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f4009a14b40>
+
+    def test_session_refuses_measurement_budget_overrun(monkeypatch):
+>       import asf_search
+E       ModuleNotFoundError: No module named 'asf_search'
+
+tests/test_parent_slc_burst_compare.py:334: ModuleNotFoundError
+______________ test_session_refuses_total_transfer_budget_overrun ______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f4009c9a3c0>
+
+    def test_session_refuses_total_transfer_budget_overrun(monkeypatch):
+        from scripts import compare_parent_slc_bursts as comparator
+        monkeypatch.setattr(comparator, 'MAX_TOTAL_TRANSFER_BYTES', 10)
+>       test_session_refuses_measurement_budget_overrun(monkeypatch)
+
+tests/test_parent_slc_burst_compare.py:359: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f4009c9a3c0>
+
+    def test_session_refuses_measurement_budget_overrun(monkeypatch):
+>       import asf_search
+E       ModuleNotFoundError: No module named 'asf_search'
+
+tests/test_parent_slc_burst_compare.py:334: ModuleNotFoundError
+_______________ test_connection_failures_reserve_transfer_budget _______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f4009a16040>
+
+    def test_connection_failures_reserve_transfer_budget(monkeypatch):
+>       import asf_search
+E       ModuleNotFoundError: No module named 'asf_search'
+
+tests/test_parent_slc_burst_compare.py:497: ModuleNotFoundError
+________ test_manifest_repeated_current_directory_prefix_is_normalized _________
+
+tmp_path = PosixPath('/mnt/data/deep_review/source/insar-monitor-p04-main/work/test-temp-33d1ea517ea342ee85c3bd91006e67a4/da4335d370a94bc5a06cb6849055b0b0')
+
+    def test_manifest_repeated_current_directory_prefix_is_normalized(tmp_path):
+        files=safe_files();files['manifest.safe']=files['manifest.safe'].replace(
+            b'./measurement/synthetic.tiff',b'././measurement/synthetic.tiff')
+>       assert validate_safe(write_safe(tmp_path,files),scene(),settings=cfg())['status']=='SAFE_VALIDATED'
+E       AssertionError: assert 'SINGLE_BURST...LLY_VALIDATED' == 'SAFE_VALIDATED'
+E         
+E         - SAFE_VALIDATED
+E         + SINGLE_BURST_SAFE_STRUCTURALLY_VALIDATED
+
+tests/test_safe_validation_m02.py:331: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_parent_slc_burst_compare.py::test_cloudfront_redirect_strips_authorization_and_preserves_range - ModuleNotFoundError: No module named 'asf_search'
+FAILED tests/test_parent_slc_burst_compare.py::test_session_refuses_measurement_budget_overrun - ModuleNotFoundError: No module named 'asf_search'
+FAILED tests/test_parent_slc_burst_compare.py::test_session_refuses_total_transfer_budget_overrun - ModuleNotFoundError: No module named 'asf_search'
+FAILED tests/test_parent_slc_burst_compare.py::test_connection_failures_reserve_transfer_budget - ModuleNotFoundError: No module named 'asf_search'
+FAILED tests/test_safe_validation_m02.py::test_manifest_repeated_current_directory_prefix_is_normalized - AssertionError: assert 'SINGLE_BURST...LLY_VALIDATED' == 'SAFE_VALIDATED'
+  
+  - SAFE_VALIDATED
+  + SINGLE_BURST_SAFE_STRUCTURALLY_VALIDATED
+5 failed, 581 passed, 5 skipped in 6.58s

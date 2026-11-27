@@ -159,7 +159,7 @@ def main() -> int:
     print(json.dumps({"status": report["status"], "requests": report.get("total_requests_including_auth", 0),
                       "body_bytes": report.get("response_body_budget", {}).get("consumed_bytes", 0),
                       "elapsed_seconds": report.get("elapsed_seconds"), "report": str(out)}, ensure_ascii=False))
-    return 0
+    return 0 if report["status"] == "METADATA_PREFLIGHT_COMPLETE" else 2
 
 
 def _int_header(value):

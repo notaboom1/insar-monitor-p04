@@ -1,0 +1,14 @@
+[
+  {
+    "path": "src/insar_monitor/web/app.js",
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "path": "src/insar_monitor/web/diagnostic_report.js",
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+  }
+]

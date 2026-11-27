@@ -11,7 +11,8 @@ from .config import load_settings
 from .logging_setup import configure_logging
 from .models import DiscoveryResult, Scene, SearchRequest
 from .planning import build_burst_plan
-from .provenance import atomic_json, verify_run
+from .provenance import verify_run
+from .artifacts import new_json as atomic_json, protect_output
 from .replay import replay_run
 from .subset import prepare_subset
 from .download_config import load_download_settings
@@ -233,6 +234,26 @@ def main() -> None:
     cdse_pair.add_argument('--output-dir', type=Path, required=True, help='New or existing output directory')
     args=parser.parse_args()
     try:
+        # Construct the explicit CLI read/write set before network or processing.
+        inputs = []
+        for name, value in vars(args).items():
+            if name in {'output', 'output_dir', 'sar_python', 'input_root'}:
+                continue
+            for item in value if isinstance(value, list) else [value]:
+                if isinstance(item, Path):
+                    inputs.append(item)
+                    if item.suffix.lower() == '.img':
+                        inputs.append(item.with_suffix('.hdr'))
+                    if item.suffix.lower() == '.dim':
+                        inputs.append(item.with_suffix('.data'))
+                    inputs.extend(p for p in item.resolve().parents if p.name.upper().endswith('.SAFE'))
+        source_root = Path(__file__).resolve().parents[2]
+        inputs.extend(source_root / name for name in ('src', 'scripts', 'tests'))
+        directory_commands = {'preflight-burst', 'download-burst', 'validate-burst-archive', 'live-check', 'acquire'}
+        if hasattr(args, 'output'):
+            protect_output(args.output, inputs, new_file=args.command not in directory_commands)
+        if hasattr(args, 'output_dir'):
+            protect_output(args.output_dir, inputs, new_file=False)
         settings=load_settings(args.config)
         configure_logging(settings.log_level)
         if args.command=="search":

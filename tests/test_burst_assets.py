@@ -103,3 +103,33 @@ def test_explicit_local_import_has_zero_traffic(tmp_path):
         assert source.read_bytes() == b"<burst/>"
     finally:
         transport.close()
+
+
+def test_invalid_local_import_can_retry_same_cache_key(tmp_path):
+    source = tmp_path / "source.xml"
+    source.write_bytes(b"<not-burst/>")
+    transport = downloader(tmp_path, lambda r: pytest.fail("must not send"))
+    try:
+        with pytest.raises(IntegrityError, match="Expected ASF burst"):
+            transport.import_local_asset(scene(), "xml", source)
+        source.write_bytes(b"<burst/>")
+        receipt = transport.import_local_asset(scene(), "xml", source)
+        assert receipt["bytes"] == len(b"<burst/>")
+        assert not list((tmp_path / "cache").rglob("import.part"))
+    finally:
+        transport.close()
+
+
+def test_local_import_recovers_publish_before_receipt(tmp_path):
+    source = tmp_path / "source.xml"
+    source.write_bytes(b"<burst/>")
+    transport = downloader(tmp_path, lambda r: pytest.fail("must not send"))
+    try:
+        _, _, root = transport._spec(scene(), "xml")
+        root.mkdir(parents=True)
+        (root / "asset.xml").write_bytes(source.read_bytes())
+        receipt = transport.import_local_asset(scene(), "xml", source)
+        assert receipt["sha256"]
+        assert (root / "receipt.json").is_file()
+    finally:
+        transport.close()

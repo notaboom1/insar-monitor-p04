@@ -1,0 +1,205 @@
+{
+  "scope": "OFFLINE_SYNTHETIC_CONTRACT_PROBES_NOT_SCIENTIFIC_VALIDATION",
+  "repo": "/mnt/data/deep_review/source/insar-monitor-p04-main",
+  "results": [
+    {
+      "id": "R01_NESTED_CODE_HASH",
+      "reproduced": true,
+      "hash_before": "640e3b1795d7b5723a493316e646f55e5cca6ec489c6547fe0e37a9371e7028a",
+      "hash_after": "640e3b1795d7b5723a493316e646f55e5cca6ec489c6547fe0e37a9371e7028a",
+      "expected": "nested code change invalidates source identity"
+    },
+    {
+      "id": "R02_CIRCULAR_MEAN",
+      "reproduced": true,
+      "reported_mean_rad": 0.0,
+      "circular_mean_rad": 3.141592653589793,
+      "rms_still_exposes_large_error": 3.12413936106985
+    },
+    {
+      "id": "R03_DEBURST_TERMINAL_ROW",
+      "reproduced": true,
+      "mapping": [
+        {
+          "target_row": 0,
+          "source_rows": [
+            0
+          ],
+          "timing_ambiguous": false
+        },
+        {
+          "target_row": 8,
+          "source_rows": [
+            8
+          ],
+          "timing_ambiguous": false
+        },
+        {
+          "target_row": 9,
+          "source_rows": [],
+          "timing_ambiguous": false
+        }
+      ],
+      "qualification": "Current half-open time domain excludes final stored row; validate intended SNAP contract before changing interval."
+    },
+    {
+      "id": "R04_POISONED_LOCAL_IMPORT",
+      "reproduced": true,
+      "first_invalid_then_valid_errors": [
+        {
+          "type": "IntegrityError",
+          "message": "Expected ASF burst metadata wrapper"
+        },
+        {
+          "type": "DownloadError",
+          "message": "Offline burst input cache is incomplete"
+        }
+      ],
+      "retained_files": [
+        "source.xml",
+        "cache/a75538f74b1076f6f58873fb72af37a032e98c8edf5ba3426fdb5ca4b6e943b7/.lock",
+        "cache/a75538f74b1076f6f58873fb72af37a032e98c8edf5ba3426fdb5ca4b6e943b7/import.part"
+      ]
+    },
+    {
+      "id": "R05_ASF_RETRY_REQUEST_BUDGET",
+      "reproduced": true,
+      "configured_max_requests": 1,
+      "actual_http_attempts": 3,
+      "reported_request_count": 1
+    },
+    {
+      "id": "R06_CDSE_INVALID_METADATA",
+      "reproduced": true,
+      "accepted": {
+        "id": "35d6ae34-dc97-4b63-ab6d-f62d78f978e3",
+        "name": "S1A-SLC-20210102T032040-200142-IW2-VV-194755",
+        "parent_product_name": "S1B_IW_SLC__1SDV_20210102T032031_20210102T032058_024970_02F8C3_C081.SAFE",
+        "platform_serial_identifier": "B",
+        "burst_id": -3,
+        "absolute_burst_id": 53631995,
+        "swath_identifier": "IW2",
+        "polarisation_channels": "VV",
+        "orbit_direction": "ASCENDING",
+        "relative_orbit_number": 999,
+        "content_start": "2021-01-03T00:00:00",
+        "content_end": "2021-01-01T00:00:00"
+      },
+      "expected": "Reject fractional/negative identities, invalid orbit and naive/reversed times"
+    },
+    {
+      "id": "R07_CDSE_EAGER_RESPONSE",
+      "reproduced": true,
+      "configured_bytes": 1024,
+      "consumed_before_rejection_bytes": 131072,
+      "error": "CdseProtocolError"
+    },
+    {
+      "id": "R08_CDSE_DEADLINE",
+      "reproduced": true,
+      "configured_deadline_s": 0.001,
+      "elapsed_s": 0.030513922999944043,
+      "status": "CDSE_BURST_ARCHIVE_RECEIVED"
+    },
+    {
+      "id": "R09_ZERO_COVERAGE_ACCEPTED",
+      "reproduced": true,
+      "status": "MULTIBURST_REQUEST_PREPARED_NOT_EXECUTED",
+      "coverage": {
+        "target": 0.0,
+        "processing": 0.0
+      },
+      "qualification": "Self-hash is not a validation predicate. This probes downstream readiness, not forgery of a provider signature."
+    },
+    {
+      "id": "R10_PARENT_MISMATCH_EXIT_ZERO",
+      "reproduced": true,
+      "reported_mismatches": 1,
+      "actual_exit_code": 0,
+      "expected_exit_code": "nonzero"
+    },
+    {
+      "id": "R11_PARENT_REAL_RASTER_LAYOUT",
+      "reproduced": true,
+      "accepted_dtype": "float32",
+      "row_bytes": 12,
+      "qualification": "Layout helper accepts detected data; parent/source equal dtype alone does not prove complex I/Q."
+    },
+    {
+      "id": "R12_DISCARDED_BURST_COVERAGE",
+      "reproduced": true,
+      "status": "PREPARED_METADATA_ONLY",
+      "reported_coverage": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "actual_selected_footprint_coverage": 0.500000000474027,
+      "discarded": [
+        {
+          "granule_id": "S1_136231_IW2_20200104T000000_VV_OLD-BURST",
+          "reason": "Alternative processing of same burst/acquisition"
+        },
+        {
+          "granule_id": "S1_136231_IW2_20200116T000000_VV_OLD-BURST",
+          "reason": "Alternative processing of same burst/acquisition"
+        },
+        {
+          "granule_id": "S1_136231_IW2_20200128T000000_VV_OLD-BURST",
+          "reason": "Alternative processing of same burst/acquisition"
+        }
+      ],
+      "kept_granules": [
+        "S1_136231_IW2_20200104T000000_VV_NEW-BURST",
+        "S1_136231_IW2_20200116T000000_VV_NEW-BURST",
+        "S1_136231_IW2_20200128T000000_VV_NEW-BURST"
+      ]
+    },
+    {
+      "id": "R13_DESCENDANT_PROCESS_SURVIVES",
+      "reproduced": true,
+      "parent_returncode": -15,
+      "grandchild_still_alive_after_stop": true,
+      "test_cleanup": "own process group killed in finally"
+    },
+    {
+      "id": "R14_ASSERT_GUARDS_OPTIMIZED",
+      "reproduced": true,
+      "outcomes": [
+        {
+          "optimize": 0,
+          "error": "AssertionError"
+        },
+        {
+          "optimize": 1,
+          "accepted_rows": 288
+        }
+      ],
+      "expected": "Input rejection must not depend on -O"
+    },
+    {
+      "id": "R15_CLI_OVERWRITES_INPUT",
+      "reproduced": true,
+      "source_manifest_overwritten_by_json": true,
+      "original_bytes": 1032,
+      "replacement_bytes": 3013,
+      "report_status": "SINGLE_BURST_SAFE_STRUCTURALLY_VALIDATED"
+    },
+    {
+      "id": "R16_CDSE_PUBLISH_OVERWRITES",
+      "reproduced": true,
+      "platform": "posix",
+      "existing_destination_during_transfer_overwritten": true,
+      "status": "CDSE_BURST_ARCHIVE_RECEIVED"
+    },
+    {
+      "id": "R17_NAIVE_ORBIT_GUESS",
+      "reproduced": true,
+      "same_naive_time_epoch_seconds": {
+        "UTC": 1565409600.0,
+        "Europe/Kyiv": 1565398800.0
+      },
+      "qualification": "The exact expression used in two scripts is timezone-dependent for naive input. Missing helper SCENES prevents asserting those retained inputs were naive."
+    }
+  ]
+}

@@ -1,0 +1,158 @@
+........................................................................ [ 12%]
+........................................................................ [ 24%]
+.................................................ss..................... [ 36%]
+........................................................................ [ 48%]
+..........F...........FF.........F...................................... [ 60%]
+........................................................................ [ 73%]
+..............................F......................................... [ 85%]
+........................................................................ [ 97%]
+............sss                                                          [100%]
+=================================== FAILURES ===================================
+______ test_cloudfront_redirect_strips_authorization_and_preserves_range _______
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f3d7b6c8980>
+
+    def test_cloudfront_redirect_strips_authorization_and_preserves_range(monkeypatch) -> None:
+>       import asf_search
+E       ModuleNotFoundError: No module named 'asf_search'
+
+tests/test_parent_slc_burst_compare.py:86: ModuleNotFoundError
+_______________ test_session_refuses_measurement_budget_overrun ________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f3d7b6c9ef0>
+
+    def test_session_refuses_measurement_budget_overrun(monkeypatch):
+>       import asf_search
+E       ModuleNotFoundError: No module named 'asf_search'
+
+tests/test_parent_slc_burst_compare.py:334: ModuleNotFoundError
+______________ test_session_refuses_total_transfer_budget_overrun ______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f3d6bada820>
+
+    def test_session_refuses_total_transfer_budget_overrun(monkeypatch):
+        from scripts import compare_parent_slc_bursts as comparator
+        monkeypatch.setattr(comparator, 'MAX_TOTAL_TRANSFER_BYTES', 10)
+>       test_session_refuses_measurement_budget_overrun(monkeypatch)
+
+tests/test_parent_slc_burst_compare.py:359: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f3d6bada820>
+
+    def test_session_refuses_measurement_budget_overrun(monkeypatch):
+>       import asf_search
+E       ModuleNotFoundError: No module named 'asf_search'
+
+tests/test_parent_slc_burst_compare.py:334: ModuleNotFoundError
+_______________ test_connection_failures_reserve_transfer_budget _______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f3d6badad60>
+
+    def test_connection_failures_reserve_transfer_budget(monkeypatch):
+>       import asf_search
+E       ModuleNotFoundError: No module named 'asf_search'
+
+tests/test_parent_slc_burst_compare.py:497: ModuleNotFoundError
+________ test_manifest_repeated_current_directory_prefix_is_normalized _________
+
+tmp_path = PosixPath('/mnt/data/deep_review/source/insar-monitor-p04-main/work/test-temp-ef98ef3f779c4710a3f4d846e5d3fdf8/2a6c77269c1147d49f99ac3b93507005')
+
+    def test_manifest_repeated_current_directory_prefix_is_normalized(tmp_path):
+        files=safe_files();files['manifest.safe']=files['manifest.safe'].replace(
+            b'./measurement/synthetic.tiff',b'././measurement/synthetic.tiff')
+>       assert validate_safe(write_safe(tmp_path,files),scene(),settings=cfg())['status']=='SAFE_VALIDATED'
+E       AssertionError: assert 'SINGLE_BURST...LLY_VALIDATED' == 'SAFE_VALIDATED'
+E         
+E         - SAFE_VALIDATED
+E         + SINGLE_BURST_SAFE_STRUCTURALLY_VALIDATED
+
+tests/test_safe_validation_m02.py:331: AssertionError
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.13.5-final-0 ________________
+
+Name                                                Stmts   Miss  Cover   Missing
+---------------------------------------------------------------------------------
+src/insar_monitor/__init__.py                           1      0   100%
+src/insar_monitor/acquire.py                           22      2    91%   15, 29
+src/insar_monitor/amplitude_diagnostics.py             44      1    98%   46
+src/insar_monitor/aoi.py                              111     15    86%   22, 37, 50, 56, 60, 71, 73, 76, 78, 80, 82, 84, 90, 118, 126
+src/insar_monitor/api.py                               59      8    86%   49-50, 64, 69-71, 76-77
+src/insar_monitor/artifacts.py                          2      0   100%
+src/insar_monitor/burst_assets.py                     118     14    88%   26, 40, 43, 45, 47, 59, 68, 86, 92, 100, 109, 115, 123, 136
+src/insar_monitor/catalogue.py                        160      7    96%   37, 54, 60, 63, 66, 87, 147
+src/insar_monitor/cli.py                              342     80    77%   29-37, 41-46, 254-255, 258-259, 263-269, 271-276, 278-283, 287-293, 302, 311-314, 316-322, 338, 340-341, 352, 357, 366-398
+src/insar_monitor/config.py                            39      1    97%   41
+src/insar_monitor/controlled_pair.py                   89     12    87%   21, 23, 26, 29, 32, 49, 70, 73, 82, 88, 94, 108
+src/insar_monitor/controls.py                           2      0   100%
+src/insar_monitor/deburst_diagnostics.py               88      4    95%   27, 32, 40, 55
+src/insar_monitor/diagnostics.py                       95     33    65%   34-35, 38, 40, 44, 53-54, 87-115
+src/insar_monitor/download_config.py                   35      1    97%   34
+src/insar_monitor/esd_block_diagnostics.py             46      1    98%   49
+src/insar_monitor/execution.py                          2      0   100%
+src/insar_monitor/forecasting/__init__.py               1      0   100%
+src/insar_monitor/forecasting/evaluation.py             2      0   100%
+src/insar_monitor/forecasting/models.py                 2      0   100%
+src/insar_monitor/geodesy/__init__.py                   1      0   100%
+src/insar_monitor/geodesy/collocation.py                2      0   100%
+src/insar_monitor/geodesy/datum.py                      2      0   100%
+src/insar_monitor/geodesy/hotspots.py                   2      0   100%
+src/insar_monitor/geodesy/reference_validation.py       2      0   100%
+src/insar_monitor/geometry.py                          72      6    92%   34, 55, 63, 65, 102, 104
+src/insar_monitor/http_source.py                      107     14    87%   46, 58, 69, 73-74, 83-84, 87, 89, 116, 120, 122, 125-126
+src/insar_monitor/ingestion.py                        122      9    93%   40, 62, 86, 110, 115, 118, 121, 144, 170
+src/insar_monitor/logging_setup.py                     20      0   100%
+src/insar_monitor/models.py                           135      3    98%   31, 114, 122
+src/insar_monitor/multiburst.py                       148     19    87%   154, 156, 158, 165-166, 175, 179, 185, 187-190, 210, 241, 250, 257, 308, 316, 325
+src/insar_monitor/multiburst_runner.py                240     40    83%   34, 37, 43, 47, 55, 67-69, 84, 129, 133, 135, 139, 147, 155, 158, 169, 174, 188, 192, 195, 198, 205, 224, 233, 242, 278, 280, 286-287, 300-302, 323, 332, 334, 340, 343, 353, 355
+src/insar_monitor/network.py                           35      3    91%   11, 13, 27
+src/insar_monitor/pair_review.py                      147    147     0%   2-174
+src/insar_monitor/phase_diagnostics.py                 34      1    97%   52
+src/insar_monitor/planning.py                          48      2    96%   25, 31
+src/insar_monitor/processing/__init__.py                1      0   100%
+src/insar_monitor/processing/auto.py                    2      0   100%
+src/insar_monitor/processing/isce2.py                   2      0   100%
+src/insar_monitor/processing/mintpy.py                  2      0   100%
+src/insar_monitor/processing/preprocessing.py         321    321     0%   7-434
+src/insar_monitor/processing/ps.py                      2      0   100%
+src/insar_monitor/processing/sbas.py                    2      0   100%
+src/insar_monitor/processing/stamps.py                  2      0   100%
+src/insar_monitor/projects.py                           2      0   100%
+src/insar_monitor/provenance.py                        64      4    94%   82, 87, 91, 93
+src/insar_monitor/providers/__init__.py                 3      0   100%
+src/insar_monitor/providers/cdse.py                   354     51    86%   107, 111, 140, 147-148, 157, 160, 175, 188, 191-192, 204, 207, 215-216, 239, 249, 274, 287, 291, 294, 297, 301, 319, 332, 337, 342, 347, 353, 364, 371, 383, 388, 401, 407, 425, 432, 436, 443, 448, 472, 488, 497, 501, 512, 517, 524-525, 529, 538, 543
+src/insar_monitor/publication.py                        2      0   100%
+src/insar_monitor/quality.py                            2      0   100%
+src/insar_monitor/raster_diagnostics.py               166     16    90%   25, 30, 42, 48, 52, 62, 89, 112, 118, 170, 178, 185, 188, 191, 207, 219
+src/insar_monitor/raster_support.py                    37      2    95%   35, 51
+src/insar_monitor/reference.py                        154     17    89%   19, 43, 45, 62, 64, 100, 102, 105, 110, 112, 142, 145, 149, 152, 166, 180, 190
+src/insar_monitor/replay.py                            38      3    92%   19, 23, 48
+src/insar_monitor/safe_support.py                     130     14    89%   56, 62, 66, 89, 94, 99, 105, 163-170
+src/insar_monitor/safe_validation.py                  466     74    84%   30-31, 52, 59, 67, 74-75, 82-83, 89-90, 99, 103-104, 172, 178, 193, 199, 202, 220, 231, 236, 238, 241, 245, 248, 254, 257, 264, 266, 271, 274, 277, 281, 304, 309, 312, 317, 320, 323, 331, 337, 350-351, 368, 371, 374, 380, 383, 393, 399-400, 407, 413, 417, 426, 436, 439, 445, 450, 478, 491, 499, 501, 507, 549, 561, 563, 566, 569, 582, 584, 591, 595
+src/insar_monitor/sample_equality.py                  201     30    85%   13, 16, 53, 64, 70, 75, 79, 88, 118, 124, 137, 141, 157, 168, 201, 203, 209, 217, 221, 224, 229, 232, 243, 248, 261, 266, 273, 280, 291, 295
+src/insar_monitor/snap_diagnostics.py                  87     11    87%   14, 40, 46-47, 54, 63, 66, 82, 91, 102, 109
+src/insar_monitor/stacks.py                            85      4    95%   24, 34, 36, 38
+src/insar_monitor/storage/__init__.py                   1      0   100%
+src/insar_monitor/storage/object_store.py               2      0   100%
+src/insar_monitor/storage/postgres.py                   2      0   100%
+src/insar_monitor/storage/timeseries.py                 2      0   100%
+src/insar_monitor/subset.py                            79      4    95%   20, 42-43, 85
+src/insar_monitor/transfer.py                         478     36    92%   128-129, 133, 151, 157, 162, 169-171, 233, 244, 253-254, 267-268, 277, 320, 342, 355-356, 358, 389, 392, 397, 428, 460, 474, 478, 484, 559, 571-572, 578, 610, 612, 620
+src/insar_monitor/workers/__init__.py                   1      0   100%
+src/insar_monitor/workers/forecast.py                   2      0   100%
+src/insar_monitor/workers/geodesy.py                    2      0   100%
+src/insar_monitor/workers/sar.py                        2      0   100%
+src/insar_monitor/workers/scheduler.py                  2      0   100%
+---------------------------------------------------------------------------------
+TOTAL                                                5075   1010    80%
+Coverage JSON written to file /mnt/data/p04_deep_review/evidence/coverage.json
+=========================== short test summary info ============================
+FAILED tests/test_parent_slc_burst_compare.py::test_cloudfront_redirect_strips_authorization_and_preserves_range - ModuleNotFoundError: No module named 'asf_search'
+FAILED tests/test_parent_slc_burst_compare.py::test_session_refuses_measurement_budget_overrun - ModuleNotFoundError: No module named 'asf_search'
+FAILED tests/test_parent_slc_burst_compare.py::test_session_refuses_total_transfer_budget_overrun - ModuleNotFoundError: No module named 'asf_search'
+FAILED tests/test_parent_slc_burst_compare.py::test_connection_failures_reserve_transfer_budget - ModuleNotFoundError: No module named 'asf_search'
+FAILED tests/test_safe_validation_m02.py::test_manifest_repeated_current_directory_prefix_is_normalized - AssertionError: assert 'SINGLE_BURST...LLY_VALIDATED' == 'SAFE_VALIDATED'
+  
+  - SAFE_VALIDATED
+  + SINGLE_BURST_SAFE_STRUCTURALLY_VALIDATED
+5 failed, 581 passed, 5 skipped in 7.86s

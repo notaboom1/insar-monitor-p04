@@ -5,11 +5,13 @@ import xml.etree.ElementTree as ET
 import numpy as np
 import tifffile
 REPO=Path(__file__).resolve().parents[1];BASE=REPO/'work/paris-validation/calern-metadata-search'
-sys.path[:0]=[str(BASE),str(REPO/'src')]
-import run_calern_tops_deramp as m
+sys.path.insert(0,str(REPO/'src'))
+from insar_monitor.diagnostic_helpers import load_tracked_helper
 from insar_monitor.sample_equality import _envi
 
 def main():
+    global m
+    m=load_tracked_helper(REPO, "scripts/helpers/run_calern_tops_deramp.py")
     out=REPO/'work/cpc14';out.mkdir(exist_ok=False)
     receipt=json.loads((BASE/'downloads/asf-parent-metadata/receipt.json').read_text())
     meta=next(p for p in receipt['products'] if p['date']=='2019-08-22');xml=Path(meta['path']);assert m.digest(xml)==meta['sha256']

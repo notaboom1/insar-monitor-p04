@@ -1,0 +1,970 @@
+[
+  {
+    "id": "D01",
+    "priority": "P0",
+    "category": "REPRODUCED",
+    "title": "CLI може перезаписати вхідний SAFE власним звітом",
+    "source_refs": [
+      {
+        "path": "src/insar_monitor/cli.py",
+        "start": 284,
+        "end": 300
+      },
+      {
+        "path": "src/insar_monitor/cli.py",
+        "start": 347,
+        "end": 400
+      },
+      {
+        "path": "src/insar_monitor/provenance.py",
+        "start": 18,
+        "end": 28
+      }
+    ],
+    "evidence": [
+      "R15_CLI_OVERWRITES_INPUT"
+    ],
+    "observation": "Викликано справжній CLI validate-safe на синтетичному SAFE, з --output, що вказує на його manifest.safe. Валідація завершується, потім загальний atomic_json замінює XML JSON-звітом. Захист alias є в окремій raster-команді, але не є загальним правилом.",
+    "impact": "Пошкодження первинних даних або доказів перевірки. Атомарність запису не означає безпечність вибору адресата. Це відбувається за помилково вибраного шляху output, а не при кожному звичайному запуску.",
+    "correction": "Перед будь-яким записом побудувати read-set і write-set. Відхиляти output, що збігається з input/manifest/receipt або лежить усередині незмінного SAFE чи source snapshot; врахувати resolve, symlinks/junctions і case semantics ОС. Нові evidence-файли створювати без перезапису. Не міняти глобально atomic_json на write-once: службові checkpoint updates потребують окремого контракту.",
+    "regression_tests": "validate-safe output=manifest.safe; output=input JSON; aliases через relative/symlink/case; existing report; повторний легітимний checkpoint update. До й після негативного тесту hashes усіх входів однакові.",
+    "qualification": ""
+  },
+  {
+    "id": "D02",
+    "priority": "P0",
+    "category": "REPRODUCED_AND_STATIC",
+    "title": "Execution-completed оголошується раніше за перевірку результатів",
+    "source_refs": [
+      {
+        "path": "scripts/run_same_platform_geometric_phase.py",
+        "start": 60,
+        "end": 76
+      },
+      {
+        "path": "scripts/run_calern_three_burst_esd_control.py",
+        "start": 69,
+        "end": 82
+      },
+      {
+        "path": "scripts/continue_same_platform_snap_control.py",
+        "start": 29,
+        "end": 44
+      }
+    ],
+    "evidence": [
+      "previous_findings_rechecked:zero_exit_missing_outputs"
+    ],
+    "observation": "Справжній geometric runner після підміни тільки зовнішнього engine boundary на exit 0 повертає COMPLETED із порожнім output_sha256. У кількох runners статус успіху записується до читання/хешування продуктів; наступний exception його не скидає.",
+    "impact": "Відсутній, неповний або старий результат може стати вхідним для наступного етапу. NOT_VALIDATED зберігається, але execution-status уже недостовірний.",
+    "correction": "У погодженому execution/artifacts шарі спочатку перевіряти обов’язковий artifact contract, тільки тоді атомарно завершувати stage. Будь-яка помилка постобробки дає FAILED і ненульовий exit. Success receipt пов’язати з exact input/stage key, не тільки glob файлів.",
+    "regression_tests": "exit0/no outputs; zero-length/stale/partial DIMAP; wrong raster bands; exception after provisional report; restart after publish-before-receipt crash; позитивний обмежений engine run.",
+    "qualification": "Не всі runners мають цей дефект: run_same_platform_snap_control.py явно встановлює FAILED. Уніфікація має зберегти правильну поведінку, а не переписати все."
+  },
+  {
+    "id": "D03",
+    "priority": "P1",
+    "category": "REPRODUCED",
+    "title": "CLI порівняння parent-SLC повертає 0 навіть при розбіжностях",
+    "source_refs": [
+      {
+        "path": "scripts/compare_parent_slc_bursts.py",
+        "start": 1002,
+        "end": 1048
+      },
+      {
+        "path": "scripts/check_bounded_xml_resume.py",
+        "start": 77,
+        "end": 102
+      },
+      {
+        "path": "scripts/p11_metadata_preflight_20261012.py",
+        "start": 143,
+        "end": 162
+      }
+    ],
+    "evidence": [
+      "R10_PARENT_MISMATCH_EXIT_ZERO"
+    ],
+    "observation": "main() compare_parent_slc_bursts безумовно повертає 0 після запису report. На контрольному результаті з одним mismatched sample повернувся 0. Деякі інші report-скрипти аналогічно повертають 0 для PARTIAL/INCOMPLETE.",
+    "impact": "Оркестратор, що трактує exit 0 як проходження порівняння, продовжить pipeline після негативного результату. У report інформація про mismatch є; вона не прихована.",
+    "correction": "Відокремити успішне створення звіту від проходження перевірки. Для verification CLI задокументувати ненульові коди FAIL/BLOCKED/INCONCLUSIVE або повертати структурований decision, який execution зобов’язаний прочитати. Самого process exit недостатньо за будь-якого варіанта.",
+    "regression_tests": "zero mismatches; один mismatch; unsupported TIFF; incomplete evidence; explicit report-only mode не може задовольнити gate.",
+    "qualification": "Це підтверджена неоднозначність machine contract, не доказ, що сам JSON помилково показує sample equality."
+  },
+  {
+    "id": "D04",
+    "priority": "P0",
+    "category": "REPRODUCED",
+    "title": "AOI coverage рахується за bursts, які вже відкинуті з плану",
+    "source_refs": [
+      {
+        "path": "src/insar_monitor/subset.py",
+        "start": 38,
+        "end": 87
+      },
+      {
+        "path": "src/insar_monitor/planning.py",
+        "start": 1,
+        "end": 82
+      }
+    ],
+    "evidence": [
+      "R12_DISCARDED_BURST_COVERAGE"
+    ],
+    "observation": "build_burst_plan дедуплікує альтернативні продукти, але by_epoch і footprint union у prepare_subset беруть первісний products. На трьох синтетичних epochs OLD покриває весь AOI, NEW половину; у виконуваний план вибрано NEW, а coverage усіх epochs дорівнює 1.0. План має PREPARED_METADATA_ONLY.",
+    "impact": "Підготовка може дозволити завантаження/обробку стека, чий фактично вибраний набір не покриває заявлений AOI. Parent/contiguity checks теж використовують ширший набір, ніж granule_ids плану.",
+    "correction": "Після детермінованого вибору створити один канонічний accepted product set. Coverage, parent SLC binding, contiguity, size accounting і acquisition membership рахувати тільки з нього. Зберегти rejected versions з причинами, не використовувати їхню геометрію для доповнення accepted coverage.",
+    "regression_tests": "OLD full/NEW half; reverse ordering; різні processing dates; discarded parent SLC; duplicate fullBurstID; selected union незалежно перераховується і збігається зі звітом.",
+    "qualification": ""
+  },
+  {
+    "id": "D05",
+    "priority": "P0",
+    "category": "REPRODUCED",
+    "title": "Preprocessing не зберігає інваріанти перевіреного стека",
+    "source_refs": [
+      {
+        "path": "src/insar_monitor/processing/preprocessing.py",
+        "start": 62,
+        "end": 91
+      },
+      {
+        "path": "src/insar_monitor/processing/preprocessing.py",
+        "start": 231,
+        "end": 262
+      },
+      {
+        "path": "src/insar_monitor/processing/preprocessing.py",
+        "start": 357,
+        "end": 372
+      }
+    ],
+    "evidence": [
+      "previous_findings_rechecked:mixed_swath_polarization_and_burst_layout",
+      "previous_findings_rechecked:no_annotation_or_manifest"
+    ],
+    "observation": "prepare_inputs приймає IW2/VV і IW1/HH з різними layouts. Acquisition schema не має direction/relative orbit/binding до validated plan. Два набори лише SLC_BURST bytes без annotation/manifest також отримали INPUTS_VERIFIED.",
+    "impact": "Новий preprocessing boundary може обійти сумісність, яку раніше перевірив catalogue planner. Хеш довільних bytes підтверджує тільки їх тотожність, не готовність SAR input.",
+    "correction": "Обов’язкові plan_id/hash, accepted acquisition IDs, direction/relative orbit/polarization/swath/layout та SAFE receipts. Повторна перевірка при вході до engine. Multi-platform support задає явна processor policy; не вводити безпідставне правило one satellite only.",
+    "regression_tests": "mixed orbit/direction/pol/swath/layout; missing primary annotation; stale SAFE receipt; plan swap; допустимий multi-platform case; невідома сумісність дає BLOCKED.",
+    "qualification": "У цьому архіві не знайдено інтеграції prepare_inputs у штатний SAR runner. Це дефект готовності модуля, не встановлена причина відсутнього ZEGV run."
+  },
+  {
+    "id": "D06",
+    "priority": "P1",
+    "category": "REPRODUCED",
+    "title": "Preprocessing приймає довільний CRS і вироджену affine-сітку",
+    "source_refs": [
+      {
+        "path": "src/insar_monitor/processing/preprocessing.py",
+        "start": 119,
+        "end": 132
+      },
+      {
+        "path": "src/insar_monitor/raster_support.py",
+        "start": 24,
+        "end": 38
+      }
+    ],
+    "evidence": [
+      "previous_findings_rechecked:singular_grid",
+      "previous_findings_rechecked:invalid_crs"
+    ],
+    "observation": "crs=THIS_IS_NOT_A_CRS і geotransform=[0,0,0,0,0,0] пройшли до INPUTS_VERIFIED. Контроль checksum mismatch при цьому правильно відхиляється.",
+    "impact": "DEM/маски можуть бути семантично непридатними для геометрії попри коректний SHA256. Перевірка лише непорожнього CRS не є геопросторовою валідацією.",
+    "correction": "Використати вже наявні правила raster_support: розбір CRS, finite coefficients, невироджена affine, dimensions/bounds. Узгодити declared grid із фактичними headers DEM/masks. Height datum і фактична geoid conversion лишаються окремими gates.",
+    "regression_tests": "invalid CRS; singular/nearly singular affine за документованою tolerance; rotated valid grid; mismatched mask/DEM; NoData і units; прочитані headers суперечать JSON.",
+    "qualification": ""
+  },
+  {
+    "id": "D07",
+    "priority": "P1",
+    "category": "REPRODUCED",
+    "title": "Multi-burst admission довіряє problems=[] замість порога coverage",
+    "source_refs": [
+      {
+        "path": "src/insar_monitor/multiburst.py",
+        "start": 143,
+        "end": 154
+      },
+      {
+        "path": "src/insar_monitor/multiburst.py",
+        "start": 198,
+        "end": 210
+      }
+    ],
+    "evidence": [
+      "R09_ZERO_COVERAGE_ACCEPTED"
+    ],
+    "observation": "План із коректно перерахованим local hash, coverage 0/0 і problems=[] приймається як MULTIBURST_REQUEST_PREPARED_NOT_EXECUTED. Перевіряється лише інтервал [0,1], не min_coverage_fraction.",
+    "impact": "Неправильно сформований або вручну відредагований plan проходить downstream boundary. Hash підтверджує локальну цілісність, не істинність геометричного висновку.",
+    "correction": "Повторно перевірити coverage policy і selected-product geometry; binding policy version до plan. Поріг не копіювати константою, а читати з перевіреної конфігурації. Не називати recomputable hash підписом провайдера.",
+    "regression_tests": "coverage=0 при threshold=.99; missing/NaN policy; forged problems=[]; mutated selected product; threshold boundary; допустимий частковий AOI тільки за явним іншим scope.",
+    "qualification": ""
+  },
+  {
+    "id": "D08",
+    "priority": "P1",
+    "category": "REPRODUCED",
+    "title": "Code provenance не бачить змін вкладених модулів",
+    "source_refs": [
+      {
+        "path": "src/insar_monitor/provenance.py",
+        "start": 31,
+        "end": 33
+      }
+    ],
+    "evidence": [
+      "R01_NESTED_CODE_HASH"
+    ],
+    "observation": "code_hash використовує glob(\"*.py\") лише в корені package. Зміна processing/isce2.py у тестовій копії залишила hash незмінним. Providers, geodesy, workers і scripts не охоплені.",
+    "impact": "Однаковий provenance code hash може означати різний виконуваний код. Надійне інвалідовування майбутніх compute checkpoints на цій основі неможливе.",
+    "correction": "Версійований source snapshot identity: відсортовані relative paths і bytes потрібного code/config/resources дерева, commit і dirty diff, package build, engine digest. Явно описати exclusions. Stage key залежить від усіх його семантичних inputs, а не timestamp.",
+    "regression_tests": "Зміна nested module/script/resource/config змінює identity; перестановка обходу не змінює; cache/report outputs не входять рекурсивно в code hash; installed wheel містить ту саму реалізацію.",
+    "qualification": ""
+  },
+  {
+    "id": "D09",
+    "priority": "P1",
+    "category": "STATIC_VERIFIED",
+    "title": "Wheel і source мають різний код під однією версією",
+    "source_refs": [
+      {
+        "path": "pyproject.toml",
+        "start": 1,
+        "end": 36
+      },
+      {
+        "path": "src/insar_monitor/controlled_pair.py",
+        "start": 20,
+        "end": 36
+      },
+      {
+        "path": "README.md",
+        "start": 304,
+        "end": 320
+      }
+    ],
+    "evidence": [
+      "wheel_source_comparison.json"
+    ],
+    "observation": "Свіже побайтове порівняння: 10 package files відрізняються, 14 файлів source відсутні у wheel 0.3.0. controlled_pair шукає helper через parents[2]/scripts, який не є packaged resource.",
+    "impact": "Установка wheel і editable checkout можуть давати різні результати. Installed workflow залежить від структури репозиторію.",
+    "correction": "Зберегти один canonical checkout, узгодити build identity; rebuild або вилучити застарілий wheel з активної поставки. Перенести helper до installable entry point/resource чи перевірюваного explicit path. Smoke test поза checkout без PYTHONPATH.",
+    "regression_tests": "build/install clean wheel; imports і helper discovery поза source; compare source/package manifest; version+source digest+module.__file__ у run evidence.",
+    "qualification": "README позначає wheel як старий handoff. Це не доказ, що останній run використовував старий пакет."
+  },
+  {
+    "id": "D10",
+    "priority": "P1",
+    "category": "STATIC_VERIFIED",
+    "title": "Виконувані залежності приховані в ignored work/ і exec-generated code",
+    "source_refs": [
+      {
+        "path": "scripts/check_calern_provider_deramp.py",
+        "start": 1,
+        "end": 12
+      },
+      {
+        "path": "scripts/check_common_ground_radar_mapping.py",
+        "start": 1,
+        "end": 32
+      },
+      {
+        "path": "scripts/run_official_orbit_geometry_diagnostic.py",
+        "start": 1,
+        "end": 44
+      },
+      {
+        "path": "scripts/verify_controlled_pair_offline.py",
+        "start": 1,
+        "end": 54
+      },
+      {
+        "path": ".gitignore",
+        "start": 24,
+        "end": 34
+      }
+    ],
+    "evidence": [
+      "static_python_inventory.json",
+      "external_code_references.json"
+    ],
+    "observation": "Крім двох відсутніх import helpers, є читання й exec префіксів .py з work/, відрізаних за текстовими маркерами. Деякі скрипти виконують file I/O/перетворення на module import, а не тільки у main.",
+    "impact": "Чиста Git-копія не відтворює діагностику. Syntax compilation не знаходить dynamic dependencies. Масове імпортування scripts або їх --help може мати побічні ефекти.",
+    "correction": "Відокремити executable helper code від data, перенести доступний код у tracked modules без зміни алгоритму. Недоступні helpers не вигадувати: оголосити BLOCKED до отримання саме їхніх bytes. Забрати exec-by-text-marker, захистити entry points main guard, CLI/config для paths.",
+    "regression_tests": "AST dependency inventory; subprocess --help тільки для side-effect-free entry points; no filesystem/network/processing on import; fresh checkout без work/; explicit missing-input error замість ModuleNotFoundError.",
+    "qualification": ""
+  },
+  {
+    "id": "D11",
+    "priority": "P1",
+    "category": "REPRODUCED",
+    "title": "Timeout зупиняє parent, але залишає дочірній процес",
+    "source_refs": [
+      {
+        "path": "src/insar_monitor/multiburst_runner.py",
+        "start": 61,
+        "end": 98
+      },
+      {
+        "path": "scripts/run_calern_three_burst_esd_control.py",
+        "start": 16,
+        "end": 30
+      }
+    ],
+    "evidence": [
+      "R13_DESCENDANT_PROCESS_SURVIVES"
+    ],
+    "observation": "На POSIX у тесті створено власну process group: parent породжує child, _stop(parent) завершує тільки parent, child лишається живим. Тест сам прибирає цю групу у finally.",
+    "impact": "Після таймауту Java/WSL/native descendants можуть продовжувати споживати RAM/CPU або писати output. Повторний запуск накладається на незавершений старий.",
+    "correction": "У execution supervisor керувати process tree: POSIX session/group, Windows Job Object або контейнерна межа. TERM/grace/KILL, очікування всіх descendants і перевірка release. Не вбивати чужі процеси за ім’ям/портом.",
+    "regression_tests": "child/grandchild; ignore TERM; timeout/cancel; parent exit first; Windows окремо; жодних writes після terminal receipt. Preserve bounded stdout/stderr замість DEVNULL.",
+    "qualification": "Реальний Windows/SNAP run не виконувався. Доведено POSIX helper behavior, Windows-гілка потребує свого acceptance test."
+  },
+  {
+    "id": "D12",
+    "priority": "P1",
+    "category": "STATIC_RISK",
+    "title": "ESD читає спільні sidecar logs без однозначного run binding",
+    "source_refs": [
+      {
+        "path": "scripts/run_calern_three_burst_esd_control.py",
+        "start": 14,
+        "end": 30
+      },
+      {
+        "path": "scripts/run_calern_three_burst_esd_control.py",
+        "start": 69,
+        "end": 81
+      },
+      {
+        "path": "src/insar_monitor/multiburst_runner.py",
+        "start": 72,
+        "end": 98
+      }
+    ],
+    "evidence": [
+      "SOURCE_EXCERPTS.md"
+    ],
+    "observation": "Runner використовує спільний HOME/.snap/var/log/IW1_*_shifts.json. У цьому шляху немає перевірки свіжості перед копіюванням. Інші direct-ESD scripts перевіряють mtime, але паралельні однакові pairs усе одно потребують run binding. Native worker stdout/stderr у multiburst runner відкидаються.",
+    "impact": "Можливе приєднання старих shifts до нового graph/inputs або втрата причини помилки. Тотожність pair names не доводить тотожність experiment.",
+    "correction": "Per-run writable home/sidecars, immutable shared read-only caches, graph/input/engine hashes у receipt. Перевіряти required sidecars після завершення, не лише час файла. Зберігати redacted bounded native logs.",
+    "regression_tests": "pre-existing same-pair shifts; two simultaneous runs; no fresh sidecar; changed graph with same product names; failed native process. Не чистити глобальний SNAP HOME інших задач.",
+    "qualification": "Stale-file contamination останнього run не доведена: його HOME і sidecars у ZIP відсутні."
+  },
+  {
+    "id": "D13",
+    "priority": "P1",
+    "category": "REPRODUCED",
+    "title": "Невдалий local asset import залишає непоновлюваний cache entry",
+    "source_refs": [
+      {
+        "path": "src/insar_monitor/burst_assets.py",
+        "start": 36,
+        "end": 74
+      }
+    ],
+    "evidence": [
+      "R04_POISONED_LOCAL_IMPORT"
+    ],
+    "observation": "Невалідний XML створює cache root/import.part й відхиляється. Повторний виклик із правильним XML бачить root.exists(), переходить у offline fetch і відмовляє через incomplete cache. Ремонт тим самим API неможливий.",
+    "impact": "Один зірваний import блокує правильний retry. Можливі ручні видалення кешу й зайві повторні завантаження.",
+    "correction": "Per-key lock до перевірки стану, власний staging, publish після validation+receipt; explicit states incomplete/corrupt/complete. Дозволити контрольоване відновлення/карантин лише своїх неповних entries, не мовчки знищувати вхідні файли.",
+    "regression_tests": "invalid then valid import; quota/deadline interruption; concurrent importer/fetcher; crash between rename and receipt; source changed during copy; complete cache reuse.",
+    "qualification": ""
+  },
+  {
+    "id": "D14",
+    "priority": "P1",
+    "category": "REPRODUCED",
+    "title": "CDSE metadata перетворює некоректні числа й приймає непослідовні дати",
+    "source_refs": [
+      {
+        "path": "src/insar_monitor/providers/cdse.py",
+        "start": 136,
+        "end": 193
+      }
+    ],
+    "evidence": [
+      "R06_CDSE_INVALID_METADATA"
+    ],
+    "observation": "BurstId=-3.7 перетворюється на -3, relative orbit=999.8 на 999; timezone-naive start після end приймається. from_record перевіряє enum-и, але не ці інваріанти.",
+    "impact": "Неправильна ідентичність/час можуть потрапити в diagnostics або окремий provider workflow. Це не доказ отримання таких значень від реального CDSE.",
+    "correction": "Strict integer validation без truncation і bool-as-int, допустимі bounds, start<end, explicit UTC. При неповній provider metadata статус unresolved/BLOCKED; не вираховувати відсутній orbit навмання. Узгодити з загальною Scene моделлю.",
+    "regression_tests": "fractional/negative/out-of-range IDs; naive timestamps; inverted times; valid provider formats; unsupported mode; поля null не прирівнювати до підтвердженого значення.",
+    "qualification": ""
+  },
+  {
+    "id": "D15",
+    "priority": "P1",
+    "category": "REPRODUCED",
+    "title": "CDSE не виконує заявлені межі тіла відповіді й deadline",
+    "source_refs": [
+      {
+        "path": "src/insar_monitor/providers/cdse.py",
+        "start": 236,
+        "end": 252
+      },
+      {
+        "path": "src/insar_monitor/providers/cdse.py",
+        "start": 258,
+        "end": 303
+      },
+      {
+        "path": "src/insar_monitor/providers/cdse.py",
+        "start": 378,
+        "end": 410
+      },
+      {
+        "path": "src/insar_monitor/providers/cdse.py",
+        "start": 469,
+        "end": 563
+      }
+    ],
+    "evidence": [
+      "R07_CDSE_EAGER_RESPONSE",
+      "R08_CDSE_DEADLINE"
+    ],
+    "observation": "JSON max_bytes перевіряється після eager client.get() і читання response.content. При ліміті 1024B тестова відповідь 131072B прочитана вся до відмови. Download із deadline=.001s завершився успіхом після ~.03s затримки; deadline не використовується як end-to-end budget.",
+    "impact": "На великих/повільних відповідях споживання RAM/мережі/часу перевищує policy. Request socket timeout не є загальним deadline. Disk reserve також треба застосувати в цьому provider path.",
+    "correction": "Спільний перевірений streaming budget/deadline contract без перенесення ASF endpoint assumptions у CDSE. Облік усіх HTTP attempts/auth/redirect/body bytes, перевірка remaining до request і під час chunks, disk preflight, bounded JSON/token bodies.",
+    "regression_tests": "chunked no-length; oversized body; slow chunks; repeated redirects/polls; global deadline; aggregate paired download budget; disk exhaustion. Наявність CDSE не робить його обов’язковим для ASF-only run.",
+    "qualification": ""
+  },
+  {
+    "id": "D16",
+    "priority": "P1",
+    "category": "REPRODUCED",
+    "title": "CDSE може перезаписати файл, який з’явився під час download",
+    "source_refs": [
+      {
+        "path": "src/insar_monitor/providers/cdse.py",
+        "start": 469,
+        "end": 483
+      },
+      {
+        "path": "src/insar_monitor/providers/cdse.py",
+        "start": 527,
+        "end": 563
+      }
+    ],
+    "evidence": [
+      "R16_CDSE_PUBLISH_OVERWRITES"
+    ],
+    "observation": "Перед request перевіряється output.exists(), але потім POSIX rename замінює файл, який інший writer створив під час transfer. Сценарій відтворено. На старті також безумовно видаляється output.part.",
+    "impact": "Race на однаковому output може знищити чужий результат/partial. Поточний коментар про відмову перезаписувати не відповідає POSIX поведінці.",
+    "correction": "Per-output lock, унікальний owned partial, атомарне no-clobber publish та перевірений receipt. Переіснуючий partial не видаляти без ownership/recovery policy. Не вважати попередню exists() достатнім захистом.",
+    "regression_tests": "concurrent creation during request; two writers; stale partial not owned by run; failed transfer; POSIX/Windows platform tests; unchanged bytes existing destination після відмови.",
+    "qualification": ""
+  },
+  {
+    "id": "D17",
+    "priority": "P2",
+    "category": "REPRODUCED",
+    "title": "ASF max_requests і request_count не враховують retries",
+    "source_refs": [
+      {
+        "path": "src/insar_monitor/http_source.py",
+        "start": 41,
+        "end": 88
+      },
+      {
+        "path": "src/insar_monitor/http_source.py",
+        "start": 98,
+        "end": 128
+      }
+    ],
+    "evidence": [
+      "R05_ASF_RETRY_REQUEST_BUDGET"
+    ],
+    "observation": "max_requests=1, retries=2 і відповіді 503/503/200 дали три фактичні HTTP attempts та request_count=1. Лічильник збільшується лише після успішного _get на temporal window.",
+    "impact": "Admission і telemetry недооцінюють навантаження/кількість запитів. Retry/deadline загалом обмежені іншими settings, тому це не нескінченний цикл.",
+    "correction": "Ввести єдиний attempt counter на transport boundary, який інкрементується перед кожною відправкою; окремо logical window/page count. Exhaustion має позначати incomplete/failed, а не complete empty result.",
+    "regression_tests": "429/503/timeout; counter на failed final attempt; subdivision+retries; max_requests=1; no more attempts after cap.",
+    "qualification": ""
+  },
+  {
+    "id": "D18",
+    "priority": "P1",
+    "category": "REPRODUCED",
+    "title": "Метрика circular phase error використовує арифметичне середнє",
+    "source_refs": [
+      {
+        "path": "src/insar_monitor/phase_diagnostics.py",
+        "start": 32,
+        "end": 74
+      }
+    ],
+    "evidence": [
+      "R02_CIRCULAR_MEAN"
+    ],
+    "observation": "Для wrapped errors +179° і -179° поле circular_phase_error_rad.mean_signed дорівнює 0, хоча circular mean має напрям біля ±π. Використано np.mean(error).",
+    "impact": "Зведення near-zero mean може ввести в оману під час аналізу знаку/кон’югації. RMS у тому самому результаті правильно великий, близько 3.124 rad, тому це не доведений універсальний auto-PASS.",
+    "correction": "Уточнити контракт: arithmetic mean wrapped residual підписати саме так, а circular mean обчислювати через unit phasors; повертати resultant length і undefined/INCONCLUSIVE для низької концентрації. Не змінювати sign/conjugation сирих даних лише за цією метрикою.",
+    "regression_tests": "±179°, невеликі ±1°, uniform phases, antipodal phases, wrapped boundary, known conjugate/reversed temporal order; test назв і одиниць звіту.",
+    "qualification": ""
+  },
+  {
+    "id": "D19",
+    "priority": "P2",
+    "category": "REPRODUCED_CONTRACT_QUESTION",
+    "title": "Deburst mapping виключає останній stored row",
+    "source_refs": [
+      {
+        "path": "src/insar_monitor/deburst_diagnostics.py",
+        "start": 6,
+        "end": 42
+      }
+    ],
+    "evidence": [
+      "R03_DEBURST_TERMINAL_ROW"
+    ],
+    "observation": "Для start=0, nlines=10, dt=1 рядок з часом9 не має candidate, тоді як rows0 і8 мають. End визначається як (nlines-1)*dt, а membership використовує <end.",
+    "impact": "Можлива помилка inclusive/exclusive domain і border support. Якщо intended processor contract навмисно відкидає terminal row, це повинно бути описане, а не вважатися невідомою втратою даних.",
+    "correction": "Спершу узгодити time domain за фактичним native annotation/deburst output. Відокремити index-validity, physical overlap та half-open intervals. Не замінювати < на <= без перевірки дублювання seam.",
+    "regression_tests": "first/last sample; exact endpoint; ±epsilon; noninteger timing offset; overlap seam duplicate candidates; реальний невеликий native case.",
+    "qualification": "Це відтворений крайовий сценарій і питання контракту, не доказ помилки SNAP або конкретного ROI."
+  },
+  {
+    "id": "D20",
+    "priority": "P1",
+    "category": "REPRODUCED_CONDITIONAL",
+    "title": "Zero-Doppler guess може залежати від часового поясу машини",
+    "source_refs": [
+      {
+        "path": "scripts/check_calern_phase_reference_budget.py",
+        "start": 17,
+        "end": 23
+      },
+      {
+        "path": "scripts/check_calern_height_geometry.py",
+        "start": 32,
+        "end": 39
+      }
+    ],
+    "evidence": [
+      "R17_NAIVE_ORBIT_GUESS"
+    ],
+    "observation": "datetime.fromisoformat(guess).timestamp() для naive guess дає різницю 10800s між UTC і Europe/Kyiv на літній даті. Відтворено саме цей вираз. Вихідний helper зі SCENES не входить до ZIP.",
+    "impact": "За naive input початкова оцінка orbit interpolation/zero-Doppler буде залежати від TZ. Якщо input уже містить offset, цей ризик не реалізується.",
+    "correction": "Контракт aware UTC для SAR/orbit/GNSS times. Відхиляти naive строки або конвертувати їх тільки за явно задокументованою source convention. UTC, GPS/TAI і leap offsets не змішувати.",
+    "regression_tests": "TZ=UTC/Europe-Kyiv/DST однакові aware instants; naive input відхилено; SAR UTC vs GNSS stated timescale; no hardcoded 18s correction без provenance.",
+    "qualification": "Невідомо, чи реальні відсутні SCENES мають naive timestamps. Не оголошувати часову помилку останнього запуску встановленою."
+  },
+  {
+    "id": "D21",
+    "priority": "P1",
+    "category": "REPRODUCED",
+    "title": "Runtime наукові перевірки написані через assert",
+    "source_refs": [
+      {
+        "path": "scripts/check_calern_troposphere.py",
+        "start": 1,
+        "end": 30
+      },
+      {
+        "path": "scripts/check_calern_gnss_reference.py",
+        "start": 1,
+        "end": 33
+      },
+      {
+        "path": "scripts/check_calern_phase_reference_budget.py",
+        "start": 1,
+        "end": 30
+      }
+    ],
+    "evidence": [
+      "R14_ASSERT_GUARDS_OPTIMIZED",
+      "static_python_inventory.json"
+    ],
+    "observation": "У source/scripts поза tests є 143 assert; не всі небезпечні. Для реального troposphere.parse зі штучними 288 records неправильної станції звичайна компіляція дає AssertionError, optimize=1 приймає всі288.",
+    "impact": "Scientific/data guards зникають під python -O/PYTHONOPTIMIZE. Режим запуску тоді змінює допустимі входи без зміни даних.",
+    "correction": "Зовнішні inputs, hashes, units, station identity, masks, dimensional compatibility перевіряти explicit if/typed exception/reason code. Assert залишити для внутрішніх недосяжних інваріантів і tests.",
+    "regression_tests": "Однакове відхилення bad station/hash/NoData під normal і optimized interpreter; не виконувати SAR для тесту; report FAILED із reason code.",
+    "qualification": ""
+  },
+  {
+    "id": "D22",
+    "priority": "P1",
+    "category": "REPRODUCED",
+    "title": "Parent sample comparator не вимагає комплексного SLC layout",
+    "source_refs": [
+      {
+        "path": "scripts/compare_parent_slc_bursts.py",
+        "start": 502,
+        "end": 555
+      },
+      {
+        "path": "scripts/compare_parent_slc_bursts.py",
+        "start": 900,
+        "end": 964
+      }
+    ],
+    "evidence": [
+      "R11_PARENT_REAL_RASTER_LAYOUT"
+    ],
+    "observation": "validate_raster_layout приймає float32, один real sample/pixel,32 bits. Подальша тотожність dtype двох джерел не доводить, що вони є I/Q. Основний safe_validation має сильніші перевірки.",
+    "impact": "Рівність двох detected/real rasters може бути представлена як перевірка SLC sample preservation без необхідної передумови. Сам comparator побайтову/чисельну рівність рахує, але scope proof слабкий.",
+    "correction": "Вимагати підтримуваний complex TIFF SampleFormat/IQ representation, bands/stride/endianness і semantic binding до validated SAFE/parent. Не дублювати несумісний permissive parser; перевикористати вже перевірений контракт.",
+    "regression_tests": "real float32 rejected; supported CInt16/IQ accepted; swapped I/Q; conjugation; endian; padding/strip boundaries; array equality не підвищує scientific_readiness.",
+    "qualification": ""
+  },
+  {
+    "id": "D23",
+    "priority": "P2",
+    "category": "EXECUTED_TEST_FAILURE",
+    "title": "Оголошені dependencies і тестовий статус не узгоджені з кодом",
+    "source_refs": [
+      {
+        "path": "pyproject.toml",
+        "start": 1,
+        "end": 36
+      },
+      {
+        "path": "tests/test_safe_validation_m02.py",
+        "start": 320,
+        "end": 335
+      },
+      {
+        "path": ".github/workflows/p04-validation.yml",
+        "start": 1,
+        "end": 62
+      }
+    ],
+    "evidence": [
+      "baseline.txt",
+      "baseline.xml",
+      "environment.json"
+    ],
+    "observation": "Свіжий baseline:581 passed,5 failed,5 skipped. Чотири падіння від missing asf_search; одне від очікування SAFE_VALIDATED замість SINGLE_BURST_SAFE_STRUCTURALLY_VALIDATED. requests тут встановлено, тому Windows результат користувача інший.",
+    "impact": "Локальна/CI suite не є зеленою в описаному наборі deps. Відсутня залежність не є scientific failure і не має маскуватись зміною наукового gate.",
+    "correction": "Явні diagnostics/test extras для потрібних scripts, окремі engine environments. Уточнити SAFE status test без втрати NOT_VALIDATED. Відтворити clean Python3.12/3.13 або задокументувати фактично підтримувану матрицю. Не масово додавати все до API runtime.",
+    "regression_tests": "clean install supported extras; workspace pytest і installed wheel smoke; required tests не importorskip через забуту dependency; усі skips з machine-readable reason.",
+    "qualification": ""
+  },
+  {
+    "id": "D24",
+    "priority": "P1",
+    "category": "MEASURED_GAP",
+    "title": "Два критичні runtime модулі не охоплені стандартною suite",
+    "source_refs": [
+      {
+        "path": "src/insar_monitor/processing/preprocessing.py",
+        "start": 1,
+        "end": 40
+      },
+      {
+        "path": "src/insar_monitor/pair_review.py",
+        "start": 1,
+        "end": 45
+      }
+    ],
+    "evidence": [
+      "coverage.json",
+      "coverage_run.txt"
+    ],
+    "observation": "Свіже package statement coverage:4065/5075=80.10%. preprocessing:0/321; pair_review:0/147. Попередні великі test counts не означають, що ці межі перевірялися. Scripts не входять у знаменник --cov=insar_monitor.",
+    "impact": "Контракти, через які мають проходити science inputs/diagnostics, можуть змінюватися без жодного failing regression test. Загальний % не є science accuracy.",
+    "correction": "Пріоритезувати boundary/negative/integration tests і requirement-to-test map. Ввести module readiness evidence з actual test IDs, не довільний поріг загального coverage. Окремо перевірити supported script CLI paths.",
+    "regression_tests": "D05/D06 негативні кейси; pair_review schema/GNSS selection rejection/unit-cycle consistency; no accepted_los on ambiguous report; tests + source identity у readiness receipt.",
+    "qualification": ""
+  },
+  {
+    "id": "D25",
+    "priority": "P2",
+    "category": "STATIC_RESOURCE_RISK",
+    "title": "Малі обмежені масиви все ще дозволяють надто дорогий brute-force search",
+    "source_refs": [
+      {
+        "path": "src/insar_monitor/amplitude_diagnostics.py",
+        "start": 16,
+        "end": 49
+      }
+    ],
+    "evidence": [
+      "static_python_inventory.json"
+    ],
+    "observation": "255×255 template і511×511 search проходять caps. Перебирається257²=66049 windows, кожне з65025 elements:4294836225 element-visits для одного проходу, до додаткових finite/norm/correlation операцій.",
+    "impact": "Фіксований cap RAM не гарантує cap CPU/time, особливо при повторенні на багатьох targets/epochs. Це математична оцінка складності, не виміряна причина дводенного run.",
+    "correction": "Оцінювати work budget=(H-h+1)(W-w+1)hw, мати cancellation/deadline. Спершу benchmark bounded cases і профіль фактичного run; оптимізація/FFT або інший погоджений еквівалент лише з parity tests, без зміни metric.",
+    "regression_tests": "Worst allowed dimensions відхиляються/явно дозволяються resource policy; small exact parity; bounded cancellation; telemetry elapsed/peak RSS; no giant benchmark у звичайній suite.",
+    "qualification": ""
+  },
+  {
+    "id": "D26",
+    "priority": "P2",
+    "category": "STATIC_PLATFORM_RISK",
+    "title": "PowerShell wrapper змінює cwd після перевірки відносних input paths",
+    "source_refs": [
+      {
+        "path": "scripts/validate_multiburst_pair_windows.ps1",
+        "start": 24,
+        "end": 55
+      }
+    ],
+    "evidence": [
+      "SOURCE_EXCERPTS.md"
+    ],
+    "observation": "ReferenceSafe/SecondarySafe/Plan перевіряються через Test-Path у поточному cwd, потім Push-Location(projectRoot) і ті самі невирішені строки передаються Python.",
+    "impact": "Запуск wrapper з іншого каталогу може знаходити inputs під час preflight, але передавати не ті адреси процесору після зміни cwd.",
+    "correction": "Resolve-Path усіх inputs один раз до Push-Location, зберегти canonical paths; output теж визначити однозначно. Не покладатися на caller cwd або hardcoded workstation roots.",
+    "regression_tests": "Windows: paths relative to different cwd, spaces, Cyrillic, UNC; invocation з project root; відсутній input відхиляється до запуску.",
+    "qualification": "PowerShell у цьому середовищі не запускався. Це статично встановлений path-resolution ризик, не фактичний Windows reproduction."
+  },
+  {
+    "id": "D27",
+    "priority": "P2",
+    "category": "STATIC_VERIFIED",
+    "title": "Зведення містить hardcoded test count без зв’язку з новим запуском",
+    "source_refs": [
+      {
+        "path": "scripts/summarize_amplitude_correspondence.py",
+        "start": 28,
+        "end": 37
+      }
+    ],
+    "evidence": [
+      "SOURCE_EXCERPTS.md"
+    ],
+    "observation": "Summary вписує tests:{passed:31} буквально. Скрипт читає старі локальні reports і не виконує ці31tests та не посилається на immutable test-run receipt.",
+    "impact": "Число може виглядати як свіжа перевірка нового коду. Це та сама пастка, від якої попереджає review scope; scientific_readiness при цьому лишається NOT_VALIDATED.",
+    "correction": "Tests evidence має бути imported історичним записом із source/test/environment hash і часом або фактичним новим run. Позначати HISTORICAL_EVIDENCE; не підставляти counts у fresh summary без binding.",
+    "regression_tests": "Changed source робить старий proof stale; відсутній test receipt дає unknown, не31; історичні reports зберігаються без редагування.",
+    "qualification": ""
+  },
+  {
+    "id": "D28",
+    "priority": "P2",
+    "category": "REPRODUCED_TEST_DOM",
+    "title": "Асинхронний UI не прив’язує subset response до поточного search",
+    "source_refs": [
+      {
+        "path": "src/insar_monitor/web/app.js",
+        "start": 1,
+        "end": 74
+      }
+    ],
+    "evidence": [
+      "ui_race.json",
+      "reproduce_ui_race.cjs"
+    ],
+    "observation": "Справжній app.js виконано в Node VM з мінімальним test-only DOM і контрольованими promises. Після SEARCH_A → pending subset A → SEARCH_B → відповідь subset A актуальна discovery є SEARCH_B, а показаний/exportable subsetPlan належить SEARCH_A.",
+    "impact": "При зміні запиту під час попереднього subset request UI може показати план старого пошуку поруч із новими сценами. Це display/state risk, не доведена помилка SAR обробки.",
+    "correction": "Request IDs/AbortController або monotonic generation, response-plan binding до displayed discovery hash, invalidation кнопок/export при новому search. Не переписувати UI у React тільки заради цього дефекту.",
+    "regression_tests": "Старий повільний subset повертається після нового search; rejected result не відображається/не експортується як поточний; explicit loading/error/empty states.",
+    "qualification": "Це детермінований тест стану actual JavaScript із test-only DOM, не візуальна перевірка браузера і не реальний ASF query. Окремий diagnostic_report.js вже правильно використовує generation guards; його можна взяти за локальний приклад."
+  },
+  {
+    "id": "G01",
+    "priority": "GATE",
+    "category": "UNIMPLEMENTED_OR_UNINTEGRATED",
+    "title": "Немає інтегрованого durable execution/checkpoint layer",
+    "source_refs": [
+      {
+        "path": "src/insar_monitor/execution.py",
+        "start": 1,
+        "end": 13
+      },
+      {
+        "path": "src/insar_monitor/artifacts.py",
+        "start": 1,
+        "end": 13
+      },
+      {
+        "path": "src/insar_monitor/workers/scheduler.py",
+        "start": 1,
+        "end": 13
+      },
+      {
+        "path": "src/insar_monitor/workers/sar.py",
+        "start": 1,
+        "end": 13
+      }
+    ],
+    "evidence": [
+      "static_python_inventory.json"
+    ],
+    "observation": "Execution/scheduler/artifacts залишаються TODO. Наявні standalone runners і download resume не становлять загального SLC→IFG→inversion recovery. Переобчислення незмінного дорогого stage при зміні звіту не має бути нормою.",
+    "impact": "Повний відповідний профіль запуску не можна називати готовим.",
+    "correction": "Реалізувати погоджені execution/artifact boundaries, content-bound checkpoints, leases/idempotency/cancel і run admission. Не додавати нову архітектуру оркестрації замість погодженої.",
+    "regression_tests": "Окремий module prompt містить executable acceptance cases та evidence requirements.",
+    "qualification": "Це запланована, але незавершена функціональність, а не прихована заміна фізичних даних."
+  },
+  {
+    "id": "G02",
+    "priority": "GATE",
+    "category": "UNIMPLEMENTED_OR_UNINTEGRATED",
+    "title": "Science ledger не є виконуваним quality evaluator",
+    "source_refs": [
+      {
+        "path": "src/insar_monitor/quality.py",
+        "start": 1,
+        "end": 13
+      },
+      {
+        "path": "scripts/check_p11_closeout.py",
+        "start": 1,
+        "end": 60
+      }
+    ],
+    "evidence": [
+      "static_python_inventory.json"
+    ],
+    "observation": "Quality module TODO, check_p11_closeout створює OPEN science gates і literal p11_status=OPEN. Це чесний historical evidence ledger, але він не може сам закрити scientific gate після нового обчислення.",
+    "impact": "Повний відповідний профіль запуску не можна називати готовим.",
+    "correction": "Версійовані observable/scope/uncertainty/held-out evidence і рішення PASS/FAIL/INCONCLUSIVE/BLOCKED/NOT_APPLICABLE. Розділити admission до діагностичного пілота та scientific publication.",
+    "regression_tests": "Окремий module prompt містить executable acceptance cases та evidence requirements.",
+    "qualification": "Це запланована, але незавершена функціональність, а не прихована заміна фізичних даних."
+  },
+  {
+    "id": "G03",
+    "priority": "GATE",
+    "category": "UNIMPLEMENTED_OR_UNINTEGRATED",
+    "title": "Core processor adapters і PS/SBAS workflows не завершені",
+    "source_refs": [
+      {
+        "path": "src/insar_monitor/processing/isce2.py",
+        "start": 1,
+        "end": 13
+      },
+      {
+        "path": "src/insar_monitor/processing/mintpy.py",
+        "start": 1,
+        "end": 13
+      },
+      {
+        "path": "src/insar_monitor/processing/stamps.py",
+        "start": 1,
+        "end": 13
+      },
+      {
+        "path": "src/insar_monitor/processing/ps.py",
+        "start": 1,
+        "end": 13
+      },
+      {
+        "path": "src/insar_monitor/processing/sbas.py",
+        "start": 1,
+        "end": 13
+      }
+    ],
+    "evidence": [
+      "static_python_inventory.json"
+    ],
+    "observation": "Файли є, але IMPLEMENTED=False. SNAP/ISCE metadata probes та standalone control products не підмінюють перевірені adapters, які повертають узгоджені artifacts.",
+    "impact": "Повний відповідний профіль запуску не можна називати готовим.",
+    "correction": "По одному завершувати ISCE2 common frontend, потім окремо MintPy/SBAS і StaMPS/PS; реальний обмежений acceptance dataset і pinned engine environment. Режим SBAS не має чекати PS або forecasting.",
+    "regression_tests": "Окремий module prompt містить executable acceptance cases та evidence requirements.",
+    "qualification": "Це запланована, але незавершена функціональність, а не прихована заміна фізичних даних."
+  },
+  {
+    "id": "G04",
+    "priority": "GATE",
+    "category": "UNIMPLEMENTED_OR_UNINTEGRATED",
+    "title": "Не інтегровані GNSS controls, datum, collocation і reference validation",
+    "source_refs": [
+      {
+        "path": "src/insar_monitor/controls.py",
+        "start": 1,
+        "end": 13
+      },
+      {
+        "path": "src/insar_monitor/geodesy/datum.py",
+        "start": 1,
+        "end": 13
+      },
+      {
+        "path": "src/insar_monitor/geodesy/collocation.py",
+        "start": 1,
+        "end": 13
+      },
+      {
+        "path": "src/insar_monitor/geodesy/reference_validation.py",
+        "start": 1,
+        "end": 13
+      }
+    ],
+    "evidence": [
+      "static_python_inventory.json"
+    ],
+    "observation": "Чисельні geometry.py/reference.py існують, але фізичний binding SAR-target↔GNSS, temporal/spatial common support і незалежні validation observations не реалізовані як загальний модуль.",
+    "impact": "Повний відповідний профіль запуску не можна називати готовим.",
+    "correction": "Імпорт із units/frame/timescale/covariance/physical ties, заморожені SAR decisions до held-out GNSS, спільний contrast/datum. Unknown ties або branch ambiguity не приховувати під близьким pixel.",
+    "regression_tests": "Окремий module prompt містить executable acceptance cases та evidence requirements.",
+    "qualification": "Це запланована, але незавершена функціональність, а не прихована заміна фізичних даних."
+  },
+  {
+    "id": "G05",
+    "priority": "GATE",
+    "category": "UNIMPLEMENTED_OR_UNINTEGRATED",
+    "title": "Повний application profile не має погоджених persistence/publication layers",
+    "source_refs": [
+      {
+        "path": "src/insar_monitor/storage/postgres.py",
+        "start": 1,
+        "end": 13
+      },
+      {
+        "path": "src/insar_monitor/storage/object_store.py",
+        "start": 1,
+        "end": 13
+      },
+      {
+        "path": "src/insar_monitor/storage/timeseries.py",
+        "start": 1,
+        "end": 13
+      },
+      {
+        "path": "src/insar_monitor/publication.py",
+        "start": 1,
+        "end": 13
+      },
+      {
+        "path": "src/insar_monitor/projects.py",
+        "start": 1,
+        "end": 13
+      }
+    ],
+    "evidence": [
+      "static_python_inventory.json"
+    ],
+    "observation": "Поточні локальні manifests/CLI придатні для bounded diagnostics, але не замінюють PostGIS, durable jobs, object store, immutable product registry і publish lifecycle повної програми.",
+    "impact": "Повний відповідний профіль запуску не можна називати готовим.",
+    "correction": "Завершувати в погоджених modules після execution/schema contracts; local unit/pilot не вимагати production deployment. FULL_APP потребує інтеграційних tests persistence і restart.",
+    "regression_tests": "Окремий module prompt містить executable acceptance cases та evidence requirements.",
+    "qualification": "Це запланована, але незавершена функціональність, а не прихована заміна фізичних даних."
+  },
+  {
+    "id": "G06",
+    "priority": "GATE",
+    "category": "UNIMPLEMENTED_OR_UNINTEGRATED",
+    "title": "AUTO, production map UI та forecasting - окремі необов’язкові гілки",
+    "source_refs": [
+      {
+        "path": "src/insar_monitor/processing/auto.py",
+        "start": 1,
+        "end": 13
+      },
+      {
+        "path": "src/insar_monitor/forecasting/models.py",
+        "start": 1,
+        "end": 13
+      },
+      {
+        "path": "src/insar_monitor/forecasting/evaluation.py",
+        "start": 1,
+        "end": 13
+      }
+    ],
+    "evidence": [
+      "static_python_inventory.json"
+    ],
+    "observation": "AUTO і forecasting ще TODO; основний React/Next.js frontend теж TODO, наявний static metadata UI працює в іншому обсязі. Це не причина провалу окремого явно вибраного SBAS run.",
+    "impact": "Повний відповідний профіль запуску не можна називати готовим.",
+    "correction": "AUTO дозволяти тільки з реальним pilot evidence й реалізованими доступними adapters. Forecasting не є gate жодного InSAR-validation профілю. UI не повинен приховувати NOT_VALIDATED та provenance.",
+    "regression_tests": "Окремий module prompt містить executable acceptance cases та evidence requirements.",
+    "qualification": "Це запланована, але незавершена функціональність, а не прихована заміна фізичних даних."
+  }
+]

@@ -67,6 +67,8 @@ class Acquisition(BaseModel):
     mode: Literal["IW"]
     swath: str = Field(pattern=r"^IW[1-3]$")
     polarization: Literal["VV", "VH", "HH", "HV"]
+    direction: Literal["ASCENDING", "DESCENDING"]
+    relative_orbit: int = Field(ge=1, le=175)
     start_utc: datetime
     stop_utc: datetime
     burst_layout: list[str] = Field(min_length=1)
@@ -88,6 +90,9 @@ class Acquisition(BaseModel):
         slc_ids = [a.burst_id for a in self.assets if a.kind == "SLC_BURST"]
         if sorted(slc_ids) != sorted(self.burst_layout):
             raise ValueError("SLC_BURST assets must exactly match the declared burst_layout")
+        kinds = [a.kind for a in self.assets]
+        if kinds.count("MANIFEST") != 1 or kinds.count("ANNOTATION") < 1:
+            raise ValueError("each acquisition requires one SAFE manifest and annotation metadata")
         return self
 
 
@@ -124,11 +129,27 @@ class RasterGrid(BaseModel):
     geotransform: list[float] = Field(min_length=6, max_length=6)
     grid_id: str = Field(min_length=1)
 
+    @field_validator("crs")
+    @classmethod
+    def valid_crs(cls, value: str) -> str:
+        from pyproj import CRS
+        try:
+            crs = CRS.from_user_input(value)
+            if not (crs.is_projected or crs.is_geographic):
+                raise ValueError("CRS must be geographic or projected")
+        except Exception as exc:
+            raise ValueError("invalid raster CRS") from exc
+        return value
+
     @field_validator("geotransform")
     @classmethod
     def finite_transform(cls, value: list[float]) -> list[float]:
         if not all(math.isfinite(v) for v in value):
             raise ValueError("geotransform values must be finite")
+        determinant = value[1]*value[5] - value[2]*value[4]
+        scale = max(abs(value[1]), abs(value[2]), abs(value[4]), abs(value[5]))
+        if scale == 0 or abs(determinant) <= 1e-12*scale*scale:
+            raise ValueError("degenerate affine grid")
         return value
 
 
@@ -155,6 +176,7 @@ class DEM(BaseModel):
     height_units: Literal["m"]
     height_reference: Literal["ELLIPSOIDAL_H", "ORTHOMETRIC_H"]
     vertical_datum: str = Field(min_length=1)
+    nodata: float
 
     @model_validator(mode="after")
     def dem_asset_kind(self) -> "DEM":
@@ -227,12 +249,19 @@ class PreparationRequest(BaseModel):
     parameters: dict[str, Any]
     master_criteria: list[MasterCriterion] = Field(min_length=1)
     master_candidates: list[MasterCandidate] = Field(min_length=1)
+    selected_plan_hash: str
 
     @model_validator(mode="after")
     def unique_and_supported(self) -> "PreparationRequest":
         ids = [a.acquisition_id for a in self.acquisitions]
         if len(set(ids)) != len(ids):
             raise ValueError("duplicate acquisition_id")
+        if not _SHA256.fullmatch(self.selected_plan_hash.lower()):
+            raise ValueError("selected_plan_hash must be SHA-256")
+        stack_signature = {(a.mode, a.direction, a.relative_orbit, a.swath,
+                            a.polarization, tuple(a.burst_layout)) for a in self.acquisitions}
+        if len(stack_signature) != 1:
+            raise ValueError("acquisitions must share one mode/swath/polarization/ordered burst layout")
         if len({c.acquisition_id for c in self.master_candidates}) != len(self.master_candidates):
             raise ValueError("duplicate master candidate")
         if len({c.key for c in self.master_criteria}) != len(self.master_criteria):
@@ -241,6 +270,8 @@ class PreparationRequest(BaseModel):
             raise ValueError("engine requires exactly name, version and build_digest")
         if not self.engine["name"].strip() or not self.engine["version"].strip() or not _SHA256.fullmatch(self.engine["build_digest"].lower()):
             raise ValueError("engine name/version and SHA-256 build_digest are required")
+        if any(m.grid.model_dump() != self.dem.grid.model_dump() for m in self.masks):
+            raise ValueError("mask grid must match declared DEM grid")
         if not any(m.purpose == "VALID_SAMPLE" for m in self.masks):
             raise ValueError("a VALID_SAMPLE mask is required")
         if self.dem.height_reference != self.expected_height_reference:
@@ -316,6 +347,98 @@ def _verified_asset(asset: Asset, root: Path, location: str) -> dict[str, Any]:
     return {**asset.model_dump(mode="json"), "verified_size_bytes": size, "verified_sha256": digest.hexdigest()}
 
 
+def _validate_selected_plan(request: PreparationRequest, plan: dict[str, Any]) -> None:
+    """Bind preprocessing to the exact accepted subset plan, without running SAR."""
+    from ..planning import canonical_hash
+    digest = plan.get("manifest_hash") if isinstance(plan, dict) else None
+    if (not digest or digest != request.selected_plan_hash
+            or canonical_hash({k: v for k, v in plan.items() if k != "manifest_hash"}) != digest):
+        raise PreparationError([_issue("PLAN_IDENTITY_MISMATCH", "selected_plan_hash",
+                                      "preprocessing request is not bound to this intact plan")])
+    if (plan.get("subset_status") != "PREPARED_METADATA_ONLY"
+            or plan.get("preparation_errors") or plan.get("provider") != "ASF"):
+        raise PreparationError([_issue("PLAN_NOT_ACCEPTED", "selected_plan",
+                                      "selected plan is blocked, incomplete or unsupported")])
+    selected: dict[str, dict[str, Any]] = {}
+    for stack in plan.get("stacks", []):
+        for epoch in stack.get("epochs", []):
+            if epoch.get("complete_burst_set") is not True:
+                continue
+            selected[epoch.get("acquisition_id")] = {
+                "direction": stack.get("stack_key", "").split(":")[2] if len(stack.get("stack_key", "").split(":")) > 2 else None,
+                "relative_orbit": int(stack.get("stack_key", "").split(":")[3]) if len(stack.get("stack_key", "").split(":")) > 3 else None,
+                "swath": stack.get("subswath"),
+                "layout": tuple(stack.get("required_full_burst_ids", [])),
+                "granule_ids": tuple(epoch.get("granule_ids", [])),
+            }
+    if set(selected) != {a.acquisition_id for a in request.acquisitions}:
+        raise PreparationError([_issue("PLAN_ACQUISITION_MISMATCH", "acquisitions",
+                                      "request acquisitions differ from the selected plan")])
+    products = {p.get("granule_id"): p for p in plan.get("burst_products", [])}
+    for acquisition in request.acquisitions:
+        item = selected[acquisition.acquisition_id]
+        expected = (acquisition.direction, acquisition.relative_orbit,
+                    acquisition.swath, tuple(acquisition.burst_layout))
+        if expected != (item["direction"], item["relative_orbit"], item["swath"], item["layout"]):
+            raise PreparationError([_issue("PLAN_STACK_MISMATCH", acquisition.acquisition_id,
+                                          "direction/orbit/swath/layout differs from selected plan")])
+        asset_ids = {a.identifier for a in acquisition.assets if a.kind == "SLC_BURST"}
+        if asset_ids != set(item["granule_ids"]) or any(gid not in products for gid in item["granule_ids"]):
+            raise PreparationError([_issue("PLAN_PRODUCT_MISMATCH", acquisition.acquisition_id,
+                                          "SLC assets differ from selected burst products")])
+
+
+def _geotiff_grid(path: Path, location: str) -> tuple[RasterGrid, float | int]:
+    """Read the small structural GeoTIFF contract used by DEM and masks."""
+    import tifffile
+    from pyproj import CRS
+    try:
+        with tifffile.TiffFile(path) as tif:
+            if len(tif.pages) != 1:
+                raise ValueError("exactly one raster page is required")
+            page = tif.pages[0]
+            tags = page.tags
+            if 34264 in tags:
+                matrix = tuple(float(v) for v in tags[34264].value)
+                if len(matrix) != 16 or any(abs(matrix[i]) > 1e-12 for i in (2, 6, 8, 9)):
+                    raise ValueError("unsupported 3D/perspective ModelTransformation")
+                transform = [matrix[3], matrix[0], matrix[1], matrix[7], matrix[4], matrix[5]]
+            else:
+                scale = tuple(float(v) for v in tags[33550].value)
+                tie = tuple(float(v) for v in tags[33922].value)
+                if len(scale) != 3 or len(tie) != 6 or tie[:3] != (0.0, 0.0, 0.0):
+                    raise ValueError("unsupported GeoTIFF scale/tiepoint")
+                transform = [tie[3], scale[0], 0.0, tie[4], 0.0, -scale[1]]
+            keys = tuple(int(v) for v in tags[34735].value)
+            entries = {keys[i]: keys[i + 3] for i in range(4, len(keys), 4)
+                       if keys[i + 1] == 0 and keys[i + 2] == 1}
+            epsg = entries.get(3072) or entries.get(2048)
+            if not epsg:
+                raise ValueError("GeoTIFF has no EPSG authority code")
+            nodata = tags[42113].value
+            nodata = float(nodata.rstrip("\x00"))
+            grid = RasterGrid(crs=CRS.from_epsg(epsg).to_string(), width=page.imagewidth,
+                              height=page.imagelength, geotransform=transform, grid_id="ACTUAL")
+            return grid, nodata
+    except (KeyError, TypeError, ValueError, OSError, tifffile.TiffFileError) as exc:
+        raise PreparationError([_issue("RASTER_METADATA_INVALID", location,
+                                      "GeoTIFF grid/CRS/NoData metadata is missing or unsupported")]) from exc
+
+
+def _verify_raster_contract(path: Path, declared: RasterGrid, nodata: float | int,
+                            location: str) -> None:
+    from pyproj import CRS
+    actual, actual_nodata = _geotiff_grid(path, location)
+    same_crs = CRS.from_user_input(actual.crs) == CRS.from_user_input(declared.crs)
+    same_transform = all(math.isclose(a, b, rel_tol=0, abs_tol=1e-10)
+                         for a, b in zip(actual.geotransform, declared.geotransform))
+    if (not same_crs or actual.width != declared.width or actual.height != declared.height
+            or not same_transform or not math.isclose(float(actual_nodata), float(nodata),
+                                                       rel_tol=0, abs_tol=1e-12)):
+        raise PreparationError([_issue("RASTER_METADATA_MISMATCH", location,
+                                      "declared grid/CRS/NoData differs from GeoTIFF")])
+
+
 def _master_selection(request: PreparationRequest) -> dict[str, Any]:
     criteria = request.master_criteria
     eligible = [c for c in request.master_candidates if c.eligible]
@@ -338,7 +461,8 @@ def _master_selection(request: PreparationRequest) -> dict[str, Any]:
     return {"master_acquisition_id": selected.acquisition_id, "criteria": [c.model_dump() for c in criteria], "decisions": decisions}
 
 
-def prepare_inputs(value: dict[str, Any] | PreparationRequest, asset_root: Path) -> dict[str, Any]:
+def prepare_inputs(value: dict[str, Any] | PreparationRequest, asset_root: Path,
+                   selected_plan: dict[str, Any]) -> dict[str, Any]:
     """Verify declared SAR inputs and return a deterministic, non-processing manifest.
 
     The request must include explicit master measurements and policy order. This
@@ -346,6 +470,7 @@ def prepare_inputs(value: dict[str, Any] | PreparationRequest, asset_root: Path)
     engine. Any missing, inconsistent or checksum-mismatched input is rejected.
     """
     request = _parse_request(value)
+    _validate_selected_plan(request, selected_plan)
     root = Path(asset_root)
     try:
         root = root.resolve(strict=True)
@@ -375,8 +500,11 @@ def prepare_inputs(value: dict[str, Any] | PreparationRequest, asset_root: Path)
     for index, orbit in enumerate(request.orbits):
         verified_orbits.append({**orbit.model_dump(mode="json", exclude={"asset"}),
                                 "asset": _verified_asset(orbit.asset, root, f"orbits[{index}].asset")})
+    verified_dem_asset = _verified_asset(request.dem.asset, root, "dem.asset")
+    _verify_raster_contract(root / request.dem.asset.relative_path, request.dem.grid,
+                            request.dem.nodata, "dem")
     dem = {**request.dem.model_dump(mode="json", exclude={"asset"}),
-           "asset": _verified_asset(request.dem.asset, root, "dem.asset")}
+           "asset": verified_dem_asset}
     geoid = None
     if request.geoid is not None:
         geoid = {**request.geoid.model_dump(mode="json", exclude={"asset"}),
@@ -388,14 +516,18 @@ def prepare_inputs(value: dict[str, Any] | PreparationRequest, asset_root: Path)
         previous = declared_grids.setdefault(mask.grid.grid_id, signature)
         if previous != signature:
             raise PreparationError([_issue("MASK_GRID_ID_CONFLICT", f"masks[{index}].grid", "same grid_id is declared with different CRS, dimensions or transform")])
+        verified_mask_asset = _verified_asset(mask.asset, root, f"masks[{index}].asset")
+        _verify_raster_contract(root / mask.asset.relative_path, mask.grid,
+                                mask.values["nodata"], f"masks[{index}]")
         masks.append({**mask.model_dump(mode="json", exclude={"asset"}),
-                      "asset": _verified_asset(mask.asset, root, f"masks[{index}].asset")})
+                      "asset": verified_mask_asset})
 
     master = _master_selection(request)
     body: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "kind": "SAR_INPUT_PREPARATION_MANIFEST_NOT_PROCESSED",
         "status": "INPUTS_VERIFIED",
+        "selected_plan_hash": request.selected_plan_hash,
         "acquisitions": verified_acquisitions,
         "orbits": verified_orbits,
         "dem": dem,

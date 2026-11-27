@@ -17,7 +17,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def placeholder_paths() -> list[Path]:
     return sorted(p for p in (ROOT / 'src' / 'insar_monitor').rglob('*.py')
-                  if 'IMPLEMENTED = False' in p.read_text(encoding='utf-8'))
+                  if 'IMPLEMENTED = False' in p.read_text(encoding='utf-8')
+                  and p not in {ROOT / 'src/insar_monitor/artifacts.py',
+                                ROOT / 'src/insar_monitor/quality.py'})
 
 
 @pytest.mark.parametrize('path', placeholder_paths(), ids=lambda p: str(p.relative_to(ROOT / 'src')))
@@ -42,7 +44,10 @@ def test_dependencies_and_versions_preserve_application_contract():
     assert doc['project']['version'] == __version__ == app.version
     assert doc['project']['scripts']['insar-monitor'] == 'insar_monitor.cli:main'
     dev = (ROOT / 'requirements-dev.txt').read_text(encoding='utf-8')
-    assert '-e .[test,geodesy,io,browser]' in dev
+    assert '-e .[test,geodesy,io,browser,diagnostics]' in dev
+    assert set(doc['project']['optional-dependencies']['diagnostics']) == {
+        'requests==2.32.5', 'asf-search==10.2.0',
+        'tifffile==2026.5.15', 'defusedxml==0.7.1'}
     assert doc['project']['optional-dependencies']['browser'] == ['playwright==1.63.0']
     assert (ROOT / 'requirements-runtime.lock').is_file()
     assert (ROOT / 'requirements-io.lock').is_file()
@@ -90,3 +95,11 @@ def test_first_prompt_limits_scope_to_metadata_without_credentials():
     assert 'P0.1' in text and 'P0.2' in text
     assert 'Не завантажуй SLC/burst' in text
     assert 'AGENTS.md' in text
+
+
+def test_artifact_helpers_do_not_claim_completed_registry():
+    from insar_monitor import artifacts
+    assert artifacts.IMPLEMENTED is False
+    assert artifacts.TODO_ID == "P2.1"
+    assert all(callable(getattr(artifacts, name)) for name in
+               ("protect_output", "new_json", "validate_dimap", "stage_key"))

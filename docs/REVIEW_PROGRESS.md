@@ -1,0 +1,174 @@
+# Review progress - InSAR Monitor p04
+
+Date: 2026-11-26. Canonical working copy: `E:\project_insar\workspace\insar_monitor_codex_handoff\insar-monitor-p04`.
+
+This log records the checks and implementation performed in this workspace. Existing user changes were preserved. No changes were committed. Scientific readiness remains `NOT_VALIDATED`; no new SAR data was downloaded during the current 2E-2H work.
+
+## Baseline and scope
+
+- The detailed audit is `reviews/p04_deep_review/AUDIT_UK.md`; source inventory and historical audit artifacts are retained under `reviews/p04_deep_review/` and `work/review-20261124/`.
+- The canonical checkout is on `main`, starting commit `00a3efc97de1f90a5fe1a6335faf6197b741ff47`. Existing tracked and untracked user changes were present before this work; they remain in place.
+- `.venv312\Scripts\python.exe` is Python 3.12.14. `scripts/run_workspace_pytest.py` selects this checkout's `src` tree.
+- Earlier phases 2A-2D addressed CLI/report/artifact, preprocessing and provenance/runtime findings. Their detailed source evidence remains in the review package and working tree. Historical baseline failures are not presented as fresh validation.
+
+## 2E - transfer budgets and atomic publication (D14-D17)
+
+Implemented strict CDSE scene identifiers and orbit bounds; explicit ordered UTC content times; bounded JSON bodies; an overall monotonic deadline; physical HTTP request accounting including retries; disk-space preflight; exclusive `.part` ownership; and atomic no-clobber publication. ASF retry/failure attempts now count toward `max_requests` and `FetchResult.request_count`.
+
+Validation: targeted CDSE, HTTP source, catalogue plan, transfer and SAFE/burst tests: **177 passed, 1 skipped**. Full suite at that point: **640 passed, 14 failed, 5 skipped**. The 14 failures were comparator tests blocked by missing local `requests` / `asf_search` dependencies. No live provider request or SAR download was made.
+
+Receipt: `work/review-20261126/step-2e.json`.
+
+## 2F - phase, time and parent sample contracts (D18-D22)
+
+- Phase residual summaries use a circular mean and explicitly mark degenerate resultants undefined.
+- Deburst row mapping requires an explicit terminal-sample policy and records it; native SNAP policy remains unverified.
+- Diagnostic time parsing rejects naive timestamps and normalizes explicit-offset timestamps to UTC.
+- Reviewed diagnostics use explicit runtime guards instead of `assert` for required checks.
+- Parent TIFF comparison validates complex integer I/Q representation, row geometry and byte order. Two cached SAFE TIFF headers passed metadata checks read-only; no extraction or processing occurred.
+
+Validation: phase/deburst/review tests **39 passed**; selected parent comparator tests **8 passed, 26 deselected**. Full suite: **651 passed, 14 failed, 5 skipped**, same missing dependencies. Native SNAP seam policy and historical orbit/time-scale provenance remain blocked.
+
+Receipt: `work/review-20261126/step-2f.json`.
+
+## 2G - bounded work, Windows paths and UI response ownership (D25, D26, D28)
+
+- Amplitude window search estimates element visits before scanning, enforces a default 50-million-visit budget, checks a monotonic deadline, and reports elapsed time, evaluated candidate count and sampled peak RSS.
+- The Windows pair-validation wrapper resolves SAFE and plan inputs to absolute paths before changing cwd. Parser validation passed; a synthetic path exercise covered different cwd, spaces and Cyrillic, but no real SAFE wrapper run or UNC case was performed.
+- Web catalogue/subset operations use a monotonic generation and bind subset responses to their originating discovery. Stale success/error responses cannot overwrite current UI state. Offline Node VM race reproduction rejects the stale SEARCH_A subset after SEARCH_B.
+
+Validation: amplitude tests **12 passed** after the worst-case budget test; Node syntax check passed; offline race receipt reports `stale_response_rejected: true`; PowerShell parser passed. A wider command including parent comparator tests yielded **38 passed, 14 failed**; all 14 failures are the known missing `requests` / `asf_search` dependencies.
+
+Receipts: `work/review-20261126/step-2g.json`, `work/review-20261126/ui-race-2g.json`.
+
+## 2H - dependencies, review tests and summary evidence (D23, D24, D27)
+
+- D23: `pyproject.toml` and `requirements-dev.txt` declare the diagnostics dependencies, and CI installs the development extras. The active venv lacks `requests` and `asf_search`; clean install and wheel smoke checks were not run because network installation was not attempted.
+- D24: preprocessing has existing tests in the 2B suite. Added six synthetic pair-review test cases covering schema-derived states, GNSS-selection exclusion, refusal to promote LOS, and evidence integrity. Combined targeted test command: **28 passed**. No fresh coverage percentage is claimed because `coverage` and `pytest-cov` are absent.
+- D27: amplitude summary source has no hard-coded test count; it emits `test_evidence.status=NOT_PROVIDED` with a reason and refuses stale implementation hashes. Historical reports were not rewritten.
+
+Receipt: `work/review-20261126/step-2h.json`.
+
+## Remaining blockers
+
+- D23: install diagnostics dependencies in a supported clean environment and run the complete suite plus wheel smoke test.
+- D24: produce fresh measured coverage and bind it to source/test/environment receipts; broaden pair-review boundary tests as required by the audit.
+- D25: sampled RSS is available, but resource-policy evidence at worst allowed dimensions and exact peak measurement remain limited.
+- D26: UNC and real SAFE wrapper execution remain untested; synthetic different-cwd spaces/Cyrillic path resolution passed.
+- D19/D20: native SNAP terminal sample policy and orbit/time-scale provenance remain unverified.
+- D01-D28 findings should be considered individually against the audit evidence; this log does not imply every finding or integration gate is closed.
+- G01-G06 remain product/integration gates for durable execution, science ledger, PS/SBAS engine adapters, GNSS/datum validation, persistence/publication and AUTO/forecasting. They are not established by passing unit tests.
+
+No live network, SAR acquisition, native engine launch or scientific acceptance occurred during 2E-2I. Continue by resolving the remaining locally actionable blockers and separately planning G01-G06 integrations.
+
+
+## 2I - resource telemetry and Windows path-resolution exercise (2026-11-26)
+
+- D25 now returns elapsed time, candidate-window count and a best-effort sampled peak RSS value.
+  On Windows RSS uses the process working set; on Linux it reads `/proc/self/statm`. RSS is
+  sampled every 32 candidate positions, so this is bounded telemetry rather than an exact peak
+  sampler. A maximum allowed 255x255 template in a 511x511 search is rejected before candidate
+  iteration at the configured 50-million element-visit budget (estimated work exceeds 4 billion).
+- D26: PowerShell resolved three synthetic relative input files containing spaces/Cyrillic from a
+  different caller directory, then confirmed all remain addressable after changing to project root.
+  Receipt: `work/review-20261126/windows-path-2g.json`. This exercises path semantics, not full
+  wrapper execution. UNC and real SAFE inputs remain untested.
+- Local pip cache inspection found no cached wheels for the missing diagnostics dependencies; no
+  network install was attempted.
+
+Validation: amplitude tests **12 passed**; Python compile passed; Node syntax and UI race checks
+passed earlier in 2G; PowerShell parser passed. Scientific readiness remains `NOT_VALIDATED`.
+
+
+## 2J - G02 evidence-ledger core (2026-11-26)
+
+Added a deterministic, read-only ledger evaluator in `src/insar_monitor/quality.py`. It validates
+bounded ledger shape, unique gate IDs and declared dispositions; checks evidence-root confinement,
+symlink absence, byte counts and SHA-256; requires observation, uncertainty scope and limitations;
+and blocks declared PASS when evidence is missing/stale or required held-out evidence is absent.
+NOT_APPLICABLE requires a recorded reason. Evidence lists are bounded. The output always carries
+`scientific_readiness=NOT_VALIDATED`; a gate PASS is explicitly not scientific acceptance.
+
+Validation: `tests/test_quality_ledger.py` plus `tests/test_pair_review.py`: **16 passed**. Python
+compile passed. This is the ledger/evidence-checking core only. It does not compute coherence,
+coverage, unwrapping closure, covariance, geodetic uncertainty, or hotspot decisions, and is not
+integrated with `check_p11_closeout.py` or persistent product storage. Therefore G02/P2.2 remains
+open.
+
+Receipt: `work/review-20261126/g02-ledger-core.json`.
+
+The combined 2F/2G/G02 regression selection (`test_quality_ledger`, `test_pair_review`,
+`test_amplitude_diagnostics`, `test_review_2b`, phase/deburst diagnostics and `test_review_2f`)
+passed **78 tests**. `git diff --check` passed; only pre-existing line-ending warnings were emitted.
+
+## G01 environment probe (2026-11-26)
+
+The active environment has no psycopg/psycopg2, Celery, SQLAlchemy, Redis client, Docker, psql,
+PostgreSQL server or redis-server. Therefore a durable PostgreSQL lease/restart test cannot be run
+here. I did not add an in-memory substitute, because it would not satisfy the approved durability
+contract. Receipt: `work/review-20261126/g01-prerequisites.json`.
+
+## Remaining G01-G06 gate probe (2026-11-26)
+
+- G01: no PostgreSQL/Celery/Redis/Docker stack or client libraries are installed; durability and
+  restart behavior cannot be tested here.
+- G02: evidence-ledger core exists, but it is not the complete geodetic quality product and is not
+  integrated with the P1.1 closeout ledger.
+- G03: ISCE2, MintPy, StaMPS, Dolphin and their Python modules are absent from the active venv;
+  no engine acceptance run was attempted.
+- G04: local GLSV daily station evidence is a regional reference time series, not independent
+  deformation truth at the AOI. The municipal control catalog requires an authorized request; no
+  request or AOI transmission was made.
+- G05: PostgreSQL/PostGIS and an S3-compatible store are unavailable; production identity/secrets
+  are also not configured.
+- G06: the production PS/SBAS adapters and immutable, geodetically accepted input products that
+  AUTO/forecasting depend on do not exist in this checkout.
+
+No external request or scientific readiness promotion occurred. Machine-readable inventory:
+`work/review-20261126/remaining-gates.json`.
+
+## D23/D24 follow-up probes (2026-11-26)
+
+- Offline wheel smoke was attempted in an isolated `work/review-20261126/wheel-smoke` directory.
+  The active venv lacks setuptools; system Python has setuptools 65.5.0 while `pyproject.toml`
+  requires at least 68. pip also could not create its build tracker in the managed temp directory.
+  Build stopped before backend execution; no wheel was produced and no network was used.
+- A stdlib `trace` run around pytest was inconclusive: tests emitted errors under tracing and the
+  process stalled before a coverage summary. The process was stopped; no coverage number is claimed.
+
+Receipt: `work/review-20261126/d23-d24-local-probes.json`.
+
+## D08-D13 status reconciliation (2026-11-26)
+
+- D08: `source_identity(root)` includes recursive package files, Python scripts and `pyproject.toml`; added regression coverage proving script/config changes alter its hash and wrong checkout roots are rejected. **Partial:** current run receipts do not universally bind Git commit/dirty diff, wheel/build identity and engine digest.
+- D09: stale tracked wheel remains removed; a new wheel could not be built because the active environment has no setuptools >=68 and no offline wheel cache. Source/install equivalence remains open.
+- D10 (updated 2026-11-27): `require_tracked_helper` now checks Git index membership, rejects symlink path components, and fails closed when Git verification cannot run. Six Calern diagnostics defer loading the ignored helper until `main()` and only through that verifier. The helper is absent, so those historical diagnostics stay blocked. Compile and safe-import probes passed; the static regression passed (1 test). Filesystem tests ran successfully through `scripts/run_workspace_pytest.py`; the standard system-Temp path remains ACL-blocked. Clean-checkout helper inventory remains open. Receipt: `work/review-20261127/d10-follow-up.json`.
+- D11: Windows process-tree ownership is implemented through Job Objects and exact-PID fallback. The local Windows fault tests passed. POSIX process-group behavior remains untested on this host.
+- D12: the reviewed ESD runner uses an attempt-owned SNAP home, verifies fresh sidecars, and binds them to the graph hash. Static/source tests pass; native SNAP rerun and concurrent-run proof remain open.
+- D13: explicit local asset import copies source bytes into a content-keyed cache, rejects symlinks/unexpected files, verifies source/payload hashes and writes a completion receipt. `test_burst_assets.py` passed in the targeted run; no new asset import was performed.
+
+Targeted validation: `test_provenance_identity.py`, `test_review_2c.py`, `test_review_2d.py`, and `test_burst_assets.py`: **19 passed**. Receipt: `work/review-20261126/d08-d13-reconciliation.json`.
+
+
+## D10 follow-up (2026-11-27)
+
+Six scripts that previously imported `run_calern_tops_deramp.py` from ignored `work/` now load it only inside `main()` after Git tracking and path checks. The required helper is absent, so execution stops with an explicit blocked diagnostic. `compileall`, six import-safe probes, one static pytest regression, and `git diff --check` passed. The ordinary pytest Temp path is ACL-blocked, but the workspace runner successfully ran filesystem tests; see the full-suite follow-up below.
+
+Receipt: `work/review-20261127/d10-follow-up.json`. Scientific readiness remains `NOT_VALIDATED`.
+
+
+## Full pytest follow-up (2026-11-27)
+
+Ran the complete suite through `scripts/run_workspace_pytest.py`, which places `tmp_path` fixtures under the repository's `work/` directory. Result: **673 passed, 5 skipped, 14 failed, 0 errors** (94.76 s). This eliminated the earlier 301 setup errors caused by the system Temp ACL. The remaining 14 are all `ModuleNotFoundError` failures for `requests` and `asf_search` in `tests/test_parent_slc_burst_compare.py`; there are no assertion failures in this run.
+
+Pip was allowed to use the declared index after overriding `PIP_NO_INDEX=1`, but the configured proxy refused connections (`WinError 10061`), so the pinned diagnostic dependencies could not be installed. As a diagnostic only, the ASF test module was run under local Python 3.14 with `requests 2.34.2` and `asf_search 14.0.3`: **34 passed**. This does not substitute for the pinned `.venv312` profile.
+
+The stale placeholder-only assertion for the partial `quality.py` ledger core was fixed in `tests/test_handoff.py`; focused rerun: **28 passed, 6 deselected**.
+
+Full-run log: `work/review-20261127/pytest-workspace-full.log`. Machine summary: `work/review-20261127/pytest-full-summary.json`. Scientific readiness remains `NOT_VALIDATED`.
+
+## Full pytest green run (2026-11-27)
+
+The user provided a local wheelhouse, allowing installation of the pinned `requests==2.32.5` and `asf-search==10.2.0` dependencies (and their dependencies) into `.venv312` without package-index access. The complete suite then exposed a CDSE deadline propagation bug: `download_orbit_pair()` was converting the operation-wide `CDSE_DEADLINE_EXCEEDED` into an item-level failure. The handler now propagates that global deadline error while retaining per-item handling for ordinary burst failures.
+
+Final validation through `scripts/run_workspace_pytest.py -q --tb=short`: **687 passed, 5 skipped, 0 failed, 0 errors** (89.71 s). The targeted regression also passed. Full-run log: `work/review-20261127/pytest-workspace-full-green-check.log`; machine summary: `work/review-20261127/pytest-full-summary.json`. Scientific readiness remains `NOT_VALIDATED`; D23 wheel smoke and coverage evidence and the G01-G06 integration gates remain open.

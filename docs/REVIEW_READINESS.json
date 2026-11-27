@@ -1,0 +1,4493 @@
+{
+  "schema_version": "review-2a-readiness-snapshot-v1",
+  "generated_at_utc": "2026-11-24T09:31:49.790703+00:00",
+  "scope": "WINDOWS_LOCAL_SYNTHETIC_TESTS_ONLY_NOT_RUNTIME_ADMISSION",
+  "automatic_admission_implemented": false,
+  "canonical_path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04",
+  "branch": "main",
+  "commit": "00a3efc97de1f90a5fe1a6335faf6197b741ff47",
+  "python": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\insar-monitor-p04\\.venv312\\Scripts\\python.exe",
+  "python_version": "3.12.14 (main, Aug 25 2026, 14:01:42) [MSC v.1944 64 bit (AMD64)]",
+  "os": "Windows-10-10.0.19045-SP0",
+  "source_snapshot_sha256": "1daea895892df2b81716500af8d4ff3b27c3c9d8448f26f1d29f48924c7277a4",
+  "source_files": {
+    "AGENTS.md": "c7227c7a0d9e5789e2500bc9c5ae11007f7d3e800f3cfcebbeadd28c272e9d97",
+    "pyproject.toml": "67f29772b62f069cb256573bf622fb99a6a958473ee98cc7e0431d3067de3250",
+    "scripts/Enable-IsceWsl1.ps1": "954f449fe93515c523e578ffb26611010e6618230337c6f86307ea9b0a0eb713",
+    "scripts/Enable-IsceWslPrerequisites.ps1": "bb9378292353a4d818e316c52d0f122e67c0be1ba64b94cc6b14ac123397daf2",
+    "scripts/acquire_authorized_layout_bursts.py": "3ad41f0c47fea10907a02227cc06a975881e0eca8f7f4d99ee9f106fe939a893",
+    "scripts/acquire_p11_xml_and_orbits_20261012.py": "82d022786a11e29d6a4450d1c703055961f252d3d10455b2e10549a936949e5a",
+    "scripts/acquire_remaining_p11_burst_xml_20261012.py": "fb8221c125c8d556cc6c3737300ee1361ca9073c1bd789a186fd08cf1eaef62e",
+    "scripts/assemble_calern_three_burst_control.py": "0a5c0077104e239ddb30590dbc399b423562385066f33906ac017848c7e6891d",
+    "scripts/assemble_p11_all_january_epochs_20261012.py": "45f6661ba1f83e628c5e1210de316bc830d80680a81e9ac60c022a1224fe9e7d",
+    "scripts/audit_calern_direct_esd_blocks.py": "77376eaa2c274f2a9902cefdbfc876b68930c2e504ab183a5221f5a4a4a927b6",
+    "scripts/audit_calern_metadata_impact.py": "d77b233dc585031494358871d9597effc1e4f374ff59a08f4aeabb621e860727",
+    "scripts/audit_calern_phase_residual_closeout.py": "5bf90cb7bf071e77a057804ba9cb9ec6055b2452f289d1494768db5d2fb91731",
+    "scripts/audit_calern_three_burst_esd.py": "93294c57ee8bffa61a04e36dce4466155c118e0f2b5f9d5f21c647bb0baff010",
+    "scripts/audit_direct_snap_esd_blocks.py": "21b73413cf145bd32bd5a593641ceae2dc4f9aad476b20ea1a78c0bed269daf4",
+    "scripts/audit_parent_burst_metadata.py": "d137cd2c6121c4cdf5d2640b74aabec0fd659c471c3a81cea93eb2a5998550cf",
+    "scripts/audit_phase_orbit_interpolation.py": "e1a471d16f20a043c746e41db38bf2d89494970b34edfe457624233d4d2fefd5",
+    "scripts/audit_same_platform_esd_control.py": "ef0ac6104515a6c6ba492c37eafb459e243321081ddb641ae6c498517d8ffd56",
+    "scripts/audit_same_platform_geometric_phase.py": "9e41e2a7502655b8b7e3be40d57b8fdb5b5887319e19d51fb3b0000f0143b453",
+    "scripts/audit_same_platform_overlap_phase.py": "8887cc596084bca8350c4bc6bb615ec824f9f868acbedf575c381b421b4cc879",
+    "scripts/browser_smoke.py": "11af8f88a828facf0d58f6d67e46830d36be0b32d7d606e7d7e482d80bf1cc8a",
+    "scripts/check_bounded_third_epoch.py": "da6ef95a16610092092d5e063a9855bd822d8c035037ca8d414aa105c62f0fbc",
+    "scripts/check_bounded_xml_resume.py": "58f064711b0660626679cb0754ee0493280282028738025b956a7bcb75ecbc40",
+    "scripts/check_calern_canonical_provider_phase.py": "be79f1af34c63e1f71a92446491ed4fd08d43ba6c04863ab8df0c0f5f7bd6c2a",
+    "scripts/check_calern_complex_phase.py": "0e7cac4dd0f4d57376c06a9dcdd450db38fecdd72ddf2163a4a8381bd522ce4c",
+    "scripts/check_calern_gnss_reference.py": "79a7fcf594e363c48c974fc512be06f4e76ce8d13490dfc11b06eac74d64c66e",
+    "scripts/check_calern_height_geometry.py": "caad20dd67195fdd13243550fd93216b64cab45b5f1b1af21dc2b16871eee8cf",
+    "scripts/check_calern_matched_residual_registration.py": "6a1e7edc687dc4251a4ec4a0ba581e1b84a361d916905db52d066b4ccd6f4f68",
+    "scripts/check_calern_phase_reference_budget.py": "3d81759cf2d9efc0c84ceb5a1d62e4927e1dcb003d2bc5140b6fbc5cc8fa1ba4",
+    "scripts/check_calern_provider_deramp.py": "731919440f9956b1e1e1a74fec2c83f2a3c137405ad90aa4e4e2d84070377bc3",
+    "scripts/check_calern_residual_registration.py": "65aabb0485e1c376537b9c7242f783815804a43540ad4f50e7d71d426ead5423",
+    "scripts/check_calern_three_burst_amplitude.py": "8d317811a15facd9e1acb8152be20064619035aeeb6c7588574263a09cf40763",
+    "scripts/check_calern_troposphere.py": "bc4c41f185acccb3d31008bd625d7fd21b64c63354657493c51573993892ecee",
+    "scripts/check_common_ground_radar_mapping.py": "b313ee972b215f665aaea21e524ce2d319ed566952ff622d8f238b72b077d227",
+    "scripts/check_isce2_runtime.py": "15ecc7555f9a72c2f84794e73d8946ced572eea8e8bd7625d3acfb4634ae9c65",
+    "scripts/check_observed_amplitude_correspondence.py": "f26862445717732fdf7ad9e08454cf35c3ffc2c52abb3ed19a31931e4813bfd9",
+    "scripts/check_p11_closeout.py": "430c0c14d4ed49cfe34cf4662002155365fb7e703f9646c6275a243fb7253750",
+    "scripts/check_pilot_aoi_ground_mapping.py": "9f6e4652f3e50e79fb39a1b1af16ee8b5e0119793ba768c160431f0a6e7f0e46",
+    "scripts/check_project.py": "cd32de70e191e13c22349386cef645485d0bdcb23715de7defa7f7479290a584",
+    "scripts/check_within_epoch_common_ground.py": "15c6a964be1618972ff0ac41f1c9b7da3d44387da3cd98b8e68e09d248ca9e64",
+    "scripts/compare_calern_provider_phase.py": "5539326d62bdac349e18008fa22c05589043d05c83e08b3e2295628b78d70eda",
+    "scripts/compare_fm_alignment_control.py": "c7b35a2078386882a5f460f77b226ea3152f2f66cd20d5ad893a437afd03ee80",
+    "scripts/compare_fm_control_interferogram_overlap.py": "33f8524e1d7517ca0f6ce433e5cd955c393861cabf1fc4f249f1473733564df8",
+    "scripts/compare_parent_slc_bursts.py": "62b6750c1f343458033ffccec26cd99fceb8b6dcd1e0d394ad61babab67ffb03",
+    "scripts/compare_phase_orbit_controls.py": "7ad5f463183d6b7ae69432652acf507bd5717b80048f047a2ebb557ce38de720",
+    "scripts/compare_same_platform_esd_estimators.py": "2854ee9e3272abccf247c4658c7cfb7d147d92d1850d59c394b0df9bd20fea06",
+    "scripts/continue_same_platform_snap_control.py": "8380d8b45baa2e680052ab812b9521781b4cb0ca652605382ce3bc2272f22e4b",
+    "scripts/diagnose_p11_within_epoch_burst_overlap.py": "da3f0fc325f67b62294ec2826756ccfd03da5874f6b970aea97862d88a992030",
+    "scripts/estimate_p11_january_aoi_support.py": "e52ca78aa17d31ac1089b17c454d3f19eee079802791b64d9ad7679cbebc7ee3",
+    "scripts/fetch_ign_paris_controls.py": "001587cf62911257693d951e3575883514aff0e83612d94b14266fc0cdb26aa0",
+    "scripts/fetch_ign_paris_selected_fiches.py": "369ee4e66d2b9b91299c7ffdaa8db2621b398e8fec82b3f9dc40cbf205ebe178",
+    "scripts/fetch_selected_precise_orbits.py": "9f30f7f56fd0860fd4013c9a1632e0fcd565afd410b3b3151806a0610c9b61a5",
+    "scripts/fetch_snap_bridge.py": "8454a6ef3f637a4b4bb3f1ac72260e271002d705ef58e3772fb75a32d0065c0c",
+    "scripts/fetch_third_epoch_orbit.py": "afe637c5bbbbe9239c62a2af42038ea470dc3187aa69818f91373ab24a6e9a3c",
+    "scripts/inspect_cdse_paris_pair_metadata.py": "084de608f5e18556bc37b829b3ad268d02937a1abc53cc06abea1d4fb64cb169",
+    "scripts/isolate_calern_phase_metadata.py": "cfdef48be88baad2d5dcde05590baeefb2746c4a38791b89d72c0f00acd18c93",
+    "scripts/p11_metadata_preflight_20261012.py": "9df45423e5db02256bfc575a9013781dcfb47aadc68e8b059e44fe0bbe7839e9",
+    "scripts/prepare_same_platform_geometry.py": "8adeacce432bf4257016f6a603e1629f0c72d9a4bb1943c1628c03cf04c85c27",
+    "scripts/probe_parent_slc_archives.py": "c08140d0b769def5c4523af1959c351c30778b4f1f207e6deaee094d7af7a7e4",
+    "scripts/probe_parent_slc_ranges_windows.ps1": "40b801e45a011fe2eddbdab46dc6fc6a59aabbc2f7975901e0a796cf6d83f1bd",
+    "scripts/read_p11_january_safe_valid_windows_isce2.py": "861c1ea1f90df7d87139142f1dd658b57b67379b44730562c5e6ce7f1f588739",
+    "scripts/read_p11_january_safes_isce2.py": "a55a69293f97d2a3f4b33c2a8a31325ae37cdc1558c1b423a76694803e67b6c6",
+    "scripts/reconcile_p11_burst_xml_inputs_20261012.py": "0e094a9e079e04b76bea7b45717f1ac9f1af4c885025402aea7eeeedd9a6b159",
+    "scripts/run_calern_direct_esd_blocks.py": "0186223319bc3a96868e90851978bee97bb28ee3a1580b30cc7f4a4e30acfc78",
+    "scripts/run_calern_matched_geometry_control.py": "2b3d13ff5bf7734ec61c7228633b8f0054e88fa5e1c30f938ea52fe08b7a3beb",
+    "scripts/run_calern_three_burst_esd_blocks.py": "1113752dcb15bef11c70b29c90ab4a6e071f1cd82797cbfa6deccbc1b31e9f92",
+    "scripts/run_calern_three_burst_esd_control.py": "8fac3f8fc5a0fe05accfb8dd9a78fa16f7478b9745d1cf61983df68b7a5e7a49",
+    "scripts/run_direct_snap_esd_blocks.py": "689ec2c9ba8500172802a8b666f75b41790b0e96c568c130452bb345c632c161",
+    "scripts/run_local2safe_offline.py": "9680391cb9206c9f87a57a83472baa59de23754a8fadf6b3e62b07ac5ec251f8",
+    "scripts/run_official_orbit_geometry_diagnostic.py": "2cd05813dba521ef613d3f02f7c1f9b1c825ff1c3c42aace2538b3f4b3d80878",
+    "scripts/run_same_platform_esd_control.py": "7963e306d3d302ae116c89940685bedeeed89b98b46b15cb7bfb04a4dbf2605f",
+    "scripts/run_same_platform_geometric_phase.py": "be3ae146bba1715710c6a8f9ca8adf17e3af031db618956480eafac6cad2e79c",
+    "scripts/run_same_platform_snap_control.py": "113357d8918290e98ad7966d5a16a860a0c3989493361d1ea7a7642f8f031a74",
+    "scripts/run_workspace_pytest.py": "5d71ffb9fdbaa75f111c3052d396df679c989a1e0e579389698735ef21f63784",
+    "scripts/safe_manifest_paths.py": "35cf806b7e58ff9b67c3e3deb9a832a6824e3d02d78de55fb286470ee3e08838",
+    "scripts/start_windows.cmd": "4aac5dd65daefe920eacd48a5c0679547e2e921a1fe1c3499b797f000a912e41",
+    "scripts/start_windows.ps1": "551e440acf610e3a2ceabfe4868b000daf662befdf8ae85be25595d9aa8013ac",
+    "scripts/summarize_amplitude_correspondence.py": "89be1a65f787ddc44fe8ee72278f460d54addb3e72fc0efc4736c06dd28d51ff",
+    "scripts/summarize_same_platform_snap_control.py": "64a6f7104b620cf9a3940e797ed24e1f0c3ac26c20e5c118112e2794fa8c4c27",
+    "scripts/validate_archived_metadata.py": "b3e044b7c94fe0a4802fe68828f2c8b5206ae85168a8c48e6644d22565d38fa2",
+    "scripts/validate_multiburst_pair_windows.ps1": "cbfb0450475dc0942e5d2e6e4aa42704e9fdc2940417e3ef5b31f8224aae2c2b",
+    "scripts/verify_controlled_pair_offline.py": "529ab3d8bd8116bab48aeef4916ca248d356b0a051898ff95b5bac909e031d8d",
+    "scripts/verify_controlled_pair_samples.py": "0189c44730a5170914890a714f8639be2ae3c688163018e52a43c8669a384924",
+    "scripts/verify_local_pair_cache.py": "e603ce35fcab02c7e4d7f9386f5fbb1f4e323a13cf0e7ef4e93364f7bc31fe1a",
+    "src/insar_monitor/__init__.py": "3cd186d7bcfd075cd2fa0a67b070e7ec289316728b1b647b697da3cc4d1bb56d",
+    "src/insar_monitor/acquire.py": "f8afa82e5aea9e1f30f8578ec8d36e5c4b7f3df33c751c6ca66a98d4312e908d",
+    "src/insar_monitor/amplitude_diagnostics.py": "1e33759d0092c9dd07dc5ca32102589bbbf58b70b2bd0824703769380d30a1ab",
+    "src/insar_monitor/aoi.py": "8247e84be10149b23fdddd46c0f5c803af4beaea79c48a504c4b1a5eeae37787",
+    "src/insar_monitor/api.py": "3ae3a6f87cf4d536a7b5f2983e827532cb65272f5414570764b74ba00201f4b8",
+    "src/insar_monitor/artifacts.py": "0748d51bda345d04b268798148ba1df8fb96b67588cdfc959f0fd3a70bf09e98",
+    "src/insar_monitor/burst_assets.py": "6bef8bb1bd34d0b5008bc08192776e8006c9239eb2eee89bed2a906602d85a55",
+    "src/insar_monitor/catalogue.py": "7b8168ed216df849dcc4ed877fb70fdac4b8503ac0e9bac9bbc081d22ee24860",
+    "src/insar_monitor/cli.py": "ec5cf5495d137cc964ddb0dcc3b8e01d00dc295c03f1db28ed797b5012baac72",
+    "src/insar_monitor/config.py": "4b376200e9611508c973ab31e8d62f7d930f1f630c97007de7734b41af36d5fe",
+    "src/insar_monitor/controlled_pair.py": "99cd99d324b4c08bff790b4af16eb547682a4844567bd78a26f43b1fc19ade0d",
+    "src/insar_monitor/controls.py": "e9290f94423d2479e303e6ddd12dbce387c419b082721fbc9feefd6c48ae4f72",
+    "src/insar_monitor/deburst_diagnostics.py": "dfd2f2010c5127e0dfabeb33d010860bf9608e834930cd9ccd6622358392c2a1",
+    "src/insar_monitor/diagnostics.py": "998f464fc30b80d248f83d10b62cd11e80293ded4e98624d062d53a2ec677bab",
+    "src/insar_monitor/download_config.py": "a4e2cbbcbcc59add3f30cf24c20df1995c73047917af1eb8cf2609f0a0094a1b",
+    "src/insar_monitor/esd_block_diagnostics.py": "4bdc2a43dc0cee5cb2411e740611293a58b5c81259a17f552ff91f404e680f14",
+    "src/insar_monitor/execution.py": "933708d2c18930e1f5011c82d09e91c8d477f1c30d599ceb2650940f188d6363",
+    "src/insar_monitor/forecasting/__init__.py": "e14b42f49cf8128ce7f8ec2d4b7a4c89ff05e6f2ce1a1fc6ab857ead2a128dd8",
+    "src/insar_monitor/forecasting/evaluation.py": "d17458cd413bdadbf886c21b228adc99fde734d883a410c9d690377c69cdc0f5",
+    "src/insar_monitor/forecasting/models.py": "2c6c1155ded33602955039e2f71f7b9cb7c122cd150ca96287b32a9a58da0cab",
+    "src/insar_monitor/geodesy/__init__.py": "91da7148b171a8c6c1e407b123a69f46adb5f23fe37a90f41bfb2e5ea2c8c4ea",
+    "src/insar_monitor/geodesy/collocation.py": "11fd200ea09604c5b82e3e1b0baba0758adb2f9dc1065c894b43866fea10d42f",
+    "src/insar_monitor/geodesy/datum.py": "01bf9fedf4085a3c3005a3a7d5c26a3d270a5bef9a10a0d82a6cb942013dd916",
+    "src/insar_monitor/geodesy/hotspots.py": "508b87a237d2acc887a92c14658549b77d17950ebb7190dca431e19a5ffccfad",
+    "src/insar_monitor/geodesy/reference_validation.py": "97b44e633b0fee989b760cf8e40abd3c4fb7dd91ec00e8377915b7f94220a4e2",
+    "src/insar_monitor/geometry.py": "5b44255771b8bd6018fa38a827dd8d560ace9ef8347e4f1b183c5db5171174bb",
+    "src/insar_monitor/http_source.py": "bafa1840846e4951561350146930dab94c024a932c8bed8239a0f974889fdc9c",
+    "src/insar_monitor/ingestion.py": "8083131829ca6daf7a906a962008402e0a79cc583ca224f572d711b39e777d5c",
+    "src/insar_monitor/logging_setup.py": "3a8c0b5f99810f50857ae36b0b7297c88ccdc2615e98f1d8291bb216df7898cf",
+    "src/insar_monitor/models.py": "3df048ce6f90ccea3b6630095ac39d855171a7e0108aabc9429401cce3088427",
+    "src/insar_monitor/multiburst.py": "84bca22bb46bce00cbf615bf9b9dcf89acbdb0693f7eeccac4514ae395de3cb5",
+    "src/insar_monitor/multiburst_runner.py": "87c20de54a50704b1ed15d995260f56578a0aeb5c7835761b26763f6d11468eb",
+    "src/insar_monitor/network.py": "55bb90144d2f07761f840f0e8f66e1b283852f75ef965feeebe015479a7de5a4",
+    "src/insar_monitor/pair_review.py": "5d8e3ee27ea3982ccb626c45451dbf8411e4cc842645967c11e794a6a3c9369e",
+    "src/insar_monitor/phase_diagnostics.py": "86bee0d3a5a0748d31dc7a9674ecf07565ca1e339c5767f86570b7639b81c401",
+    "src/insar_monitor/planning.py": "0ace6634146083a22462fcd37f5c6da7e78f1a4d2d89e23528606043f4d4353a",
+    "src/insar_monitor/processing/__init__.py": "46ae91cc10c35b6e9990475b34a52cfd6c0cd9277f4e701ab7beb6d98a266e62",
+    "src/insar_monitor/processing/auto.py": "ac2e994026a844f45d555f25a8c62beb036d3c5f6fd9c8300d786867c8ad0d6b",
+    "src/insar_monitor/processing/isce2.py": "a551836b94ca2b96464099a656744e4a68ab433c348802f7df4908221e95596c",
+    "src/insar_monitor/processing/mintpy.py": "9068448636ba5dbb282cd7be58fe7496937397a4f02fbb537f1df65e895f3ab7",
+    "src/insar_monitor/processing/preprocessing.py": "e285b6476f4bcec16ab28f2025133e246630989c45dd2de249801012f5d825b9",
+    "src/insar_monitor/processing/ps.py": "853bb2e5168cc818d035cbfd228f17045e546f83c360eb08050182f1494fa897",
+    "src/insar_monitor/processing/sbas.py": "94c539840d35ad5c534fdf2e8306b194af86289cbfd3b2d042e559bbc6c64892",
+    "src/insar_monitor/processing/stamps.py": "fb48f1f74430e6efc8a717a97a8151abc9eb5febdefa5edef974e862f786ae97",
+    "src/insar_monitor/projects.py": "a493f65e646fe8d882e578788556489821a8e499bf916ee868a0a59a27f39263",
+    "src/insar_monitor/provenance.py": "d998d3b5aeee64437b5ab7f037801e3cd5c4dfff596a76fad138c6a8eabd460d",
+    "src/insar_monitor/providers/__init__.py": "a6de48b967cd898ac5df73cdc81512f0a73b03f3f9af57995eeb772243493397",
+    "src/insar_monitor/providers/cdse.py": "1abcd11dcee3a4213d27797fdd9d0e67123f8aa9b297528a3e386fd115fbd018",
+    "src/insar_monitor/publication.py": "8c69189271cacfc90360057bc9d4a82f80b630b030e79562f252cc2bf8e994e2",
+    "src/insar_monitor/quality.py": "017607f97ca81f17048ffe49c959998ad9a2932decda52b2573e58792f703067",
+    "src/insar_monitor/raster_diagnostics.py": "22211a4ea2b284d13b7ea6ed560a913a966461ce987524d5016e1746641c0e41",
+    "src/insar_monitor/raster_support.py": "fa5fb04523e41dc9317c218197ac8ab76e7830419dc644ad339cfb2eadcd806a",
+    "src/insar_monitor/reference.py": "45b570e5a1880b298f5a08b1abc1ba11014948d6d9efd0e1e8aaa6b5679df0e0",
+    "src/insar_monitor/replay.py": "9aaaf40ddead76ff8154f3b535a1d8b25d8ba4b184ce871a9da085336e743b93",
+    "src/insar_monitor/safe_support.py": "3a265246084e6046b78b4c5f66e6e4b71904e9d65b8fe7eb64235e78c2354c29",
+    "src/insar_monitor/safe_validation.py": "6068c5971d64b6340153bc0d353381df996dd8327a5cd2eaaa82d0bf010ab883",
+    "src/insar_monitor/sample_equality.py": "b150023ce71fb12876a877991a9b102987c269474a6ec374ad9d2d7cf343957f",
+    "src/insar_monitor/snap_diagnostics.py": "e1471ea18a3fa8dc74460bccfcecf7c337a743bf0b2f7bcd395089bc3ee7f368",
+    "src/insar_monitor/stacks.py": "8f1c8a552b1595c8bd0e6fbe4ace87ef3a5827997369b6150179888e55a9e8bb",
+    "src/insar_monitor/storage/__init__.py": "4948856280e46090a4e7599d6784d129bb311703f02cf2cb8809c7f94cf2d348",
+    "src/insar_monitor/storage/object_store.py": "cc7da4d7d0401acb264374e5bc11a8cfda3801cd7e31985c701a20f0db955ef4",
+    "src/insar_monitor/storage/postgres.py": "8ee599fc2e0e9e075c600ec352cb6ae6022bfda9c0b9ea614f16abeedda4ada4",
+    "src/insar_monitor/storage/timeseries.py": "ae77b7f5ec507f2970bb16230873fe19a9acaae5f15a0a1e6e08e2b56a97de5f",
+    "src/insar_monitor/subset.py": "94c3e35c6da087128f1382004efb9ffb29205966b88af70753850f1970d920ff",
+    "src/insar_monitor/transfer.py": "b3462eab2dd35663efbdc828a52966cba8727974218cff37058899d746ff4436",
+    "src/insar_monitor/web/app.js": "6e631bb2f53af6499c5ef3154c5a69209a350ea4997b8d82f9f13af78ebaa936",
+    "src/insar_monitor/web/diagnostic_report.js": "8a50001aa991ed2c4240e70ab646b1cf71ef2321545d47db7d0a7d58836347f7",
+    "src/insar_monitor/web/index.html": "3771c0cb8a5fd297afdb20f8ea1b21a50f8a8673d8c3089681b39d05daec73cf",
+    "src/insar_monitor/web/style.css": "ffc1c4d68b9d8df71bdff5d7844e7852ebe87c42ad48adf3ef355e5fa0ac80c2",
+    "src/insar_monitor/workers/__init__.py": "8ab8073146c8a318a8401e3ae3c8abc6bdece79a115c8462af81fa3fb2323987",
+    "src/insar_monitor/workers/forecast.py": "d33da0b7a930c6a2cafa737f3924a5a2d8bed5c29b95b503e22613e37b34559c",
+    "src/insar_monitor/workers/geodesy.py": "aa60693aaae184d39d0383c6b4d89914affacead9af646f4e256c3479bf1fac5",
+    "src/insar_monitor/workers/sar.py": "ac20c73624384a586388270b2684f51ae361c7039f454b127b6492b51a0683d6",
+    "src/insar_monitor/workers/scheduler.py": "c424b194c7363e3b286f62f6c83e389c7562ffbfbc7566c6471508e2f9042819",
+    "tests/conftest.py": "ab3eff0d3c5a205d3a36f0de9a311304ff9265f4c4f18e467794c96ec4e0d4d5",
+    "tests/fixtures/asf/LICENSE.txt": "85dc710c57c9945b97efe286b74c9981267b7cbfdeaf18a50627c86d87add9bd",
+    "tests/fixtures/asf/PROVENANCE.json": "ed558ed0e261a20e29ad0951f126193517b5e5105dc4de5b3de4d216638f60f9",
+    "tests/fixtures/asf/burst_20180815.json": "e0e0214ff1b66b2086e21c854fa4f8fe7bb61cfbc4a21c358f76dc0010466ca3",
+    "tests/fixtures/asf/slc_fairbanks_2021.json": "6b6f1d8d6d9797673edde085056ea090e4301dc7fa4685cd18c159c1bcf2f5de",
+    "tests/js/test_diagnostic_report.cjs": "b2dbc7fd1226db093cca9703b274e36a38923156f7760e6460510b9adc11bbef",
+    "tests/m02_helpers.py": "013dc125148f1e58e2bce0e379442da32b877cbc68922a3a89a9c346032af24a",
+    "tests/test_amplitude_diagnostics.py": "7d3ebacf4c75462a47983e43d505e4433cf57ed3903f071ea31d29d72cb16322",
+    "tests/test_aoi.py": "426aff4add1c674870769720327862a35719619f770d394942c23ba9376ea11e",
+    "tests/test_burst_assets.py": "87ba214879af76de1b1da77dd677418736ec693082b4878e8a3476758e29bc50",
+    "tests/test_burst_overlap_support.py": "0ff614372b96ad7b2e468d092847e646d1e765f3f1f47d41c9d7b84d4ceb9d73",
+    "tests/test_catalogue_plans.py": "cfedf0c500f3f6d63752010be98982342d79dd4c20fb9a88459d3158d6442f3f",
+    "tests/test_cdse.py": "0d6eab2e4c10a9f166f4099799a596ecf072de9fa3e2f6b429653d4e42e7c5b0",
+    "tests/test_cli_m01.py": "8b1a43d969938cb33380470da6d53e64910a3e1aaecf8753340ffd51bac648dd",
+    "tests/test_controlled_pair.py": "eefe0332942c06c882335901c83b3ab557ff81ee70eb5619cbd0cc525845bab4",
+    "tests/test_deburst_diagnostics.py": "5d65175275b571b6da3ffabe00c6322d29378a53491f9e4654598d4321337cf5",
+    "tests/test_diagnostics_cli_m02.py": "6b4b49f21631dae661a944b607791fe5c689c403a096b12cb8a5c31f078e0e7c",
+    "tests/test_esd_block_diagnostics.py": "2f61f8db2a76279699460da5a60cc9a78f2f7ceaf4adc76c6a3eeb394370ce1b",
+    "tests/test_esd_control_runner.py": "9511fb1d3be637237cbb410bb9ce8a36685d61b74c4ada3c8596ffebb50692bf",
+    "tests/test_geometry.py": "3a0cfc28ba26ee1a84fb5cc50b08e47f140250a2bce360791de54a337564cdac",
+    "tests/test_handoff.py": "d962ca948330d4ba16c9a5226bc7ce75fe84fbb337c74e7e3908d11a17ea64aa",
+    "tests/test_ingestion_m02.py": "0f87ccca9bbaff5514f8638aeeaaceb631638c645f36ec29f489f4fbad774a52",
+    "tests/test_live_catalogue.py": "5ab8f9d9eacd5cf3ee72b73fea2fd1c609fcc4a432157acd1fba80339b1529d3",
+    "tests/test_m01.py": "593341f9ac580a5bda1ed7005e123c6dd1cf7c2df12ce3d23c6092947b3b2509",
+    "tests/test_multiburst.py": "f2058b85064f324d65135b29513cee151f3629cd28830963d86e8155850d0299",
+    "tests/test_multiburst_completion_limits.py": "20f03a66fccdfbdc30fe620e41e08308dcd422b1dc72c5af849a09b7821b3610",
+    "tests/test_multiburst_epoch_resume.py": "ae7fb1dda7055cd5217a8e70ef57d9db2295b65d0e34678ae3527441d2740052",
+    "tests/test_multiburst_partial_restart.py": "15adf7ad18aaa89dc7469999a0058f1db6f3141dc0a4069c7cd33917702f076b",
+    "tests/test_network_api.py": "a40162dc46c133752c274b84d106d67480cbccfed9d41c229e7c65f9445a3ca2",
+    "tests/test_parent_slc_burst_compare.py": "ad84166603c92e53051c74c814d838b24c2e0174f951e592ba55ecf7140cf1b9",
+    "tests/test_phase_diagnostics.py": "8c64dcb328a3bf2eb7c9128b40b7e6ed9a195eccc3d20a3eb9593664d02a20a2",
+    "tests/test_raster_diagnostics.py": "4bc973ed4aaf856ece61c52993bce00df5e70524a9e4ed78cbed8cfb8cf0393a",
+    "tests/test_raster_report_verification.py": "469952834886c70dd51bf529680ca52b82a9d38975f3cabb73bd2989dc6fc100",
+    "tests/test_raster_support.py": "188cfefa499a2710e3cc13dd45e3c38f4f826dc29ce0ef798351acd312141473",
+    "tests/test_reference.py": "95c1b07cbf003a33e29c5aba94a4bec048e20c74ef5e4292b412afd72afeabe6",
+    "tests/test_response_body_budget.py": "9d9ff6939a8ce9c0496e964fb3d8387d0688671da989a96310a456edda2d1445",
+    "tests/test_review_2a.py": "05dfa465302a6b110ba135d0bbf41d35b400741d62520adb8f04bfbfcb885530",
+    "tests/test_safe_manifest_paths.py": "6ec6dafcb1a17bb189b0ed0e754d57aa8374debec27c9f3fc9c5da4dd7b5fa4d",
+    "tests/test_safe_support.py": "44c404fa811fcd559c1a6107e3b31648fe2a71878af9b22c09d8a628225f3411",
+    "tests/test_safe_validation_m02.py": "3d2498cecd11c61bb85cc4ec6f127d2f7e8efb71e741790d3169c3a6fd03e402",
+    "tests/test_sample_equality.py": "9878ccc894ce6c8b35faa5e4438a2449bf5361f9d8286cc9b3727e793af60596",
+    "tests/test_snap_diagnostics.py": "e9a8b2aaecde404281e5c4781ce287ff22c731f02009e06e8755982b8748f326",
+    "tests/test_socket_transport_m02.py": "eb9fd0a70b73bffa534b5432d80d5cca641f3f604748ac50391b58f0ab8aef1e",
+    "tests/test_transfer_m02.py": "4c9b8ec02569e0a6f10617fe7e9eab21779e06b1b6ac203d34db79c64cc3c741",
+    "tests/test_windows_launcher.py": "d56201c28089e53463241f139dae71e0ef940d390488a99165c2cba997141e17"
+  },
+  "suites": [
+    {
+      "path": "work/review-20261124/targeted-final.xml",
+      "sha256": "c783c8a5de5a9c87f377b6e944aea1ed8c1eada77ec424d19a1cca929b09763e",
+      "tests": 78,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "seconds": 12.39,
+      "cases": [
+        {
+          "id": "tests.test_review_2a::test_safe_output_cannot_write_inside_input[manifest.safe]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_safe_output_cannot_write_inside_input[new-report.json]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_safe_output_cannot_write_inside_input[../SYNTHETIC_TEST_ONLY.SAFE/manifest.safe]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_existing_report_preserved",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_checkpoint_updates_still_supported",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_zero_exit_missing_outputs_fails",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_parent_verification_exit[0-10-10-0]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_parent_verification_exit[1-10-10-1]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_parent_verification_exit[0-5-10-2]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_parent_verification_exit[0-0-0-2]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_dimap_rejects_incomplete_products[missing]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_dimap_rejects_incomplete_products[empty]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_dimap_rejects_incomplete_products[partial]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_dimap_rejects_incomplete_products[stale]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_dimap_rejects_incomplete_products[wrong_bands]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_dimap_rejects_incomplete_products[wrong_shape]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_dimap_rejects_incomplete_products[bad_reference]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_bounded_engine_artifacts_and_late_failure[False]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_bounded_engine_artifacts_and_late_failure[True]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_input_json_alias_and_hardlink",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_no_clobber_concurrent_report",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_parent_failure_is_nonzero[unsupported]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_parent_failure_is_nonzero[incomplete]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_existing_main_cli_mismatch_is_nonzero",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_new_report_is_written",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_windows_case_alias",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_continuation_zero_exit_missing_output",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_cli_symlink_input_alias",
+          "outcome": "SKIPPED",
+          "reason": "Creating a directory symlink requires local Windows privilege"
+        },
+        {
+          "id": "tests.test_esd_control_runner::test_missing_output_after_zero_exit_is_failed",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_cli_m01::test_cli_search_writes_actual_adapter_result",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_cli_m01::test_cli_plan_routes_only_requested_stage[plan-build_burst_plan]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_cli_m01::test_cli_plan_routes_only_requested_stage[prepare-subset-prepare_subset]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_cli_m01::test_cli_replay_explicit_only",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_cli_m01::test_cli_verify_prints_result",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_cli_m01::test_cli_missing_file_is_error_not_empty_success",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_cli_m01::test_scalar_ring_position_rejected_cleanly",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_cli_m01::test_overflowing_date_rejected",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\controls.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\execution.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\forecasting\\\\__init__.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\forecasting\\\\evaluation.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\forecasting\\\\models.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\geodesy\\\\__init__.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\geodesy\\\\collocation.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\geodesy\\\\datum.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\geodesy\\\\hotspots.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\geodesy\\\\reference_validation.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\processing\\\\__init__.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\processing\\\\auto.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\processing\\\\isce2.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\processing\\\\mintpy.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\processing\\\\ps.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\processing\\\\sbas.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\processing\\\\stamps.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\projects.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\publication.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\quality.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\storage\\\\__init__.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\storage\\\\object_store.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\storage\\\\postgres.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\storage\\\\timeseries.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\workers\\\\__init__.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\workers\\\\forecast.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\workers\\\\geodesy.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\workers\\\\sar.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\workers\\\\scheduler.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_dependencies_and_versions_preserve_application_contract",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_ui_and_processing_boundary_unchanged",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_frontend_scaffold_has_no_ready_looking_runtime",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_import_entry_points_outside_cwd_without_network",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_first_prompt_limits_scope_to_metadata_without_credentials",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_artifact_helpers_do_not_claim_completed_registry",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_report_verification::test_unchanged_inputs_verified_without_scientific_promotion",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_report_verification::test_changed_and_missing_inputs_are_reported[False]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_report_verification::test_changed_and_missing_inputs_are_reported[True]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_report_verification::test_paths_outside_explicit_root_rejected",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_report_verification::test_unsupported_file_contract_rejected",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_report_verification::test_cli_returns_nonzero_and_preserves_changed_input_report",
+          "outcome": "PASSED",
+          "reason": null
+        }
+      ]
+    },
+    {
+      "path": "work/review-20261124/final-verified.xml",
+      "sha256": "fccc617b94058a421498939ebaa4114bdd9b611132c25e8ff9d0c100b6043307",
+      "tests": 615,
+      "failures": 15,
+      "errors": 0,
+      "skipped": 5,
+      "seconds": 74.903,
+      "cases": [
+        {
+          "id": "::tests.test_safe_manifest_paths",
+          "outcome": "SKIPPED",
+          "reason": "collection skipped"
+        },
+        {
+          "id": "tests.test_amplitude_diagnostics::test_shift_sign_and_gain_offset_invariance",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_amplitude_diagnostics::test_annotation_invalid_perfect_peak_excluded",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_amplitude_diagnostics::test_flat_reference_is_not_a_match",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_amplitude_diagnostics::test_valid_zero_amplitude_is_not_nodata",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_amplitude_diagnostics::test_missing_support_and_nonfinite_windows_fail_explicitly",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_amplitude_diagnostics::test_boundary_peak_is_marked",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_amplitude_diagnostics::test_oversized_even_and_nonboolean_inputs_refused",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_amplitude_diagnostics::test_large_finite_amplitude_does_not_overflow_correlation",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_amplitude_diagnostics::test_complex_signal_is_refused_instead_of_discarding_phase",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_aoi::test_valid_polygon",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_aoi::test_feature_collection",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_aoi::test_invalid_aoi_rejected[geometry0]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_aoi::test_invalid_aoi_rejected[geometry1]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_aoi::test_invalid_aoi_rejected[geometry2]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_aoi::test_invalid_aoi_rejected[geometry3]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_aoi::test_metric_buffer",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_aoi::test_invalid_buffer",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_aoi::test_naive_time_rejected",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_aoi::test_reversed_time_rejected",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_burst_assets::test_tiff_range_resume_and_offline_cache",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_burst_assets::test_xml_wrapper_and_unsafe_inputs[<burst/>-text/xml]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_burst_assets::test_xml_wrapper_and_unsafe_inputs[<html/>-text/html]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_burst_assets::test_xml_wrapper_and_unsafe_inputs[<!DOCTYPE burst [<!ENTITY x \"secret\">]><burst>&x;</burst>-text/xml]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_burst_assets::test_identity_and_incomplete_offline_cache_never_send",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_burst_assets::test_explicit_local_import_has_zero_traffic",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_burst_overlap_support::test_common_time_and_range_support_with_fractional_row_offset",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_burst_overlap_support::test_touching_edges_and_temporal_gaps_have_no_common_support[3]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_burst_overlap_support::test_touching_edges_and_temporal_gaps_have_no_common_support[4]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_burst_overlap_support::test_same_time_but_disjoint_range_samples_are_not_overlap",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_burst_overlap_support::test_internal_invalid_rows_are_excluded_from_support",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_burst_overlap_support::test_decimal_interval_does_not_create_false_overlap_at_touching_edges",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_burst_overlap_support::test_every_adjacent_pair_must_have_support_and_single_burst_is_not_applicable",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_catalogue_plans::test_dual_pol_slc_is_not_lost",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_catalogue_plans::test_wrong_channel_explicitly_rejected",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_catalogue_plans::test_nested_burst_schema",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_catalogue_plans::test_missing_burst_id_rejected",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_catalogue_plans::test_search_pagination_and_duplicate_ids",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_catalogue_plans::test_cap_detected_and_plan_blocked",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_catalogue_plans::test_no_fake_fallback_on_provider_failure",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_catalogue_plans::test_end_is_exclusive",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_catalogue_plans::test_orbits_and_directions_not_mixed",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_catalogue_plans::test_slices_count_as_one_acquisition",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_catalogue_plans::test_platform_specific_absolute_orbit",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_catalogue_plans::test_missing_bursts_not_silently_dropped",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_catalogue_plans::test_reprocessing_deduplicated",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_catalogue_plans::test_hash_is_deterministic",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_catalogue_plans::test_plan_tampering_is_blocked",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_catalogue_plans::test_no_slc_used_as_burst",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_catalogue_plans::test_shell_injection_rejected",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_catalogue_plans::test_documented_burst2safe_command",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_catalogue_plans::test_burst_id_must_agree_with_relative_orbit",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_catalogue_plans::test_burst_id_must_agree_with_swath",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_cdse::test_search_builds_safe_filters_and_normalises_burst",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_cdse::test_search_follows_catalogue_pagination_within_total_limit",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_cdse::test_download_preserves_bearer_across_manual_redirect",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_cdse::test_download_rejects_unallowlisted_redirect_without_writing[https://evil.example/data]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_cdse::test_download_rejects_unallowlisted_redirect_without_writing[https://dataspace.copernicus.eu.evil.example/data]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_cdse::test_token_exchange_classifies_rejected_credentials_without_body",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_cdse::test_invalid_json_and_non_zip_are_rejected",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_cdse::test_download_refuses_to_replace_existing_archive",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_cdse::test_download_orbit_pair_checks_directions_and_reuses_token",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_cdse::test_download_orbit_pair_rejects_wrong_direction_before_token_or_download",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_cdse::test_download_orbit_pair_preserves_success_when_other_direction_fails",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_cli_m01::test_cli_search_writes_actual_adapter_result",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_cli_m01::test_cli_plan_routes_only_requested_stage[plan-build_burst_plan]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_cli_m01::test_cli_plan_routes_only_requested_stage[prepare-subset-prepare_subset]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_cli_m01::test_cli_replay_explicit_only",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_cli_m01::test_cli_verify_prints_result",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_cli_m01::test_cli_missing_file_is_error_not_empty_success",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_cli_m01::test_scalar_ring_position_rejected_cleanly",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_cli_m01::test_overflowing_date_rejected",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_controlled_pair::test_offline_assembly_deduplicates_same_parent_metadata[False]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_controlled_pair::test_offline_assembly_deduplicates_same_parent_metadata[True]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_deburst_diagnostics::test_midpoint_selection_and_declared_precision_ambiguity",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_deburst_diagnostics::test_gap_is_not_extrapolated",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_deburst_diagnostics::test_exact_copy_and_ambiguous_candidate_accounting",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_deburst_diagnostics::test_unsupported_row_is_incomplete_even_when_no_mismatch",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_deburst_diagnostics::test_zeros_and_nonfinite_are_not_phase_agreement",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_deburst_diagnostics::test_invalid_timing_fails[kwargs0]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_deburst_diagnostics::test_invalid_timing_fails[kwargs1]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_deburst_diagnostics::test_invalid_timing_fails[kwargs2]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_deburst_diagnostics::test_cannot_search_arbitrary_rows_to_hide_wrong_mapping",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_deburst_diagnostics::test_border_accounting_includes_entire_raster_without_phase_for_zeros",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_deburst_diagnostics::test_border_values_cannot_be_hidden_as_padding[1.0]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_deburst_diagnostics::test_border_values_cannot_be_hidden_as_padding[nan]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_deburst_diagnostics::test_border_values_cannot_be_hidden_as_padding[inf]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_deburst_diagnostics::test_invalid_border_bounds_fail[bounds0]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_deburst_diagnostics::test_invalid_border_bounds_fail[bounds1]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_deburst_diagnostics::test_invalid_border_bounds_fail[bounds2]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_deburst_diagnostics::test_invalid_border_bounds_fail[bounds3]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_diagnostics_cli_m02::test_doctor_no_secrets_or_download",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_diagnostics_cli_m02::test_doctor_detects_upstream_earthdata_environment_without_reporting_values",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_diagnostics_cli_m02::test_doctor_dns_failure_is_visible",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_diagnostics_cli_m02::test_live_check_records_stage_failure_no_fixtures",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_diagnostics_cli_m02::test_cli_preflight_is_explicit_and_offline",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_diagnostics_cli_m02::test_cli_download_only_calls_single_burst",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_diagnostics_cli_m02::test_cli_offline_safe_validation",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_diagnostics_cli_m02::test_cli_live_failure_is_nonzero",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_diagnostics_cli_m02::test_cli_live_download_is_opt_in",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_esd_block_diagnostics::test_weighted_aggregation_and_deletion_preserve_signs",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_esd_block_diagnostics::test_zero_weight_outlier_does_not_enter_statistics",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_esd_block_diagnostics::test_no_positive_support_is_not_zero_success",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_esd_block_diagnostics::test_one_supported_block_has_no_deletion_range",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_esd_block_diagnostics::test_dominant_weight_deletion_retains_small_supported_block",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_esd_block_diagnostics::test_invalid_native_records_fail[weight--1.0]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_esd_block_diagnostics::test_invalid_native_records_fail[weight-nan]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_esd_block_diagnostics::test_invalid_native_records_fail[azimuthShift-inf]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_esd_block_diagnostics::test_invalid_native_records_fail[azimuthShift-True]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_esd_block_diagnostics::test_invalid_native_records_fail[blockIndex-True]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_esd_block_diagnostics::test_invalid_native_records_fail[overlapIndex--1]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_esd_block_diagnostics::test_invalid_native_records_fail[weight-None]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_esd_block_diagnostics::test_duplicate_identity_fails",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_esd_block_diagnostics::test_empty_support_fails",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_esd_control_runner::test_missing_output_after_zero_exit_is_failed",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_geometry::test_heading_signs_and_unit_norm",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_geometry::test_left_look_flips_horizontal_only",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_geometry::test_recovers_east_up_without_sign_clipping[eu0]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_geometry::test_recovers_east_up_without_sign_clipping[eu1]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_geometry::test_recovers_east_up_without_sign_clipping[eu2]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_geometry::test_recovers_east_up_without_sign_clipping[eu3]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_geometry::test_conditional_covariance_closed_form",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_geometry::test_north_component_leakage_is_exposed",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_geometry::test_external_north_correction_and_uncertainty",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_geometry::test_duplicate_geometry_rejected",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_geometry::test_ill_conditioned_geometry_rejected",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_geometry::test_invalid_covariance_rejected[cov0]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_geometry::test_invalid_covariance_rejected[cov1]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_geometry::test_invalid_covariance_rejected[cov2]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_geometry::test_missing_data_not_filled",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_geometry::test_unit_vector_validation",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_geometry::test_incidence_validation",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_geometry::test_referencing_preserves_cross_covariance",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_geometry::test_impossible_joint_covariance_rejected",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\controls.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\execution.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\forecasting\\\\__init__.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\forecasting\\\\evaluation.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\forecasting\\\\models.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\geodesy\\\\__init__.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\geodesy\\\\collocation.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\geodesy\\\\datum.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\geodesy\\\\hotspots.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\geodesy\\\\reference_validation.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\processing\\\\__init__.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\processing\\\\auto.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\processing\\\\isce2.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\processing\\\\mintpy.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\processing\\\\ps.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\processing\\\\sbas.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\processing\\\\stamps.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\projects.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\publication.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\quality.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\storage\\\\__init__.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\storage\\\\object_store.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\storage\\\\postgres.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\storage\\\\timeseries.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\workers\\\\__init__.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\workers\\\\forecast.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\workers\\\\geodesy.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\workers\\\\sar.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_todo_modules_are_honest_importable_placeholders[insar_monitor\\\\workers\\\\scheduler.py]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_dependencies_and_versions_preserve_application_contract",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_ui_and_processing_boundary_unchanged",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_frontend_scaffold_has_no_ready_looking_runtime",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_import_entry_points_outside_cwd_without_network",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_first_prompt_limits_scope_to_metadata_without_credentials",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_handoff::test_artifact_helpers_do_not_claim_completed_registry",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_ingestion_m02::test_select_real_documented_endpoint_not_full_slc",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_ingestion_m02::test_unsafe_or_inconsistent_plan_refused_before_network[<lambda>0]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_ingestion_m02::test_unsafe_or_inconsistent_plan_refused_before_network[<lambda>1]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_ingestion_m02::test_unsafe_or_inconsistent_plan_refused_before_network[<lambda>2]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_ingestion_m02::test_unsafe_or_inconsistent_plan_refused_before_network[<lambda>3]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_ingestion_m02::test_unsafe_or_inconsistent_plan_refused_before_network[<lambda>4]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_ingestion_m02::test_unsafe_or_inconsistent_plan_refused_before_network[<lambda>5]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_ingestion_m02::test_unsafe_or_inconsistent_plan_refused_before_network[<lambda>6]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_ingestion_m02::test_unsafe_or_inconsistent_plan_refused_before_network[<lambda>7]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_ingestion_m02::test_unsafe_or_inconsistent_plan_refused_before_network[<lambda>8]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_ingestion_m02::test_unsafe_or_inconsistent_plan_refused_before_network[<lambda>9]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_ingestion_m02::test_unsafe_or_inconsistent_plan_refused_before_network[<lambda>10]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_ingestion_m02::test_tampered_plan_hash",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_ingestion_m02::test_indices[indices0]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_ingestion_m02::test_indices[indices1]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_ingestion_m02::test_indices[indices2]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_ingestion_m02::test_indices[indices3]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_ingestion_m02::test_indices[indices4]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_ingestion_m02::test_preflight_is_offline_and_not_size_estimate",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_ingestion_m02::test_pipeline_download_validation_and_reuse",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_ingestion_m02::test_completed_receipt_reuse_with_unicode_path_and_legacy_locale",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_ingestion_m02::test_failed_transfer_writes_failed_evidence_no_success",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_ingestion_m02::test_bad_archive_does_not_leave_completed_output",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_ingestion_m02::test_legacy_unbounded_acquire_no_longer_runs_subprocess",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_ingestion_m02::test_archived_asf_burst_identity_passes_endpoint_validation",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_live_catalogue::test_asf_public_burst_schema_live",
+          "outcome": "SKIPPED",
+          "reason": "Live ASF integration not requested"
+        },
+        {
+          "id": "tests.test_live_catalogue::test_asf_public_slc_search_and_grouping_live",
+          "outcome": "SKIPPED",
+          "reason": "Live ASF integration not requested"
+        },
+        {
+          "id": "tests.test_m01::test_date_only_inclusive_end_and_direction[BOTH-expected0]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_date_only_inclusive_end_and_direction[ASCENDING-expected1]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_date_only_inclusive_end_and_direction[DESCENDING-expected2]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_invalid_request_inputs[patch0]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_invalid_request_inputs[patch1]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_invalid_request_inputs[patch2]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_invalid_request_inputs[patch3]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_invalid_request_inputs[patch4]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_exact_timestamp_end_not_inclusive",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_timezone_normalization",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_aoi_invalid_geometry[geometry0]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_aoi_invalid_geometry[geometry1]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_aoi_invalid_geometry[geometry2]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_aoi_invalid_geometry[geometry3]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_aoi_invalid_geometry[geometry4]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_aoi_invalid_geometry[geometry5]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_multipolygon_holes_and_exact_intersection",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_touching_scene_not_coverage",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_wrong_direction_and_relative_orbit_filtered",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_missing_metadata_blocks_selection",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_stack_keys_do_not_mix_relative_orbit_or_direction",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_slices_are_one_acquisition_and_cover_jointly",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_partial_coverage_not_automatically_chosen",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_insufficient_time_span_is_rejected",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_large_temporal_gap_and_edges_rejected",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_mixed_platforms_share_track_but_not_acquisition_ids",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_ranking_preference_and_determinism",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_configuration_precedence_and_unknown_fields",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_http_requests_real_documented_contract",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_http_error_is_failure_not_empty_success[401]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_http_error_is_failure_not_empty_success[403]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_http_error_is_failure_not_empty_success[404]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_http_error_is_failure_not_empty_success[500]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_http_error_is_failure_not_empty_success[502]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_http_error_is_failure_not_empty_success[503]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_http_error_is_failure_not_empty_success[429]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_bad_protocol_rejected[payload0]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_bad_protocol_rejected[payload1]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_bad_protocol_rejected[payload2]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_bad_protocol_rejected[payload3]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_retry_and_timeout_budget",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_transport_timeout_failure_saved",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_byte_limit_is_not_truncated_success",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_temporal_bisection_dedup_and_complete",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_limit_blocks_selection",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_evidence_tampering_detected",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_real_historical_metadata_fixture_integration",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_real_burst_metadata_normalisation",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_complete_subset_pipeline_not_sar_computation",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_subset_checks_block_bad_preparation[missing-MISSING_ACQUISITION_BURSTS]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_subset_checks_block_bad_preparation[wrong_parent-PARENT_SLC_NOT_VERIFIED]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_subset_checks_block_bad_preparation[partial-INSUFFICIENT_BURST_FOOTPRINT_COVERAGE]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_subset_refuses_partial_catalogue",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_subset_does_not_trust_client_selected_flags",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_subset_blocks_unknown_empty_selection",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_strict_aoi_coordinates[bad0]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_strict_aoi_coordinates[bad1]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_strict_aoi_coordinates[bad2]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_strict_aoi_coordinates[bad3]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_malformed_provider_values_not_silently_accepted[pathNumber-94.5]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_malformed_provider_values_not_silently_accepted[orbit-True]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_malformed_provider_values_not_silently_accepted[platform-Unknown]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_malformed_provider_values_not_silently_accepted[polarization-None]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_scene_stop_time_before_start_is_invalid",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_ui_served_without_external_dependencies",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_api_provider_failure_is_not_an_empty_scene_list",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_m01::test_blocked_subset_cannot_start_download",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_multiburst::test_prepare_explicit_complete_epoch_without_running_download",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_multiburst::test_rejects_incomplete_tampered_or_mixed_epoch[<lambda>-Incomplete epoch0]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_multiburst::test_rejects_incomplete_tampered_or_mixed_epoch[<lambda>-Incomplete epoch1]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_multiburst::test_rejects_incomplete_tampered_or_mixed_epoch[<lambda>-at least two]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_multiburst::test_rejects_incomplete_tampered_or_mixed_epoch[<lambda>-identity does not match]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_multiburst::test_rejects_incomplete_tampered_or_mixed_epoch[<lambda>-missing burst metadata]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_multiburst::test_rejects_plan_hash_tampering_without_network",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_multiburst::test_rejects_duplicate_or_mismatched_required_layout",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_multiburst::test_rejects_burst_gap_and_failed_aoi_coverage",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_multiburst::test_prepare_same_track_multiburst_pair_without_running_download",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_multiburst::test_multiburst_pair_requires_distinct_epochs_in_chronological_order",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_multiburst::test_multiburst_pair_rejects_cross_direction_metadata",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_multiburst::test_multiburst_pair_accepts_cross_platform_epochs_on_same_track",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_multiburst::test_multiburst_pair_rejects_epoch_spanning_more_than_two_minutes",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_multiburst_completion_limits::test_completed_process_still_enforces_limits[1025-4096-20.0-max_unpacked_bytes]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_multiburst_completion_limits::test_completed_process_still_enforces_limits[1024-99-20.0-Disk reserve]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_multiburst_completion_limits::test_completed_process_still_enforces_limits[1024-4096-10.0-deadline]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_multiburst_completion_limits::test_completed_process_accepts_exact_quota_boundary",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_multiburst_epoch_resume::test_completed_pair_reuse_and_corruption_rejection",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_multiburst_partial_restart::test_retry_preserves_failed_epoch_and_reuses_complete_safe[reference]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_multiburst_partial_restart::test_retry_preserves_failed_epoch_and_reuses_complete_safe[secondary]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_multiburst_partial_restart::test_partial_retry_requires_explicit_online_resume[False-False]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_multiburst_partial_restart::test_partial_retry_requires_explicit_online_resume[True-True]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_network_api::test_connected_redundant_network",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_network_api::test_disconnected_network_not_accepted",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_network_api::test_tree_without_closure_cycles_not_accepted",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_network_api::test_unknown_baselines_not_assumed_zero",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_network_api::test_api_health_no_fake_engine",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_network_api::test_api_catalogue_contract",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_network_api::test_api_bad_aoi_is_validation_error",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_parse_range_size_accepts_closed_and_suffix_ranges_only",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_parse_content_range_accepts_unknown_total_for_initial_zip_ranges",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_directory_offset_detects_tiff_metadata_after_pixels",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_prefix_parser_retains_reason_for_incomplete_directory",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_checked_redirect_target_allows_https_asf_s3_and_pinned_cloudfront",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_checked_redirect_target_rejects_http_and_untrusted_hosts",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_cloudfront_redirect_strips_authorization_and_preserves_range",
+          "outcome": "FAILED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_compare_intersection_checks_every_complex_iq_sample",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_compare_intersection_locates_mismatching_complex_sample",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_inflate_member_uses_ranges_and_validates_zip_crc",
+          "outcome": "FAILED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_inflate_member_refuses_oversized_metadata_before_fetch",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_xml_values_reads_full_parent_burst_geometry",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_xml_values_rejects_dtd_and_entity_declarations",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_map_probe_products_takes_archive_url_from_probe_inputs",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_two_pass_stream_compares_pixels_before_trailing_directory",
+          "outcome": "FAILED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_two_pass_stream_reports_sample_mismatch",
+          "outcome": "FAILED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_metadata_pass_rejects_bad_crc",
+          "outcome": "FAILED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_metadata_window_refuses_missing_bytes",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_session_refuses_measurement_budget_overrun",
+          "outcome": "FAILED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_session_refuses_total_transfer_budget_overrun",
+          "outcome": "FAILED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_metadata_window_reads_across_contiguous_header_and_directory",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_two_pass_rejects_parent_annotation_shape_disagreement",
+          "outcome": "FAILED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_complex_samples_survive_every_small_block_alignment",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_mismatch_in_split_sample_is_counted_once_and_located",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_split_sample_rejects_gap_between_blocks",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_two_pass_handles_unaligned_decompression_and_range_boundaries",
+          "outcome": "FAILED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_range_retries_connection_and_timeout_without_advancing",
+          "outcome": "FAILED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_range_retries_interrupted_body_and_closes_response",
+          "outcome": "FAILED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_range_stops_after_three_failures_without_leaking_error",
+          "outcome": "FAILED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_connection_failures_reserve_transfer_budget",
+          "outcome": "FAILED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_range_validation_failure_is_not_retried",
+          "outcome": "FAILED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_final_summary_uses_reviewed_payload_without_lines_field",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_final_summary_rejects_incomplete_duplicate_counts_and_identity",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_parent_slc_burst_compare::test_final_summary_preserves_mismatch_count",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_phase_diagnostics::test_overlap_phase_preserves_sign_and_wraps_branch_cut",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_phase_diagnostics::test_overlap_exclusions_are_disjoint_and_account_for_all_pairs",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_phase_diagnostics::test_overlap_cannot_report_success_without_valid_pairs",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_phase_diagnostics::test_expected_sign_conjugation_and_immutable_inputs",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_phase_diagnostics::test_wrong_phase_convention_is_visible[conjugate]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_phase_diagnostics::test_wrong_phase_convention_is_visible[flat_sign]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_phase_diagnostics::test_zero_and_nonfinite_do_not_become_fake_phase_agreement",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_phase_diagnostics::test_empty_support_fails",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_phase_diagnostics::test_dimension_mismatch_fails",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_phase_diagnostics::test_circular_difference_handles_pi_branch",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_phase_diagnostics::test_complex_arithmetic_overflow_fails_without_success_report",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_numeric_zero_phase_is_preserved_and_zero_amplitude_is_separate",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_undefined_flag_is_not_treated_as_valid_or_zero[nan]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_undefined_flag_is_not_treated_as_valid_or_zero[-1]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_undefined_flag_is_not_treated_as_valid_or_zero[255]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_undefined_flag_is_not_treated_as_valid_or_zero[0.5]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_supported_nonfinite_phase_counted_without_scientific_promotion",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_shape_mismatch_rejected",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_unknown_grid_fields_rejected",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_cli_writes_real_diagnostic_report",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_fractional_tiepoint_matches_declared_origin",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_same_dimensions_cannot_hide_bad_georeferencing[pixel_shift]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_same_dimensions_cannot_hide_bad_georeferencing[half_pixel_shift]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_same_dimensions_cannot_hide_bad_georeferencing[crs]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_same_dimensions_cannot_hide_bad_georeferencing[rotation]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_same_dimensions_cannot_hide_bad_georeferencing[missing_phase]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_same_dimensions_cannot_hide_bad_georeferencing[bad_zone]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_same_dimensions_cannot_hide_bad_georeferencing[duplicate]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_same_dimensions_cannot_hide_bad_georeferencing[nonfinite]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_declared_only_legacy_mode_is_explicit_and_strict_mode_refuses",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_explicit_nodata_is_separate_from_zero_amplitude[-1]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_explicit_nodata_is_separate_from_zero_amplitude[255]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_explicit_nodata_is_separate_from_zero_amplitude[nan]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_header_nodata_is_honoured",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_signal_nodata_cannot_overload_binary_meaning[0]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_signal_nodata_cannot_overload_binary_meaning[1]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_signal_nodata_cannot_overload_binary_meaning[inf]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_signal_nodata_cannot_overload_binary_meaning[True]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_finite_phase_sentinel_does_not_become_usable_phase",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_zero_phase_nodata_requires_explicit_declaration",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_gdal_wgs84_map_info_without_units_uses_verified_metric_crs",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_diagnostics::test_nan_header_nodata_serializes_as_string",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_report_verification::test_unchanged_inputs_verified_without_scientific_promotion",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_report_verification::test_changed_and_missing_inputs_are_reported[False]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_report_verification::test_changed_and_missing_inputs_are_reported[True]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_report_verification::test_paths_outside_explicit_root_rejected",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_report_verification::test_unsupported_file_contract_rejected",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_report_verification::test_cli_returns_nonzero_and_preserves_changed_input_report",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_support::test_centres_exclude_outer_and_hole_boundaries",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_support::test_rotated_affine_uses_both_off_diagonal_coefficients",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_support::test_hole_and_multipart_support",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_support::test_bad_inputs_fail_before_allocating[shape0-gt0-4326]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_support::test_bad_inputs_fail_before_allocating[shape1-gt1-4326]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_support::test_bad_inputs_fail_before_allocating[shape2-gt2-4326]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_support::test_bad_inputs_fail_before_allocating[shape3-gt3-4326]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_support::test_bad_inputs_fail_before_allocating[shape4-gt4-4326]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_support::test_bad_inputs_fail_before_allocating[shape5-gt5-4326]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_support::test_bad_inputs_fail_before_allocating[shape6-gt6-4326]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_raster_support::test_bad_inputs_fail_before_allocating[shape7-gt7-not-a-crs]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_reference::test_weight_cap",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_reference::test_impossible_weight_cap",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_reference::test_equal_weight_median_even",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_reference::test_single_extreme_point_cannot_control_reference",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_reference::test_missing_epoch_not_interpolated",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_reference::test_candidate_screening_has_no_absolute_claim",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_reference::test_gauge_invariance_and_shared_subsidence_not_detectable",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_reference::test_outlier_point_excluded_not_force_zero",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_reference::test_no_candidates_unresolved",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_reference::test_exclusion_mask_honoured",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_reference::test_displacement_inputs_not_mutated",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_reference::test_holdout_failure_rejects_region",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_reference::test_policy_invalid_weights_rejected",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_reference::test_time_order_validation",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_response_body_budget::test_budget_counts_error_attempt_before_success",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_response_body_budget::test_crossing_chunk_is_counted_refused_and_closed",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_response_body_budget::test_shared_budget_between_downloader_instances_and_safe_receipt",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_response_body_budget::test_redirect_and_error_bodies_count_when_consumed",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_response_body_budget::test_invalid_budget_rejected[0]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_response_body_budget::test_invalid_budget_rejected[-1]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_response_body_budget::test_invalid_budget_rejected[True]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_response_body_budget::test_invalid_budget_rejected[1.5]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_response_body_budget::test_invalid_charge_cannot_refund_budget",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_safe_output_cannot_write_inside_input[manifest.safe]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_safe_output_cannot_write_inside_input[new-report.json]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_safe_output_cannot_write_inside_input[../SYNTHETIC_TEST_ONLY.SAFE/manifest.safe]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_existing_report_preserved",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_checkpoint_updates_still_supported",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_zero_exit_missing_outputs_fails",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_parent_verification_exit[0-10-10-0]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_parent_verification_exit[1-10-10-1]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_parent_verification_exit[0-5-10-2]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_parent_verification_exit[0-0-0-2]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_dimap_rejects_incomplete_products[missing]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_dimap_rejects_incomplete_products[empty]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_dimap_rejects_incomplete_products[partial]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_dimap_rejects_incomplete_products[stale]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_dimap_rejects_incomplete_products[wrong_bands]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_dimap_rejects_incomplete_products[wrong_shape]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_dimap_rejects_incomplete_products[bad_reference]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_bounded_engine_artifacts_and_late_failure[False]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_bounded_engine_artifacts_and_late_failure[True]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_input_json_alias_and_hardlink",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_no_clobber_concurrent_report",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_parent_failure_is_nonzero[unsupported]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_parent_failure_is_nonzero[incomplete]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_existing_main_cli_mismatch_is_nonzero",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_new_report_is_written",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_windows_case_alias",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_continuation_zero_exit_missing_output",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_review_2a::test_cli_symlink_input_alias",
+          "outcome": "SKIPPED",
+          "reason": "Creating a directory symlink requires local Windows privilege"
+        },
+        {
+          "id": "tests.test_safe_support::test_actual_aoi_shape_and_holes_determine_sampling_not_bbox",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_support::test_missing_safe_cannot_return_a_successful_annotation_coverage_estimate",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_support::test_invalid_sampling_spacing_is_rejected[0]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_support::test_invalid_sampling_spacing_is_rejected[-1]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_support::test_invalid_sampling_spacing_is_rejected[nan]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_support::test_invalid_sampling_spacing_is_rejected[inf]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_support::test_invalid_sampling_spacing_is_rejected[True]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_support::test_invalid_sampling_spacing_is_rejected[1001]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_support::test_work_bound_and_empty_sampling_cannot_claim_complete_coverage",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_support::test_piecewise_affine_inverse_and_outside_grid_have_no_extrapolation",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_support::test_sampled_aoi_has_valid_support_using_time_not_concatenated_line",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_support::test_internal_invalid_row_is_a_hole_even_inside_geolocation_footprint",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_support::test_aoi_outside_grid_is_unlocated_not_valid",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_support::test_bad_geolocation_grid_fails_instead_of_silent_repair[duplicate]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_support::test_bad_geolocation_grid_fails_instead_of_silent_repair[missing]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_support::test_bad_geolocation_grid_fails_instead_of_silent_repair[time]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_support::test_bad_geolocation_grid_fails_instead_of_silent_repair[fold]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_valid_single_burst_iq_tiff_and_annotations",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_valid_explicit_two_burst_assembled_safe",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_multiburst_geolocation_grid_accepts_last_burst_end_boundary",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_multiburst_geolocation_grid_rejects_point_beyond_image",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_multiburst_validator_refuses_missing_burst",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_multiburst_validator_refuses_reversed_expected_order",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_single_burst_entry_point_still_rejects_multi_burst_safe",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_valid_pair_of_assembled_multiburst_safes",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_multiburst_pair_rejects_different_ordered_layout",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_cli_validates_both_safes_against_prepared_pair_plan",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_assemble_pair_runs_explicit_granules_and_validates_without_retaining_logs",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_assemble_pair_refuses_existing_output_before_execution",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_burst2safe_subprocess_is_shell_free_and_discards_output",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_burst2safe_subprocess_stops_at_output_size_limit",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_extract_verified_safe",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_path_traversal_windows_names_and_ambiguities[../evil]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_path_traversal_windows_names_and_ambiguities[/absolute]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_path_traversal_windows_names_and_ambiguities[a/../../evil]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_path_traversal_windows_names_and_ambiguities[C:/x]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_path_traversal_windows_names_and_ambiguities[a\\\\evil]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_path_traversal_windows_names_and_ambiguities[a//evil]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_path_traversal_windows_names_and_ambiguities[a/./evil]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_path_traversal_windows_names_and_ambiguities[a/COM1]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_path_traversal_windows_names_and_ambiguities[a/file.]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_path_traversal_windows_names_and_ambiguities[a/file ]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_traversal_archive_cannot_escape",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_zip_symlink_refused",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_zip_bomb_size_bound",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_case_colliding_member",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_entity_xml_never_resolved",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_checksum_mismatch_refused",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_manifest_external_reference_never_fetched",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_manifest_repeated_current_directory_prefix_is_normalized",
+          "outcome": "FAILED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_bad_annotations_fail[<productType>SLC</productType>-<productType>GRD</productType>-Not IW SLC]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_bad_annotations_fail[<missionId>S1A</missionId>-<missionId>S1B</missionId>-identity]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_bad_annotations_fail[<numberOfSamples>8</numberOfSamples>-<numberOfSamples>9</numberOfSamples>-dimensions]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_bad_annotations_fail[<burstList count=\"1\">-<burstList count=\"2\">-exactly one]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_bad_annotations_fail[0 0 -1 1 1 0-0 0 -1 1 1-vector count]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_bad_annotations_fail[0 0 -1 1 1 0-0 0 -1 99 1 0-bounds]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_bad_annotations_fail[<azimuthTimeInterval>0.25</azimuthTimeInterval>-<azimuthTimeInterval>nan</azimuthTimeInterval>-Non-finite]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_bad_annotations_fail[<latitude>45</latitude>-<latitude>100</latitude>-geographic]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_relative_orbit_mismatch",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_truncated_tiff_not_passing_on_presence_of_manifest",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_detected_tiff_cannot_pass_for_complex",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_local_safe_symlink_refused",
+          "outcome": "SKIPPED",
+          "reason": "Windows account lacks permission to create real symlinks"
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_local_safe_symlink_guard_without_os_privilege",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_unreferenced_safe_file_still_refused[measurement/synthetic.tiff]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_unreferenced_safe_file_still_refused[annotation/synthetic.xml]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_unreferenced_safe_file_still_refused[annotation/calibration/calibration-synthetic.xml]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_complex_float_and_nonfinite_sample",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_safe_validation_m02::test_crc_error_does_not_publish",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_sample_equality::test_parent_slc_exact_complex_int16_samples_and_byte_order",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_sample_equality::test_parent_slc_comparison_reports_exact_first_mismatch",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_sample_equality::test_parent_slc_comparison_rejects_dimension_mismatch",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_sample_equality::test_parent_slc_cli_writes_success_report",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_sample_equality::test_parent_slc_cli_exits_nonzero_and_retains_mismatch_report",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_sample_equality::test_assembled_samples_equal_ordered_source_burst_tiffs_across_byteorders",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_sample_equality::test_assembled_source_mismatch_identifies_burst_and_fails_cli",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_sample_equality::test_assembled_burst_source_comparison_rejects_wrong_total_height",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_sample_equality::test_exact_signed_components_and_byte_order[0]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_sample_equality::test_exact_signed_components_and_byte_order[1]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_sample_equality::test_sign_change_is_not_hidden_by_amplitude_equality",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_sample_equality::test_unsupported_layout_cannot_match[truncated]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_sample_equality::test_unsupported_layout_cannot_match[gain]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_sample_equality::test_unsupported_layout_cannot_match[dimensions]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_sample_equality::test_unsupported_layout_cannot_match[duplicate]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_sample_equality::test_every_row_is_compared_including_last_row",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_sample_equality::test_orbit_stage_preserves_scope_and_detects_changed_sample",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_sample_equality::test_cannot_label_resampling_stage_as_exact_sample_preservation",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_sample_equality::test_float32_reader_opt_in_does_not_relax_exact_int16_comparison",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_snap_diagnostics::test_preserves_signed_estimates_without_scientific_gate",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_snap_diagnostics::test_rejects_unreliable_metadata[nonfinite]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_snap_diagnostics::test_rejects_unreliable_metadata[unit]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_snap_diagnostics::test_rejects_unreliable_metadata[count]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_snap_diagnostics::test_rejects_unreliable_metadata[duplicate]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_snap_diagnostics::test_rejects_unreliable_metadata[missing]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_snap_diagnostics::test_rejects_unreliable_metadata[negative_index]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_snap_diagnostics::test_rejects_unreliable_metadata[swath]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_snap_diagnostics::test_rejects_external_entity",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_snap_diagnostics::test_zero_exit_with_complete_evidence_is_diagnostic_only",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_snap_diagnostics::test_partial_outputs_cannot_be_promoted[change0]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_snap_diagnostics::test_partial_outputs_cannot_be_promoted[change1]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_snap_diagnostics::test_partial_outputs_cannot_be_promoted[change2]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_snap_diagnostics::test_partial_outputs_cannot_be_promoted[change3]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_snap_diagnostics::test_partial_outputs_cannot_be_promoted[change4]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_snap_diagnostics::test_legacy_zero_exit_without_freshness_is_partial",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_snap_diagnostics::test_status_does_not_coerce_strings_or_booleans[change0]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_snap_diagnostics::test_status_does_not_coerce_strings_or_booleans[change1]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_snap_diagnostics::test_status_does_not_coerce_strings_or_booleans[change2]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_snap_diagnostics::test_status_does_not_coerce_strings_or_booleans[change3]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_snap_diagnostics::test_status_does_not_coerce_strings_or_booleans[change4]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_socket_transport_m02::test_local_http_interrupted_then_range_resumed",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_complete_and_verified_cache_does_not_need_credentials",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_tampered_cache_refused",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_archive_without_receipt_is_not_complete",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_resume_requires_verified_partial_etag_and_content_range",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_no_strong_validator_restarts_not_appends[None]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_no_strong_validator_restarts_not_appends[W/\"asset-v1\"]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_range_ignored_replaces_partial",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_bad_resume_headers_never_appended[content-range-bytes 0-20/21]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_bad_resume_headers_never_appended[etag-\"changed\"]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_bad_resume_headers_never_appended[content-length-1]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_corrupted_partial_refused",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_uncommitted_suffix_trimmed_before_resume",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_202_poll_and_redirect_strips_credentials",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_bad_redirect_not_followed[http://sentinel1-burst.asf.alaska.edu/x]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_bad_redirect_not_followed[https://evil.example/x]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_bad_redirect_not_followed[https://127.0.0.1/private]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_bad_redirect_not_followed[https://urs.earthdata.nasa.gov@evil.example/x]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_bad_redirect_not_followed[https://test.s3.us-west-2.amazonaws.com.evil.example/x]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_auth_failures_not_empty_success[401]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_auth_failures_not_empty_success[403]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_no_credentials_no_data_requests",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_wrong_bootstrap_cookie_is_failure",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_unexpected_response_refused[headers0]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_unexpected_response_refused[headers1]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_unexpected_response_refused[headers2]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_unexpected_response_refused[headers3]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_unexpected_response_refused[headers4]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_unexpected_response_refused[headers5]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_asf_burst_zip_accepts_matching_generated_safe_filename[VV-SV]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_asf_burst_zip_accepts_matching_generated_safe_filename[VH-SV]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_asf_burst_zip_accepts_matching_generated_safe_filename[HH-SH]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_asf_burst_zip_accepts_matching_generated_safe_filename[HV-SH]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_asf_generated_safe_filename_still_must_match_burst_identity[S1A_IW_SLC__1SSV_20200101T010102_20200101T010102_030000_037AAA_A1C9.zip]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_asf_generated_safe_filename_still_must_match_burst_identity[S1A_IW_SLC__1SSH_20200101T010101_20200101T010101_030000_037AAA_A1C9.zip]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_asf_generated_safe_filename_still_must_match_burst_identity[../S1A_IW_SLC__1SSV_20200101T010101_20200101T010101_030000_037AAA_A1C9.zip]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_asf_generated_safe_filename_still_must_match_burst_identity[unrelated.zip]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_request_and_transfer_budget",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_disk_preflight_before_auth_or_transfer",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_local_lock_released",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_config_sections_and_env_override",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_source_allowlist[http://sentinel1-burst.asf.alaska.edu/S1A_IW_SLC__1SDV_20200101T010050_20200101T010117_030000_037AAA_ABCD/IW2/VV/2.zip]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_source_allowlist[https://sentinel1-burst.asf.alaska.edu/S1A_IW_SLC__1SDV_20200101T010050_20200101T010117_030000_037AAA_ABCD/IW2/VV/2.zip?token=x]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_source_allowlist[https://sentinel1-burst.asf.alaska.edu/S1A_IW_SLC__1SDV_20200101T010050_20200101T010117_030000_037AAA_ABCD/IW2/VV/1500.zip]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_source_allowlist[https://sentinel1-burst.asf.alaska.edu/S1A_IW_SLC__1SDV_20200101T010050_20200101T010117_030000_037AAA_ABCD/EW2/VV/2.zip]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_environment_token_not_exposed_in_repr",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_netrc_protected_and_parsed_locally",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_posix_netrc_permission_guard_on_any_platform[33152-False]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_posix_netrc_permission_guard_on_any_platform[33188-True]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_bad_netrc_refused",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_username_environment_is_last_choice",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_basic_auth_sent_only_to_urs",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_token_redirect_requires_cookie_login_without_forwarding_token",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_bootstrap_status_preserved_without_response_secrets[401]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_bootstrap_status_preserved_without_response_secrets[403]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_auth_diagnostics_never_serialize_arbitrary_exception_fields",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_direct_auth_check_requires_cookie_and_never_requests_burst[True]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_direct_auth_check_requires_cookie_and_never_requests_burst[False]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_direct_auth_401_records_only_trusted_host_and_status",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_direct_auth_401_classifies_only_allowlisted_provider_error[{\"error\":\"invalid_credentials\",\"error_description\":\"Invalid user credentials\"}-EARTHDATA_INVALID_CREDENTIALS]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_direct_auth_401_classifies_only_allowlisted_provider_error[{\"error\":\"profile_required\",\"error_description\":\"Please update your profile\"}-EARTHDATA_PROFILE_INCOMPLETE]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_direct_auth_token_bootstrap_is_validated[not-json-BOOTSTRAP_RESPONSE_INVALID]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_direct_auth_token_bootstrap_is_validated[{}-BOOTSTRAP_TOKEN_MISSING]",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_416_is_restarted_not_inferred_completed",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_transient_http_error_then_success",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_repeated_http_failure_exhausts_budget",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_transfer_m02::test_pending_download_deadline",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_windows_launcher::test_missing_python_fails_with_actionable_message",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_windows_launcher::test_occupied_port_does_not_start_or_reuse_other_service",
+          "outcome": "PASSED",
+          "reason": null
+        },
+        {
+          "id": "tests.test_windows_launcher::test_invalid_port_is_rejected_before_startup",
+          "outcome": "PASSED",
+          "reason": null
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "D01",
+      "state": "FIXED",
+      "original_evidence_category": "REPRODUCED",
+      "basis": "Reproduced before fix; current repository regression tests pass. UNIT_VERIFIED scope only; native integration not validated.",
+      "source_refs": [
+        {
+          "path": "src/insar_monitor/cli.py",
+          "start": 284,
+          "end": 300
+        },
+        {
+          "path": "src/insar_monitor/cli.py",
+          "start": 347,
+          "end": 400
+        },
+        {
+          "path": "src/insar_monitor/provenance.py",
+          "start": 18,
+          "end": 28
+        }
+      ]
+    },
+    {
+      "id": "D02",
+      "state": "FIXED",
+      "original_evidence_category": "REPRODUCED_AND_STATIC",
+      "basis": "Reproduced before fix; current repository regression tests pass. UNIT_VERIFIED scope only; native integration not validated.",
+      "source_refs": [
+        {
+          "path": "scripts/run_same_platform_geometric_phase.py",
+          "start": 60,
+          "end": 76
+        },
+        {
+          "path": "scripts/run_calern_three_burst_esd_control.py",
+          "start": 69,
+          "end": 82
+        },
+        {
+          "path": "scripts/continue_same_platform_snap_control.py",
+          "start": 29,
+          "end": 44
+        }
+      ]
+    },
+    {
+      "id": "D03",
+      "state": "FIXED",
+      "original_evidence_category": "REPRODUCED",
+      "basis": "Reproduced before fix; current repository regression tests pass. UNIT_VERIFIED scope only; native integration not validated.",
+      "source_refs": [
+        {
+          "path": "scripts/compare_parent_slc_bursts.py",
+          "start": 1002,
+          "end": 1048
+        },
+        {
+          "path": "scripts/check_bounded_xml_resume.py",
+          "start": 77,
+          "end": 102
+        },
+        {
+          "path": "scripts/p11_metadata_preflight_20261012.py",
+          "start": 143,
+          "end": 162
+        }
+      ]
+    },
+    {
+      "id": "D04",
+      "state": "FIXED",
+      "original_evidence_category": "REPRODUCED",
+      "basis": "Synthetic selected-versus-discarded coverage regression passed; local unit scope only.",
+      "source_refs": [
+        {
+          "path": "src/insar_monitor/subset.py",
+          "start": 38,
+          "end": 87
+        },
+        {
+          "path": "src/insar_monitor/planning.py",
+          "start": 1,
+          "end": 82
+        }
+      ]
+    },
+    {
+      "id": "D05",
+      "state": "FIXED",
+      "original_evidence_category": "REPRODUCED",
+      "basis": "Exact intact selected-plan binding, stack/acquisition/granule identity and required manifest/annotation metadata are unit verified; native engine integration remains a separate gate.",
+      "source_refs": [
+        {
+          "path": "src/insar_monitor/processing/preprocessing.py",
+          "start": 62,
+          "end": 91
+        },
+        {
+          "path": "src/insar_monitor/processing/preprocessing.py",
+          "start": 231,
+          "end": 262
+        },
+        {
+          "path": "src/insar_monitor/processing/preprocessing.py",
+          "start": 357,
+          "end": 372
+        }
+      ]
+    },
+    {
+      "id": "D06",
+      "state": "FIXED",
+      "original_evidence_category": "REPRODUCED",
+      "basis": "Invalid CRS/affine and mismatched grids are rejected; actual GeoTIFF EPSG, dimensions, affine and NoData are compared to declarations in unit tests.",
+      "source_refs": [
+        {
+          "path": "src/insar_monitor/processing/preprocessing.py",
+          "start": 119,
+          "end": 132
+        },
+        {
+          "path": "src/insar_monitor/raster_support.py",
+          "start": 24,
+          "end": 38
+        }
+      ]
+    },
+    {
+      "id": "D07",
+      "state": "FIXED",
+      "original_evidence_category": "REPRODUCED",
+      "basis": "Recomputed selected AOI coverage and declared threshold regression passed; local unit scope only.",
+      "source_refs": [
+        {
+          "path": "src/insar_monitor/multiburst.py",
+          "start": 143,
+          "end": 154
+        },
+        {
+          "path": "src/insar_monitor/multiburst.py",
+          "start": 198,
+          "end": 210
+        }
+      ]
+    },
+    {
+      "id": "D08",
+      "state": "APPLIES",
+      "original_evidence_category": "REPRODUCED",
+      "basis": "Relevant audited source unchanged after LF normalization; preserves original evidence category, not a new native execution.",
+      "source_refs": [
+        {
+          "path": "src/insar_monitor/provenance.py",
+          "start": 31,
+          "end": 33
+        }
+      ]
+    },
+    {
+      "id": "D09",
+      "state": "APPLIES",
+      "original_evidence_category": "STATIC_VERIFIED",
+      "basis": "Current wheel/source comparison: 13 absent, 10 different, 47 matching Python files (LF-normalized). Wheel not rebuilt in 2A.",
+      "source_refs": [
+        {
+          "path": "pyproject.toml",
+          "start": 1,
+          "end": 36
+        },
+        {
+          "path": "src/insar_monitor/controlled_pair.py",
+          "start": 20,
+          "end": 36
+        },
+        {
+          "path": "README.md",
+          "start": 304,
+          "end": 320
+        }
+      ]
+    },
+    {
+      "id": "D10",
+      "state": "APPLIES",
+      "original_evidence_category": "STATIC_VERIFIED",
+      "basis": "Relevant audited source unchanged after LF normalization; preserves original evidence category, not a new native execution.",
+      "source_refs": [
+        {
+          "path": "scripts/check_calern_provider_deramp.py",
+          "start": 1,
+          "end": 12
+        },
+        {
+          "path": "scripts/check_common_ground_radar_mapping.py",
+          "start": 1,
+          "end": 32
+        },
+        {
+          "path": "scripts/run_official_orbit_geometry_diagnostic.py",
+          "start": 1,
+          "end": 44
+        },
+        {
+          "path": "scripts/verify_controlled_pair_offline.py",
+          "start": 1,
+          "end": 54
+        },
+        {
+          "path": ".gitignore",
+          "start": 24,
+          "end": 34
+        }
+      ]
+    },
+    {
+      "id": "D11",
+      "state": "BLOCKED",
+      "original_evidence_category": "REPRODUCED",
+      "basis": "POSIX process-group probe explicitly excluded on Windows. Supervisor source unchanged; no Windows descendant acceptance performed.",
+      "source_refs": [
+        {
+          "path": "src/insar_monitor/multiburst_runner.py",
+          "start": 61,
+          "end": 98
+        },
+        {
+          "path": "scripts/run_calern_three_burst_esd_control.py",
+          "start": 16,
+          "end": 30
+        }
+      ]
+    },
+    {
+      "id": "D12",
+      "state": "APPLIES",
+      "original_evidence_category": "STATIC_RISK",
+      "basis": "Relevant audited source unchanged after LF normalization; preserves original evidence category, not a new native execution.",
+      "source_refs": [
+        {
+          "path": "scripts/run_calern_three_burst_esd_control.py",
+          "start": 14,
+          "end": 30
+        },
+        {
+          "path": "scripts/run_calern_three_burst_esd_control.py",
+          "start": 69,
+          "end": 81
+        },
+        {
+          "path": "src/insar_monitor/multiburst_runner.py",
+          "start": 72,
+          "end": 98
+        }
+      ]
+    },
+    {
+      "id": "D13",
+      "state": "APPLIES",
+      "original_evidence_category": "REPRODUCED",
+      "basis": "Relevant audited source unchanged after LF normalization; preserves original evidence category, not a new native execution.",
+      "source_refs": [
+        {
+          "path": "src/insar_monitor/burst_assets.py",
+          "start": 36,
+          "end": 74
+        }
+      ]
+    },
+    {
+      "id": "D14",
+      "state": "APPLIES",
+      "original_evidence_category": "REPRODUCED",
+      "basis": "Relevant audited source unchanged after LF normalization; preserves original evidence category, not a new native execution.",
+      "source_refs": [
+        {
+          "path": "src/insar_monitor/providers/cdse.py",
+          "start": 136,
+          "end": 193
+        }
+      ]
+    },
+    {
+      "id": "D15",
+      "state": "APPLIES",
+      "original_evidence_category": "REPRODUCED",
+      "basis": "Relevant audited source unchanged after LF normalization; preserves original evidence category, not a new native execution.",
+      "source_refs": [
+        {
+          "path": "src/insar_monitor/providers/cdse.py",
+          "start": 236,
+          "end": 252
+        },
+        {
+          "path": "src/insar_monitor/providers/cdse.py",
+          "start": 258,
+          "end": 303
+        },
+        {
+          "path": "src/insar_monitor/providers/cdse.py",
+          "start": 378,
+          "end": 410
+        },
+        {
+          "path": "src/insar_monitor/providers/cdse.py",
+          "start": 469,
+          "end": 563
+        }
+      ]
+    },
+    {
+      "id": "D16",
+      "state": "NOT_REPRODUCED",
+      "original_evidence_category": "REPRODUCED",
+      "basis": "Windows probe raised FileExistsError rather than replacing destination; POSIX finding remains open, not globally FIXED.",
+      "source_refs": [
+        {
+          "path": "src/insar_monitor/providers/cdse.py",
+          "start": 469,
+          "end": 483
+        },
+        {
+          "path": "src/insar_monitor/providers/cdse.py",
+          "start": 527,
+          "end": 563
+        }
+      ]
+    },
+    {
+      "id": "D17",
+      "state": "APPLIES",
+      "original_evidence_category": "REPRODUCED",
+      "basis": "Relevant audited source unchanged after LF normalization; preserves original evidence category, not a new native execution.",
+      "source_refs": [
+        {
+          "path": "src/insar_monitor/http_source.py",
+          "start": 41,
+          "end": 88
+        },
+        {
+          "path": "src/insar_monitor/http_source.py",
+          "start": 98,
+          "end": 128
+        }
+      ]
+    },
+    {
+      "id": "D18",
+      "state": "APPLIES",
+      "original_evidence_category": "REPRODUCED",
+      "basis": "Relevant audited source unchanged after LF normalization; preserves original evidence category, not a new native execution.",
+      "source_refs": [
+        {
+          "path": "src/insar_monitor/phase_diagnostics.py",
+          "start": 32,
+          "end": 74
+        }
+      ]
+    },
+    {
+      "id": "D19",
+      "state": "APPLIES",
+      "original_evidence_category": "REPRODUCED_CONTRACT_QUESTION",
+      "basis": "Relevant audited source unchanged after LF normalization; preserves original evidence category, not a new native execution.",
+      "source_refs": [
+        {
+          "path": "src/insar_monitor/deburst_diagnostics.py",
+          "start": 6,
+          "end": 42
+        }
+      ]
+    },
+    {
+      "id": "D20",
+      "state": "BLOCKED",
+      "original_evidence_category": "REPRODUCED_CONDITIONAL",
+      "basis": "tzset unavailable on Windows; input convention remains unresolved. No physics/time correction applied.",
+      "source_refs": [
+        {
+          "path": "scripts/check_calern_phase_reference_budget.py",
+          "start": 17,
+          "end": 23
+        },
+        {
+          "path": "scripts/check_calern_height_geometry.py",
+          "start": 32,
+          "end": 39
+        }
+      ]
+    },
+    {
+      "id": "D21",
+      "state": "APPLIES",
+      "original_evidence_category": "REPRODUCED",
+      "basis": "Relevant audited source unchanged after LF normalization; preserves original evidence category, not a new native execution.",
+      "source_refs": [
+        {
+          "path": "scripts/check_calern_troposphere.py",
+          "start": 1,
+          "end": 30
+        },
+        {
+          "path": "scripts/check_calern_gnss_reference.py",
+          "start": 1,
+          "end": 33
+        },
+        {
+          "path": "scripts/check_calern_phase_reference_budget.py",
+          "start": 1,
+          "end": 30
+        }
+      ]
+    },
+    {
+      "id": "D22",
+      "state": "APPLIES",
+      "original_evidence_category": "REPRODUCED",
+      "basis": "Relevant audited source unchanged after LF normalization; preserves original evidence category, not a new native execution.",
+      "source_refs": [
+        {
+          "path": "scripts/compare_parent_slc_bursts.py",
+          "start": 502,
+          "end": 555
+        },
+        {
+          "path": "scripts/compare_parent_slc_bursts.py",
+          "start": 900,
+          "end": 964
+        }
+      ]
+    },
+    {
+      "id": "D23",
+      "state": "APPLIES",
+      "original_evidence_category": "EXECUTED_TEST_FAILURE",
+      "basis": "Fresh full suite still has 14 missing requests/asf_search failures and one legacy SAFE status assertion; optional lxml missing.",
+      "source_refs": [
+        {
+          "path": "pyproject.toml",
+          "start": 1,
+          "end": 36
+        },
+        {
+          "path": "tests/test_safe_validation_m02.py",
+          "start": 320,
+          "end": 335
+        },
+        {
+          "path": ".github/workflows/p04-validation.yml",
+          "start": 1,
+          "end": 62
+        }
+      ]
+    },
+    {
+      "id": "D24",
+      "state": "BLOCKED",
+      "original_evidence_category": "MEASURED_GAP",
+      "basis": "Fresh coverage was not measured; historical zero coverage is not represented as a fresh result. Relevant modules unchanged.",
+      "source_refs": [
+        {
+          "path": "src/insar_monitor/processing/preprocessing.py",
+          "start": 1,
+          "end": 40
+        },
+        {
+          "path": "src/insar_monitor/pair_review.py",
+          "start": 1,
+          "end": 45
+        }
+      ]
+    },
+    {
+      "id": "D25",
+      "state": "APPLIES",
+      "original_evidence_category": "STATIC_RESOURCE_RISK",
+      "basis": "Relevant audited source unchanged after LF normalization; preserves original evidence category, not a new native execution.",
+      "source_refs": [
+        {
+          "path": "src/insar_monitor/amplitude_diagnostics.py",
+          "start": 16,
+          "end": 49
+        }
+      ]
+    },
+    {
+      "id": "D26",
+      "state": "APPLIES",
+      "original_evidence_category": "STATIC_PLATFORM_RISK",
+      "basis": "Relevant audited source unchanged after LF normalization; preserves original evidence category, not a new native execution.",
+      "source_refs": [
+        {
+          "path": "scripts/validate_multiburst_pair_windows.ps1",
+          "start": 24,
+          "end": 55
+        }
+      ]
+    },
+    {
+      "id": "D27",
+      "state": "APPLIES",
+      "original_evidence_category": "STATIC_VERIFIED",
+      "basis": "Relevant audited source unchanged after LF normalization; preserves original evidence category, not a new native execution.",
+      "source_refs": [
+        {
+          "path": "scripts/summarize_amplitude_correspondence.py",
+          "start": 28,
+          "end": 37
+        }
+      ]
+    },
+    {
+      "id": "D28",
+      "state": "APPLIES",
+      "original_evidence_category": "REPRODUCED_TEST_DOM",
+      "basis": "Relevant audited source unchanged after LF normalization; preserves original evidence category, not a new native execution.",
+      "source_refs": [
+        {
+          "path": "src/insar_monitor/web/app.js",
+          "start": 1,
+          "end": 74
+        }
+      ]
+    },
+    {
+      "id": "G01",
+      "state": "APPLIES",
+      "original_evidence_category": "UNIMPLEMENTED_OR_UNINTEGRATED",
+      "basis": "Relevant audited source unchanged after LF normalization; preserves original evidence category, not a new native execution.",
+      "source_refs": [
+        {
+          "path": "src/insar_monitor/execution.py",
+          "start": 1,
+          "end": 13
+        },
+        {
+          "path": "src/insar_monitor/artifacts.py",
+          "start": 1,
+          "end": 13
+        },
+        {
+          "path": "src/insar_monitor/workers/scheduler.py",
+          "start": 1,
+          "end": 13
+        },
+        {
+          "path": "src/insar_monitor/workers/sar.py",
+          "start": 1,
+          "end": 13
+        }
+      ]
+    },
+    {
+      "id": "G02",
+      "state": "APPLIES",
+      "original_evidence_category": "UNIMPLEMENTED_OR_UNINTEGRATED",
+      "basis": "Relevant audited source unchanged after LF normalization; preserves original evidence category, not a new native execution.",
+      "source_refs": [
+        {
+          "path": "src/insar_monitor/quality.py",
+          "start": 1,
+          "end": 13
+        },
+        {
+          "path": "scripts/check_p11_closeout.py",
+          "start": 1,
+          "end": 60
+        }
+      ]
+    },
+    {
+      "id": "G03",
+      "state": "APPLIES",
+      "original_evidence_category": "UNIMPLEMENTED_OR_UNINTEGRATED",
+      "basis": "Relevant audited source unchanged after LF normalization; preserves original evidence category, not a new native execution.",
+      "source_refs": [
+        {
+          "path": "src/insar_monitor/processing/isce2.py",
+          "start": 1,
+          "end": 13
+        },
+        {
+          "path": "src/insar_monitor/processing/mintpy.py",
+          "start": 1,
+          "end": 13
+        },
+        {
+          "path": "src/insar_monitor/processing/stamps.py",
+          "start": 1,
+          "end": 13
+        },
+        {
+          "path": "src/insar_monitor/processing/ps.py",
+          "start": 1,
+          "end": 13
+        },
+        {
+          "path": "src/insar_monitor/processing/sbas.py",
+          "start": 1,
+          "end": 13
+        }
+      ]
+    },
+    {
+      "id": "G04",
+      "state": "APPLIES",
+      "original_evidence_category": "UNIMPLEMENTED_OR_UNINTEGRATED",
+      "basis": "Relevant audited source unchanged after LF normalization; preserves original evidence category, not a new native execution.",
+      "source_refs": [
+        {
+          "path": "src/insar_monitor/controls.py",
+          "start": 1,
+          "end": 13
+        },
+        {
+          "path": "src/insar_monitor/geodesy/datum.py",
+          "start": 1,
+          "end": 13
+        },
+        {
+          "path": "src/insar_monitor/geodesy/collocation.py",
+          "start": 1,
+          "end": 13
+        },
+        {
+          "path": "src/insar_monitor/geodesy/reference_validation.py",
+          "start": 1,
+          "end": 13
+        }
+      ]
+    },
+    {
+      "id": "G05",
+      "state": "APPLIES",
+      "original_evidence_category": "UNIMPLEMENTED_OR_UNINTEGRATED",
+      "basis": "Relevant audited source unchanged after LF normalization; preserves original evidence category, not a new native execution.",
+      "source_refs": [
+        {
+          "path": "src/insar_monitor/storage/postgres.py",
+          "start": 1,
+          "end": 13
+        },
+        {
+          "path": "src/insar_monitor/storage/object_store.py",
+          "start": 1,
+          "end": 13
+        },
+        {
+          "path": "src/insar_monitor/storage/timeseries.py",
+          "start": 1,
+          "end": 13
+        },
+        {
+          "path": "src/insar_monitor/publication.py",
+          "start": 1,
+          "end": 13
+        },
+        {
+          "path": "src/insar_monitor/projects.py",
+          "start": 1,
+          "end": 13
+        }
+      ]
+    },
+    {
+      "id": "G06",
+      "state": "APPLIES",
+      "original_evidence_category": "UNIMPLEMENTED_OR_UNINTEGRATED",
+      "basis": "Relevant audited source unchanged after LF normalization; preserves original evidence category, not a new native execution.",
+      "source_refs": [
+        {
+          "path": "src/insar_monitor/processing/auto.py",
+          "start": 1,
+          "end": 13
+        },
+        {
+          "path": "src/insar_monitor/forecasting/models.py",
+          "start": 1,
+          "end": 13
+        },
+        {
+          "path": "src/insar_monitor/forecasting/evaluation.py",
+          "start": 1,
+          "end": 13
+        }
+      ]
+    }
+  ],
+  "module_dimensions": {
+    "review_2a_safety": {
+      "execution": "SUCCEEDED",
+      "software_capability": "UNIT_VERIFIED",
+      "scientific_decision": "NOT_EVALUATED",
+      "scope": "targeted-final.xml; excludes skipped symlink case and native engine integration"
+    },
+    "complete_local_suite": {
+      "execution": "FAILED",
+      "software_capability": "IMPLEMENTED_UNTESTED",
+      "scientific_decision": "NOT_APPLICABLE",
+      "reason": "15 pre-existing failures; not a clean supported environment"
+    },
+    "durable_execution_and_admission": {
+      "execution": "BLOCKED",
+      "software_capability": "UNIMPLEMENTED",
+      "scientific_decision": "NOT_EVALUATED"
+    },
+    "native_DIMAP_integration": {
+      "execution": "BLOCKED",
+      "software_capability": "IMPLEMENTED_UNTESTED",
+      "scientific_decision": "NOT_EVALUATED",
+      "reason": "No native run authorized; strict persisted-band DIMAP contract only unit-tested"
+    }
+  },
+  "full_run": {
+    "execution": "BLOCKED",
+    "scientific_decision": "BLOCKED",
+    "reasons": [
+      "No executable profile admission implemented in this increment",
+      "Outstanding D04-D28 and required module evidence",
+      "No native integration or independent science validation in this task"
+    ]
+  },
+  "external_helpers": [
+    {
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\work\\paris-validation\\calern-metadata-search\\run_calern_tops_deramp.py",
+      "sha256": "7c6d8e96dcbebccbbee110776c7900ddbf8b972c4a50bc0d8ece23293084babd",
+      "tracked": false,
+      "execution_verified": false,
+      "clean_checkout": "BLOCKED"
+    }
+  ],
+  "native_engines": {
+    "snap_gpt_path": "C:/Program Files/esa-snap/bin/gpt.exe",
+    "exists": true,
+    "version_and_build": "NOT_VERIFIED",
+    "launched": false,
+    "isce2_mintpy_stamps": "NOT_VERIFIED; not launched"
+  },
+  "resources": {
+    "sar_download_bytes": 0,
+    "sar_engine_launches": 0,
+    "peak_ram": "NOT_MEASURED",
+    "cpu_time": "NOT_MEASURED",
+    "suite_elapsed_seconds": 74.903
+  },
+  "evidence": [
+    {
+      "path": "work/review-20261124/audit-source-comparison.json",
+      "sha256": "4a058f5702ba94a618b02896e26471a0e543b73849ad73a7b49cffb5a0974b34"
+    },
+    {
+      "path": "work/review-20261124/baseline-source-hashes.json",
+      "sha256": "e8e5f2c947e0fb2a8285e719e8d884a81745a56246daefba29d1fa4cd3c0e928"
+    },
+    {
+      "path": "work/review-20261124/deep-windows-before.json",
+      "sha256": "eff91f2471c4794817e294a583be40e43544cebf1582922a85190cd28ae1289e"
+    },
+    {
+      "path": "work/review-20261124/final-source-hashes.json",
+      "sha256": "fdbe5a8a0335a4735e4efa343fa1a512011e461f4dd37c28c0261929532fc441"
+    },
+    {
+      "path": "work/review-20261124/previous-windows-before.json",
+      "sha256": "b276d729bedd485bdf6caa087d7d3fd062376e16ae878ab949a3f8d890eba821"
+    },
+    {
+      "path": "work/review-20261124/wheel-current-comparison.json",
+      "sha256": "472d7f0afaa67c6a5fbaf4bdedc4944f33d73203d8f31328b0ea6053f4ecbc71"
+    }
+  ],
+  "next_authorized_step": "STOP; 2E requires separate instruction",
+  "latest_increment": {
+    "step": "2D",
+    "status": "COMPLETE_UNIT_SCOPE_WITH_INTEGRATION_BLOCKERS",
+    "targeted": "105 passed, 1 skipped",
+    "existing_suite": "final full run: 618 passed, 14 failed, 5 skipped",
+    "scientific_decision": "NOT_EVALUATED",
+    "unresolved": [
+      "POSIX process-group acceptance was not executed on this Windows host",
+      "Real SNAP/burst2safe integration was not run",
+      "Durable PostgreSQL leases and semantic multiworker DAG checkpoints remain G01-blocked",
+      "Diagnostics dependencies and wheel build/install remain environment-blocked"
+    ],
+    "next": "STOP before 2E; continue only by explicit instruction"
+  }
+}

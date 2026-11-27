@@ -1,0 +1,10 @@
+{
+  "id": "R18_UI_STALE_SUBSET",
+  "scope": "OFFLINE_NODE_VM_MINIMAL_TEST_DOM_NOT_BROWSER_VALIDATION",
+  "reproduced": true,
+  "observed": {
+    "current_search": "SEARCH_B",
+    "current_plan_for": "SEARCH_A"
+  },
+  "subset_panel_visible": true
+}

@@ -58,8 +58,9 @@ def test_cli_replay_explicit_only(tmp_path, monkeypatch):
         return {'provenance': {'mode': 'OFFLINE_REPLAY'}}
     monkeypatch.setattr(cli, 'replay_run', replay)
     output = tmp_path/'replay.json'
-    invoke(monkeypatch, 'replay', tmp_path, '--output', output)
-    assert calls == [tmp_path]
+    retained = tmp_path/'retained-run'; retained.mkdir()
+    invoke(monkeypatch, 'replay', retained, '--output', output)
+    assert calls == [retained]
     assert json.loads(output.read_text())['provenance']['mode'] == 'OFFLINE_REPLAY'
 
 

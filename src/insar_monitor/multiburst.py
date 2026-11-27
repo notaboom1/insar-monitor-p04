@@ -9,6 +9,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+import math
+from shapely.geometry import shape
+from shapely.ops import unary_union
+from .aoi import parse_aoi, buffered_aoi, coverage_fraction
 import re
 from typing import Any
 
@@ -208,6 +212,22 @@ def prepare_multiburst_request(
     }
     if any(type(value) not in (float, int) or not 0 <= value <= 1 for value in coverage.values()):
         raise MultiBurstPlanError("Epoch AOI footprint coverage values are invalid")
+
+    policy = plan.get("query", {}).get("stack_policy", {})
+    threshold = policy.get("min_coverage_fraction")
+    if type(threshold) not in (int, float) or not math.isfinite(threshold) or not 0 < threshold <= 1:
+        raise MultiBurstPlanError("Missing or invalid AOI coverage policy")
+    try:
+        target = parse_aoi(plan["query"]["aoi"])
+        processing = parse_aoi(plan["processing_aoi"])
+        selected_union = unary_union([shape(scene.footprint) for scene in scenes])
+        actual = {"target": coverage_fraction(selected_union, target),
+                  "processing": coverage_fraction(selected_union, processing)}
+    except (KeyError, TypeError, ValueError) as exc:
+        raise MultiBurstPlanError("Selected burst AOI geometry is incomplete") from exc
+    if any(actual[key] + 1e-10 < threshold or abs(actual[key] - coverage[key]) > 1e-8
+           for key in actual):
+        raise MultiBurstPlanError("Selected bursts fail declared AOI coverage policy or report")
 
     first = scenes[0]
     sequence_numbers: list[int] = []

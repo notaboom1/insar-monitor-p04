@@ -50,8 +50,13 @@ def prepare_subset(discovery: DiscoveryResult, provider: AsfCatalogue) -> dict[s
                            catalogue_complete=True,metadata_valid=True,query_kind="BURST")
     plan=build_burst_plan(merged)
     plan.pop("manifest_hash")
+    selected_ids = {gid for stack in plan["stacks"] for epoch in stack["epochs"]
+                    for gid in epoch["granule_ids"]}
+    accepted = [p for p in products if p.granule_id in selected_ids]
+    if len({p.granule_id for p in accepted}) != len(selected_ids):
+        raise ValueError("Planned burst product set is incomplete or ambiguous")
     by_epoch=defaultdict(list)
-    for p in products: by_epoch[(p.stack_key,p.acquisition_id)].append(p)
+    for p in accepted: by_epoch[(p.stack_key,p.acquisition_id)].append(p)
     epoch_checks=[]
     target, processing=parse_aoi(discovery.query.aoi),parse_aoi(area)
     threshold=discovery.query.stack_policy.min_coverage_fraction
@@ -76,7 +81,7 @@ def prepare_subset(discovery: DiscoveryResult, provider: AsfCatalogue) -> dict[s
     # Cross-slice contiguity needs annotations and is explicitly pending.
     for stack in plan["stacks"]:
         for epoch in stack["epochs"]:
-            members=[p for p in products if p.stack_key==stack["stack_key"] and
+            members=[p for p in accepted if p.stack_key==stack["stack_key"] and
                      p.subswath==stack["subswath"] and p.acquisition_id==epoch["acquisition_id"]]
             parents={p.parent_slc_id for p in members}
             indices=sorted({p.burst_index for p in members if p.burst_index is not None})
@@ -97,7 +102,7 @@ def prepare_subset(discovery: DiscoveryResult, provider: AsfCatalogue) -> dict[s
                     "known_full_slc_archive_bytes":known_full_bytes,
                     "is_download_or_peak_disk_budget":False,
                     "note":"Burst sample bytes exclude SAFE annotations, transfer encoding and temporary copies; no claimed savings percentage."},
-                burst_products=[p.model_dump(mode="json") for p in products])
+                burst_products=[p.model_dump(mode="json") for p in accepted])
     plan["warnings"].extend(["No bytes downloaded. Earthdata authorisation is required for extraction.",
                             "ASF supports burst extraction, not arbitrary polygon cropping of complex SLC.",
                             "No automatic full-SLC fallback. Conservative burst union is not a minimum-size optimiser."])

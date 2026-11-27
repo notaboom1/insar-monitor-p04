@@ -18,6 +18,7 @@ dependencies = [
 io = ["tifffile==2026.5.15", "defusedxml==0.7.1"]
 geodesy = ["scipy==1.17.0"]
 test = ["pytest==9.0.2", "httpx==0.28.1"]
+diagnostics = ["requests==2.32.5", "asf-search==10.2.0", "tifffile==2026.5.15", "defusedxml==0.7.1"]
 browser = ["playwright==1.63.0"]
 snap-bridge = ["JPype1==1.6.0"]
 

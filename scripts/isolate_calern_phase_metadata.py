@@ -5,14 +5,16 @@ import copy,json,sys,subprocess,time,hashlib
 import xml.etree.ElementTree as ET
 import numpy as np
 REPO=Path(__file__).resolve().parents[1];BASE=REPO/'work/paris-validation/calern-metadata-search'
-sys.path[:0]=[str(BASE),str(REPO/'src')]
-import run_calern_tops_deramp as m
+sys.path.insert(0,str(REPO/'src'))
+from insar_monitor.diagnostic_helpers import load_tracked_helper
 from insar_monitor.sample_equality import _envi
 
 def semantic(node):
     return [node.tag,(node.text or '').strip(),dict(node.attrib),[semantic(c) for c in node]]
 
 def main():
+    global m
+    m=load_tracked_helper(REPO, "scripts/helpers/run_calern_tops_deramp.py")
     out=REPO/'work/cx14';out.mkdir(exist_ok=False)
     stage=REPO.parent/'x14';stage.mkdir(exist_ok=False)
     cdse=BASE/'downloads/cdse-calern-burst-pair-2019-08/2019-08-22-burst-187128-IW1-VV.zip'

@@ -17,6 +17,8 @@ from m02_helpers import plan, rehash, scene
 def two_burst_plan():
     value = plan()
     first = scene()
+    value["query"] = {"aoi": first.footprint, "stack_policy": {"min_coverage_fraction": .999}}
+    value["processing_aoi"] = first.footprint
     second = first.model_copy(update={
         "granule_id": "S1_123457_IW2_20200101T010104_VV_ABCD-BURST",
         "full_burst_id": "045_123457_IW2",
@@ -30,8 +32,8 @@ def two_burst_plan():
     value["epoch_coverage_checks"] = [{
         "stack_key": first.stack_key,
         "acquisition_id": first.acquisition_id,
-        "target_coverage_fraction": 0.99,
-        "processing_coverage_fraction": 0.98,
+        "target_coverage_fraction": 1.0,
+        "processing_coverage_fraction": 1.0,
         "problems": [],
     }]
     return rehash(value)
@@ -64,8 +66,8 @@ def two_epoch_two_burst_plan():
     value["epoch_coverage_checks"].append({
         "stack_key": stack["stack_key"],
         "acquisition_id": secondary_scene.acquisition_id,
-        "target_coverage_fraction": 0.99,
-        "processing_coverage_fraction": 0.98,
+        "target_coverage_fraction": 1.0,
+        "processing_coverage_fraction": 1.0,
         "problems": [],
     })
     return rehash(value)
@@ -82,7 +84,7 @@ def test_prepare_explicit_complete_epoch_without_running_download():
         "S1_123457_IW2_20200101T010104_VV_ABCD-BURST",
     ]
     assert evidence["catalogued_burst_bytes"] == 384
-    assert evidence["catalogue_footprint_coverage"] == {"target": 0.99, "processing": 0.98}
+    assert evidence["catalogue_footprint_coverage"] == {"target": 1.0, "processing": 1.0}
     assert evidence["scientific_readiness"] == "NOT_VALIDATED"
     assert request.scientific_readiness == "NOT_VALIDATED"
 

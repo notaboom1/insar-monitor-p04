@@ -213,7 +213,7 @@ def test_assemble_pair_refuses_existing_output_before_execution(tmp_path, monkey
     assert not (tmp_path/'report.json').exists()
 
 
-def test_burst2safe_subprocess_is_shell_free_and_discards_output(tmp_path, monkeypatch):
+def test_burst2safe_subprocess_is_shell_free_and_retains_bounded_logs(tmp_path, monkeypatch):
     from types import SimpleNamespace
     from insar_monitor import multiburst_runner
 
@@ -239,8 +239,10 @@ def test_burst2safe_subprocess_is_shell_free_and_discards_output(tmp_path, monke
     assert result['exit_code']==0
     assert captured['shell'] is False
     assert captured['stdin'] is multiburst_runner.subprocess.DEVNULL
-    assert captured['stdout'] is multiburst_runner.subprocess.DEVNULL
-    assert captured['stderr'] is multiburst_runner.subprocess.DEVNULL
+    assert Path(captured['stdout'].name).parent == tmp_path
+    assert Path(captured['stderr'].name).parent == tmp_path
+    assert result['stdout_sha256'] == result['stderr_sha256']
+    assert result['stdout_log'].endswith('.stdout.log')
 
 
 def test_burst2safe_subprocess_stops_at_output_size_limit(tmp_path, monkeypatch):
@@ -328,7 +330,9 @@ def test_manifest_external_reference_never_fetched(tmp_path):
 def test_manifest_repeated_current_directory_prefix_is_normalized(tmp_path):
     files=safe_files();files['manifest.safe']=files['manifest.safe'].replace(
         b'./measurement/synthetic.tiff',b'././measurement/synthetic.tiff')
-    assert validate_safe(write_safe(tmp_path,files),scene(),settings=cfg())['status']=='SAFE_VALIDATED'
+    result = validate_safe(write_safe(tmp_path,files),scene(),settings=cfg())
+    assert result['status']=='SINGLE_BURST_SAFE_STRUCTURALLY_VALIDATED'
+    assert result['scientific_readiness']=='NOT_VALIDATED'
 
 
 @pytest.mark.parametrize('old,new,match',[

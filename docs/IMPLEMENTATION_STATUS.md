@@ -2184,3 +2184,56 @@ An independent SNAP implementation then read the same two SAFE with injected pre
 Implemented `src/insar_monitor/processing/preprocessing.py` as a fail-closed local input validator and deterministic preparation-manifest builder. It validates Sentinel-1 acquisition/burst layout declarations, exact SLC-burst asset membership, orbit platform and full acquisition-time coverage, locally resolved asset paths, byte counts and SHA-256 values, explicit DEM CRS/grid/height datum, conditional geoid metadata for orthometric-to-ellipsoidal use, distinct valid/invalid/NoData mask values, stable grid declarations, engine name/version/build digest, source commit, and caller-supplied ordered master criteria. Master ties and missing eligibility fail with structured reason codes. Manifest IDs hash canonical content; the writer refuses to overwrite an existing manifest.
 
 No download, raster rewrite, reprojection, resampling, SAR engine execution, route/worker integration, phase processing, or scientific acceptance was added. Raster metadata are currently declared inputs rather than independently read from TIFF/VRT/ISCE sidecars; engine-specific compatibility and targeted tests remain open. P1.1 remains open and scientific readiness remains `NOT_VALIDATED`. User explicitly authorized transition to P1.2 in the 2026-10-18 request.
+
+
+### Review increment 2A — 2026-11-24
+
+D01-D03: added CLI output/read-set protection and write-once reports, required
+DIMAP/ENVI artifact checks before completion in the three reviewed runners,
+and nonzero verification exits for mismatch/incomplete evidence.
+This is a bounded safety increment, not completion of P2.1 or scientific admission.
+Actual tests, environment limits and remaining blockers: [REVIEW_PROGRESS.md](REVIEW_PROGRESS.md).
+
+### Review increment 2B — 2026-11-24
+
+Subset coverage now uses only the accepted product set; multi-burst preparation recomputes
+selected AOI coverage against the declared threshold. Preprocessing is bound to an intact
+selected plan and checks actual GeoTIFF EPSG/grid/NoData metadata plus required SAFE manifest
+and annotation inputs. This is local structural readiness; native engine and science gates
+remain blocked. See `REVIEW_PROGRESS.md`.
+## Review increment 2C (2026-11-24)
+
+Recursive installed-package source identity, explicit tracked-helper admission, pair-review
+negative contracts and truthful absent test evidence are implemented and unit tested. The
+obsolete wheel that disagreed with source is no longer an active artifact. Clean wheel build,
+install smoke and diagnostics extras installation are environment-blocked, so release/build
+readiness remains BLOCKED. No native SAR or scientific processing was run.
+
+## Review increment 2D (2026-11-24)
+
+The existing multiburst subprocess boundary now retains native logs and supervises the exact
+process tree. Windows validation covers a parent that exits before its child and deadline
+cancellation; POSIX process-group behavior is implemented but was not executed on this host.
+The reviewed ESD diagnostic has a per-attempt SNAP home and fresh sidecar binding. Local asset
+imports are recoverable under a per-key lock. Durable SQL leases/DAG execution and real native
+engine acceptance remain unimplemented or blocked; scientific status remains NOT_VALIDATED.
+
+## Review increment 2E - 2026-11-26
+
+CDSE metadata parsing now rejects truncated/fractional IDs and incomplete, naive, non-UTC or
+inverted acquisition times. CDSE JSON and archive reads enforce streaming byte caps and one
+end-to-end monotonic deadline; request and disk budgets cover redirects and paired downloads.
+Archive staging is exclusive and final publication is atomic/no-clobber. ASF physical request
+counts include retries and failed attempts. Targeted Windows tests pass; live CDSE, alternate
+filesystem behavior, clean diagnostics extras and scientific processing remain unverified.
+Full-suite status and exact commands are recorded in `REVIEW_PROGRESS.md`.
+
+## Review increment 2F - 2026-11-26
+
+Circular phase summaries now use circular statistics and mark numerically undefined means.
+Deburst row mapping requires and records a caller-selected terminal sample policy; native SNAP
+acceptance remains blocked until that policy is verified against actual processor output. The
+reviewed GNSS/orbit diagnostics reject naive timestamps and explicit runtime data guards replace
+assertions in the cited helpers. Parent SAFE sample comparison now checks complex-integer TIFF
+SampleFormat and I/Q layout before byte comparison. Unit and cached-header checks pass; full-suite
+dependency failures and remaining native/time-scale blockers are detailed in `REVIEW_PROGRESS.md`.

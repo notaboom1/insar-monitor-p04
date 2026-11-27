@@ -1798,3 +1798,60 @@ Using only retained same-burst April ISCE2 SLC/IFG samples, SAFE-derived per-sta
   вимірюваннями; до такого експерименту не називати метод науково підтвердженим.
   Це перспективна ціль, окрема від незавершеної обов'язкової наукової валідації
   основного вимірювального ланцюжка на ZEGV/CBW1.
+
+
+### Review increment 2A — 2026-11-24
+
+D01-D03: added CLI output/read-set protection and write-once reports, required
+DIMAP/ENVI artifact checks before completion in the three reviewed runners,
+and nonzero verification exits for mismatch/incomplete evidence.
+This is a bounded safety increment, not completion of P2.1 or scientific admission.
+Actual tests, environment limits and remaining blockers: [REVIEW_PROGRESS.md](docs/REVIEW_PROGRESS.md).
+
+### Review increment 2B — 2026-11-24
+
+D04-D07 are unit verified for selected-product coverage, downstream threshold enforcement,
+exact selected-plan binding and actual GeoTIFF grid metadata. This does not close native
+engine integration or scientific acceptance. See `docs/REVIEW_PROGRESS.md`.
+
+### Review increment 2C - 2026-11-24
+
+D08 and D27 have regression coverage for recursive package identity and unbound test counts.
+Hidden ignored helper execution is fail-closed for the cited diagnostics; exact unavailable
+helpers were not reconstructed. The stale tracked wheel was removed because it differed from
+source. A new wheel build/install smoke and the full diagnostics dependency profile remain
+blocked in this offline environment. Pair-review ambiguity and scientific-promotion rejection
+are unit verified. Stop before 2D.
+
+### Review increment 2D - 2026-11-24
+
+D11-D13 are unit verified in the bounded local scope. The multiburst native adapter now owns
+a process tree, retains bounded stdout/stderr logs, and prevents child writes after success,
+deadline or cancellation on the tested Windows host. The reviewed ESD control uses an
+attempt-owned SNAP home and freshness/graph binding for required sidecars. Local TIFF/XML
+imports recover safely after invalid staging or a crash between asset publication and receipt.
+This does not complete G01 durable multiworker execution or native SNAP integration. Stop
+before 2E.
+
+### Review increment 2F - 2026-11-26
+
+D18-D22 now have scoped regression coverage for circular statistics, explicit deburst terminal
+policy, timezone-aware orbit inputs, optimized-mode data guards and complex-integer SAFE I/Q
+identity. Two cached SAFE TIFF headers pass the strict complex-integer contract. Native deburst
+endpoint/time-scale acceptance remains unresolved. See `docs/REVIEW_PROGRESS.md`; continue with
+D25/D26/D28 under the user's current instruction.
+
+### Review increment 2E - 2026-11-26
+
+D14-D17 now have strict CDSE identity/time validation, streaming response and end-to-end deadline
+limits, exclusive staging with atomic no-clobber publication, and ASF physical-attempt accounting.
+Targeted regression tests pass. See `docs/REVIEW_PROGRESS.md`; mocked provider tests do not establish
+live-provider or scientific readiness. Continue with D18-D22 under the user's current instruction.
+
+### Review increment 2J - 2026-11-26
+
+G02: added a read-only evidence-ledger evaluator with bounded inputs, path/hash integrity,
+uncertainty-scope and held-out evidence checks. Gate PASS never changes scientific readiness,
+which remains NOT_VALIDATED. This does not complete P2.2, geodetic quality metrics, or integration
+with the historical closeout ledger. See `docs/REVIEW_PROGRESS.md` and
+`work/review-20261126/g02-ledger-core.json`.

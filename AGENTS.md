@@ -113,3 +113,17 @@ and stop at the requested scope. No automatic advance to the next large module.
 Update TODO.md and docs/IMPLEMENTATION_STATUS.md when a capability actually changes.
 FILES.md/HANDOFF_MANIFEST.json describe the delivered snapshot; update them when preparing
 a new handoff, but do not rewrite historical M0.2 manifests as if they were current evidence.
+
+
+## Review sequence and run admission (2026-11-24)
+
+Follow [the scoped fix sequence](reviews/p04_deep_review/prompts/00_MASTER_FIX_SEQUENCE_UK.md),
+[run admission rules](reviews/p04_deep_review/prompts/01_RUN_ADMISSION_RULES_UK.md),
+and [the review appendix](reviews/p04_deep_review/AGENTS_APPENDIX_UK.md).
+The 2A through 2F increments are recorded in docs/REVIEW_PROGRESS.md. The user has
+authorized continuation through the remaining review checks in this session; continue
+in scoped increments and record any environment or scientific blockers.
+See [the progress log](docs/REVIEW_PROGRESS.md) for actual commands and unresolved gates.
+Neither that log nor the initial readiness snapshot implements automatic admission.
+Full processing and scientific release remain blocked until their executable checks exist
+and their required current evidence passes. Preserve immutable inputs and historical evidence.

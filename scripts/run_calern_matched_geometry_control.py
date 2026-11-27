@@ -4,11 +4,13 @@ import json,sys,time,subprocess,shutil
 import xml.etree.ElementTree as ET
 import numpy as np
 REPO=Path(__file__).resolve().parents[1];BASE=REPO/'work/paris-validation/calern-metadata-search'
-sys.path[:0]=[str(BASE),str(REPO/'src')]
-import run_calern_tops_deramp as m
+sys.path.insert(0,str(REPO/'src'))
+from insar_monitor.diagnostic_helpers import load_tracked_helper
 from insar_monitor.sample_equality import _envi
 
 def main():
+    global m
+    m=load_tracked_helper(REPO, "scripts/helpers/run_calern_tops_deramp.py")
     out=REPO/'work/cmg14';out.mkdir(exist_ok=False)
     baseline=json.loads((REPO/'work/ce14/execution.json').read_text());original=REPO/'work/ce14/esd.xml'
     assert m.digest(original)==baseline['graph_sha256']

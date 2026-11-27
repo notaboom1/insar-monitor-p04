@@ -4,11 +4,13 @@ import json,sys,subprocess,time,shutil
 import numpy as np
 REPO=Path(__file__).resolve().parents[1]
 BASE=REPO/'work/paris-validation/calern-metadata-search'
-sys.path[:0]=[str(BASE),str(REPO/'src')]
-import run_calern_tops_deramp as m
+sys.path.insert(0,str(REPO/'src'))
+from insar_monitor.diagnostic_helpers import require_tracked_helper
 from insar_monitor.sample_equality import _envi
 
 def main():
+    require_tracked_helper(REPO, "scripts/helpers/run_calern_tops_deramp.py")
+    raise RuntimeError("BLOCKED: tracked provider deramp helper has not been supplied")
     out=REPO/'work/cpd14';out.mkdir(exist_ok=False)
     short=REPO.parent/'cp14-asf';short.mkdir(exist_ok=False)
     source=BASE/'downloads/asf-calern-phase-2019-08-22-burst-187128/2019-08-22-burst-187128-IW1-VV.zip'

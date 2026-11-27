@@ -37,16 +37,23 @@ class AsfHttpSource:
     def __init__(self, settings: Settings, client: httpx.Client | None = None):
         self.settings = settings
         self.client = client
+        self.request_count = 0
 
-    def _get(self, client, params, deadline, record):
+    def _get(self, client, params, deadline, record, *, max_attempts):
         cfg = self.settings
+        attempts = 0
         for attempt in range(cfg.retries + 1):
+            if attempts >= max_attempts:
+                raise CatalogueUnavailable("ASF physical request budget exhausted; results are incomplete")
             remaining = deadline-time.monotonic()
             if remaining <= 0:
                 raise CatalogueUnavailable("Catalogue search deadline exceeded; no fallback data")
             try:
                 timeout = httpx.Timeout(min(cfg.read_timeout_s, remaining),
                                         connect=min(cfg.connect_timeout_s, remaining))
+                # Count at the transport boundary, including responses and transport failures.
+                attempts += 1
+                self.request_count += 1
                 with client.stream("GET", ASF_SEARCH_URL, params=params, timeout=timeout) as response:
                     status = response.status_code
                     if status == 429 or status in {500, 502, 503, 504}:
@@ -94,20 +101,21 @@ class AsfHttpSource:
         client = self.client or httpx.Client(follow_redirects=False,
                     headers={"User-Agent":"insar-monitor/0.3.0", "Accept":"application/geo+json,application/json"})
         cfg = self.settings
+        self.request_count = 0
         deadline = time.monotonic()+cfg.search_deadline_s
         windows = [(datetime.fromisoformat(params["start"]), datetime.fromisoformat(params["end"]),0)]
         unique: dict[str,dict] = {}
-        complete, calls = True, 0
+        complete = True
         try:
             while windows:
-                if calls >= cfg.max_requests:
+                if self.request_count >= cfg.max_requests:
                     complete = False
                     break
                 lo, hi, depth = windows.pop()
                 limit = min(cfg.page_size, max_products) + 1
                 p = {**params, "start":lo.isoformat(), "end":hi.isoformat(), "maxResults":limit,"output":"geojson"}
-                features = self._get(client, p, deadline, record)
-                calls += 1
+                features = self._get(client, p, deadline, record,
+                                     max_attempts=cfg.max_requests-self.request_count)
                 if len(features) >= limit and depth < 25 and (hi-lo).total_seconds()>1:
                     midpoint = lo + (hi-lo)/2
                     windows.extend([(midpoint,hi,depth+1),(lo,midpoint,depth+1)])
@@ -125,6 +133,6 @@ class AsfHttpSource:
                         complete = False
                         break
                 if len(unique)>max_products: break
-            return FetchResult(list(unique.values())[:max_products], complete, calls)
+            return FetchResult(list(unique.values())[:max_products], complete, self.request_count)
         finally:
             if owned: client.close()

@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 from xml.etree import ElementTree as ET
 import run_same_platform_snap_control as control
+from insar_monitor.artifacts import validate_dimap, stage_key
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
@@ -62,10 +63,19 @@ def main():
     result={"status":"FAILED","scientific_readiness":"NOT_VALIDATED","network_nodes":[],"graph_sha256":control.file_sha256(path),"input_sha256":{p:control.file_sha256(Path(p)) for p in (reference,secondary,dem)},"scope":"LOCAL_GEOMETRIC_PHASE_DIAGNOSTIC_NOT_PRODUCTION_P1_2","point_scope":args.scope,"region_xywh":[int(x) for x in region.split(",")]}
     result["reference_original_eof_metadata_copy"]=reference_copy
     try:
+        started_ns = time.time_ns()
         result["execution"]=control.run(path,control.root/"geometric-phase.log",time.monotonic()+900)
+        result["artifact_sha256"] = {}
+        for name, prefixes in (("reramped-aoi.dim", ("i_", "q_")),
+                               ("corrected-ifg-aoi.dim", ("i_ifg_", "q_ifg_", "fep_", "topo_"))):
+            result["artifact_sha256"].update(validate_dimap(control.root/name, prefixes, started_ns=started_ns, expected_shape=(int(region.split(",")[3]), int(region.split(",")[2]))))
+        result["output_sha256"] = {name: control.file_sha256(control.root/name) for name in ("reramped-aoi.dim", "corrected-ifg-aoi.dim")}
+        if any(control.file_sha256(Path(p)) != expected for p, expected in result["input_sha256"].items()):
+            raise ValueError("Stage input changed during execution")
+        result["stage_key"] = stage_key(path, result["input_sha256"])
         result["status"]="GEOMETRIC_PHASE_CONTROL_COMPLETED_NOT_PHASE_ACCEPTED"
-        result["output_sha256"]={p.name:control.file_sha256(p) for p in control.root.glob("*.dim")}
     except Exception as error:
+        result["status"] = "FAILED"
         result["error"]=str(error)
     control.atomic_json(control.root/"execution.json",result)
     print(json.dumps(result))

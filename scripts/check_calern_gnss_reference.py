@@ -4,21 +4,38 @@ import json,hashlib
 import numpy as np
 R=Path(__file__).resolve().parents[1];D=R/'work/cphase14'
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+def parse_station_row(tokens, date):
+    if len(tokens)!=23 or tokens[0]!='GRAS' or tokens[1]!=date:
+        raise ValueError('GNSS daily row has an unexpected station, date or field count')
+    values=[float(value) for value in tokens[7:23]]
+    if not np.all(np.isfinite(values)):
+        raise ValueError('GNSS daily row contains nonfinite position or covariance fields')
+    if (any(value<0 for value in values[7:10])
+            or any(not -1<=value<=1 for value in values[10:13])
+            or not -90<=values[13]<=90 or not -180<=values[14]<=180):
+        raise ValueError('GNSS uncertainties, correlations or geodetic coordinates are out of range')
+    return tokens
 def main():
     receipt=json.loads((D/'gnss-source-receipt.json').read_text())
     for item in receipt:
-        p=D/item['url'].rsplit('/',1)[1];assert sha(p)==item['sha256']
+        p=D/item['url'].rsplit('/',1)[1]
+        if sha(p)!=item['sha256']:raise ValueError('GNSS source checksum mismatch')
     lines=(D/'GRAS.tenv3').read_text().splitlines();rows=[]
     for date in ('19AUG10','19AUG22'):
-        found=[s.split() for s in lines[1:] if s.split()[1]==date];assert len(found)==1
-        v=found[0];assert v[0]=='GRAS' and len(v)==23
+        found=[s.split() for s in lines[1:] if len(s.split())>1 and s.split()[1]==date]
+        if len(found)!=1:raise ValueError('Expected exactly one GNSS daily row for each requested date')
+        v=parse_station_row(found[0],date)
         position=np.array([float(v[7])+float(v[8]),float(v[9])+float(v[10]),float(v[11])+float(v[12])])
         sigma=np.array([float(v[i]) for i in (14,15,16)])
+        if not np.all(np.isfinite(sigma)) or np.any(sigma<0):
+            raise ValueError('GNSS formal standard deviations must be finite and nonnegative')
         correlation=np.eye(3)
         for (i,j),k in zip(((0,1),(0,2),(1,2)),(17,18,19)):correlation[i,j]=correlation[j,i]=float(v[k])
-        covariance=correlation*np.outer(sigma,sigma);assert np.linalg.eigvalsh(covariance).min()>0
+        covariance=correlation*np.outer(sigma,sigma)
+        if np.linalg.eigvalsh(covariance).min()<=0:raise ValueError('GNSS covariance matrix is not positive definite')
         rows.append(dict(date=date,position_enu_graticule_m=position.tolist(),covariance_m2=covariance.tolist(),antenna_height_m=float(v[13]),source_row=' '.join(v)))
-    assert rows[0]['antenna_height_m']==rows[1]['antenna_height_m']
+    if len(rows)!=2 or rows[0]['antenna_height_m']!=rows[1]['antenna_height_m']:
+        raise ValueError('GNSS antenna height changed between the selected daily rows')
     delta=np.array(rows[1]['position_enu_graticule_m'])-rows[0]['position_enu_graticule_m']
     cov=sum(np.array(v['covariance_m2']) for v in rows)
     result=dict(status='EXTERNAL_DAILY_GNSS_REFERENCE_ACQUIRED_NOT_SAR_VALIDATION',scientific_readiness='NOT_VALIDATED',station='GRAS',frame='IGS20',rows=rows,

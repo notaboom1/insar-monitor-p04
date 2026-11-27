@@ -1,0 +1,37 @@
+{
+  "review_date": "2026-11-01",
+  "archive_sha256": "31e6d7ea814f4824425bd5084911878f508bec50f42ef94a70a7d870f00ac0d0",
+  "original_files": 328,
+  "python_files_statically_parsed": 185,
+  "python_file_lines": 20793,
+  "findings": 34,
+  "code_contract_risk_items": 28,
+  "unimplemented_boundary_items": 6,
+  "priorities": {
+    "P0": 4,
+    "P1": 17,
+    "P2": 7,
+    "GATE": 6
+  },
+  "baseline": {
+    "passed": 581,
+    "failed": 5,
+    "skipped": 5,
+    "exit_code": 1,
+    "wall_seconds": 6.58
+  },
+  "package_statement_coverage": {
+    "covered": 4065,
+    "total": 5075,
+    "percent": 80.09852216748769
+  },
+  "new_python_probes": 17,
+  "new_python_observations_reproduced": 17,
+  "new_javascript_probe": 1,
+  "new_javascript_observation_reproduced": 1,
+  "previous_probes_rerun": 7,
+  "original_source_modified": false,
+  "heavy_sar_run": false,
+  "network_provider_run": false,
+  "real_SAR_scientific_validation": false
+}

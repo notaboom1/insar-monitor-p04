@@ -96,6 +96,8 @@ def main():
         raise SystemExit(1) from None
     finally:
         transport.close()
+    if result["status"] != "PASSED":
+        raise SystemExit(2)
 
 
 if __name__ == "__main__":

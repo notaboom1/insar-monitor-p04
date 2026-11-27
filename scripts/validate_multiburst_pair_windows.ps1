@@ -26,10 +26,13 @@ if (-not $PythonPath -or -not (Test-Path -LiteralPath $PythonPath -PathType Leaf
     throw 'Project Python was not found. Supply -PythonPath with the environment Python executable.'
 }
 foreach ($inputPath in @($ReferenceSafe, $SecondarySafe, $Plan)) {
-    if (-not (Test-Path -LiteralPath $inputPath)) {
+    if (-not (Test-Path -LiteralPath $inputPath -PathType Leaf)) {
         throw "Required input does not exist: $inputPath"
     }
 }
+$ReferenceSafe = (Resolve-Path -LiteralPath $ReferenceSafe).Path
+$SecondarySafe = (Resolve-Path -LiteralPath $SecondarySafe).Path
+$Plan = (Resolve-Path -LiteralPath $Plan).Path
 $outputPath = [System.IO.Path]::GetFullPath($Output)
 if (Test-Path -LiteralPath $outputPath) {
     throw "Refusing to overwrite an existing report: $outputPath"
