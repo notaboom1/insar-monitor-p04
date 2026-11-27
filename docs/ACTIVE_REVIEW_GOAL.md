@@ -15,18 +15,19 @@
 
 ## Current state
 
-- D08-D13: D10 follow-up on 2026-11-27 added tracked-helper verification and deferred imports for six Calern scripts. Compile, import-safe probes and a static regression passed. The required helper is still absent; full pytest temp-fixture validation and clean-checkout helper inventory remain open. Other D08-D13 integration/build/platform gaps remain as listed in `docs/REVIEW_PROGRESS.md`.
-- D23: pinned `requests==2.32.5` and `asf-search==10.2.0` were installed from the user-provided local wheelhouse. The full supported pytest suite now passes; wheel build/install smoke and fresh statement coverage remain open.
+- D08-D13: D10 follow-up on 2026-11-27 added tracked-helper verification and deferred imports for six Calern scripts. Compile, import-safe probes, static regression and full pytest passed. The required helper is still absent; clean-checkout helper inventory remains open. Other D08-D13 integration/build/platform gaps remain as listed in `docs/REVIEW_PROGRESS.md`.
+- D23: wheel build and clean Python 3.12.14 install/import smoke passed from an isolated source copy. Artifact: `E:\wheelhouse\_insar-wheel-smoke\dist\insar_monitor-0.3.0-py3-none-any.whl` (SHA-256 `296f1300ab661711642c8606c8c731fe236ee47f9fabc5f8187a4d8337ccd9ce`). The project `dist/` was not touched.
+- D24: full-suite statement coverage was measured at **86.45%** (4,990/5,772 statements; 782 missed) with Python 3.12.14, coverage 7.17.5 and pytest-cov 7.1.0. The run passed 687 tests and skipped 5. Machine report and log are under `work/review-20261127/`.
 - D24: synthetic pair-review tests are added; fresh statement coverage is still unavailable. The standard-library trace experiment was inconclusive and does not produce coverage evidence.
 - D25: bounded-work guard, deadline, elapsed time, candidate count, and sampled RSS are implemented. Exact peak RSS telemetry and worst-case profiling remain open; maximum allowed synthetic dimensions are rejected before scanning.
 - D26: absolute path resolution is implemented and tested with different cwd, spaces and Cyrillic. UNC and real SAFE end-to-end cases remain open.
 - D27: hard-coded test count was removed; summary explicitly reports missing immutable test evidence and checks source hashes.
 - D28: stale UI search/subset responses are rejected in the offline deterministic reproduction; browser/live ASF behavior remains unverified.
-- G01: durable execution requires PostgreSQL/queue services and clients absent from this environment.
+- G01: durable execution requires PostgreSQL/queue services and clients absent from this environment; current probe confirms no Docker/Podman, psql, Redis server, psycopg, Celery, SQLAlchemy, or Redis client.
 - G02: conservative evidence-ledger core exists and has tests; full geodetic quality product and P1.1 ledger integration remain open.
-- G03: engine adapters remain unimplemented; ISCE2, MintPy, StaMPS and Dolphin are absent locally.
+- G03: engine adapters remain unimplemented; ISCE2, MintPy, StaMPS and Dolphin executables/modules are absent locally.
 - G04: independent AOI control data is unavailable. Existing GLSV station series is not AOI deformation truth; the Kyiv municipal control catalog requires an authorized request.
-- G05: PostgreSQL/PostGIS and S3-compatible storage are unavailable.
+- G05: PostgreSQL/PostGIS and S3-compatible storage are unavailable; no local Docker/Podman provisioner is available.
 - G06: production PS/SBAS adapters and immutable accepted geodetic products are prerequisites for AUTO/forecasting and remain absent.
 - D19/D20: native SNAP terminal-sample policy and orbit/time-scale provenance remain unverified.
 
@@ -40,3 +41,4 @@
 
 
 - Full pytest via `scripts/run_workspace_pytest.py` on 2026-11-27: **687 passed, 5 skipped, 0 failed, 0 errors**. Pinned ASF extras came from the local wheelhouse. The run exposed and verified a fix for propagation of the shared CDSE operation deadline. See `work/review-20261127/pytest-full-summary.json` and `work/review-20261127/pytest-workspace-full-green-check.log`.
+- 2026-11-27 follow-up: wheel build and measured coverage could not run because required build/coverage packages are unavailable offline; the package proxy refused the install attempt. A fresh G01-G06 prerequisite probe confirms service, engine, accepted product and independent AOI-control-data blockers. See `work/review-20261127/review-gates-and-tooling.json`.
