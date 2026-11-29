@@ -1,0 +1,81 @@
+{
+  "schema_version": "1.0",
+  "review_id": "gnss-enu-los-contract-review-20261129",
+  "created_utc": "2026-11-29",
+  "step": "CODEX_NEXT_UK step 6",
+  "status": "BLOCKED",
+  "decision": "Offline ENU-to-date-specific-LOS evidence contract implemented and synthetic contract-tested; no real GNSS/SAR projection or independent evaluator was run.",
+  "scientific_readiness": "NOT_VALIDATED",
+  "scientific_acceptance": false,
+  "implementation": {
+    "path": "src/insar_monitor/geodesy/los_validation.py",
+    "entrypoint": "validate_gnss_enu_los_scope",
+    "contract": [
+      "Requires actual per-acquisition ground-to-satellite ENU unit vectors and an explicit UTC epoch-match evidence ID.",
+      "Requires declared horizontal frame, vertical datum, coordinate epoch, units, surveyed ARP-to-reflector vector, tie covariance, survey epoch, and verified stable mounting.",
+      "Requires a full first-order joint covariance over all date-specific ENU deltas, the tie vector, and the date-specific LOS vectors, including cross-date and cross-source terms.",
+      "Requires registered controls with non-overlapping fitted and independent control IDs; missing tie or controls returns BLOCKED.",
+      "An ambiguous phase branch returns INCONCLUSIVE and is not adjusted using residuals.",
+      "A complete input contract returns READY_FOR_SCOPED_EVALUATOR only; science readiness remains NOT_VALIDATED."
+    ],
+    "covariance_variable_order": "[ENU deltas (3*N), ARP-to-reflector tie (3), LOS vectors (3*N)]",
+    "covariance_propagation": "First-order Jacobian propagation; input covariance may include cross-epoch and cross-source terms; no independence is assumed by the helper."
+  },
+  "local_validation": {
+    "py_compile": "PASS",
+    "targeted_tests": "27 passed",
+    "synthetic_data_only": true,
+    "full_suite": "736 passed, 9 skipped, 0 failed",
+    "project_check": "BLOCKED: h5py is MISSING; expected 3.15.1",
+    "compileall": "PASS",
+    "git_diff_check": "PASS"
+  },
+  "historical_evidence_review": {
+    "protocol_review_path": "reports/scientific-audit-20261129/scoped-geodetic-protocol-review.json",
+    "blind_projection_sha256": "1ed3a86c68ea7b02145031fcd63265e65007d78014a44534164561ba71e854ac",
+    "site_metadata_sha256": "b27a5d843963b4eb9c066cab1a615044ba546bfa55cfebb9e41fa447a0724323",
+    "downstream_comparison_sha256": "765eb46c93120b0f59665d900fe45f4136c3eb4340cfb7a1831198470e55ec35",
+    "blind_projection_common_dates": 16,
+    "fresh_independent_holdout_admitted": false,
+    "current_real_stack_artifacts": [
+      "acquisitions.json",
+      "pair-baselines.json",
+      "sbas-network-cli.json",
+      "sbas-network.json"
+    ],
+    "mintpy_products_or_execution_receipt_present": false
+  },
+  "blockers": [
+    {
+      "category": "GEODETIC_TIE",
+      "missing_evidence": "Surveyed GNSS ARP-to-reflector/target tie vector, covariance, survey epoch, datum/frame match, and verified stable mounting.",
+      "state": "NOT_AVAILABLE_IN_SCOPED_PROTOCOL_EVIDENCE"
+    },
+    {
+      "category": "INDEPENDENT_CONTROLS",
+      "missing_evidence": "Fresh control observation split with audited prior use; historical ZEGV/CBW1/TENV3 evidence is not admitted as untouched holdout because downstream SAR/GNSS comparisons exist and exact prior-use split is unproven.",
+      "state": "NOT_ADMITTED"
+    },
+    {
+      "category": "UNCERTAINTY",
+      "missing_evidence": "Full cross-epoch ENU covariance, tie covariance/cross-covariance, and LOS geometry covariance for the scoped observations.",
+      "state": "INCOMPLETE"
+    },
+    {
+      "category": "EPOCH_AND_FRAME",
+      "missing_evidence": "Frozen per-acquisition epoch matches, common horizontal/vertical frame and coordinate epoch, and dated reference choice for a scoped run.",
+      "state": "NOT_FROZEN"
+    },
+    {
+      "category": "SAR_SCOPE",
+      "missing_evidence": "AOI/mask hashes, accepted target coordinates, frozen reference pixel, phase-to-displacement sign, and approved numeric thresholds.",
+      "state": "NOT_FROZEN"
+    },
+    {
+      "category": "SAR_PROCESSING",
+      "missing_evidence": "Scoped MintPy HDF5 products, successful execution record, and adapter launch receipt.",
+      "state": "NOT_CREATED"
+    }
+  ],
+  "next_step": "Proceed to CODEX_NEXT_UK step 7 only after committing this contract increment; integrate admission with execution/quality boundaries while keeping readiness NOT_VALIDATED until an independent scoped evaluator has valid inputs and approved thresholds."
+}
