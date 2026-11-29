@@ -88,13 +88,23 @@ def test_mintpy_rejects_pair_set_different_from_graph(tmp_path):
 
 
 def test_mintpy_outputs_require_all_core_products_and_hash_streaming(tmp_path):
-    for name in ("ifgramStack.h5", "timeseries.h5", "velocity.h5", "temporalCoherence.h5", "maskTempCoh.h5"):
+    (tmp_path / "inputs").mkdir()
+    for name in ("inputs/ifgramStack.h5", "timeseries.h5", "velocity.h5", "temporalCoherence.h5", "maskTempCoh.h5"):
         (tmp_path / name).write_bytes(b"hdf5-placeholder")
     output = verify_mintpy_outputs(tmp_path)
     assert output["artifact_count"] == 5
+    assert "inputs/ifgramStack.h5" in output["artifacts"]
     assert output["hdf5_dataset_structure_checked"] is False
     (tmp_path / "velocity.h5").write_bytes(b"")
     with pytest.raises(MintPyAdapterError, match="MINTPY_OUTPUTS_INCOMPLETE"):
+        verify_mintpy_outputs(tmp_path)
+
+
+def test_mintpy_rejects_stack_outside_native_inputs_directory(tmp_path):
+    """A stale root-level stack must not replace MintPy's native inputs artifact."""
+    for name in ("ifgramStack.h5", "timeseries.h5", "velocity.h5", "temporalCoherence.h5", "maskTempCoh.h5"):
+        (tmp_path / name).write_bytes(b"hdf5-placeholder")
+    with pytest.raises(MintPyAdapterError, match=r"MINTPY_OUTPUTS_INCOMPLETE.*inputs/ifgramStack\.h5"):
         verify_mintpy_outputs(tmp_path)
 
 
@@ -104,7 +114,8 @@ def test_execute_mintpy_records_structural_outputs_only(tmp_path, monkeypatch):
     work = tmp_path / "mintpy-work"
 
     def fake_run(argv, **kwargs):
-        for name in ("ifgramStack.h5", "timeseries.h5", "velocity.h5", "temporalCoherence.h5", "maskTempCoh.h5"):
+        (work / "inputs").mkdir()
+        for name in ("inputs/ifgramStack.h5", "timeseries.h5", "velocity.h5", "temporalCoherence.h5", "maskTempCoh.h5"):
             (work / name).write_bytes(b"hdf5-placeholder")
         return SimpleNamespace(returncode=0)
 

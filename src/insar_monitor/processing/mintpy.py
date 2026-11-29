@@ -21,7 +21,9 @@ IMPLEMENTED = True
 TODO_ID = "P1.4"
 
 _DATE_PAIR = re.compile(r"^20\d{6}_20\d{6}$")
-_REQUIRED_PRODUCTS = ("ifgramStack.h5", "timeseries.h5", "velocity.h5",
+# MintPy smallbaselineApp stores its loaded stack under inputs/, while derived
+# time-series products live in the work directory. Preserve native relative paths.
+_REQUIRED_PRODUCTS = ("inputs/ifgramStack.h5", "timeseries.h5", "velocity.h5",
                       "temporalCoherence.h5", "maskTempCoh.h5")
 
 
