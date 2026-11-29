@@ -1,0 +1,157 @@
+{
+  "schema_version": "1.0",
+  "protocol_id": "zegv-desc-iw3-vv-los-sbas-v0.1",
+  "created_utc": "2026-11-29",
+  "state": "DRAFT_BLOCKED",
+  "scientific_readiness": "NOT_VALIDATED",
+  "scientific_acceptance": false,
+  "purpose": "Reviewer-facing protocol boundary for a future independent geodetic validation; not an evaluator result or final scientific policy.",
+  "source_checkout": {
+    "branch": "codex/scientific-audit-20261129",
+    "head_before_protocol": "d8e232b"
+  },
+  "scope": {
+    "candidate_stack": {
+      "sensor": "Sentinel-1A",
+      "orbit_direction": "DESCENDING",
+      "swath": "IW3",
+      "polarization": "VV",
+      "acquisition_count": 17,
+      "date_start": "2025-09-28",
+      "date_end": "2026-05-14",
+      "acquisition_ids": [
+        "20250928", "20251010", "20251022", "20251103", "20251127",
+        "20251209", "20251221", "20260102", "20260114", "20260126",
+        "20260219", "20260303", "20260315", "20260327", "20260408",
+        "20260502", "20260514"
+      ],
+      "ifg_pair_count": 31,
+      "baseline_reference_date": "2025-10-10",
+      "baseline_reference_is_temporal_zero": "UNCONFIRMED",
+      "aoi_polygon_sha256": null,
+      "aoi_crs": null,
+      "aoi_mask_sha256": null,
+      "aoi_status": "MISSING"
+    },
+    "targets": [
+      {
+        "id": "ZEGV",
+        "role": "historical_candidate_only",
+        "coordinate_degrees": null,
+        "reference_pixel_row_col": null,
+        "arp_to_target_tie_id": null,
+        "status": "NOT_ADMITTED_AS_INDEPENDENT_HOLDOUT"
+      },
+      {
+        "id": "CBW1",
+        "role": "historical_candidate_only",
+        "coordinate_degrees": null,
+        "reference_pixel_row_col": null,
+        "arp_to_target_tie_id": null,
+        "status": "NOT_ADMITTED_AS_INDEPENDENT_HOLDOUT"
+      }
+    ],
+    "observable": {
+      "quantity": "LOS displacement change",
+      "unit": "mm",
+      "positive_direction_candidate": "toward_platform",
+      "enu_projection_sign": "historical geometry convention only",
+      "phase_to_displacement_sign": "UNCONFIRMED",
+      "vertical_displacement_inference": "NOT_ALLOWED_FROM_SINGLE_DESCENDING_LOS"
+    },
+    "candidate_estimator": "MintPy smallbaselineApp SBAS",
+    "estimator_configuration_sha256": null,
+    "engine_build_digest": null,
+    "mintpy_hdf5_sha256": null,
+    "reference_epoch": "UNSET",
+    "reference_pixel_rule": "UNSET",
+    "spatial_mask_rule": "UNSET",
+    "coherence_threshold": null,
+    "connected_component_rule": "UNSET",
+    "uncertainty_model": {
+      "gnss_daily_enu_covariance": "required",
+      "cross_time_covariance": "required_or_reviewer_approved_conservative_model",
+      "sar_uncertainty": "required",
+      "look_vector_uncertainty": "required",
+      "temporal_representativeness": "required",
+      "arp_to_target_tie_uncertainty": "required",
+      "complete_for_current_evidence": false
+    }
+  },
+  "independent_validation": {
+    "observation_id_schema": "{station_or_monument}:{observation_interval_utc}:{solution_version}:{source_sha256}",
+    "required_fields": [
+      "station_or_monument_id", "observation_interval_utc", "source_file_sha256",
+      "solution_version", "datum_and_epoch", "units", "enu_value_and_covariance",
+      "instrument_and_processing_provenance", "arp_to_target_tie_id"
+    ],
+    "split_policy": "Hold out complete station/instrument groups or predeclared contiguous time blocks; never randomly split adjacent samples from one autocorrelated series.",
+    "freeze_before_control_access": [
+      "input_and_output_hashes", "engine_build", "code_revision", "SAR_branch_and_cycles",
+      "reference_epoch_and_pixel", "mask", "estimator_parameters", "uncertainty_model",
+      "acceptance_criteria", "evaluator_version"
+    ],
+    "prior_used_records_are_holdout": false,
+    "legacy_candidate": {
+      "source_product": "holdout_gnss_los_blind_projection_20261030.json",
+      "sha256": "1ed3a86c68ea7b02145031fcd63265e65007d78014a44534164561ba71e854ac",
+      "stations": ["ZEGV", "CBW1"],
+      "common_date_count": 16,
+      "common_zero": "2025-10-10",
+      "sar_values_read_during_projection": false,
+      "admission": "HISTORICAL_CANDIDATE_ONLY_PENDING_PRIOR_USE_AUDIT; NOT_AN_UNTOUCHED_HOLDOUT",
+      "known_limits": [
+        "no cross-time GNSS covariance",
+        "no surveyed ARP-to-reflector phase-center tie",
+        "no look-vector uncertainty",
+        "no SAR uncertainty",
+        "daily GNSS versus SAR-instant representativeness unresolved",
+        "historical post-freeze SAR/GNSS comparisons exist"
+      ]
+    }
+  },
+  "acceptance_policy": {
+    "numeric_thresholds": null,
+    "threshold_status": "REQUIRES_INDEPENDENT_REVIEW_AND_VERSIONED_APPROVAL_BEFORE_EVALUATION",
+    "sar_branch_or_reference_may_be_tuned_using_control_gnss": false,
+    "outcomes": {
+      "PASS": "All frozen scope, lineage, tie, independence, uncertainty and reviewer-approved criteria pass in a scoped evaluator receipt.",
+      "FAIL": "Inputs and independent validation are adequate, but at least one predeclared criterion fails.",
+      "INCONCLUSIVE": "Evidence is admissible but ambiguity, identifiability, support or uncertainty prevents a PASS/FAIL decision.",
+      "BLOCKED": "Required runtime, input, lineage, tie, frozen scope, independent observations or approval is missing."
+    },
+    "tests_exit_code_file_presence_graph_cycles_are_sufficient_science_evidence": false
+  },
+  "evidence": {
+    "current_inventory": {
+      "path": "reports/scientific-audit-20261129/zegv-stack-inventory.json",
+      "sha256": "b5d3cb712184420e982eb7ca7da32293f2710bd5dd874ec2181bb0cf3729e159"
+    },
+    "current_acquisitions": {
+      "path": "work/review-20261129/p14-zegv-real-stack/acquisitions.json",
+      "sha256": "d5adef27ae0c6dfbd0705f7580b2c05d46ad5a037d9fc4fd5a544478e4b88aaf"
+    },
+    "current_pair_baselines": {
+      "path": "work/review-20261129/p14-zegv-real-stack/pair-baselines.json",
+      "sha256": "6613e5136a0786b4549a65703a838a87072230880876bd44e1f020ce5228fc06"
+    },
+    "current_network_preflight": {
+      "path": "work/review-20261129/p14-zegv-real-stack/sbas-network.json",
+      "sha256": "b49e10654cda159c82fbdd4f15e2fc3ef1d32835c8cf916996e0a4c2e99c703c"
+    },
+    "historical_los_geometry_audit_sha256": "c8caf4a5bcca158908a876254969c22e9a6ba71a145b964187bdda4c12f4ddda",
+    "historical_site_metadata_not_survey_tie_sha256": "b27a5d843963b4eb9c066cab1a615044ba546bfa55cfebb9e41fa447a0724323",
+    "historical_post_freeze_gnss_comparison_sha256": "765eb46c93120b0f59665d900fe45f4136c3eb4340cfb7a1831198470e55ec35",
+    "historical_asc_desc_geometry_diagnostic_sha256": "32cd1ddb05ed9ab1488bde4e83b6b13da37e60f5f2b5f905d1fcb7d0de1f6a41"
+  },
+  "blockers": [
+    "SAFE inputs resolve to unavailable WSL LxSymlink targets; source bytes and the 2025-09-28 manifest.safe cannot be hashed from this runner.",
+    "DEM, XML, VRT and auxiliary files resolve to unavailable /home/not_a_boom/insar-zegv-2025-01 paths.",
+    "Canonical preparation manifest, exact AOI/mask, reference pixel, native execution receipt and MintPy HDF5 are absent.",
+    "ISCE2 and MintPy runtimes/entrypoints and INSAR_ENGINE_BUILD_DIGEST are unavailable; WSL enumeration is access denied.",
+    "No surveyed ARP-to-target tie or fresh independently admitted validation set is present.",
+    "Legacy GNSS projection lacks complete uncertainty and has prior downstream comparisons; no untouched holdout is established."
+  ],
+  "decision": "BLOCKED",
+  "scientific_readiness_after_protocol": "NOT_VALIDATED"
+}

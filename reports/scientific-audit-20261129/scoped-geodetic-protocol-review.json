@@ -1,0 +1,118 @@
+{
+  "schema_version": "1.0",
+  "review_id": "scoped-geodetic-protocol-review-20261129",
+  "created_utc": "2026-11-29",
+  "step": "CODEX_NEXT_UK step 3",
+  "status": "BLOCKED",
+  "decision": "Draft protocol recorded; no evaluator executed.",
+  "scientific_readiness": "NOT_VALIDATED",
+  "scientific_acceptance": false,
+  "protocol": {
+    "path": "configs/scientific_validation/zegv_los_sbas_protocol_v0.1.json",
+    "sha256": "3bd2e9780f3f3333e5c2f89d0a8ff407db85d8bb41533ddb4fad1895f6630487",
+    "human_readable_path": "docs/SCOPED_GEODETIC_VALIDATION_PROTOCOL_20261129_UK.md"
+  },
+  "scope_review": {
+    "candidate": "S1A descending IW3/VV historical ZEGV stack",
+    "acquisitions": 17,
+    "ifg_pairs": 31,
+    "period": ["2025-09-28", "2026-05-14"],
+    "baseline_reference_date": "2025-10-10",
+    "temporal_reference_confirmed": false,
+    "aoi_and_mask_hashes_present": false,
+    "reference_pixel_frozen": false,
+    "phase_to_displacement_sign_confirmed": false,
+    "geodetic_target_ties_present": false,
+    "reviewed_numeric_thresholds_present": false
+  },
+  "historical_gnss_review": {
+    "projection_sha256": "1ed3a86c68ea7b02145031fcd63265e65007d78014a44534164561ba71e854ac",
+    "los_geometry_audit_sha256": "c8caf4a5bcca158908a876254969c22e9a6ba71a145b964187bdda4c12f4ddda",
+    "site_metadata_sha256": "b27a5d843963b4eb9c066cab1a615044ba546bfa55cfebb9e41fa447a0724323",
+    "post_freeze_comparison_sha256": "765eb46c93120b0f59665d900fe45f4136c3eb4340cfb7a1831198470e55ec35",
+    "cross_track_geometry_sha256": "32cd1ddb05ed9ab1488bde4e83b6b13da37e60f5f2b5f905d1fcb7d0de1f6a41",
+    "common_date_count": 16,
+    "blind_projection_read_sar_values": false,
+    "admitted_as_fresh_independent_holdout": false,
+    "reason": "Historical downstream SAR/GNSS comparisons exist; exact prior-use split is not proven; no surveyed phase-center tie or full uncertainty model."
+  },
+  "verified_local_checks": {
+    "protocol_json_parse": "PASS",
+    "current_inventory_and_scope_evidence_hashes": "MATCH",
+    "historical_source_evidence_hashes": "MATCH",
+    "scientific_evaluator": "NOT_RUN",
+    "native_engine": "NOT_RUN"
+  },
+  "blockers": [
+    {
+      "category": "INPUT_BYTES",
+      "missing_evidence": "2025-09-28 SAFE manifest.safe and SAFE source bytes",
+      "expected_target": "/home/not_a_boom/insar-data-e/work/holdout_v1/e20250928/assembled/S1A_IW_SLC__1SSV_20250928T055033_20250928T055038_061184_07A103_33FB.SAFE/manifest.safe",
+      "current_locator": "E:\\project_insar\\work\\holdout-isce2-stack-20261029\\isce-run\\SLC\\S1A_IW_SLC__1SSV_20250928T055033_20250928T055038_061184_07A103_33FB.SAFE",
+      "state": "UNAVAILABLE_WSL_LXSYMLINK_TARGET"
+    },
+    {
+      "category": "INPUT_BYTES",
+      "missing_evidence": "DEM raster and sidecars",
+      "expected_targets": [
+        "/home/not_a_boom/insar-zegv-2025-01/dem/STWK_SRTM_N51N52_ellipsoidal_4979.dem",
+        "/home/not_a_boom/insar-zegv-2025-01/dem/STWK_SRTM_N51N52_ellipsoidal_4979.dem.xml",
+        "/home/not_a_boom/insar-zegv-2025-01/dem/STWK_SRTM_N51N52_ellipsoidal_4979.dem.vrt"
+      ],
+      "state": "UNAVAILABLE_WSL_LXSYMLINK_TARGET"
+    },
+    {
+      "category": "LINEAGE",
+      "missing_evidence": "Canonical preparation manifest, selected request/plan and launch receipt",
+      "searched_candidates": [
+        "E:\\project_insar\\work\\holdout-isce2-stack-20261029\\preparation-manifest.json",
+        "work/review-20261129/preparation-manifest.json",
+        "E:\\project_insar\\work\\holdout-isce2-stack-20261029\\request.json",
+        "E:\\project_insar\\work\\holdout-isce2-stack-20261029\\selected-plan.json"
+      ],
+      "state": "NOT_FOUND"
+    },
+    {
+      "category": "RUNTIME",
+      "missing_runtime": "ISCE2 Python module `isce` and executable `stackSentinel.py`",
+      "state": "NOT_INSTALLED_OR_NOT_ON_PATH"
+    },
+    {
+      "category": "RUNTIME",
+      "missing_runtime": "MintPy Python module `mintpy` and executable `smallbaselineApp.py`",
+      "state": "NOT_INSTALLED_OR_NOT_ON_PATH"
+    },
+    {
+      "category": "RUNTIME",
+      "missing_runtime": "INSAR_ENGINE_BUILD_DIGEST and accessible WSL runtime",
+      "observed_wsl_error": "Wsl/EnumerateDistros/Service/E_ACCESSDENIED",
+      "state": "BLOCKED"
+    },
+    {
+      "category": "PROCESSING_EVIDENCE",
+      "missing_evidence": "New adapter execution receipt and MintPy inputs/ifgramStack.h5 from the scoped native run",
+      "state": "NOT_CREATED; NATIVE PROCESSING NOT RUN"
+    },
+    {
+      "category": "GEODETIC_SCOPE",
+      "missing_evidence": "AOI polygon/mask hashes, accepted target coordinates, frozen reference pixel and per-pixel valid support",
+      "state": "NOT_FROZEN"
+    },
+    {
+      "category": "INDEPENDENT_CONTROL",
+      "missing_evidence": "Surveyed GNSS ARP-to-reflector/target tie and a fresh independent observation split with audited prior use",
+      "state": "NOT_AVAILABLE"
+    },
+    {
+      "category": "UNCERTAINTY",
+      "missing_evidence": "Cross-time GNSS covariance or approved conservative model, look-vector uncertainty, SAR uncertainty, tie uncertainty and temporal representativeness model",
+      "state": "INCOMPLETE"
+    },
+    {
+      "category": "REVIEW_POLICY",
+      "missing_evidence": "Independently approved numeric acceptance thresholds for this exact scope",
+      "state": "NOT_SET_BY_DESIGN_IN_DRAFT"
+    }
+  ],
+  "next_step": "Proceed to CODEX_NEXT_UK step 4 only as an HDF5 semantic validator implementation and offline contract review; this protocol stays draft/blocked until scope and independent controls are supplied."
+}

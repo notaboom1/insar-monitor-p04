@@ -239,3 +239,11 @@ Versioned inventory: `reports/scientific-audit-20261129/zegv-stack-inventory.jso
 - No native processing or SAR download was run. The engine build digest is captured from the pinned runtime wrapper and is not independently recomputed from container layers/shared libraries by this adapter. Scientific readiness remains `NOT_VALIDATED`.
 
 Machine-readable review: `reports/scientific-audit-20261129/adapter-launch-contract-review.json`.
+
+## Scoped geodetic validation protocol (CODEX_NEXT step 3, 2026-11-29)
+
+- Added a reviewer-facing draft for the historical S1A descending IW3/VV stack: 17 acquisitions (2025-09-28–2026-05-14), 31 network pairs, and baseline reference date 2025-10-10. The baseline reference is not assumed to be the MintPy temporal zero. AOI/mask, accepted targets, reference pixel, phase-to-displacement sign, estimator configuration, complete uncertainty model, and numeric acceptance thresholds remain unset.
+- Defined independent observation identifiers, station/time-block split rules, pre-control freeze requirements, GNSS ENU-to-date-specific-LOS projection requirements, ARP-to-target tie evidence, and PASS/FAIL/INCONCLUSIVE/BLOCKED meanings. No SAR branch, phase cycle, reference, mask, or threshold may be tuned using control GNSS.
+- Audited historical TENV3 projection and follow-on records. Its 16-date blind projection reports no SAR values read, but downstream frozen SAR/GNSS comparisons exist; the evidence also lacks cross-time covariance, surveyed phase-center ties, and several uncertainty terms. ZEGV/CBW1 therefore remain historical candidates and are not admitted as an untouched holdout.
+- No classifier/evaluator or native processing ran. JSON parsing and SHA-256 cross-checks for four current inventory inputs and five historical source receipts passed. This is protocol/evidence provenance checking only, not a scientific result.
+- Concrete blockers are itemized in `reports/scientific-audit-20261129/scoped-geodetic-protocol-review.json`; the human-readable draft is `docs/SCOPED_GEODETIC_VALIDATION_PROTOCOL_20261129_UK.md`. Scientific readiness remains `NOT_VALIDATED`.
