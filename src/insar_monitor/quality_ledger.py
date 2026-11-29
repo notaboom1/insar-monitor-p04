@@ -86,9 +86,11 @@ def assess_ledger(document: Any, evidence_root: str | Path) -> dict[str, Any]:
             reasons.append("Observation is missing.")
         if not isinstance(uncertainty, str) or not uncertainty.strip():
             reasons.append("Uncertainty scope is missing.")
-        if not isinstance(limitations, list) or any(not isinstance(x, str) for x in limitations):
-            reasons.append("Limitations must be a list of strings.")
+        if not isinstance(limitations, list) or any(
+                not isinstance(x, str) or not x.strip() for x in limitations):
+            reasons.append("Limitations must be a list of non-empty strings.")
         evidence = gate.get("evidence")
+        source_digests: set[str] = set()
         if status == "NOT_APPLICABLE":
             if not isinstance(limitations, list) or not limitations:
                 reasons.append("Not-applicable gates require an explicit reason.")
@@ -101,7 +103,12 @@ def assess_ledger(document: Any, evidence_root: str | Path) -> dict[str, Any]:
                 valid, reason = _verify_evidence(item, root)
                 if not valid:
                     reasons.append(reason or "Evidence validation failed.")
-        if gate.get("requires_holdout") is True:
+                else:
+                    source_digests.add(item["sha256"])
+        requires_holdout = gate.get("requires_holdout", False)
+        if not isinstance(requires_holdout, bool):
+            reasons.append("requires_holdout must be a boolean.")
+        if requires_holdout is True:
             heldout = gate.get("heldout_evidence")
             if not isinstance(heldout, list) or not heldout:
                 reasons.append("Required held-out evidence is missing.")
@@ -112,6 +119,8 @@ def assess_ledger(document: Any, evidence_root: str | Path) -> dict[str, Any]:
                     valid, reason = _verify_evidence(item, root)
                     if not valid:
                         reasons.append(reason or "Held-out evidence validation failed.")
+                    elif item["sha256"] in source_digests:
+                        reasons.append("Held-out evidence reuses source evidence content.")
         checked_status = "BLOCKED" if reasons else status
         rows.append({"id": gate_id, "declared_status": status, "status": checked_status,
                      "evidence_count": len(evidence) if isinstance(evidence, list) else 0,
@@ -123,6 +132,7 @@ def assess_ledger(document: Any, evidence_root: str | Path) -> dict[str, Any]:
     return {"schema_version": 1, "scope": scope, "gate_status": overall,
             "scientific_readiness": "NOT_VALIDATED", "gates": rows,
             "limitations": ["Evidence-gate PASS is not scientific acceptance.",
+                            "Distinct evidence content does not establish independent observations.",
                             "This evaluator does not estimate uncertainty or validate geodetic methods."]}
 
 

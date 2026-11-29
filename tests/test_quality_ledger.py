@@ -53,8 +53,42 @@ def test_required_holdout_is_mandatory_for_gate(ledger):
     root, doc = ledger
     doc["gates"][0]["requires_holdout"] = True
     assert assess_ledger(doc, root)["gate_status"] == "BLOCKED"
-    doc["gates"][0]["heldout_evidence"] = list(doc["gates"][0]["evidence"])
-    assert assess_ledger(doc, root)["gate_status"] == "PASS"
+    payload = b'{"kind":"synthetic","role":"heldout"}'
+    (root / "evidence" / "heldout.json").write_bytes(payload)
+    doc["gates"][0]["heldout_evidence"] = [{
+        "path": "evidence/heldout.json", "bytes": len(payload),
+        "sha256": hashlib.sha256(payload).hexdigest(),
+    }]
+    result = assess_ledger(doc, root)
+    assert result["gate_status"] == "PASS"
+    assert result["scientific_readiness"] == "NOT_VALIDATED"
+
+
+@pytest.mark.parametrize("heldout_path", [
+    "evidence/observation.json", "./evidence/observation.json", "evidence/copied.json",
+])
+def test_required_holdout_cannot_reuse_source_content(ledger, heldout_path):
+    root, doc = ledger
+    gate = doc["gates"][0]
+    source = gate["evidence"][0]
+    (root / "evidence" / "copied.json").write_bytes(
+        (root / source["path"]).read_bytes())
+    gate["requires_holdout"] = True
+    gate["heldout_evidence"] = [dict(source, path=heldout_path)]
+
+    result = assess_ledger(doc, root)
+    assert result["gate_status"] == "BLOCKED"
+    assert result["gates"][0]["declared_status"] == "PASS"
+    assert any("reuses source evidence" in reason for reason in result["gates"][0]["reasons"])
+
+
+@pytest.mark.parametrize("requirement", ["true", "false", 1, 0, None, [], {}])
+def test_malformed_holdout_requirement_cannot_bypass_check(ledger, requirement):
+    root, doc = ledger
+    doc["gates"][0]["requires_holdout"] = requirement
+    result = assess_ledger(doc, root)
+    assert result["gate_status"] == "BLOCKED"
+    assert "requires_holdout must be a boolean." in result["gates"][0]["reasons"]
 
 
 def test_not_applicable_requires_explicit_reason(ledger):
@@ -63,6 +97,13 @@ def test_not_applicable_requires_explicit_reason(ledger):
     assert assess_ledger(doc, root)["gate_status"] == "BLOCKED"
     doc["gates"][0]["limitations"] = ["No external validation is in scope for this unit check."]
     assert assess_ledger(doc, root)["gate_status"] == "NOT_APPLICABLE"
+
+
+@pytest.mark.parametrize("reason", ["", "  ", "\n\t"])
+def test_not_applicable_rejects_blank_reason(ledger, reason):
+    root, doc = ledger
+    doc["gates"][0].update(status="NOT_APPLICABLE", evidence=[], limitations=[reason])
+    assert assess_ledger(doc, root)["gate_status"] == "BLOCKED"
 
 
 def test_missing_uncertainty_blocks_a_pass(ledger):
