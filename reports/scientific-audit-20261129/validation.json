@@ -1,0 +1,237 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-11-29T13:52:57.418902+00:00",
+  "repository": "https://github.com/notaboom1/insar-monitor-p04",
+  "audited_base_commit": "b0451326f56f55b766a503870244790ea002cb5e",
+  "scope": "OFFLINE_SOURCE_AND_NATIVE_CONTRACT_AUDIT_NOT_SCIENTIFIC_VALIDATION",
+  "python": "3.12.14 (main, Aug 25 2026, 14:00:49) [Clang 22.1.3 ]",
+  "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+  "dependency_profile": "pyproject.toml extras test,geodesy,io,diagnostics; browser and SAR extras not installed",
+  "dependencies": {
+    "fastapi": "0.128.2",
+    "pydantic": "2.13.4",
+    "numpy": "2.3.5",
+    "httpx": "0.28.1",
+    "shapely": "2.1.2",
+    "pyproj": "3.7.2",
+    "uvicorn": "0.48.0",
+    "scipy": "1.17.0",
+    "pytest": "9.0.2",
+    "tifffile": "2026.5.15",
+    "defusedxml": "0.7.1",
+    "requests": "2.32.5",
+    "asf-search": "10.2.0"
+  },
+  "baseline": {
+    "tests": 704,
+    "passed": 697,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 7,
+    "seconds": 7.976
+  },
+  "patched": {
+    "tests": 720,
+    "passed": 713,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 7,
+    "seconds": 7.724
+  },
+  "focused": {
+    "tests": 38,
+    "passed": 38,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": 0.088
+  },
+  "focused_on_original_expected_failures": {
+    "tests": 38,
+    "passed": 19,
+    "failed": 19,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": 0.162
+  },
+  "skips": {
+    "live_asf_tests": 2,
+    "windows_specific_tests": 4,
+    "optional_lxml_module_collection": 1,
+    "uncollected_cases_in_optional_module": 5
+  },
+  "project_check_status": "PASSED",
+  "wheel_smoke": {
+    "status": "PASSED",
+    "scope": "ISOLATED_PACKAGE_TARGET_WITH_TEST_VENV_DEPENDENCIES_NOT_NATIVE_ENGINES",
+    "wheel_sha256": "5074d10c746cf5036c9ea269f7fcd7cf15909b2d655952189cdf0ca6ecf83f93",
+    "package_files_matched": 77,
+    "module_files": {
+      "package": "/workspace/scratch/1208f3bfcb7c/insar-monitor-p04/work/audit-20261129/installed/insar_monitor/__init__.py",
+      "isce2": "/workspace/scratch/1208f3bfcb7c/insar-monitor-p04/work/audit-20261129/installed/insar_monitor/processing/isce2.py",
+      "mintpy": "/workspace/scratch/1208f3bfcb7c/insar-monitor-p04/work/audit-20261129/installed/insar_monitor/processing/mintpy.py",
+      "ledger": "/workspace/scratch/1208f3bfcb7c/insar-monitor-p04/work/audit-20261129/installed/insar_monitor/quality_ledger.py"
+    },
+    "cli_help_exit_code": 0
+  },
+  "source_snapshot_sha256": "daabd709624980e683e181933cd2a763f4c5aefa46aef1b37be1ab90266221da",
+  "source_files": {
+    "src/insar_monitor/__init__.py": "3cd186d7bcfd075cd2fa0a67b070e7ec289316728b1b647b697da3cc4d1bb56d",
+    "src/insar_monitor/acquire.py": "f8afa82e5aea9e1f30f8578ec8d36e5c4b7f3df33c751c6ca66a98d4312e908d",
+    "src/insar_monitor/amplitude_diagnostics.py": "c82fe7c0b7a1ead18e1265a437928b10a254de0033b5e6fb1ce2c2db71d862b0",
+    "src/insar_monitor/aoi.py": "8247e84be10149b23fdddd46c0f5c803af4beaea79c48a504c4b1a5eeae37787",
+    "src/insar_monitor/api.py": "3ae3a6f87cf4d536a7b5f2983e827532cb65272f5414570764b74ba00201f4b8",
+    "src/insar_monitor/artifact_helpers.py": "ab1d730723b8d21463d2fab6f4b8d0cb32a26866d054981bde4802988ef88f47",
+    "src/insar_monitor/artifacts.py": "119b2f407c1779e98d24a2d72b876ecbda2657444cc162503066a80da35e8336",
+    "src/insar_monitor/burst_assets.py": "6dbecccadaf793fe1590de993d955d8350f04838037c87a666875c3490b1e5e9",
+    "src/insar_monitor/catalogue.py": "7b8168ed216df849dcc4ed877fb70fdac4b8503ac0e9bac9bbc081d22ee24860",
+    "src/insar_monitor/cli.py": "990314ca876453ee2aeda77f0aa339b9a65c96f0b6588643927a2f22b950c93b",
+    "src/insar_monitor/config.py": "4b376200e9611508c973ab31e8d62f7d930f1f630c97007de7734b41af36d5fe",
+    "src/insar_monitor/controlled_pair.py": "99cd99d324b4c08bff790b4af16eb547682a4844567bd78a26f43b1fc19ade0d",
+    "src/insar_monitor/controls.py": "e9290f94423d2479e303e6ddd12dbce387c419b082721fbc9feefd6c48ae4f72",
+    "src/insar_monitor/deburst_diagnostics.py": "f7e1b2806c6668fc3cd85031f66de8ec329cafb6869d3484e0246de0c191e58e",
+    "src/insar_monitor/diagnostic_helpers.py": "abe445e6dc887f0452165aee231432cdae4b16768d0f7bc2b6eb1596d2120601",
+    "src/insar_monitor/diagnostics.py": "998f464fc30b80d248f83d10b62cd11e80293ded4e98624d062d53a2ec677bab",
+    "src/insar_monitor/download_config.py": "a4e2cbbcbcc59add3f30cf24c20df1995c73047917af1eb8cf2609f0a0094a1b",
+    "src/insar_monitor/esd_block_diagnostics.py": "4bdc2a43dc0cee5cb2411e740611293a58b5c81259a17f552ff91f404e680f14",
+    "src/insar_monitor/execution.py": "933708d2c18930e1f5011c82d09e91c8d477f1c30d599ceb2650940f188d6363",
+    "src/insar_monitor/forecasting/__init__.py": "e14b42f49cf8128ce7f8ec2d4b7a4c89ff05e6f2ce1a1fc6ab857ead2a128dd8",
+    "src/insar_monitor/forecasting/evaluation.py": "d17458cd413bdadbf886c21b228adc99fde734d883a410c9d690377c69cdc0f5",
+    "src/insar_monitor/forecasting/models.py": "2c6c1155ded33602955039e2f71f7b9cb7c122cd150ca96287b32a9a58da0cab",
+    "src/insar_monitor/geodesy/__init__.py": "91da7148b171a8c6c1e407b123a69f46adb5f23fe37a90f41bfb2e5ea2c8c4ea",
+    "src/insar_monitor/geodesy/collocation.py": "11fd200ea09604c5b82e3e1b0baba0758adb2f9dc1065c894b43866fea10d42f",
+    "src/insar_monitor/geodesy/datum.py": "01bf9fedf4085a3c3005a3a7d5c26a3d270a5bef9a10a0d82a6cb942013dd916",
+    "src/insar_monitor/geodesy/hotspots.py": "508b87a237d2acc887a92c14658549b77d17950ebb7190dca431e19a5ffccfad",
+    "src/insar_monitor/geodesy/reference_validation.py": "97b44e633b0fee989b760cf8e40abd3c4fb7dd91ec00e8377915b7f94220a4e2",
+    "src/insar_monitor/geometry.py": "5b44255771b8bd6018fa38a827dd8d560ace9ef8347e4f1b183c5db5171174bb",
+    "src/insar_monitor/http_source.py": "792b5bfe7e4ba34f3321662fa9786a1926496cb5104e489b6a1074c69c9a256c",
+    "src/insar_monitor/ingestion.py": "8083131829ca6daf7a906a962008402e0a79cc583ca224f572d711b39e777d5c",
+    "src/insar_monitor/logging_setup.py": "3a8c0b5f99810f50857ae36b0b7297c88ccdc2615e98f1d8291bb216df7898cf",
+    "src/insar_monitor/models.py": "3df048ce6f90ccea3b6630095ac39d855171a7e0108aabc9429401cce3088427",
+    "src/insar_monitor/multiburst.py": "077e12ae7f435332ec73d5db2effabae7787ea2205c7ff08f3e8ef7ef866bbad",
+    "src/insar_monitor/multiburst_runner.py": "db178692da9f6fa713171460d5057646221a22a1b27cb895c3b65ebda2579502",
+    "src/insar_monitor/network.py": "55bb90144d2f07761f840f0e8f66e1b283852f75ef965feeebe015479a7de5a4",
+    "src/insar_monitor/pair_review.py": "5d8e3ee27ea3982ccb626c45451dbf8411e4cc842645967c11e794a6a3c9369e",
+    "src/insar_monitor/phase_diagnostics.py": "93729310bbe7ab59a3dc67643ab96421656f8674a989232d799a73942ce7d6eb",
+    "src/insar_monitor/planning.py": "0ace6634146083a22462fcd37f5c6da7e78f1a4d2d89e23528606043f4d4353a",
+    "src/insar_monitor/processing/__init__.py": "46ae91cc10c35b6e9990475b34a52cfd6c0cd9277f4e701ab7beb6d98a266e62",
+    "src/insar_monitor/processing/auto.py": "ac2e994026a844f45d555f25a8c62beb036d3c5f6fd9c8300d786867c8ad0d6b",
+    "src/insar_monitor/processing/isce2.py": "82e470ad9164daefb94095bdec0c2e1d349e30798826a3a4a33a19a545f957cc",
+    "src/insar_monitor/processing/mintpy.py": "53416b847213bf9925783e0b44982639e5e0eb656d951c7e068ddad1a35a4962",
+    "src/insar_monitor/processing/preprocessing.py": "4f893d1f074ffc824c8778aa5b10d38aec5583fc0fa0aec76cc6afd61df64732",
+    "src/insar_monitor/processing/ps.py": "853bb2e5168cc818d035cbfd228f17045e546f83c360eb08050182f1494fa897",
+    "src/insar_monitor/processing/sbas.py": "389965982fd43ef098774f61abf9f07c5210686634f16cf5bb98d928b628cc42",
+    "src/insar_monitor/processing/stamps.py": "fb48f1f74430e6efc8a717a97a8151abc9eb5febdefa5edef974e862f786ae97",
+    "src/insar_monitor/projects.py": "a493f65e646fe8d882e578788556489821a8e499bf916ee868a0a59a27f39263",
+    "src/insar_monitor/provenance.py": "551886108527ad072e407448d0e7925283464f4d604d8c1159804fb65b3dd146",
+    "src/insar_monitor/providers/__init__.py": "a6de48b967cd898ac5df73cdc81512f0a73b03f3f9af57995eeb772243493397",
+    "src/insar_monitor/providers/cdse.py": "b0bb4f8caa2fd0d8203e12117924056bf16f114a0bed2ff3394240893a272208",
+    "src/insar_monitor/publication.py": "8c69189271cacfc90360057bc9d4a82f80b630b030e79562f252cc2bf8e994e2",
+    "src/insar_monitor/quality.py": "568923fe29905b5590a8ecb4ab55a0122c8e78dc2377ed6f96ec5a4f2efe5a23",
+    "src/insar_monitor/quality_ledger.py": "26d90546b05269f8e92cb8b4d2f76caa5ece8ea4a4eeef8ad35def6cfab9d0a0",
+    "src/insar_monitor/raster_diagnostics.py": "22211a4ea2b284d13b7ea6ed560a913a966461ce987524d5016e1746641c0e41",
+    "src/insar_monitor/raster_support.py": "fa5fb04523e41dc9317c218197ac8ab76e7830419dc644ad339cfb2eadcd806a",
+    "src/insar_monitor/reference.py": "45b570e5a1880b298f5a08b1abc1ba11014948d6d9efd0e1e8aaa6b5679df0e0",
+    "src/insar_monitor/replay.py": "9aaaf40ddead76ff8154f3b535a1d8b25d8ba4b184ce871a9da085336e743b93",
+    "src/insar_monitor/safe_support.py": "3a265246084e6046b78b4c5f66e6e4b71904e9d65b8fe7eb64235e78c2354c29",
+    "src/insar_monitor/safe_validation.py": "6068c5971d64b6340153bc0d353381df996dd8327a5cd2eaaa82d0bf010ab883",
+    "src/insar_monitor/sample_equality.py": "b150023ce71fb12876a877991a9b102987c269474a6ec374ad9d2d7cf343957f",
+    "src/insar_monitor/snap_diagnostics.py": "e1471ea18a3fa8dc74460bccfcecf7c337a743bf0b2f7bcd395089bc3ee7f368",
+    "src/insar_monitor/stacks.py": "8f1c8a552b1595c8bd0e6fbe4ace87ef3a5827997369b6150179888e55a9e8bb",
+    "src/insar_monitor/storage/__init__.py": "4948856280e46090a4e7599d6784d129bb311703f02cf2cb8809c7f94cf2d348",
+    "src/insar_monitor/storage/object_store.py": "cc7da4d7d0401acb264374e5bc11a8cfda3801cd7e31985c701a20f0db955ef4",
+    "src/insar_monitor/storage/postgres.py": "8ee599fc2e0e9e075c600ec352cb6ae6022bfda9c0b9ea614f16abeedda4ada4",
+    "src/insar_monitor/storage/timeseries.py": "ae77b7f5ec507f2970bb16230873fe19a9acaae5f15a0a1e6e08e2b56a97de5f",
+    "src/insar_monitor/subset.py": "8ade10bb31b69ab6e080da7fa333fe87c080f9224c84aee39003737b73a2af22",
+    "src/insar_monitor/transfer.py": "b3462eab2dd35663efbdc828a52966cba8727974218cff37058899d746ff4436",
+    "src/insar_monitor/web/app.js": "0df208bdb2b9d96b6dbdc09e45d8db299010678dbd03ba93fae91e6a524f08a5",
+    "src/insar_monitor/web/diagnostic_report.js": "8a50001aa991ed2c4240e70ab646b1cf71ef2321545d47db7d0a7d58836347f7",
+    "src/insar_monitor/web/index.html": "3ecddf95cb561ca2ee2757d7e6b49144f58f49325072e1daa47bd81673928fb5",
+    "src/insar_monitor/web/style.css": "ffc1c4d68b9d8df71bdff5d7844e7852ebe87c42ad48adf3ef355e5fa0ac80c2",
+    "src/insar_monitor/workers/__init__.py": "8ab8073146c8a318a8401e3ae3c8abc6bdece79a115c8462af81fa3fb2323987",
+    "src/insar_monitor/workers/forecast.py": "d33da0b7a930c6a2cafa737f3924a5a2d8bed5c29b95b503e22613e37b34559c",
+    "src/insar_monitor/workers/geodesy.py": "aa60693aaae184d39d0383c6b4d89914affacead9af646f4e256c3479bf1fac5",
+    "src/insar_monitor/workers/sar.py": "ac20c73624384a586388270b2684f51ae361c7039f454b127b6492b51a0683d6",
+    "src/insar_monitor/workers/scheduler.py": "c424b194c7363e3b286f62f6c83e389c7562ffbfbc7566c6471508e2f9042819"
+  },
+  "artifact_hashes": {
+    "baseline-pytest.txt": {
+      "sha256": "9d1733b09b2186c8fc9669f0c25911f6fdb017eedb8781ddb359708ce5f4b176",
+      "bytes": 1372,
+      "bundle_path": "evidence/baseline-pytest.txt"
+    },
+    "baseline-pytest.xml": {
+      "sha256": "b8b0a9908574a8c1315dd958f4632ee4615a348d6ba4eda242ca07e65682625e",
+      "bytes": 88931,
+      "bundle_path": "evidence/baseline-pytest.xml"
+    },
+    "focused-pytest.txt": {
+      "sha256": "b7302a4bcab6dda86e9bde229d62cec93f20f4a0e9626df338109004ff0cf303",
+      "bytes": 99,
+      "bundle_path": "evidence/focused-pytest.txt"
+    },
+    "focused-pytest.xml": {
+      "sha256": "1be7dfd4645c08d8c86491c13b18c235e387aec77d8d5a51492d9f8b4253fe0d",
+      "bytes": 5116,
+      "bundle_path": "evidence/focused-pytest.xml"
+    },
+    "regressions-on-original.txt": {
+      "sha256": "2b038f5679a710f1eee693b4691697277f8a150625a02c0fd0ab6016b4b02cff",
+      "bytes": 22233,
+      "bundle_path": "evidence/regressions-on-original.txt"
+    },
+    "regressions-on-original.xml": {
+      "sha256": "8dc6a5e23c059abae0e0ccf62bb66316f580804767c658cab376d5bf86fa4b09",
+      "bytes": 26059,
+      "bundle_path": "evidence/regressions-on-original.xml"
+    },
+    "final-pytest.txt": {
+      "sha256": "4f66eb72120bbfb2b1dd24f566fe1bcc6ec92f345488a22c518a929c0c668951",
+      "bytes": 1372,
+      "bundle_path": "evidence/final-pytest.txt"
+    },
+    "final-pytest.xml": {
+      "sha256": "4470eb058cbd3413ac2e8a07e9f5a1fe4f2e7a77caf74e8717f09b4e37a18d45",
+      "bytes": 91015,
+      "bundle_path": "evidence/final-pytest.xml"
+    },
+    "project-check.json": {
+      "sha256": "3f55e09e1cec4a641d0374c5dd3eacddefda523f3aca0846fd3b83a0351e900c",
+      "bytes": 4738,
+      "bundle_path": "evidence/project-check.json"
+    },
+    "wheel-build.txt": {
+      "sha256": "b47dcccbb752891741024aeca7c3362fba24b495ffc814ee783320e72084e4be",
+      "bytes": 760,
+      "bundle_path": "evidence/wheel-build.txt"
+    },
+    "wheel-install.txt": {
+      "sha256": "cc837d6d9914e8a707841eba6619d1ce7996552ca32b87e4e6ea5df327de0825",
+      "bytes": 285,
+      "bundle_path": "evidence/wheel-install.txt"
+    },
+    "wheel-smoke.json": {
+      "sha256": "fd8b16ee1477098bc8a4f037a24ed92b5c2816319e802059ed922f7abc94bce1",
+      "bytes": 793,
+      "bundle_path": "evidence/wheel-smoke.json"
+    },
+    "installed-cli-help.txt": {
+      "sha256": "d0bd9079f80b815ea3e7f347efa34b748df3502a22c2c4df11951310716d5f67",
+      "bytes": 5753,
+      "bundle_path": "evidence/installed-cli-help.txt"
+    }
+  },
+  "scientific_readiness": "NOT_VALIDATED",
+  "native_engine_processing_executed": false,
+  "historical_scientific_results_recomputed": false,
+  "independent_geodetic_validation_executed": false,
+  "sar_data_downloads": false,
+  "remote_writes": false,
+  "limitations": [
+    "Current repository connection permits pull but not push; changes delivered as local commits and patches.",
+    "Scientific logs/raw products referenced under historical work paths were not available in this checkout.",
+    "Distinct holdout file content does not establish independence of observations.",
+    "Native SLC output/VRT verification, engine/input binding, supervision and semantic HDF5 acceptance remain open.",
+    "The old tracked dist wheel was preserved."
+  ]
+}

@@ -1,0 +1,72 @@
+Мета: довести конкретний LOS/SBAS workflow до перевірюваного наукового рішення,
+зберігаючи погоджену архітектуру й первинні дані. Не змінюй NOT_VALIDATED вручну.
+
+Прочитай AGENTS.md, docs/SCIENTIFIC_VALIDATION_AUDIT_20261129_UK.md і
+reviews/p04_deep_review/prompts/01_RUN_ADMISSION_RULES_UK.md. Історичні
+жовтневі обмеження різних майданчиків не є єдиним глобальним gate.
+
+0. Зафіксуй checkout, commit, dirty diff, Python, module.__file__, фактичні
+engine identities. Перевір, чи застосовані audit patches: ISCE2 -m YYYYMMDD,
+MintPy inputs/ifgramStack.h5, quality-ledger holdout checks. Якщо патчі вже є,
+не застосовуй їх повторно. Збережи user edits. Запусти підтримуваний offline
+suite та запиши реальні skips, без підгонки під кількість тестів у звіті.
+
+1. Побудуй portable inventory вже наявного ZEGV stack, описаного 29.11:
+очікувано 17 SAFE та 31 IFG, але фактичні числа перевір сам. Зв'яжи request,
+plan, inputs, EOF/DEM, outputs, configs, source та engines через SHA-256,
+розміри й locator. Перевір VRT sources і залежності поза work directory.
+Відновлюй missing helpers тільки з їхніх оригіналів на машині власника.
+Відсутній helper для іншого historical scope не повинен блокувати цей pilot.
+Збережи малі receipts у versioned reports; великі SAR inputs залиш зовні Git.
+
+2. До native run закрий launch contracts у нових ISCE2/MintPy adapters:
+перевір реальні bytes staged SAFE/EOF/DEM/IFG та hash manifests, observed
+engine version/build і конфігурацію безпосередньо перед launch. Відхиляй
+same-date input swap, edited template, wrong executable, stale receipt.
+Додай process-tree timeout/cancel, bounded native logs, streaming hashes,
+failure receipts. Перевір lightweight subprocess tests без запуску SAR.
+Для SLC-гілки окремо виправ output contract: merged/SLC та virtual VRT,
+з валідацією всіх targets; поточне сканування work/stack неправильне.
+Ця SLC-гілка не є прихованою передумовою interferogram/SBAS workflow.
+
+3. До оцінювання результату зафіксуй scope/protocol: observable, одиниці,
+LOS sign, AOI/dates/орбіту/поляризацію, reference pixel/epoch, masks,
+допустимі похибки з обґрунтуванням, uncertainty, independent observation IDs,
+estimation/validation split і правила PASS/FAIL/INCONCLUSIVE/BLOCKED.
+Не підбирай SAR branch, reference чи thresholds за контрольними GNSS.
+Якщо policy не погоджена, заверши реалізацію й підготуй конкретний protocol
+для review; не оголошуй наукове приймання.
+
+4. Додай змістовний ISCE/HDF5 validator: datasets/dtypes/shapes, dates та
+pair set, grid/CRS/LOS/units/reference, finite valid support, NoData/masks,
+connected components, output lineage. Перевір coherence та виміряний
+phase closure на придатній спільній підтримці, а не кількість graph cycles.
+Перевір cases: текстовий .h5, wrong shape/date/unit/reference, empty support.
+Не завантажуй увесь великий масив у RAM для metadata validation.
+
+5. Проведи один обмежений native pilot на наявних перевірених inputs у
+зафіксованому runtime. Наперед визнач epochs/pairs/AOI, CPU/RAM/time/disk,
+очікувані artifacts і cancel behavior. Три придатні епохи з підтриманим
+циклом можуть бути integration pilot, але не доказом річної точності.
+Не вимагай final science PASS до пілота, який має створити science evidence.
+Нові SAR downloads і full run не запускай без окремої авторизації.
+
+6. Виконай незалежне порівняння того самого product scope: GNSS ENU ->
+actual LOS, узгоджені datum/epoch/reference, ARP-to-reflector ties і їхня
+похибка, атмосфера/часова різниця. Оцінюй залишки й covariance; різні файли
+не доводять незалежних спостережень. Відсутні ties/controls = BLOCKED;
+нерозрізнювані phase branches = INCONCLUSIVE. Історичні Polish residuals
+розбирай окремо, не перенось їх як FAIL на новий ZEGV stack.
+
+7. Інтегруй scoped evaluator у quality/execution та однакові CLI/API
+admission boundaries. Розділи execution, software capability і science
+decision. Scientific release тільки з актуальним PASS потрібного scope;
+діагностичні продукти можуть існувати з NOT_VALIDATED. Не роби PS, AUTO,
+forecasting, PostGIS або нового UI передумовами bounded CLI SBAS pilot.
+
+Один логічний інкремент = один commit із targeted regression, receipts,
+межами перевірки й next step. Спочатку виконай 0-2, потім продовжуй локальні
+незалежні кроки. Якщо дані/runtime відсутні, точно зафіксуй blocker і
+заверши доступні software checks. Фінал: Completed / Validation / Problems /
+Next step, actual commands/counts, changed files, і жодного science PASS
+на основі синтетичних tests, exit 0, непорожніх файлів або згоди процесорів.

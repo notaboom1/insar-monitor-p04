@@ -206,3 +206,16 @@ Detailed command outcomes and limits: `work/review-20261127/review-gates-and-too
 - P1.4 remains open until both adapters run in the pinned native Linux runtime and MintPy HDF5 contents plus scientific coherence/closure/reference-point results are checked. Scientific readiness remains `NOT_VALIDATED`.
 
 - Real historical ZEGV stack preflight: 17 SAFE dates, 31/31 IFG pairs, connected graph with 15 independent cycles. Pair Bperp was derived from the 16 ISCE2 per-acquisition average Bperp files against common reference date 2025-10-10; maximum derived absolute pair baseline is 261.48 m and the explicit pilot screen was 300 m. MintPy metadata, baseline folder, and five merged geometry rasters were found and passed non-empty-file checks; this is structural evidence only. Evidence: `work/review-20261129/p14-zegv-real-stack/sbas-network.json`.
+
+## Scientific validation source audit (2026-11-29)
+
+Audited base commit `b0451326f56f55b766a503870244790ea002cb5e` from a separate Linux/Python 3.12.14 checkout. This is a source/offline audit; the historical Windows `work/` products were not available or rerun.
+
+- Fixed the native ISCE2 reference argument (`YYYYMMDD`, previously an ISO date) and MintPy loaded-stack location (`inputs/ifgramStack.h5`). Contracts were checked against pinned official upstream source.
+- Hardened the evidence ledger against source evidence reused as holdout, nonboolean holdout requirements, and blank not-applicable reasons. Distinct file bytes still do not prove independent observations. Scientific readiness remains `NOT_VALIDATED`.
+- Original HEAD full suite: **697 passed, 7 skipped**. Patched focused suite: **38 passed**. The same focused checks on original source produced **19 failed, 19 passed**, demonstrating the corrected defects. Patched full suite: **713 passed, 7 skipped, 0 failed, 0 errors**. The seven skips are two opt-in live ASF tests, four Windows-specific tests, and one optional-lxml module collection skip.
+- `scripts/check_project.py` and `git diff --check` passed. An isolated wheel build and installed-target import/CLI smoke passed; all 77 package source/assets matched patched source bytes. This used audit-venv dependencies, not a fresh native processor environment. Historical `dist/` was preserved.
+- Current-state documentation now distinguishes existing CLI adapters from missing native integration and full science acceptance. Original historical reports remain intact.
+- Open: native SLC/VRT output contract, actual launch-time input/engine binding, process-tree supervision/log caps, semantic HDF5 validation, portable historical evidence, and scoped independent geodetic validation.
+
+Details: `docs/SCIENTIFIC_VALIDATION_AUDIT_20261129_UK.md`. Next steps: `docs/CODEX_SCIENTIFIC_VALIDATION_NEXT_UK.txt`. Portable receipts and evidence hashes: `reports/scientific-audit-20261129/validation.json`; full test logs/XML are included in the audit handoff package. No SAR data was downloaded, no native processing ran, and no scientific gate was promoted. Remote connection was read-only; changes were prepared as local commits and patch files.

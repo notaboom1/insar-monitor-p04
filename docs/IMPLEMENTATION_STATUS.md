@@ -2237,3 +2237,9 @@ reviewed GNSS/orbit diagnostics reject naive timestamps and explicit runtime dat
 assertions in the cited helpers. Parent SAFE sample comparison now checks complex-integer TIFF
 SampleFormat and I/Q layout before byte comparison. Unit and cached-header checks pass; full-suite
 dependency failures and remaining native/time-scale blockers are detailed in `REVIEW_PROGRESS.md`.
+
+## Scientific validation source audit, 2026-11-29
+
+For base `b0451326f56f55b766a503870244790ea002cb5e`, corrected native ISCE2 reference-date formatting and MintPy loaded-stack output path. Strengthened quality-ledger holdout/type/not-applicable checks. These are software contract fixes; the full quality product remains unimplemented and `scientific_readiness=NOT_VALIDATED` is preserved.
+
+Fresh Linux/Python 3.12.14 validation: original 697 passed/7 skipped; patched 713 passed/7 skipped; focused 38 passed; the same focused tests on original source 19 failed/19 passed. Repository checks and isolated wheel import/CLI smoke passed, with 77 package files matching patched source. No native engine or physical/geodetic validation was executed. Detailed scope, remaining defects and next steps are in `docs/SCIENTIFIC_VALIDATION_AUDIT_20261129_UK.md`, `docs/CODEX_SCIENTIFIC_VALIDATION_NEXT_UK.txt` and `reports/scientific-audit-20261129/validation.json`.

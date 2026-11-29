@@ -1,5 +1,8 @@
 # InSAR Monitor - готовий source tree для Codex
 
+Поточний аудит наукової валідації: [висновки та підтверджені дефекти](docs/SCIENTIFIC_VALIDATION_AUDIT_20261129_UK.md).
+Наступна обмежена послідовність для Codex: [інструкція](docs/CODEX_SCIENTIFIC_VALIDATION_NEXT_UK.txt).
+
 Windows quick start: [START_WINDOWS_UK.md](START_WINDOWS_UK.md).
 
 **База: M0.2 / application version 0.3.0.** Цей пакет додає контекст для передачі,
@@ -8,8 +11,10 @@ Windows quick start: [START_WINDOWS_UK.md](START_WINDOWS_UK.md).
 
 Призначення продукту: автоматизований Sentinel-1 InSAR-моніторинг із коректними LOS,
 геодезичною reference, East/Up за придатних ASC/DESC та явною невизначеністю.
-**Зараз реалізовані лише metadata/acquisition primitives і обмежений single-burst IO.**
-Немає fake production scenes, згенерованих деформацій або готового PS/SBAS processing.
+**Реалізовані metadata/acquisition primitives, bounded multi-burst IO, підготовка SAR inputs,
+CLI-адаптери ISCE2 та SBAS/MintPy.** Адаптери ще потребують перевірки з реальними
+процесорами; наявність їхнього коду й структурних output checks не означає
+готового науково валідованого PS/SBAS processing. `scientific_readiness=NOT_VALIDATED`.
 
 ## Почати звідси
 
