@@ -139,7 +139,9 @@ def build_stack_command(manifest: dict[str, Any], *, slc_directory: Path, orbit_
     first = manifest["acquisitions"][0]
     master_acq = next(a for a in manifest["acquisitions"]
                       if a["acquisition_id"] == manifest["master_selection"]["master_acquisition_id"])
-    master_date = datetime.fromisoformat(master_acq["start_utc"].replace("Z", "+00:00")).date().isoformat()
+    # topsStack indexes SAFE acquisitions by YYYYMMDD, and removes the supplied
+    # reference key from that list without normalizing an ISO date.
+    master_date = datetime.fromisoformat(master_acq["start_utc"].replace("Z", "+00:00")).strftime("%Y%m%d")
     command = [executable, "-s", str(slcs), "-o", str(orbits), "-a", str(aux), "-d", str(dem),
                "-w", str(work), "-W", workflow, "-C", coregistration, "-m", master_date,
                "-n", first["swath"].removeprefix("IW"), "-p", first["polarization"].lower(),

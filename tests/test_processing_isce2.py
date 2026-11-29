@@ -53,9 +53,29 @@ def test_builds_explicit_nesd_stack_command(tmp_path):
     )
     assert command[:2] == ["stackSentinel.py", "-s"]
     assert command[command.index("-C") + 1] == "NESD"
-    assert command[command.index("-m") + 1] == "2020-01-01"
+    assert command[command.index("-m") + 1] == "20200101"
     assert command[command.index("-b") + 1] == "51.8 52.2 4.6 5.1"
     assert command[command.index("-c") + 1] == "2"
+
+
+@pytest.mark.parametrize("master", ["20200101", "20200113"])
+def test_selected_reference_matches_native_safe_date_keys(tmp_path, master):
+    """Match topsStack's SAFE date keys, including a non-first reference epoch."""
+    manifest, root = _fixture(tmp_path)
+    manifest["master_selection"]["master_acquisition_id"] = master
+    command = build_stack_command(
+        manifest, slc_directory=root / "slcs", orbit_directory=root / "orbits",
+        aux_directory=root / "aux", dem_file=root / "dem.wgs84",
+        work_directory=root / "work", bbox=(51, 52, 4, 5),
+    )
+    reference_key = command[command.index("-m") + 1]
+    # Native Stack.safeSLC.get_dates() takes fields[5] from a Sentinel-1 SAFE
+    # name and creates compact date keys. stackSentinel removes the reference
+    # from that list; an ISO date previously raised ValueError at that boundary.
+    native_dates = sorted(p.name.split("_")[5][:8] for p in (root / "slcs").glob("*.SAFE"))
+    native_dates.remove(reference_key)
+    assert reference_key == master
+    assert native_dates == sorted({"20200101", "20200113"} - {master})
 
 
 def test_rejects_missing_assembled_safe_before_engine_launch(tmp_path):
