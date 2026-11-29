@@ -14,6 +14,7 @@ import re
 from typing import Any, Mapping, Sequence
 
 import numpy as np
+from .launch_contract import canonical_sha256
 
 _DATE = re.compile(r"^20\d{6}$")
 _PRODUCTS = {
@@ -294,7 +295,8 @@ def validate_mintpy_hdf5_products(work_directory: Path, expected_scope: Mapping[
     if any(not path.is_file() or path.stat().st_size <= 0 for path in product_paths.values()):
         return _report(root, issues, product_hashes, lineage, None, None)
 
-    checks: dict[str, Any] = {"datasets": {}, "metadata": {}, "support": {},
+    checks: dict[str, Any] = {"expected_scope_sha256": canonical_sha256(expected_scope),
+                              "datasets": {}, "metadata": {}, "support": {},
                               "coherence": {"status": "BLOCKED"},
                               "temporal_phase_closure": {"status": "BLOCKED"}}
     try:

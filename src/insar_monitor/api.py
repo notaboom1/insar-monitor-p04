@@ -12,6 +12,7 @@ from .config import load_settings
 from .logging_setup import configure_logging
 from .models import DiscoveryResult, SearchRequest
 from .planning import build_burst_plan
+from .quality_admission import assess_scoped_science_admission
 from .subset import prepare_subset
 
 logger=logging.getLogger("insar_monitor.api")
@@ -54,7 +55,19 @@ async def storage_error(request: Request, exc: OSError):
 def health() -> dict:
     return {"status":"ok","stage":"M0.1","end_to_end_insar_available":False,
             "implemented":["asf_http_metadata","slc_stack_screening","burst_subset_preparation","offline_replay"],
-            "production_ready":False,"asset_download_verified":False}
+            "production_ready":False,"asset_download_verified":False,
+            "scientific_readiness":"NOT_VALIDATED"}
+
+
+@app.get("/v1/science/readiness")
+def science_readiness() -> dict:
+    """Report admission state; this metadata API has no persisted science-run store."""
+    return assess_scoped_science_admission(
+        expected_scope=None, expected_scope_path=None,
+        execution_record=None, execution_record_path=None,
+        hdf5_report=None, quality_ledger=None, evidence_root=None,
+        evaluator_report=None, evaluator_report_path=None,
+    )
 
 
 @app.post("/v1/catalogue/search",response_model=DiscoveryResult)

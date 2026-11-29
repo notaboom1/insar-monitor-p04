@@ -274,6 +274,14 @@ def main() -> None:
                             help='SHA-256 of the pinned MintPy runtime image/build; must match INSAR_ENGINE_BUILD_DIGEST')
     mintpy_run.add_argument('--prepare-only', action='store_true',
                             help='Create the MintPy template and launch receipt; do not run processing')
+    science_admission = sub.add_parser('assess-science-readiness',
+        help='Assess one frozen scoped evaluator receipt against current MintPy/quality evidence; never processes SAR')
+    science_admission.add_argument('scope', type=Path, help='Frozen scope JSON used for HDF5 validation')
+    science_admission.add_argument('work_dir', type=Path, help='MintPy output directory with execution record/products')
+    science_admission.add_argument('ledger', type=Path, help='Evidence ledger with source and independent holdout hashes')
+    science_admission.add_argument('evaluation', type=Path, help='Scoped independent evaluator receipt JSON')
+    science_admission.add_argument('--launch-receipt', type=Path, required=True)
+    science_admission.add_argument('--output', type=Path, required=True)
     args=parser.parse_args()
     try:
         # Construct the explicit CLI read/write set before network or processing.
@@ -293,6 +301,8 @@ def main() -> None:
                     inputs.extend(p for p in item.resolve().parents if p.name.upper().endswith('.SAFE'))
         source_root = Path(__file__).resolve().parents[2]
         inputs.extend(source_root / name for name in ('src', 'scripts', 'tests'))
+        if args.command == 'assess-science-readiness':
+            inputs.extend([args.scope, args.work_dir, args.ledger, args.evaluation, args.launch_receipt])
         directory_commands = {'preflight-burst', 'download-burst', 'validate-burst-archive', 'live-check', 'acquire'}
         if hasattr(args, 'output'):
             protect_output(args.output, inputs, new_file=args.command not in directory_commands)
@@ -373,6 +383,30 @@ def main() -> None:
                     executable=args.executable, timeout_seconds=args.timeout_seconds,
                     launch_receipt=args.launch_receipt,
                     engine_build_digest=args.engine_build_digest)
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return
+        elif args.command == 'assess-science-readiness':
+            from .processing.hdf5_validation import validate_mintpy_hdf5_products
+            from .quality_admission import assess_scoped_science_admission
+            scope = json.loads(args.scope.read_text(encoding='utf-8')) if args.scope.is_file() else None
+            ledger = json.loads(args.ledger.read_text(encoding='utf-8')) if args.ledger.is_file() else None
+            evaluation = json.loads(args.evaluation.read_text(encoding='utf-8')) if args.evaluation.is_file() else None
+            record_path = args.work_dir / 'mintpy-execution-record.json'
+            execution = json.loads(record_path.read_text(encoding='utf-8')) if record_path.is_file() else None
+            hdf5_report = validate_mintpy_hdf5_products(
+                args.work_dir, scope if isinstance(scope, dict) else {},
+                launch_receipt_path=args.launch_receipt)
+            result = assess_scoped_science_admission(
+                expected_scope=scope if isinstance(scope, dict) else None,
+                expected_scope_path=args.scope,
+                execution_record=execution if isinstance(execution, dict) else None,
+                execution_record_path=record_path,
+                hdf5_report=hdf5_report,
+                quality_ledger=ledger if isinstance(ledger, dict) else None,
+                evidence_root=args.ledger.parent,
+                evaluator_report=evaluation if isinstance(evaluation, dict) else None,
+                evaluator_report_path=args.evaluation)
+            atomic_json(args.output, result)
             print(json.dumps(result, indent=2, ensure_ascii=False))
             return
         elif args.command=="search":
