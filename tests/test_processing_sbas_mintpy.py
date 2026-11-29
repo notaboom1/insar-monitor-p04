@@ -1,6 +1,7 @@
 import json
+import hashlib
 from pathlib import Path
-from types import SimpleNamespace
+import sys
 
 import pytest
 
@@ -8,6 +9,7 @@ from insar_monitor.processing.mintpy import (
     MintPyAdapterError,
     create_mintpy_template,
     execute_mintpy,
+    prepare_mintpy_launch,
     verify_mintpy_outputs,
 )
 from insar_monitor.processing.sbas import SBASAdapterError, prepare_sbas_network
@@ -15,6 +17,7 @@ from insar_monitor.processing.sbas import SBASAdapterError, prepare_sbas_network
 
 DATES = ["2020-01-01", "2020-01-13", "2020-01-25"]
 PAIRS = [(0, 1), (1, 2), (0, 2)]
+ENGINE_BUILD = "c" * 64
 
 
 def _stack(root: Path):
@@ -109,18 +112,105 @@ def test_mintpy_rejects_stack_outside_native_inputs_directory(tmp_path):
 
 
 def test_execute_mintpy_records_structural_outputs_only(tmp_path, monkeypatch):
+    monkeypatch.setenv("INSAR_ENGINE_BUILD_DIGEST", ENGINE_BUILD)
+    root = _stack(tmp_path / "stack")
+    report = _network(root)
+    report_path = tmp_path / "network.json"
+    report_path.write_text(json.dumps(report))
     template = tmp_path / "mintpy.cfg"
-    template.write_text("mintpy.load.processor = isce\n")
+    receipt = tmp_path / "mintpy-launch.json"
     work = tmp_path / "mintpy-work"
 
-    def fake_run(argv, **kwargs):
-        (work / "inputs").mkdir()
-        for name in ("inputs/ifgramStack.h5", "timeseries.h5", "velocity.h5", "temporalCoherence.h5", "maskTempCoh.h5"):
-            (work / name).write_bytes(b"hdf5-placeholder")
-        return SimpleNamespace(returncode=0)
+    def fake_supervised(argv, **kwargs):
+        log_path = Path(kwargs["log_path"])
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        if len(argv) == 2 and argv[1] == "--version":
+            output = b"Python test runtime\n"
+        else:
+            output = b"MintPy run complete\n"
+            (work / "inputs").mkdir()
+            for name in ("inputs/ifgramStack.h5", "timeseries.h5", "velocity.h5", "temporalCoherence.h5", "maskTempCoh.h5"):
+                (work / name).write_bytes(b"hdf5-placeholder")
+        log_path.write_bytes(output)
+        from insar_monitor.processing.supervisor import ProcessResult
+        return ProcessResult(0, False, False, str(log_path), hashlib.sha256(output).hexdigest(),
+                             len(output), len(output), False, True, 0.01)
 
-    monkeypatch.setattr("insar_monitor.processing.mintpy.subprocess.run", fake_run)
-    record = execute_mintpy(template, work)
-    assert record["status"] == "MINTPY_CORE_OUTPUTS_PRESENT"
+    monkeypatch.setattr("insar_monitor.processing.mintpy.run_supervised", fake_supervised)
+    monkeypatch.setattr("insar_monitor.processing.launch_contract.run_supervised", fake_supervised)
+    prepare_mintpy_launch(root, report, network_report_path=report_path,
+        template_path=template, launch_receipt=receipt, work_directory=work,
+        reference_lalo=(52.1, 4.8), executable=sys.executable,
+        engine_build_digest=ENGINE_BUILD)
+    record = execute_mintpy(template, work, stack_root=root, network_report=report,
+        network_report_path=report_path, reference_lalo=(52.1, 4.8),
+        launch_receipt=receipt, executable=sys.executable,
+        engine_build_digest=ENGINE_BUILD)
+    assert record["status"] == "SUCCEEDED"
     assert record["scientific_acceptance"] is False
     assert json.loads((work / "mintpy-execution-record.json").read_text())["outputs"]["artifact_count"] == 5
+
+
+def test_mintpy_launch_receipt_rejects_edited_template(tmp_path, monkeypatch):
+    monkeypatch.setenv("INSAR_ENGINE_BUILD_DIGEST", ENGINE_BUILD)
+    root = _stack(tmp_path / "stack")
+    report = _network(root)
+    report_path = tmp_path / "network.json"
+    report_path.write_text(json.dumps(report))
+    template = tmp_path / "mintpy.cfg"
+    receipt = tmp_path / "mintpy-launch.json"
+    work = tmp_path / "mintpy-work"
+
+    def fake_probe(argv, **kwargs):
+        log_path = Path(kwargs["log_path"])
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        output = b"Python test runtime\n"
+        log_path.write_bytes(output)
+        from insar_monitor.processing.supervisor import ProcessResult
+        return ProcessResult(0, False, False, str(log_path), hashlib.sha256(output).hexdigest(),
+                             len(output), len(output), False, True, 0.01)
+
+    monkeypatch.setattr("insar_monitor.processing.launch_contract.run_supervised", fake_probe)
+    prepare_mintpy_launch(root, report, network_report_path=report_path,
+        template_path=template, launch_receipt=receipt, work_directory=work,
+        reference_lalo=(52.1, 4.8), executable=sys.executable,
+        engine_build_digest=ENGINE_BUILD)
+    template.write_text(template.read_text() + "mintpy.plot = yes\n")
+    with pytest.raises(MintPyAdapterError, match="LAUNCH_RECEIPT_INVALID.*MintPy_template"):
+        execute_mintpy(template, work, stack_root=root, network_report=report,
+            network_report_path=report_path, reference_lalo=(52.1, 4.8),
+            launch_receipt=receipt, executable=sys.executable,
+            engine_build_digest=ENGINE_BUILD)
+
+
+def test_mintpy_launch_receipt_rejects_replaced_ifg_bytes(tmp_path, monkeypatch):
+    monkeypatch.setenv("INSAR_ENGINE_BUILD_DIGEST", ENGINE_BUILD)
+    root = _stack(tmp_path / "stack")
+    report = _network(root)
+    report_path = tmp_path / "network.json"
+    report_path.write_text(json.dumps(report))
+    template = tmp_path / "mintpy.cfg"
+    receipt = tmp_path / "mintpy-launch.json"
+    work = tmp_path / "mintpy-work"
+
+    def fake_probe(argv, **kwargs):
+        log_path = Path(kwargs["log_path"])
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        output = b"Python test runtime\n"
+        log_path.write_bytes(output)
+        from insar_monitor.processing.supervisor import ProcessResult
+        return ProcessResult(0, False, False, str(log_path), hashlib.sha256(output).hexdigest(),
+                             len(output), len(output), False, True, 0.01)
+
+    monkeypatch.setattr("insar_monitor.processing.launch_contract.run_supervised", fake_probe)
+    prepare_mintpy_launch(root, report, network_report_path=report_path,
+        template_path=template, launch_receipt=receipt, work_directory=work,
+        reference_lalo=(52.1, 4.8), executable=sys.executable,
+        engine_build_digest=ENGINE_BUILD)
+    pair = root / "merged" / "interferograms" / "20200101_20200113"
+    (pair / "filt_fine.unw").write_bytes(b"replacement at same path and dates")
+    with pytest.raises(MintPyAdapterError, match="LAUNCH_RECEIPT_INVALID.*IFG_20200101_20200113"):
+        execute_mintpy(template, work, stack_root=root, network_report=report,
+            network_report_path=report_path, reference_lalo=(52.1, 4.8),
+            launch_receipt=receipt, executable=sys.executable,
+            engine_build_digest=ENGINE_BUILD)

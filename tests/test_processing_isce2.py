@@ -1,6 +1,8 @@
 """Offline contract tests for the ISCE2 topsStack adapter."""
 from pathlib import Path
-from types import SimpleNamespace
+import hashlib
+import json
+import sys
 
 import pytest
 
@@ -22,6 +24,8 @@ def _fixture(tmp_path):
         (safe / "manifest.safe").write_text("safe")
     (tmp_path / "dem.wgs84").write_bytes(b"dem")
     (tmp_path / "dem.wgs84.xml").write_text("<image/>")
+    (tmp_path / "orbits" / "orbit.EOF").write_bytes(b"orbit")
+    (tmp_path / "aux" / "auxiliary.xml").write_text("aux")
     manifest = {
         "kind": "SAR_INPUT_PREPARATION_MANIFEST_NOT_PROCESSED",
         "status": "INPUTS_VERIFIED",
@@ -132,18 +136,59 @@ def test_output_contract_rejects_incomplete_ifg_pair(tmp_path):
         verify_stack_outputs(tmp_path, workflow="interferogram", coregistration="geometry")
 
 
+def test_slc_output_contract_follows_native_merged_vrt_sources(tmp_path):
+    slc_dir = tmp_path / "merged" / "SLC" / "20200101"
+    slc_dir.mkdir(parents=True)
+    source = tmp_path / "coregistered.slc"
+    source.write_bytes(b"complex SLC samples")
+    vrt = slc_dir / "20200101.slc.full.vrt"
+    vrt.write_text(
+        '<VRTDataset rasterXSize="2" rasterYSize="2">'
+        '<VRTRasterBand dataType="CFloat32" band="1">'
+        '<SimpleSource><SourceFilename relativeToVRT="1">../../../coregistered.slc</SourceFilename>'
+        '<SourceBand>1</SourceBand></SimpleSource></VRTRasterBand></VRTDataset>')
+    vrt.with_suffix(".xml").write_text("<image/>")
+    result = verify_stack_outputs(tmp_path, workflow="slc")
+    assert result["verified_products"] == 1
+    assert result["verified_source_file_references"] == 1
+    assert result["scientific_quality_checked"] is False
+
+
+def test_slc_output_contract_rejects_missing_recursive_vrt_source(tmp_path):
+    slc_dir = tmp_path / "merged" / "SLC" / "20200101"
+    slc_dir.mkdir(parents=True)
+    vrt = slc_dir / "20200101.slc.full.vrt"
+    vrt.write_text(
+        '<VRTDataset rasterXSize="2" rasterYSize="2">'
+        '<VRTRasterBand dataType="CFloat32" band="1">'
+        '<SimpleSource><SourceFilename relativeToVRT="1">absent.slc</SourceFilename>'
+        '<SourceBand>1</SourceBand></SimpleSource></VRTRasterBand></VRTDataset>')
+    vrt.with_suffix(".xml").write_text("<image/>")
+    with pytest.raises(ISCE2AdapterError, match="SLC_VRT_TARGET_MISSING"):
+        verify_stack_outputs(tmp_path, workflow="slc")
+
+
 def test_execute_runs_generated_scripts_sequentially_and_records(tmp_path, monkeypatch):
     manifest, root = _fixture(tmp_path)
+    monkeypatch.setenv("INSAR_ENGINE_BUILD_DIGEST", manifest["engine"]["build_digest"])
+    manifest_path = root / "preparation.json"
+    manifest_path.write_text(json.dumps(manifest))
+    receipt_path = root / "launch.json"
     calls = []
 
-    def fake_run(argv, **kwargs):
+    def fake_supervised(argv, **kwargs):
         calls.append(list(argv))
-        if argv[0] == "stackSentinel.py":
+        log_path = Path(kwargs["log_path"])
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        if len(argv) == 2 and argv[1] == "--version":
+            output = b"Python test runtime\n"
+        elif "-s" in argv:
             run_dir = root / "work" / "run_files"
             run_dir.mkdir()
             (run_dir / "run_01_overlap").write_text("true\n")
             (run_dir / "run_02_misreg").write_text("true\n")
-        elif argv[0] == "bash":
+            output = b"stackSentinel prepared run files\n"
+        else:
             pair = root / "work" / "merged" / "interferograms" / "20200101_20200113"
             pair.mkdir(parents=True, exist_ok=True)
             for name in ("filt_fine.int", "filt_fine.cor", "filt_fine.unw", "filt_fine.unw.conncomp"):
@@ -151,17 +196,61 @@ def test_execute_runs_generated_scripts_sequentially_and_records(tmp_path, monke
             esd = root / "work" / "ESD"
             esd.mkdir(exist_ok=True)
             (esd / "diagnostic.txt").write_text("diagnostic")
-        return SimpleNamespace(returncode=0)
+            output = b"run file complete\n"
+        log_path.write_bytes(output)
+        from insar_monitor.processing.supervisor import ProcessResult
+        return ProcessResult(0, False, False, str(log_path), hashlib.sha256(output).hexdigest(),
+                             len(output), len(output), False, True, 0.01)
 
-    monkeypatch.setattr("insar_monitor.processing.isce2.subprocess.run", fake_run)
+    monkeypatch.setattr("insar_monitor.processing.isce2.run_supervised", fake_supervised)
+    monkeypatch.setattr("insar_monitor.processing.launch_contract.run_supervised", fake_supervised)
+    from insar_monitor.processing.isce2 import prepare_stack_launch
+    prepare_stack_launch(manifest, manifest_path=manifest_path, launch_receipt=receipt_path,
+        slc_directory=root / "slcs", orbit_directory=root / "orbits", aux_directory=root / "aux",
+        dem_file=root / "dem.wgs84", work_directory=root / "work", bbox=(51, 52, 4, 5),
+        workflow="interferogram", executable=sys.executable, runner=sys.executable)
     record = execute_stack(
         manifest, slc_directory=root / "slcs", orbit_directory=root / "orbits",
         aux_directory=root / "aux", dem_file=root / "dem.wgs84",
         work_directory=root / "work", bbox=(51, 52, 4, 5), workflow="interferogram",
+        executable=sys.executable, runner=sys.executable,
+        launch_receipt=receipt_path, manifest_path=manifest_path,
     )
-    assert len(calls) == 3
-    assert [Path(call[-1]).name for call in calls[1:]] == ["run_01_overlap", "run_02_misreg"]
-    assert record["status"] == "ENGINE_RUN_FILES_COMPLETED_OUTPUTS_STRUCTURALLY_VERIFIED"
+    processing_calls = [call for call in calls if len(call) != 2 or call[1] != "--version"]
+    assert len(processing_calls) == 3
+    assert [Path(call[-1]).name for call in processing_calls[1:]] == ["run_01_overlap", "run_02_misreg"]
+    assert record["status"] == "SUCCEEDED"
     assert record["scientific_readiness"] == "NOT_VALIDATED"
     assert record["output_verification"]["pair_count"] == 1
     assert (root / "work" / "isce2-execution-record.json").is_file()
+
+
+def test_launch_receipt_rejects_same_date_safe_replacement(tmp_path, monkeypatch):
+    manifest, root = _fixture(tmp_path)
+    monkeypatch.setenv("INSAR_ENGINE_BUILD_DIGEST", manifest["engine"]["build_digest"])
+    manifest_path = root / "preparation.json"
+    manifest_path.write_text(json.dumps(manifest))
+    receipt_path = root / "launch.json"
+
+    def fake_probe(argv, **kwargs):
+        log_path = Path(kwargs["log_path"])
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        output = b"Python test runtime\n"
+        log_path.write_bytes(output)
+        from insar_monitor.processing.supervisor import ProcessResult
+        return ProcessResult(0, False, False, str(log_path), hashlib.sha256(output).hexdigest(),
+                             len(output), len(output), False, True, 0.01)
+
+    monkeypatch.setattr("insar_monitor.processing.launch_contract.run_supervised", fake_probe)
+    from insar_monitor.processing.isce2 import prepare_stack_launch
+    prepare_stack_launch(manifest, manifest_path=manifest_path, launch_receipt=receipt_path,
+        slc_directory=root / "slcs", orbit_directory=root / "orbits", aux_directory=root / "aux",
+        dem_file=root / "dem.wgs84", work_directory=root / "work", bbox=(51, 52, 4, 5),
+        executable=sys.executable, runner=sys.executable)
+    safe = next((root / "slcs").glob("*.SAFE"))
+    (safe / "manifest.safe").write_text("same date, changed SAFE bytes")
+    with pytest.raises(ISCE2AdapterError, match="LAUNCH_RECEIPT_INVALID.*assembled_SAFE_inputs"):
+        execute_stack(manifest, slc_directory=root / "slcs", orbit_directory=root / "orbits",
+            aux_directory=root / "aux", dem_file=root / "dem.wgs84", work_directory=root / "work",
+            bbox=(51, 52, 4, 5), executable=sys.executable, runner=sys.executable,
+            launch_receipt=receipt_path, manifest_path=manifest_path)

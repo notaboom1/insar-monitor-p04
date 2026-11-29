@@ -247,6 +247,10 @@ def main() -> None:
     isce_stack.add_argument('--executable', default='stackSentinel.py')
     isce_stack.add_argument('--runner', default='bash')
     isce_stack.add_argument('--timeout-seconds', type=float, default=86400)
+    isce_stack.add_argument('--launch-receipt', type=Path, required=True,
+                            help='Create-only, short-lived input/configuration/engine receipt')
+    isce_stack.add_argument('--prepare-only', action='store_true',
+                            help='Prepare the launch receipt and exit without running ISCE2')
     sbas_network = sub.add_parser('prepare-sbas-network', help='Validate measured SBAS baselines against completed ISCE2 IFGs')
     sbas_network.add_argument('stack_dir', type=Path)
     sbas_network.add_argument('acquisitions', type=Path, help='JSON array: acquisition_id and timezone-aware date')
@@ -264,12 +268,20 @@ def main() -> None:
     mintpy_run.add_argument('--work-dir', type=Path, required=True)
     mintpy_run.add_argument('--executable', default='smallbaselineApp.py')
     mintpy_run.add_argument('--timeout-seconds', type=float, default=86400)
+    mintpy_run.add_argument('--launch-receipt', type=Path, required=True,
+                            help='Create-only, short-lived input/template/engine receipt')
+    mintpy_run.add_argument('--engine-build-digest', required=True,
+                            help='SHA-256 of the pinned MintPy runtime image/build; must match INSAR_ENGINE_BUILD_DIGEST')
+    mintpy_run.add_argument('--prepare-only', action='store_true',
+                            help='Create the MintPy template and launch receipt; do not run processing')
     args=parser.parse_args()
     try:
         # Construct the explicit CLI read/write set before network or processing.
         inputs = []
         for name, value in vars(args).items():
             if name in {'output', 'output_dir', 'template', 'work_dir', 'sar_python', 'input_root'}:
+                continue
+            if name == 'launch_receipt' and getattr(args, 'prepare_only', False):
                 continue
             for item in value if isinstance(value, list) else [value]:
                 if isinstance(item, Path):
@@ -287,20 +299,41 @@ def main() -> None:
         if hasattr(args, 'output_dir'):
             protect_output(args.output_dir, inputs, new_file=False)
         if args.command == 'run-mintpy-sbas':
-            protect_output(args.template, inputs, new_file=True)
             protect_output(args.work_dir, inputs, new_file=False)
+            if args.prepare_only:
+                protect_output(args.template, inputs, new_file=True)
+                protect_output(args.launch_receipt, inputs, new_file=True)
+            else:
+                inputs.extend([args.template, args.launch_receipt])
+        elif args.command == 'isce2-stack':
+            protect_output(args.work_dir, inputs, new_file=False)
+            if args.prepare_only:
+                protect_output(args.launch_receipt, inputs, new_file=True)
+            else:
+                inputs.append(args.launch_receipt)
         elif args.command == 'prepare-sbas-network':
             protect_output(args.output, inputs, new_file=True)
         settings=load_settings(args.config)
         configure_logging(settings.log_level)
         if args.command == 'isce2-stack':
-            from .processing.isce2 import execute_stack
+            from .processing.isce2 import execute_stack, prepare_stack_launch
             manifest = json.loads(args.manifest.read_text(encoding='utf-8'))
+            if args.prepare_only:
+                result = prepare_stack_launch(manifest, manifest_path=args.manifest,
+                    launch_receipt=args.launch_receipt, slc_directory=args.slc_dir,
+                    orbit_directory=args.orbit_dir, aux_directory=args.aux_dir,
+                    dem_file=args.dem, work_directory=args.work_dir, bbox=args.bbox,
+                    workflow=args.workflow, coregistration=args.coregistration,
+                    connections=args.connections, executable=args.executable,
+                    runner=args.runner)
+                print(json.dumps(result, indent=2, ensure_ascii=False))
+                return
             result = execute_stack(manifest, slc_directory=args.slc_dir,
                 orbit_directory=args.orbit_dir, aux_directory=args.aux_dir, dem_file=args.dem,
                 work_directory=args.work_dir, bbox=args.bbox, workflow=args.workflow,
                 coregistration=args.coregistration, connections=args.connections,
-                executable=args.executable, runner=args.runner, timeout_seconds=args.timeout_seconds)
+                executable=args.executable, runner=args.runner, timeout_seconds=args.timeout_seconds,
+                launch_receipt=args.launch_receipt, manifest_path=args.manifest)
             print(json.dumps(result, indent=2, ensure_ascii=False))
             return
         elif args.command == 'prepare-sbas-network':
@@ -318,7 +351,7 @@ def main() -> None:
             print(json.dumps(result, indent=2, ensure_ascii=False))
             return
         elif args.command == 'run-mintpy-sbas':
-            from .processing.mintpy import create_mintpy_template, execute_mintpy
+            from .processing.mintpy import execute_mintpy, prepare_mintpy_launch
             template_path = args.template.resolve()
             work_path = args.work_dir.resolve()
             if template_path == work_path or template_path in work_path.parents or work_path in template_path.parents:
@@ -326,11 +359,20 @@ def main() -> None:
             if work_path.exists() and any(work_path.iterdir()):
                 raise ValueError('MintPy work directory must be empty; existing artifacts are never overwritten')
             network = json.loads(args.network_report.read_text(encoding='utf-8'))
-            template = create_mintpy_template(args.stack_dir, network, args.template,
-                reference_lalo=args.reference_lalo, swath=args.swath)
-            result = execute_mintpy(args.template, args.work_dir,
-                executable=args.executable, timeout_seconds=args.timeout_seconds)
-            result['template_record'] = template
+            if args.prepare_only:
+                result = prepare_mintpy_launch(args.stack_dir, network,
+                    network_report_path=args.network_report, template_path=args.template,
+                    launch_receipt=args.launch_receipt, work_directory=args.work_dir,
+                    reference_lalo=args.reference_lalo, swath=args.swath,
+                    executable=args.executable, engine_build_digest=args.engine_build_digest)
+            else:
+                result = execute_mintpy(args.template, args.work_dir,
+                    stack_root=args.stack_dir, network_report=network,
+                    network_report_path=args.network_report,
+                    reference_lalo=args.reference_lalo, swath=args.swath,
+                    executable=args.executable, timeout_seconds=args.timeout_seconds,
+                    launch_receipt=args.launch_receipt,
+                    engine_build_digest=args.engine_build_digest)
             print(json.dumps(result, indent=2, ensure_ascii=False))
             return
         elif args.command=="search":

@@ -1,0 +1,105 @@
+{
+  "schema_version": "1.0",
+  "kind": "P13_P14_LAUNCH_CONTRACT_AND_SUPERVISION_OFFLINE_REVIEW",
+  "generated_utc": "2026-11-29",
+  "branch": "codex/scientific-audit-20261129",
+  "base_commit": "00db116",
+  "scope": "software launch admission and structural output contracts only",
+  "status": "SOFTWARE_CONTRACTS_VERIFIED_NATIVE_INTEGRATION_BLOCKED",
+  "confirmed_audit_fixes": {
+    "isce2_reference_date": "topsStack receives compact YYYYMMDD",
+    "mintpy_loaded_stack": "native inputs/ifgramStack.h5 path is required",
+    "holdout_gate": "malformed holdout claims and reused source evidence are rejected"
+  },
+  "isce2_launch_contract": {
+    "prepare_only_receipt": true,
+    "receipt_lifetime_seconds_default": 900,
+    "bound_items": [
+      "canonical preparation manifest and manifest file bytes",
+      "assembled SAFE directory trees including relative paths, bytes and permissions",
+      "precise orbit and ISCE2 auxiliary directory trees",
+      "DEM raster and XML sidecar",
+      "resolved stackSentinel entrypoint bytes and bounded --version probe outcome",
+      "resolved run-file runner bytes",
+      "runtime environment allowlist, workflow, AOI bbox, reference epoch, work path and command arguments",
+      "declared build_digest must match INSAR_ENGINE_BUILD_DIGEST in the launch environment"
+    ],
+    "execution_rechecks_receipt_and_inputs_before_launch": true,
+    "failure_execution_record": true
+  },
+  "mintpy_launch_contract": {
+    "prepare_only_receipt": true,
+    "bound_items": [
+      "SBAS report canonical content and file bytes",
+      "generated MintPy template bytes",
+      "exact graph-pair unwrapped, coherence and connected-component products",
+      "ISCE2 geometry rasters, reference metadata and baseline directory",
+      "resolved smallbaselineApp entrypoint bytes, bounded --version probe outcome and runtime environment allowlist",
+      "reference coordinates, swath, work path and command arguments",
+      "required --engine-build-digest must match INSAR_ENGINE_BUILD_DIGEST in the launch environment"
+    ],
+    "execution_rechecks_receipt_and_inputs_before_launch": true,
+    "failure_execution_record": true
+  },
+  "supervision": {
+    "shell": false,
+    "timeout": true,
+    "cancellation": true,
+    "owned_process_tree_termination": "POSIX process group or Windows Job Object with gated child launch",
+    "isce2_log_cap_bytes_per_process": 4194304,
+    "isce2_total_retained_log_cap_bytes": 67108864,
+    "mintpy_log_cap_bytes": 4194304,
+    "full_stream_sha256_even_if_retained_log_is_capped": true
+  },
+  "slc_output_contract": {
+    "native_root": "merged/SLC",
+    "products": "non-empty *.slc.full.vrt or *.slc.vrt plus XML sidecar",
+    "recursive_vrt_targets_checked": true,
+    "missing_targets_and_cycles_rejected": true,
+    "scientific_quality_checked": false
+  },
+  "local_validation": {
+    "python": "3.12.14",
+    "targeted_command": ".venv312\\Scripts\\python.exe scripts\\run_workspace_pytest.py -q --tb=short tests\\test_processing_isce2.py tests\\test_processing_sbas_mintpy.py tests\\test_processing_launch_contract.py",
+    "targeted_result": "25 passed, 2 skipped",
+    "full_command": ".venv312\\Scripts\\python.exe scripts\\run_workspace_pytest.py -q --tb=short",
+    "full_result": "725 passed, 7 skipped, 0 failed, 0 errors",
+    "project_consistency_check": "scripts/check_project.py: PASSED; 203 Python files compiled; 0 errors",
+    "cli_help": "isce2-stack and run-mintpy-sbas help resolved from this checkout with PYTHONPATH=src",
+    "git_diff_check": "PASSED"
+  },
+  "native_integration_blockers": [
+    {
+      "missing_runtime": "ISCE2 Python module importlib.util.find_spec('isce') returned None",
+      "missing_executable": "stackSentinel.py is not on PATH"
+    },
+    {
+      "missing_runtime": "MintPy Python module importlib.util.find_spec('mintpy') returned None",
+      "missing_executable": "smallbaselineApp.py is not on PATH"
+    },
+    {
+      "missing_engine_build_evidence": "INSAR_ENGINE_BUILD_DIGEST is unset in this environment; no pinned processor image/build digest is available to match against the receipt"
+    },
+    {
+      "blocked_runtime_access": "wsl.exe --list --quiet returned Wsl/EnumerateDistros/Service/E_ACCESSDENIED"
+    },
+    {
+      "missing_input_bytes": "17 staged SAFE LxSymlink targets under /home/not_a_boom/insar-data-e/work/holdout_v1/eYYYYMMDD/assembled are inaccessible from this runner; for example, E:\\project_insar\\work\\holdout-isce2-stack-20261029\\isce-run\\SLC\\S1A_IW_SLC__1SSV_20250928T055033_20250928T055038_061184_07A103_33FB.SAFE\\manifest.safe cannot be read",
+      "missing_dem_bytes": "DEM, VRT, XML and aux XML targets under /home/not_a_boom/insar-zegv-2025-01/dem are inaccessible from this runner"
+    },
+    {
+      "missing_lineage_evidence": [
+        "E:\\project_insar\\work\\holdout-isce2-stack-20261029\\preparation-manifest.json",
+        "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\work\\review-20261129\\preparation-manifest.json",
+        "E:\\project_insar\\work\\holdout-isce2-stack-20261029\\request.json",
+        "E:\\project_insar\\work\\holdout-isce2-stack-20261029\\selected-plan.json"
+      ]
+    }
+  ],
+  "scientific_readiness": "NOT_VALIDATED",
+  "scientific_acceptance": false,
+  "scientific_readiness_changed": false,
+  "native_processing_executed": false,
+  "sar_downloaded": false,
+  "engine_identity_limit": "The receipt binds the supplied runtime build digest, entrypoint bytes, --version probe result and selected environment. It does not independently hash container layers or every shared library; the build digest must come from the pinned runtime wrapper."
+}

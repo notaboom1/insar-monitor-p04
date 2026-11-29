@@ -13,16 +13,23 @@ import hashlib
 import json
 import math
 import re
-import subprocess
 import time
 from datetime import datetime
 from pathlib import Path
+import threading
 from typing import Any, Sequence
+import xml.etree.ElementTree as ET
+
+from .launch_contract import (LaunchContractError, canonical_sha256,
+                              prepare_receipt, resolve_executable, verify_receipt)
+from .supervisor import ProcessSupervisorError, run_supervised
 
 IMPLEMENTED = True
 TODO_ID = "P1.3"
 
 _RUN_FILE = re.compile(r"^run_(\d+)_")
+_MAX_NATIVE_LOG_BYTES = 64 * 1024 * 1024
+_MAX_PROCESS_LOG_BYTES = 4 * 1024 * 1024
 
 
 class ISCE2AdapterError(ValueError):
@@ -114,7 +121,6 @@ def build_stack_command(manifest: dict[str, Any], *, slc_directory: Path, orbit_
     if not Path(str(dem) + ".xml").is_file():
         raise ISCE2AdapterError("ISCE_DEM_METADATA_MISSING", "ISCE2 DEM requires its XML sidecar")
     work = Path(work_directory).resolve()
-    work.mkdir(parents=True, exist_ok=True)
     safe_products = [p for p in slcs.iterdir() if p.is_dir() and p.name.upper().endswith(".SAFE")]
     if len(safe_products) != len(manifest["acquisitions"]):
         raise ISCE2AdapterError("SAFE_COUNT_MISMATCH", "SLC directory must contain one assembled SAFE per verified acquisition")
@@ -151,6 +157,77 @@ def build_stack_command(manifest: dict[str, Any], *, slc_directory: Path, orbit_
     return command
 
 
+def _stack_contract(manifest: dict[str, Any], *, slc_directory: Path, orbit_directory: Path,
+                    aux_directory: Path, dem_file: Path, work_directory: Path,
+                    bbox: Sequence[float], workflow: str, coregistration: str,
+                    connections: int, executable: str, runner: str) -> tuple[dict[str, Any], list[str], list[tuple[str, Path, str]]]:
+    executable_path = resolve_executable(executable)
+    runner_path = resolve_executable(runner)
+    work = Path(work_directory).resolve()
+    command = build_stack_command(
+        manifest, slc_directory=slc_directory, orbit_directory=orbit_directory,
+        aux_directory=aux_directory, dem_file=dem_file, work_directory=work,
+        bbox=bbox, workflow=workflow, coregistration=coregistration,
+        connections=connections, executable=str(executable_path))
+    contract = {
+        "manifest_sha256": canonical_sha256(manifest),
+        "work_directory": str(work), "workflow": workflow,
+        "coregistration": coregistration, "connections": connections,
+        "bbox": [float(value) for value in bbox], "command": command,
+        "runner": str(runner_path),
+    }
+    specs = [("assembled_SAFE_inputs", Path(slc_directory), "tree"),
+             ("precise_orbits", Path(orbit_directory), "tree"),
+             ("isce2_auxiliary_data", Path(aux_directory), "tree"),
+             ("DEM_raster", Path(dem_file), "file"),
+             ("DEM_XML_sidecar", Path(str(Path(dem_file)) + ".xml"), "file"),
+             ("run_file_runner", runner_path, "file")]
+    return contract, command, specs
+
+
+def prepare_stack_launch(manifest: dict[str, Any], *, manifest_path: Path,
+                         launch_receipt: Path, slc_directory: Path,
+                         orbit_directory: Path, aux_directory: Path, dem_file: Path,
+                         work_directory: Path, bbox: Sequence[float],
+                         workflow: str = "slc", coregistration: str = "NESD",
+                         connections: int = 1, executable: str = "stackSentinel.py",
+                         runner: str = "bash", expires_in_seconds: int = 900) -> dict[str, Any]:
+    """Prepare a short-lived ISCE2 launch receipt without starting processing."""
+    manifest_source = Path(manifest_path).resolve(strict=True)
+    try:
+        parsed = json.loads(manifest_source.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ISCE2AdapterError("PREPARATION_MANIFEST_INVALID", "manifest file is unreadable JSON") from exc
+    if canonical_sha256(parsed) != canonical_sha256(manifest):
+        raise ISCE2AdapterError("PREPARATION_MANIFEST_MISMATCH", "manifest object differs from the supplied manifest file")
+    work = Path(work_directory).resolve()
+    receipt_path = Path(launch_receipt).resolve()
+    if receipt_path == work or work in receipt_path.parents:
+        raise ISCE2AdapterError("RECEIPT_IN_WORK_DIRECTORY", "launch receipt must be outside the native output directory")
+    try:
+        contract, command, specs = _stack_contract(
+            manifest, slc_directory=slc_directory, orbit_directory=orbit_directory,
+            aux_directory=aux_directory, dem_file=dem_file, work_directory=work,
+            bbox=bbox, workflow=workflow, coregistration=coregistration,
+            connections=connections, executable=executable, runner=runner)
+        for source in (Path(slc_directory).resolve(), Path(orbit_directory).resolve(),
+                       Path(aux_directory).resolve(), Path(dem_file).resolve(), manifest_source):
+            if (work == source or work in source.parents or source in work.parents
+                    or receipt_path == source or source in receipt_path.parents):
+                raise ISCE2AdapterError("WORK_SOURCE_OVERLAP", "work and receipt paths must be separate from every input")
+        work.mkdir(parents=True, exist_ok=True)
+        if any(work.iterdir()):
+            raise ISCE2AdapterError("WORK_DIRECTORY_NOT_EMPTY", "launch preparation requires a dedicated empty work directory")
+        return prepare_receipt(
+            receipt_path, adapter="isce2", contract=contract, input_specs=specs,
+            evidence_specs=[("preparation_manifest", manifest_source)],
+            executable=command[0], cwd=Path(slc_directory),
+            probe_directory=receipt_path.parent,
+            declared_engine=manifest["engine"], expires_in_seconds=expires_in_seconds)
+    except LaunchContractError as exc:
+        raise ISCE2AdapterError("LAUNCH_RECEIPT_PREPARATION_FAILED", str(exc)) from exc
+
+
 def discover_run_files(work_directory: Path) -> list[Path]:
     """Find ordered topsStack run scripts and reject incomplete sequences."""
     run_dir = Path(work_directory) / "run_files"
@@ -175,12 +252,70 @@ def verify_stack_outputs(work_directory: Path, *, workflow: str,
     """Verify the minimum native artifact contract; this is structural, not science QA."""
     root = Path(work_directory)
     if workflow == "slc":
-        stack = root / "stack"
-        products = [p for p in stack.rglob("*") if p.is_file() and p.stat().st_size > 0
-                    and (p.name.endswith(".slc") or p.name.endswith(".slc.full"))] if stack.is_dir() else []
+        stack = root / "merged" / "SLC"
+        products = sorted(p for p in stack.rglob("*") if p.is_file() and p.stat().st_size > 0
+                          and p.name.endswith((".slc.full.vrt", ".slc.vrt"))) if stack.is_dir() else []
         if not products:
-            raise ISCE2AdapterError("SLC_OUTPUTS_MISSING", "topsStack did not produce non-empty coregistered SLC rasters")
-        return {"workflow": workflow, "verified_products": len(products), "relative_paths": [str(p.relative_to(root)) for p in products]}
+            raise ISCE2AdapterError("SLC_OUTPUTS_MISSING", "topsStack did not produce merged/SLC virtual SLC rasters")
+
+        def inspect_vrt(path: Path, ancestry: tuple[Path, ...] = ()) -> tuple[int, int]:
+            resolved = path.resolve(strict=True)
+            if resolved in ancestry:
+                raise ISCE2AdapterError("SLC_VRT_CYCLE", f"VRT reference cycle includes {path}")
+            if not resolved.is_file() or resolved.stat().st_size <= 0:
+                raise ISCE2AdapterError("SLC_VRT_TARGET_MISSING", f"VRT target is missing or empty: {path}")
+            if resolved.suffix.lower() != ".vrt":
+                return 1, resolved.stat().st_size
+            try:
+                document = ET.parse(resolved).getroot()
+            except (ET.ParseError, OSError) as exc:
+                raise ISCE2AdapterError("SLC_VRT_INVALID", f"could not parse VRT: {path}") from exc
+            if document.tag != "VRTDataset":
+                raise ISCE2AdapterError("SLC_VRT_INVALID", f"VRT root element is invalid: {path}")
+            try:
+                width, height = int(document.attrib["rasterXSize"]), int(document.attrib["rasterYSize"])
+            except (KeyError, ValueError) as exc:
+                raise ISCE2AdapterError("SLC_VRT_INVALID", f"VRT dimensions are invalid: {path}") from exc
+            bands = document.findall("VRTRasterBand")
+            if width <= 0 or height <= 0 or not bands:
+                raise ISCE2AdapterError("SLC_VRT_INVALID", f"VRT dimensions/bands are invalid: {path}")
+            references = document.findall(".//SourceFilename")
+            if not references:
+                raise ISCE2AdapterError("SLC_VRT_SOURCES_MISSING", f"VRT has no source references: {path}")
+            source_count = 0
+            source_bytes = 0
+            for element in references:
+                if not element.text or not element.text.strip():
+                    raise ISCE2AdapterError("SLC_VRT_TARGET_MISSING", f"VRT has an empty source reference: {path}")
+                target = Path(element.text.strip())
+                if element.attrib.get("relativeToVRT", "0") == "1" and not target.is_absolute():
+                    target = resolved.parent / target
+                elif not target.is_absolute():
+                    target = Path.cwd() / target
+                try:
+                    count, size = inspect_vrt(target, (*ancestry, resolved))
+                except OSError as exc:
+                    raise ISCE2AdapterError("SLC_VRT_TARGET_MISSING", f"VRT source is unavailable: {target}") from exc
+                source_count += count
+                source_bytes += size
+            return source_count, source_bytes
+
+        product_records = []
+        source_count = 0
+        for product in products:
+            sidecar = product.with_suffix(".xml")
+            if not sidecar.is_file() or sidecar.stat().st_size <= 0:
+                raise ISCE2AdapterError("SLC_METADATA_MISSING", f"merged SLC XML sidecar is missing: {sidecar}")
+            count, source_bytes = inspect_vrt(product)
+            source_count += count
+            product_records.append({"relative_path": str(product.relative_to(root)),
+                                    "xml_sidecar": str(sidecar.relative_to(root)),
+                                    "raster_bytes": product.stat().st_size,
+                                    "source_file_count": count,
+                                    "source_bytes": source_bytes})
+        return {"workflow": workflow, "verified_products": len(products),
+                "verified_source_file_references": source_count, "products": product_records,
+                "scientific_quality_checked": False}
     if workflow != "interferogram":
         raise ISCE2AdapterError("OUTPUT_CONTRACT_UNDEFINED", "structural output acceptance is defined for slc and interferogram workflows only")
     pair_root = root / "merged" / "interferograms"
@@ -212,52 +347,128 @@ def execute_stack(manifest: dict[str, Any], *, slc_directory: Path, orbit_direct
                   aux_directory: Path, dem_file: Path, work_directory: Path,
                   bbox: Sequence[float], workflow: str = "slc", coregistration: str = "NESD",
                   connections: int = 1, executable: str = "stackSentinel.py", runner: str = "bash",
-                  timeout_seconds: float = 86400) -> dict[str, Any]:
-    """Run stackSentinel then its numbered run scripts, recording logs and outcomes."""
+                  timeout_seconds: float = 86400, launch_receipt: Path,
+                  manifest_path: Path, cancel_event: threading.Event | None = None) -> dict[str, Any]:
+    """Run a receipt-bound topsStack workflow under bounded process supervision."""
     if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
         raise ISCE2AdapterError("INVALID_TIMEOUT", "timeout_seconds must be finite and positive")
     work = Path(work_directory).resolve()
     if work.exists() and any(work.iterdir()):
         raise ISCE2AdapterError("WORK_DIRECTORY_NOT_EMPTY", "use a dedicated empty work directory; existing outputs are never overwritten")
-    for source in (Path(slc_directory).resolve(), Path(orbit_directory).resolve(), Path(aux_directory).resolve()):
-        if work == source or work in source.parents or source in work.parents:
-            raise ISCE2AdapterError("WORK_SOURCE_OVERLAP", "work directory must be separate from every input directory")
-    command = build_stack_command(manifest, slc_directory=slc_directory, orbit_directory=orbit_directory,
-                                  aux_directory=aux_directory, dem_file=dem_file, work_directory=work,
-                                  bbox=bbox, workflow=workflow, coregistration=coregistration,
-                                  connections=connections, executable=executable)
+    try:
+        contract, command, specs = _stack_contract(
+            manifest, slc_directory=slc_directory, orbit_directory=orbit_directory,
+            aux_directory=aux_directory, dem_file=dem_file, work_directory=work,
+            bbox=bbox, workflow=workflow, coregistration=coregistration,
+            connections=connections, executable=executable, runner=runner)
+        for source in (Path(slc_directory).resolve(), Path(orbit_directory).resolve(),
+                       Path(aux_directory).resolve(), Path(dem_file).resolve()):
+            if work == source or work in source.parents or source in work.parents:
+                raise ISCE2AdapterError("WORK_SOURCE_OVERLAP", "work directory must be separate from every input")
+        receipt_record = verify_receipt(launch_receipt, adapter="isce2", contract=contract,
+                                        executable=command[0], cwd=Path(slc_directory),
+                                        probe_directory=Path(launch_receipt).resolve().parent,
+                                        declared_engine=manifest["engine"])
+        manifest_source = Path(manifest_path).resolve(strict=True)
+        parsed = json.loads(manifest_source.read_text(encoding="utf-8"))
+        if canonical_sha256(parsed) != canonical_sha256(manifest):
+            raise ISCE2AdapterError("PREPARATION_MANIFEST_MISMATCH", "manifest changed after it was loaded")
+    except LaunchContractError as exc:
+        raise ISCE2AdapterError("LAUNCH_RECEIPT_INVALID", str(exc)) from exc
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ISCE2AdapterError("PREPARATION_MANIFEST_INVALID", "manifest became unavailable before launch") from exc
+
     work.mkdir(parents=True, exist_ok=True)
-    log_path = work / "insar-monitor-isce2.log"
+    logs = work / "logs"
+    logs.mkdir()
     records: list[dict[str, Any]] = []
+    retained_log_bytes = 0
+    execution_status = "FAILED"
+    failure_code: str | None = None
+    output_verification: dict[str, Any] | None = None
     deadline = time.monotonic() + timeout_seconds
     try:
-        with log_path.open("ab") as log:
-            result = subprocess.run(command, cwd=work, stdout=log, stderr=subprocess.STDOUT,
-                                    timeout=max(0.001, deadline-time.monotonic()), check=False, shell=False)
-            records.append({"argv": command, "returncode": result.returncode})
-            if result.returncode:
+        commands = [("stackSentinel", command)]
+        # stackSentinel emits a finite ordered run plan; each generated script is
+        # supervised separately so every command has a capped log and exit receipt.
+        for label, argv in commands:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise ISCE2AdapterError("EXECUTION_DEADLINE_EXCEEDED", "ISCE2 deadline expired before launch")
+            log_path = logs / f"{len(records):04d}-{label}.log"
+            log_cap = min(_MAX_PROCESS_LOG_BYTES, max(0, _MAX_NATIVE_LOG_BYTES - retained_log_bytes))
+            result = run_supervised(argv, cwd=work, log_path=log_path,
+                                    timeout_seconds=remaining, cancel_event=cancel_event,
+                                    max_log_bytes=log_cap,
+                                    env=receipt_record["engine"]["observed_entrypoint"]["runtime_environment"])
+            retained_log_bytes += result.log_bytes_retained
+            records.append({"label": label, "argv": argv, "returncode": result.returncode,
+                            "timed_out": result.timed_out, "cancelled": result.cancelled,
+                            "process_tree_stopped": result.process_tree_stopped,
+                            "log_path": str(log_path), "log_sha256": result.log_sha256,
+                            "log_bytes_total": result.log_bytes_total,
+                            "log_bytes_retained": result.log_bytes_retained,
+                            "log_truncated": result.log_truncated})
+            if result.timed_out:
+                raise ISCE2AdapterError("EXECUTION_DEADLINE_EXCEEDED", "stackSentinel exceeded its deadline")
+            if result.cancelled:
+                execution_status = "CANCELLED"
+                raise ISCE2AdapterError("EXECUTION_CANCELLED", "ISCE2 execution was cancelled")
+            if result.returncode != 0:
                 raise ISCE2AdapterError("STACK_SENTINEL_FAILED", f"stackSentinel.py exited {result.returncode}")
-            for run_file in discover_run_files(work):
-                argv = [runner, str(run_file)]
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
-                    raise subprocess.TimeoutExpired(argv, timeout_seconds)
-                result = subprocess.run(argv, cwd=work, stdout=log, stderr=subprocess.STDOUT,
-                                        timeout=remaining, check=False, shell=False)
-                records.append({"argv": argv, "returncode": result.returncode})
-                if result.returncode:
-                    raise ISCE2AdapterError("RUN_FILE_FAILED", f"{run_file.name} exited {result.returncode}")
-    except subprocess.TimeoutExpired as exc:
-        raise ISCE2AdapterError("EXECUTION_DEADLINE_EXCEEDED", "stack exceeded its deadline; log and intermediate state are preserved") from exc
-    except OSError as exc:
-        raise ISCE2AdapterError("ENGINE_EXECUTION_ERROR", "could not launch the pinned ISCE2 runtime command") from exc
-    output_verification = verify_stack_outputs(work, workflow=workflow, coregistration=coregistration)
-    body = {"schema_version": "1.0", "kind": "ISCE2_EXECUTION_RECORD_NOT_SCIENCE_ACCEPTED",
-            "status": "ENGINE_RUN_FILES_COMPLETED_OUTPUTS_STRUCTURALLY_VERIFIED", "preparation_id": manifest.get("preparation_id"),
-            "engine": manifest["engine"],
-            "workflow": workflow, "commands": records, "log_path": str(log_path),
-            "output_verification": output_verification,
-            "log_sha256": hashlib.sha256(log_path.read_bytes()).hexdigest(),
-            "scientific_readiness": "NOT_VALIDATED", "scientific_acceptance": False}
-    (work / "isce2-execution-record.json").write_text(json.dumps(body, sort_keys=True, indent=2) + "\n", encoding="utf-8")
-    return body
+        run_files = discover_run_files(work)
+        for run_file in run_files:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise ISCE2AdapterError("EXECUTION_DEADLINE_EXCEEDED", "ISCE2 deadline expired between run stages")
+            argv = [contract["runner"], str(run_file)]
+            log_cap = min(_MAX_PROCESS_LOG_BYTES, max(0, _MAX_NATIVE_LOG_BYTES - retained_log_bytes))
+            result = run_supervised(argv, cwd=work, log_path=logs / f"{len(records):04d}-{run_file.name}.log",
+                                    timeout_seconds=remaining, cancel_event=cancel_event,
+                                    max_log_bytes=log_cap,
+                                    env=receipt_record["engine"]["observed_entrypoint"]["runtime_environment"])
+            retained_log_bytes += result.log_bytes_retained
+            records.append({"label": run_file.name, "argv": argv, "returncode": result.returncode,
+                            "timed_out": result.timed_out, "cancelled": result.cancelled,
+                            "process_tree_stopped": result.process_tree_stopped,
+                            "log_path": result.log_path, "log_sha256": result.log_sha256,
+                            "log_bytes_total": result.log_bytes_total,
+                            "log_bytes_retained": result.log_bytes_retained,
+                            "log_truncated": result.log_truncated,
+                            "run_file_sha256": hashlib.sha256(run_file.read_bytes()).hexdigest()})
+            if result.timed_out:
+                raise ISCE2AdapterError("EXECUTION_DEADLINE_EXCEEDED", f"{run_file.name} exceeded its deadline")
+            if result.cancelled:
+                execution_status = "CANCELLED"
+                raise ISCE2AdapterError("EXECUTION_CANCELLED", "ISCE2 execution was cancelled")
+            if result.returncode != 0:
+                raise ISCE2AdapterError("RUN_FILE_FAILED", f"{run_file.name} exited {result.returncode}")
+        output_verification = verify_stack_outputs(work, workflow=workflow, coregistration=coregistration)
+        execution_status = "SUCCEEDED"
+    except ISCE2AdapterError as exc:
+        failure_code = exc.code
+        if exc.code == "EXECUTION_CANCELLED":
+            execution_status = "CANCELLED"
+        raise
+    except (ProcessSupervisorError, OSError) as exc:
+        failure_code = "ENGINE_EXECUTION_ERROR"
+        raise ISCE2AdapterError(failure_code, "native process supervision or launch failed; inspect the execution record") from exc
+    finally:
+        record = {"schema_version": "1.1", "kind": "ISCE2_EXECUTION_RECORD_NOT_SCIENCE_ACCEPTED",
+                  "status": execution_status, "failure_code": failure_code,
+                  "preparation_id": manifest.get("preparation_id"), "engine": manifest.get("engine"),
+                  "launch_receipt": str(Path(launch_receipt).resolve()),
+                  "launch_receipt_sha256": receipt_record.get("receipt_sha256"),
+                  "workflow": workflow, "commands": records,
+                  "native_log_bytes_retained": retained_log_bytes,
+                  "native_log_retention_limit_bytes": _MAX_NATIVE_LOG_BYTES,
+                  "output_verification": output_verification,
+                  "scientific_readiness": "NOT_VALIDATED", "scientific_acceptance": False}
+        record_path = work / "isce2-execution-record.json"
+        try:
+            with record_path.open("x", encoding="utf-8", newline="\n") as stream:
+                json.dump(record, stream, sort_keys=True, indent=2, ensure_ascii=False)
+                stream.write("\n")
+        except FileExistsError as exc:
+            raise ISCE2AdapterError("EXECUTION_RECORD_EXISTS", "refusing to overwrite an existing execution record") from exc
+    return record
