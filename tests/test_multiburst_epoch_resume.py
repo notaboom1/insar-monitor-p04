@@ -1,6 +1,5 @@
 """Offline synthetic restart tests; never invoke upstream or provider APIs."""
 from pathlib import Path
-from uuid import uuid4
 import shutil
 
 import pytest
@@ -10,8 +9,8 @@ from insar_monitor.download_config import DownloadSettings
 from test_multiburst import two_epoch_two_burst_plan
 
 
-def test_completed_pair_reuse_and_corruption_rejection(monkeypatch):
-    root = Path("work") / ("resume-contract-" + uuid4().hex)
+def test_completed_pair_reuse_and_corruption_rejection(monkeypatch, tmp_path):
+    root = tmp_path / "resume-contract"
     root.mkdir(parents=True)
     calls = []
     def fake_run(argv, output, settings, deadline):

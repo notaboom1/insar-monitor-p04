@@ -232,12 +232,44 @@ def main() -> None:
     cdse_pair.add_argument('ascending_id', help='CDSE UUID with OrbitDirection=ASCENDING')
     cdse_pair.add_argument('descending_id', help='CDSE UUID with OrbitDirection=DESCENDING')
     cdse_pair.add_argument('--output-dir', type=Path, required=True, help='New or existing output directory')
+    isce_stack = sub.add_parser('isce2-stack',
+        help='Run ISCE2 topsStack from a verified preparation manifest (native Linux runtime required)')
+    isce_stack.add_argument('manifest', type=Path, help='P1.2 INPUTS_VERIFIED preparation manifest JSON')
+    isce_stack.add_argument('--slc-dir', type=Path, required=True, help='Directory with one assembled SAFE per acquisition')
+    isce_stack.add_argument('--orbit-dir', type=Path, required=True, help='Directory with verified precise orbit files')
+    isce_stack.add_argument('--aux-dir', type=Path, required=True, help='ISCE2 Sentinel-1 auxiliary directory')
+    isce_stack.add_argument('--dem', type=Path, required=True, help='ISCE2-format DEM with XML sidecar and ellipsoidal heights')
+    isce_stack.add_argument('--work-dir', type=Path, required=True, help='Dedicated empty directory for this processing run')
+    isce_stack.add_argument('--bbox', type=float, nargs=4, required=True, metavar=('SOUTH','NORTH','WEST','EAST'))
+    isce_stack.add_argument('--workflow', choices=('slc','interferogram'), default='slc')
+    isce_stack.add_argument('--coregistration', choices=('NESD','geometry'), default='NESD')
+    isce_stack.add_argument('--connections', type=int, default=1)
+    isce_stack.add_argument('--executable', default='stackSentinel.py')
+    isce_stack.add_argument('--runner', default='bash')
+    isce_stack.add_argument('--timeout-seconds', type=float, default=86400)
+    sbas_network = sub.add_parser('prepare-sbas-network', help='Validate measured SBAS baselines against completed ISCE2 IFGs')
+    sbas_network.add_argument('stack_dir', type=Path)
+    sbas_network.add_argument('acquisitions', type=Path, help='JSON array: acquisition_id and timezone-aware date')
+    sbas_network.add_argument('baselines', type=Path, help='JSON array: date1, date2, perpendicular_m')
+    sbas_network.add_argument('--output', type=Path, required=True)
+    sbas_network.add_argument('--max-temporal-days', type=float, default=48)
+    sbas_network.add_argument('--max-perpendicular-m', type=float, default=150)
+    sbas_network.add_argument('--coregistration', choices=('NESD','geometry'), default='NESD')
+    mintpy_run = sub.add_parser('run-mintpy-sbas', help='Run MintPy on a validated ISCE2 SBAS stack (native Linux runtime required)')
+    mintpy_run.add_argument('stack_dir', type=Path)
+    mintpy_run.add_argument('network_report', type=Path)
+    mintpy_run.add_argument('--template', type=Path, required=True)
+    mintpy_run.add_argument('--reference-lalo', type=float, nargs=2, required=True, metavar=('LAT','LON'))
+    mintpy_run.add_argument('--swath', choices=('IW1','IW2','IW3'), default='IW2')
+    mintpy_run.add_argument('--work-dir', type=Path, required=True)
+    mintpy_run.add_argument('--executable', default='smallbaselineApp.py')
+    mintpy_run.add_argument('--timeout-seconds', type=float, default=86400)
     args=parser.parse_args()
     try:
         # Construct the explicit CLI read/write set before network or processing.
         inputs = []
         for name, value in vars(args).items():
-            if name in {'output', 'output_dir', 'sar_python', 'input_root'}:
+            if name in {'output', 'output_dir', 'template', 'work_dir', 'sar_python', 'input_root'}:
                 continue
             for item in value if isinstance(value, list) else [value]:
                 if isinstance(item, Path):
@@ -254,9 +286,54 @@ def main() -> None:
             protect_output(args.output, inputs, new_file=args.command not in directory_commands)
         if hasattr(args, 'output_dir'):
             protect_output(args.output_dir, inputs, new_file=False)
+        if args.command == 'run-mintpy-sbas':
+            protect_output(args.template, inputs, new_file=True)
+            protect_output(args.work_dir, inputs, new_file=False)
+        elif args.command == 'prepare-sbas-network':
+            protect_output(args.output, inputs, new_file=True)
         settings=load_settings(args.config)
         configure_logging(settings.log_level)
-        if args.command=="search":
+        if args.command == 'isce2-stack':
+            from .processing.isce2 import execute_stack
+            manifest = json.loads(args.manifest.read_text(encoding='utf-8'))
+            result = execute_stack(manifest, slc_directory=args.slc_dir,
+                orbit_directory=args.orbit_dir, aux_directory=args.aux_dir, dem_file=args.dem,
+                work_directory=args.work_dir, bbox=args.bbox, workflow=args.workflow,
+                coregistration=args.coregistration, connections=args.connections,
+                executable=args.executable, runner=args.runner, timeout_seconds=args.timeout_seconds)
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return
+        elif args.command == 'prepare-sbas-network':
+            from .processing.sbas import prepare_sbas_network
+            result = prepare_sbas_network(args.stack_dir,
+                json.loads(args.acquisitions.read_text(encoding='utf-8')),
+                json.loads(args.baselines.read_text(encoding='utf-8')),
+                max_temporal_days=args.max_temporal_days,
+                max_perpendicular_m=args.max_perpendicular_m,
+                coregistration=args.coregistration)
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            with args.output.open('x', encoding='utf-8') as stream:
+                json.dump(result, stream, indent=2, ensure_ascii=False)
+                stream.write('\n')
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return
+        elif args.command == 'run-mintpy-sbas':
+            from .processing.mintpy import create_mintpy_template, execute_mintpy
+            template_path = args.template.resolve()
+            work_path = args.work_dir.resolve()
+            if template_path == work_path or template_path in work_path.parents or work_path in template_path.parents:
+                raise ValueError('MintPy template and work directory must be separate paths')
+            if work_path.exists() and any(work_path.iterdir()):
+                raise ValueError('MintPy work directory must be empty; existing artifacts are never overwritten')
+            network = json.loads(args.network_report.read_text(encoding='utf-8'))
+            template = create_mintpy_template(args.stack_dir, network, args.template,
+                reference_lalo=args.reference_lalo, swath=args.swath)
+            result = execute_mintpy(args.template, args.work_dir,
+                executable=args.executable, timeout_seconds=args.timeout_seconds)
+            result['template_record'] = template
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return
+        elif args.command=="search":
             q=SearchRequest.model_validate_json(args.request.read_text(encoding="utf-8"))
             result=AsfCatalogue(settings=settings).search(q,bursts=args.bursts).model_dump(mode="json")
         elif args.command in {"plan","prepare-subset"}:

@@ -738,10 +738,13 @@
   engine-specific manifest contract, додати/виконати цільові перевірки та інтеграцію.
   Наукова готовність незмінна: `NOT_VALIDATED`.
 - [ ] **P1.3. ISCE2.** `processing/isce2.py`: окремий pinned image, topsStack SLC/IFG,
+  P04 adapter and offline tests are complete; historical native outputs are structurally audited in work/review-20261129/p13-existing-stack-structural-audit.json. Keep open until the new CLI is exercised in a pinned runtime and records observed engine identity.
   overlap/ESD diagnostics і незалежна перевірка співреєстрації. Спочатку малий test case.
 - [ ] **P1.4. SBAS/MintPy.** `processing/sbas.py`, `processing/mintpy.py`: фактичні
   baselines, IFG/coherence/unwrapping, closure/component QA, інверсія LOS, corrections,
   artifacts/quality report і незалежне зіставлення. Не плутати graph QA з SBAS processing.
+
+  P1.4 offline adapters and CLI are implemented; SBAS-to-IFG exact-set checks, graph policy, MintPy template binding, and output-contract recording have five passing direct contract checks. Evidence: `work/review-20261129/p14-sbas-mintpy-offline.json`. Keep open until pinned native ISCE2/MintPy execution, HDF5 dataset QA, per-pixel coherence/closure checks, and independent-control validation. Scientific readiness remains `NOT_VALIDATED`.
 
 ## P2: погоджені інфраструктура, геодезія та публікація
 

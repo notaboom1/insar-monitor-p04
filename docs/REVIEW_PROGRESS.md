@@ -180,3 +180,29 @@ Final validation through `scripts/run_workspace_pytest.py -q --tb=short`: **687 
 - Fresh local G01-G06 prerequisite probe: G01 lacks PostgreSQL/psycopg, Celery/Redis and Docker/Podman; G02 remains a partial ledger core; G03 lacks ISCE2, MintPy, StaMPS and Dolphin engines/adapters; G04 lacks independent AOI deformation control data (GLSV is not AOI truth); G05 lacks PostgreSQL/PostGIS and S3-compatible storage; G06 lacks production PS/SBAS adapters and immutable accepted geodetic products. Thus no integration or geodetic gate can be closed from this machine's current evidence. No external request, SAR download or scientific readiness promotion occurred.
 
 Detailed command outcomes and limits: `work/review-20261127/review-gates-and-tooling.json`. Scientific readiness remains `NOT_VALIDATED`.
+
+## Multi-burst offline regression follow-up (2026-11-29)
+
+- Fixed two restart/resume tests to use pytest 	mp_path, avoiding writes to protected repository work/. P1.1 targeted offline regression: **131 passed, 1 skipped, 0 failed**. Exact command and scope: work/review-20261129/p11-multiburst-offline-regression.json.
+- This closes the local test ACL regression only. P1.1 stays open pending real processor continuity/cross-slice, parent-SLC equality, exact AOI support and downstream processor/ESD evidence. Scientific readiness remains NOT_VALIDATED.
+
+## SAR input contract regression follow-up (2026-11-29)
+
+- 	ests/test_review_2b.py: **11 passed**. The P1.2 validator binds the request to the selected plan and checks asset size/SHA-256, orbit interval coverage, DEM and mask GeoTIFF CRS/grid/NoData, burst layout and declared master ranking. Evidence: work/review-20261129/p12-input-contract-regression.json.
+- P1.2 remains open until the verified manifest is exercised end-to-end in a pinned native runtime. No scientific validation or readiness promotion occurred.
+
+## ISCE2 adapter implementation and historical output audit (2026-11-29)
+
+- Added the fail-closed isce2-stack CLI for a P1.2 manifest, one assembled SAFE per epoch, orbit/AUX/ISCE DEM paths and AOI bbox. It runs stackSentinel.py and numbered run files sequentially with a deadline and retained log, then checks the output structure. The API path remains inactive.
+- The read-only audit of the existing native ZEGV run found 17 SAFE inputs, 16 numbered stages, and 31 IFG pairs. All 31 pairs contain the 4 required non-empty products (124/124); the plan contains overlap/misregistration stages and the run has 1,890 non-empty ESD files. This historical run predates the new P04 adapter; it does not prove the adapter-to-runtime handoff. See work/review-20261129/p13-existing-stack-structural-audit.json.
+- Regression coverage includes command construction, wrong engine/workflow rejection, SAFE count/date matching, run-file ordering, incomplete outputs, and the execution record. Full P04 suite: **693 passed, 5 skipped, 0 failed**. Details: work/review-20261129/p13-isce2-adapter-offline.json.
+- P1.3 remains open until the new CLI runs in a pinned runtime and observes/records the actual engine identity. P1.4 SBAS/MintPy is still unimplemented; scientific readiness remains NOT_VALIDATED.
+
+
+## SBAS/MintPy adapter implementation (2026-11-29)
+
+- Added `prepare-sbas-network` and `run-mintpy-sbas` CLI paths. SBAS preflight binds measured baseline edges to the exact completed ISCE2 IFG pair set, applies explicit thresholds, and requires a connected graph with a cycle. MintPy template generation binds every graph edge to the corresponding IFG date pair and uses ISCE2 merged geometry paths.
+- Added offline contract checks. Five direct checks and CLI help pass. Pytest could not run because the managed Windows ACL denies pytest access to its temporary directories; this is recorded as blocked, not passed. Evidence: `work/review-20261129/p14-sbas-mintpy-offline.json`.
+- P1.4 remains open until both adapters run in the pinned native Linux runtime and MintPy HDF5 contents plus scientific coherence/closure/reference-point results are checked. Scientific readiness remains `NOT_VALIDATED`.
+
+- Real historical ZEGV stack preflight: 17 SAFE dates, 31/31 IFG pairs, connected graph with 15 independent cycles. Pair Bperp was derived from the 16 ISCE2 per-acquisition average Bperp files against common reference date 2025-10-10; maximum derived absolute pair baseline is 261.48 m and the explicit pilot screen was 300 m. MintPy metadata, baseline folder, and five merged geometry rasters were found and passed non-empty-file checks; this is structural evidence only. Evidence: `work/review-20261129/p14-zegv-real-stack/sbas-network.json`.

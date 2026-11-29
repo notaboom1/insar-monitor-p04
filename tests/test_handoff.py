@@ -82,7 +82,8 @@ def test_import_entry_points_outside_cwd_without_network(tmp_path: Path):
         'import insar_monitor.api; '
         'import insar_monitor.cli; '
         'import insar_monitor.processing.isce2 as p; '
-        'assert p.IMPLEMENTED is False; '
+        'assert p.IMPLEMENTED is True; '
+        'assert p.TODO_ID == "P1.3"; '
         'assert insar_monitor.api.app.version == "0.3.0"'
     )
     process = subprocess.run([sys.executable, '-c', code], cwd=tmp_path,

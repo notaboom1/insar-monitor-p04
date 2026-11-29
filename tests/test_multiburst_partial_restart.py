@@ -1,6 +1,5 @@
 """Synthetic interrupted-epoch recovery; provider requests are never sent."""
 from pathlib import Path
-from uuid import uuid4
 import json
 import shutil
 
@@ -12,8 +11,8 @@ from test_multiburst import two_epoch_two_burst_plan
 
 
 @pytest.mark.parametrize("failed_epoch", ["reference", "secondary"])
-def test_retry_preserves_failed_epoch_and_reuses_complete_safe(monkeypatch, failed_epoch):
-    root = Path("work") / ("partial-restart-" + uuid4().hex)
+def test_retry_preserves_failed_epoch_and_reuses_complete_safe(monkeypatch, failed_epoch, tmp_path):
+    root = tmp_path / "partial-restart"
     root.mkdir(parents=True)
     calls = []
     fail = True
