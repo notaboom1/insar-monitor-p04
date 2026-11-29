@@ -255,3 +255,10 @@ Machine-readable review: `reports/scientific-audit-20261129/adapter-launch-contr
 - Added optional `hdf5` extra and the same pinned `h5py==3.15.1` to the test extra. Current `.venv312` has no `h5py` and its local pip cache has no wheel. Thus 11 targeted tests pass and 2 HDF5 file-based tests skip. The full offline suite passes **728 passed, 9 skipped, 0 failed**; the two new HDF5 integration cases are among the skips. Python compilation passes.
 - `scripts/check_project.py` is BLOCKED solely because it requires installed `h5py==3.15.1` and observes `MISSING`. The current `work/review-20261129/p14-zegv-real-stack` directory contains only acquisition/baseline/network JSON; all six MintPy HDF5 products, `mintpy-execution-record.json`, and the launch receipt are absent. The direct validator probe therefore returns `BLOCKED` with no product hashes. No native engine or scientific evaluator ran.
 - Full blockers and exact outcomes: `reports/scientific-audit-20261129/hdf5-semantic-validator-review.json`. Scientific readiness remains `NOT_VALIDATED`.
+
+## Bounded native pilot gate (CODEX_NEXT step 5, 2026-11-29)
+
+- No pilot was launched. The current P14 network report is explicitly preflight-only; it supplies 17 candidate dates and 31 historical pairs but no canonical preparation manifest, selected pilot pair, exact AOI/mask, MintPy outputs or new execution receipt.
+- The local runtime still lacks ISCE2/MintPy imports and entrypoints; `INSAR_ENGINE_BUILD_DIGEST` is unset and WSL enumeration is access denied. SAFE/DEM source bytes are inaccessible LxSymlink targets. `h5py==3.15.1` is also missing for semantic output validation.
+- The process supervisor enforces process-tree timeout/cancellation and bounded logs; this checkout has no CPU, memory or disk quota enforcement for a native pilot. CPU/RAM/wall-time/disk limits therefore remain unset and unproven. I did not choose arbitrary pilot limits or a substitute AOI/pair.
+- The exact blockers and candidate inventory are recorded in `reports/scientific-audit-20261129/bounded-native-pilot-review.json`. No SAR data was downloaded and no engine ran; scientific readiness remains `NOT_VALIDATED`.

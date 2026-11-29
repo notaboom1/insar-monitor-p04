@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0",
+  "review_id": "bounded-native-pilot-review-20261129",
+  "created_utc": "2026-11-29",
+  "step": "CODEX_NEXT_UK step 5",
+  "status": "BLOCKED",
+  "kind": "BOUNDED_NATIVE_PILOT_GATE_NOT_RUN",
+  "scientific_readiness": "NOT_VALIDATED",
+  "scientific_acceptance": false,
+  "decision": "Do not launch a native pilot until its exact inputs, AOI and resource enforcement are available and frozen.",
+  "candidate_stack_evidence": {
+    "network_report": "work/review-20261129/p14-zegv-real-stack/sbas-network.json",
+    "network_report_sha256": "b49e10654cda159c82fbdd4f15e2fc3ef1d32835c8cf916996e0a4c2e99c703c",
+    "acquisition_count": 17,
+    "candidate_dates": [
+      "20250928", "20251010", "20251022", "20251103", "20251127",
+      "20251209", "20251221", "20260102", "20260114", "20260126",
+      "20260219", "20260303", "20260315", "20260327", "20260408",
+      "20260502", "20260514"
+    ],
+    "historical_ifg_pairs": 31,
+    "historical_network_preflight_processing_executed": false,
+    "pilot_pair_selection": null,
+    "aoi_polygon_sha256": null,
+    "aoi_mask_sha256": null,
+    "preparation_manifest": null
+  },
+  "resource_contract": {
+    "cpu_limit": "UNSET; no native runtime/container available to enforce",
+    "memory_limit": "UNSET; no native runtime/container available to enforce",
+    "wall_time_limit_seconds": "UNSET_FOR_PILOT; adapter supports a deadline but no pilot profile is frozen",
+    "disk_limit_bytes": "UNSET; no writable verified native work volume or quota proof",
+    "enforcement": "NOT_PROVEN",
+    "launch_supervisor_capabilities": ["process-tree timeout/cancellation", "bounded retained logs"],
+    "launch_supervisor_missing_capabilities": ["CPU quota", "memory quota", "disk quota"]
+  },
+  "observed_blockers": [
+    {
+      "category": "RUNTIME",
+      "missing": "ISCE2 Python module `isce` and `stackSentinel.py`",
+      "state": "NOT_INSTALLED_OR_NOT_ON_PATH"
+    },
+    {
+      "category": "RUNTIME",
+      "missing": "MintPy Python module `mintpy` and `smallbaselineApp.py`",
+      "state": "NOT_INSTALLED_OR_NOT_ON_PATH"
+    },
+    {
+      "category": "RUNTIME",
+      "missing": "Pinned native engine identity `INSAR_ENGINE_BUILD_DIGEST`",
+      "state": "UNSET"
+    },
+    {
+      "category": "RUNTIME",
+      "missing": "Accessible WSL Linux runtime",
+      "observed_error": "Wsl/EnumerateDistros/Service/E_ACCESSDENIED",
+      "state": "BLOCKED"
+    },
+    {
+      "category": "INPUT_BYTES",
+      "missing": "SAFE source bytes and reference `manifest.safe`",
+      "example_expected_target": "/home/not_a_boom/insar-data-e/work/holdout_v1/e20250928/assembled/S1A_IW_SLC__1SSV_20250928T055033_20250928T055038_061184_07A103_33FB.SAFE/manifest.safe",
+      "state": "UNAVAILABLE_WSL_LXSYMLINK_TARGET"
+    },
+    {
+      "category": "INPUT_BYTES",
+      "missing": "DEM and sidecars `.dem`, `.dem.xml`, `.dem.vrt`",
+      "expected_directory": "/home/not_a_boom/insar-zegv-2025-01/dem/",
+      "state": "UNAVAILABLE_WSL_LXSYMLINK_TARGET"
+    },
+    {
+      "category": "LINEAGE_AND_SCOPE",
+      "missing": "Canonical request/selected-plan/P1.2 preparation manifest and exact AOI/mask",
+      "searched_candidates": [
+        "E:\\project_insar\\work\\holdout-isce2-stack-20261029\\preparation-manifest.json",
+        "work/review-20261129/preparation-manifest.json",
+        "E:\\project_insar\\work\\holdout-isce2-stack-20261029\\request.json",
+        "E:\\project_insar\\work\\holdout-isce2-stack-20261029\\selected-plan.json"
+      ],
+      "state": "NOT_FOUND"
+    },
+    {
+      "category": "OUTPUTS",
+      "missing": "Native execution record, MintPy HDF5 outputs and HDF5 validator runtime",
+      "state": "NOT_CREATED; h5py 3.15.1 MISSING"
+    }
+  ],
+  "actions_taken": [
+    "Reconciled the current P14 network report and date list as candidate inventory only.",
+    "Recorded the missing launch/resource gates without selecting an arbitrary pair, AOI, or resource limit.",
+    "Did not download SAR data, launch ISCE2/MintPy, or create pilot outputs."
+  ],
+  "next_step": "Proceed to CODEX_NEXT_UK step 6 with the existing GNSS projection/tie evidence audit; return to the pilot only after the listed runtime, exact inputs, scope and resource enforcement are supplied.",
+  "scientific_readiness_after_step": "NOT_VALIDATED"
+}
