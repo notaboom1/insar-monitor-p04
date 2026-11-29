@@ -6,12 +6,15 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from review_time_contracts import utc_epoch_seconds
 import check_calern_complex_phase as phase
 R=Path(__file__).resolve().parents[1];B=R/'work/paris-validation/calern-metadata-search'
-sys.path.insert(0,str(B))
-import derive_calern_reflector_orientation as orbit
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def require_hash(path,expected):
     if sha(Path(path))!=expected:raise ValueError(f'Input checksum mismatch: {path}')
 def main():
+    # This script is also imported by lightweight unit tests.  The orbit
+    # helper lives in the ignored, data-backed work tree, so load it only when
+    # the full external-reference analysis is actually run.
+    sys.path.insert(0,str(B))
+    import derive_calern_reflector_orientation as orbit
     src=R/'work/cphase14/external-gnss-reference.json';g=json.loads(src.read_text())
     for p,h in g['input_sha256'].items():require_hash(p,h)
     raw=g['rows'][0]['source_row'].split();lat=math.radians(float(raw[20]));lon=math.radians(float(raw[21]));h=float(raw[22])
