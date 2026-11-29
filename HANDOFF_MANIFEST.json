@@ -4,9 +4,9 @@
   "application_version": "0.3.0",
   "source_archive": "insar_monitor_m02.zip",
   "architecture_changed": false,
-  "total_files": 196,
+  "total_files": 198,
   "origin_counts": {
-    "NEW": 78,
+    "NEW": 80,
     "UPDATED": 3,
     "COPIED_UNCHANGED": 115
   },
@@ -22,8 +22,8 @@
     "VALIDATION_EVIDENCE": 14,
     "OPTIONAL_TOOL": 1,
     "IMPLEMENTED_TOOL": 2,
-    "IMPLEMENTED_LOCAL": 22,
-    "IMPLEMENTED_LIMITED": 4,
+    "IMPLEMENTED_LOCAL": 23,
+    "IMPLEMENTED_LIMITED": 5,
     "TODO_NAMESPACE": 6,
     "TEST": 16,
     "TEST_FIXTURE_WITH_PROVENANCE": 4
@@ -751,6 +751,12 @@
       "status": "IMPLEMENTED_LOCAL"
     },
     {
+      "path": "src/insar_monitor/artifact_helpers.py",
+      "origin": "NEW",
+      "purpose": "Bounded local file/evidence helpers for CLI and review workflows; not the durable artifact registry.",
+      "status": "IMPLEMENTED_LOCAL"
+    },
+    {
       "path": "src/insar_monitor/artifacts.py",
       "origin": "NEW",
       "purpose": "Незмінні inputs/outputs manifests та реєстрація перевірених artifacts; не дублювати наявний локальний RunStore.",
@@ -977,6 +983,12 @@
       "origin": "NEW",
       "purpose": "Відокремити metadata/structure від phase/geodetic QA; сформувати reason codes і uncertainty scope без штучного HIGH.",
       "status": "TODO"
+    },
+    {
+      "path": "src/insar_monitor/quality_ledger.py",
+      "origin": "NEW",
+      "purpose": "Conservative evidence-ledger validation; not geodetic quality acceptance.",
+      "status": "IMPLEMENTED_LIMITED"
     },
     {
       "path": "src/insar_monitor/reference.py",

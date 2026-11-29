@@ -1024,7 +1024,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, default=root / "work/parent-slcs-burst-sample-comparison-20261010.json")
     args = parser.parse_args(argv)
     try:
-        from insar_monitor.artifacts import protect_output, new_json
+        from insar_monitor.artifact_helpers import protect_output, new_json
         inputs = [args.inputs, args.probe, args.catalogue, args.reference_comparison, args.secondary_comparison]
         protect_output(args.output, inputs)
         protect_output(args.output.with_name(args.output.stem + ".partial" + args.output.suffix), inputs)

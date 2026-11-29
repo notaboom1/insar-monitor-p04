@@ -17,9 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def placeholder_paths() -> list[Path]:
     return sorted(p for p in (ROOT / 'src' / 'insar_monitor').rglob('*.py')
-                  if 'IMPLEMENTED = False' in p.read_text(encoding='utf-8')
-                  and p not in {ROOT / 'src/insar_monitor/artifacts.py',
-                                ROOT / 'src/insar_monitor/quality.py'})
+                  if 'IMPLEMENTED = False' in p.read_text(encoding='utf-8'))
 
 
 @pytest.mark.parametrize('path', placeholder_paths(), ids=lambda p: str(p.relative_to(ROOT / 'src')))
@@ -99,8 +97,17 @@ def test_first_prompt_limits_scope_to_metadata_without_credentials():
 
 
 def test_artifact_helpers_do_not_claim_completed_registry():
-    from insar_monitor import artifacts
+    from insar_monitor import artifact_helpers, artifacts
     assert artifacts.IMPLEMENTED is False
     assert artifacts.TODO_ID == "P2.1"
-    assert all(callable(getattr(artifacts, name)) for name in
+    assert artifact_helpers.IMPLEMENTED is True
+    assert all(callable(getattr(artifact_helpers, name)) for name in
                ("protect_output", "new_json", "validate_dimap", "stage_key"))
+
+
+def test_quality_ledger_does_not_claim_complete_geodetic_quality_product():
+    from insar_monitor import quality, quality_ledger
+    assert quality.IMPLEMENTED is False
+    assert quality.TODO_ID == "P2.2"
+    assert quality_ledger.IMPLEMENTED is True
+    assert callable(quality_ledger.assess_ledger)

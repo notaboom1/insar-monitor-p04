@@ -12,7 +12,7 @@ from .logging_setup import configure_logging
 from .models import DiscoveryResult, Scene, SearchRequest
 from .planning import build_burst_plan
 from .provenance import verify_run
-from .artifacts import new_json as atomic_json, protect_output
+from .artifact_helpers import new_json as atomic_json, protect_output
 from .replay import replay_run
 from .subset import prepare_subset
 from .download_config import load_download_settings

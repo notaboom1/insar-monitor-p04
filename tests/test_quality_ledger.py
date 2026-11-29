@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from insar_monitor.quality import assess_ledger, load_and_assess_ledger
+from insar_monitor.quality_ledger import assess_ledger, load_and_assess_ledger
 
 
 @pytest.fixture

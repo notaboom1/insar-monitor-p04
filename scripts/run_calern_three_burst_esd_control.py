@@ -10,7 +10,7 @@ sys.path.insert(0,str(REPO/"scripts"))
 import run_same_platform_snap_control as c
 from insar_monitor.diagnostic_helpers import load_tracked_helper
 from insar_monitor.sample_equality import _envi
-from insar_monitor.artifacts import validate_dimap, stage_key
+from insar_monitor.artifact_helpers import validate_dimap, stage_key
 from insar_monitor.provenance import atomic_json
 OUT=REPO/"work/ce314"
 # Every attempt owns its writable SNAP home and sidecar namespace.  Shared

@@ -115,7 +115,7 @@ PHASE = ["i_ifg_TEST", "q_ifg_TEST", "fep_TEST", "topo_TEST"]
 @pytest.mark.parametrize("damage", ["missing", "empty", "partial", "stale", "wrong_bands", "wrong_shape", "bad_reference"])
 def test_dimap_rejects_incomplete_products(tmp_path, damage):
     import os, time
-    from insar_monitor.artifacts import validate_dimap
+    from insar_monitor.artifact_helpers import validate_dimap
     start = time.time_ns()
     path = tmp_path/"product.dim"
     if damage != "missing":
@@ -165,7 +165,7 @@ def test_input_json_alias_and_hardlink(tmp_path, monkeypatch):
 
 def test_no_clobber_concurrent_report(tmp_path, monkeypatch):
     import os
-    from insar_monitor.artifacts import new_json
+    from insar_monitor.artifact_helpers import new_json
     output=tmp_path/"report.json"
     original=os.link
     def race(src,dst):

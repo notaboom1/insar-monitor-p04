@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 from xml.etree import ElementTree as ET
 import run_same_platform_snap_control as control
-from insar_monitor.artifacts import validate_dimap, stage_key
+from insar_monitor.artifact_helpers import validate_dimap, stage_key
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
