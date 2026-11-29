@@ -30,7 +30,8 @@ _DATE_PAIR = re.compile(r"^20\d{6}_20\d{6}$")
 # MintPy smallbaselineApp stores its loaded stack under inputs/, while derived
 # time-series products live in the work directory. Preserve native relative paths.
 _REQUIRED_PRODUCTS = ("inputs/ifgramStack.h5", "timeseries.h5", "velocity.h5",
-                      "temporalCoherence.h5", "maskTempCoh.h5")
+                      "temporalCoherence.h5", "maskTempCoh.h5",
+                      "inputs/geometryRadar.h5")
 _MAX_NATIVE_LOG_BYTES = 4 * 1024 * 1024
 
 
@@ -140,7 +141,7 @@ def create_mintpy_template(stack_root: Path, network_report: dict[str, Any],
 
 
 def verify_mintpy_outputs(work_directory: Path) -> dict[str, Any]:
-    """Require non-empty core MintPy HDF5 products; HDF5 datasets are not inspected here."""
+    """Require and hash core MintPy products; semantic HDF5 validation is separate."""
     root = Path(work_directory)
     missing = [name for name in _REQUIRED_PRODUCTS
                if not (root / name).is_file() or (root / name).stat().st_size <= 0]
@@ -154,7 +155,7 @@ def verify_mintpy_outputs(work_directory: Path) -> dict[str, Any]:
                 digest.update(chunk)
         hashes[name] = digest.hexdigest()
     return {"artifact_count": len(hashes), "artifacts": hashes,
-            "hdf5_dataset_structure_checked": False}
+            "hdf5_semantic_validation": "NOT_RUN"}
 
 
 def _mintpy_contract(stack_root: Path, network_report: dict[str, Any],

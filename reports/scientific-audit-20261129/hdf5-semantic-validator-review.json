@@ -1,0 +1,85 @@
+{
+  "schema_version": "1.0",
+  "review_id": "mintpy-hdf5-semantic-validator-review-20261129",
+  "created_utc": "2026-11-29",
+  "step": "CODEX_NEXT_UK step 4",
+  "status": "BLOCKED",
+  "kind": "OFFLINE_HDF5_VALIDATOR_IMPLEMENTATION_REVIEW_NOT_SCIENCE_ACCEPTED",
+  "scientific_readiness": "NOT_VALIDATED",
+  "scientific_acceptance": false,
+  "implementation": {
+    "validator": "src/insar_monitor/processing/hdf5_validation.py::validate_mintpy_hdf5_products",
+    "bounded_reads": "2-D tiles bounded by max_tile_bytes; 3-D stacks are read one interferogram/date plane at a time",
+    "hdf5_products_required": [
+      "inputs/ifgramStack.h5", "timeseries.h5", "velocity.h5",
+      "temporalCoherence.h5", "maskTempCoh.h5", "inputs/geometryRadar.h5"
+    ],
+    "checks_implemented": [
+      "dataset names, dimensions, dtypes and shape agreement",
+      "exact acquisition dates and IFG date-pair set",
+      "grid dimensions, radar/geocoded coordinate mode and CRS/transform when geocoded",
+      "MintPy units, orbit direction, reference date and reference pixel metadata",
+      "LOS incidence/azimuth geometry, lat/lon range, masks, NoData, finite support and connected-component support",
+      "create-only MintPy execution record, launch-receipt digest and current output-byte hash lineage",
+      "descriptive per-pair and temporal coherence range/support summaries",
+      "per-pixel wrapped phase-closure residuals and integer closure histograms for deterministic fundamental loops"
+    ],
+    "science_thresholds_applied": false,
+    "graph_cycle_count_used_as_science_pass": false,
+    "scientific_readiness_promoted": false
+  },
+  "dependency": {
+    "optional_extra": "hdf5",
+    "test_extra": "test",
+    "pin": "h5py==3.15.1",
+    "installed_in_active_venv312": false,
+    "local_pip_wheel_cache": "No locally built wheels cached",
+    "repository_consistency_check": "BLOCKED: expected h5py 3.15.1, observed MISSING"
+  },
+  "validation": {
+    "python_compile": "PASS",
+    "targeted_pytest": {"passed": 11, "skipped": 2, "failed": 0},
+    "full_pytest": {"passed": 728, "skipped": 9, "failed": 0, "errors": 0},
+    "h5py_dependent_synthetic_cases": "SKIPPED because h5py is unavailable",
+    "project_check": "BLOCKED by the missing optional HDF5 runtime dependency",
+    "native_isce2_mintpy_processing": "NOT_RUN",
+    "scoped_hdf5_evaluation": "NOT_RUN"
+  },
+  "current_zegv_stack_evidence": {
+    "directory": "work/review-20261129/p14-zegv-real-stack",
+    "observed_files": [
+      "acquisitions.json", "pair-baselines.json", "sbas-network-cli.json", "sbas-network.json"
+    ],
+    "historical_network_report_processing_executed": false,
+    "required_mintpy_products_present": false,
+    "missing_products": [
+      "inputs/ifgramStack.h5", "timeseries.h5", "velocity.h5",
+      "temporalCoherence.h5", "maskTempCoh.h5", "inputs/geometryRadar.h5"
+    ],
+    "missing_lineage": ["mintpy-execution-record.json", "MintPy launch receipt"],
+    "direct_validator_probe": {
+      "status": "BLOCKED",
+      "product_sha256": {},
+      "reason": "No MintPy HDF5 product or native execution lineage exists in the current p14 directory."
+    }
+  },
+  "scope_blockers": [
+    "No exact AOI/mask hash or frozen mask rule.",
+    "No frozen temporal reference date, reference pixel, accepted grid metadata or units contract for a current native product.",
+    "No native MintPy output and no execution record/launch receipt for these outputs.",
+    "No h5py 3.15.1 runtime or wheel cache, so the two synthetic HDF5 file tests could not run.",
+    "No independently approved coherence or phase-closure thresholds; diagnostics deliberately report descriptive metrics only."
+  ],
+  "schema_basis": [
+    "https://github.com/insarlab/MintPy/blob/main/docs/api/data_structure.md",
+    "https://github.com/insarlab/MintPy/blob/main/docs/api/attributes.md",
+    "https://docs.h5py.org/en/latest/high/dataset.html"
+  ],
+  "limitations": [
+    "MintPy version-specific HDF5 semantics have not been exercised against an installed processor runtime.",
+    "The launch/execution receipt chain is locally hash-bound but not cryptographically signed.",
+    "Coherence and closure summaries are not an independent geodetic validation and do not determine scientific PASS/FAIL."
+  ],
+  "decision": "BLOCKED",
+  "scientific_readiness_after_step": "NOT_VALIDATED"
+}

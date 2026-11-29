@@ -92,12 +92,12 @@ def test_mintpy_rejects_pair_set_different_from_graph(tmp_path):
 
 def test_mintpy_outputs_require_all_core_products_and_hash_streaming(tmp_path):
     (tmp_path / "inputs").mkdir()
-    for name in ("inputs/ifgramStack.h5", "timeseries.h5", "velocity.h5", "temporalCoherence.h5", "maskTempCoh.h5"):
+    for name in ("inputs/ifgramStack.h5", "timeseries.h5", "velocity.h5", "temporalCoherence.h5", "maskTempCoh.h5", "inputs/geometryRadar.h5"):
         (tmp_path / name).write_bytes(b"hdf5-placeholder")
     output = verify_mintpy_outputs(tmp_path)
-    assert output["artifact_count"] == 5
+    assert output["artifact_count"] == 6
     assert "inputs/ifgramStack.h5" in output["artifacts"]
-    assert output["hdf5_dataset_structure_checked"] is False
+    assert output["hdf5_semantic_validation"] == "NOT_RUN"
     (tmp_path / "velocity.h5").write_bytes(b"")
     with pytest.raises(MintPyAdapterError, match="MINTPY_OUTPUTS_INCOMPLETE"):
         verify_mintpy_outputs(tmp_path)
@@ -129,7 +129,7 @@ def test_execute_mintpy_records_structural_outputs_only(tmp_path, monkeypatch):
         else:
             output = b"MintPy run complete\n"
             (work / "inputs").mkdir()
-            for name in ("inputs/ifgramStack.h5", "timeseries.h5", "velocity.h5", "temporalCoherence.h5", "maskTempCoh.h5"):
+            for name in ("inputs/ifgramStack.h5", "timeseries.h5", "velocity.h5", "temporalCoherence.h5", "maskTempCoh.h5", "inputs/geometryRadar.h5"):
                 (work / name).write_bytes(b"hdf5-placeholder")
         log_path.write_bytes(output)
         from insar_monitor.processing.supervisor import ProcessResult
@@ -148,7 +148,7 @@ def test_execute_mintpy_records_structural_outputs_only(tmp_path, monkeypatch):
         engine_build_digest=ENGINE_BUILD)
     assert record["status"] == "SUCCEEDED"
     assert record["scientific_acceptance"] is False
-    assert json.loads((work / "mintpy-execution-record.json").read_text())["outputs"]["artifact_count"] == 5
+    assert json.loads((work / "mintpy-execution-record.json").read_text())["outputs"]["artifact_count"] == 6
 
 
 def test_mintpy_launch_receipt_rejects_edited_template(tmp_path, monkeypatch):
