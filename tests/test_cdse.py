@@ -380,8 +380,11 @@ def test_cdse_pair_uses_one_deadline_for_metadata_and_downloads(tmp_path):
         with pytest.raises(CdseError) as caught:
             client.download_orbit_pair(BURST_ID, "aafd2d64-bd2c-4e92-9797-8321c7861ac9", tmp_path / "pair")
     assert caught.value.reason_code == "CDSE_DEADLINE_EXCEEDED"
-    assert len(calls) == 2
-    assert client.request_count == 2
+    # The deadline is deliberately short.  A loaded runner can consume it
+    # during the first mocked response, so one or two metadata requests are
+    # both valid; a third request would mean the pair deadline was reset.
+    assert 1 <= len(calls) <= 2
+    assert client.request_count == len(calls)
 
 
 def test_cdse_disk_preflight_rejects_before_network(tmp_path, monkeypatch):
