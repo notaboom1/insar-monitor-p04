@@ -50,6 +50,7 @@ def export_candidate(
     *, timeseries: Path, geometry: Path, temporal_mask: Path, conncomp_mask: Path,
     velocity: Path, engine_receipt: Path, diagnostic_summary: Path,
     input_manifest: Path, template: Path, quality_protocol: Path, output_dir: Path,
+    geodetic_evidence_inventory: Path | None = None,
 ) -> dict[str, Any]:
     inputs = {
         "mintpy_timeseries": timeseries,
@@ -63,6 +64,12 @@ def export_candidate(
         "mintpy_template": template,
         "draft_science_protocol": quality_protocol,
     }
+    inventory_document = None
+    if geodetic_evidence_inventory is not None:
+        inputs["geodetic_evidence_inventory"] = geodetic_evidence_inventory
+        inventory_document = json.loads(geodetic_evidence_inventory.read_text(encoding="utf-8"))
+        if inventory_document.get("schema_version") != "insar-existing-geodetic-evidence-inventory/1":
+            raise ValueError("geodetic evidence inventory has an unsupported schema_version")
     for path in inputs.values():
         if not path.is_file() or path.is_symlink():
             raise ValueError(f"source must be a regular non-symlink file: {path}")
@@ -138,14 +145,23 @@ def export_candidate(
             for name in geom_file.keys() if isinstance(geom_file[name], h5py.Dataset)
         }
 
+    control_gap = (
+        {"code": "CONTROL_EVIDENCE_NOT_PRODUCT_ALIGNED", "detail":
+         "Historical ZEGV/CBW1 LOS controls end before this product. STWK/ZEGV IGS20 series overlap most/all scene dates, and CBW1/DLF RINEX overlap 16/17, but these are not a normalized independent control bundle for the selected SAR target/reference supports with an admissible joint covariance."}
+        if geodetic_evidence_inventory is not None else
+        {"code": "CONTROL_BUNDLE_MISSING", "detail":
+         "No eligible independent GNSS_ENU validation bundle with full covariance was provided."}
+    )
     gaps = [
         {"code": "QUALITY_POLICY_NOT_FROZEN", "detail": "The only available protocol is DRAFT_BLOCKED and numeric thresholds are null."},
-        {"code": "CONTROL_BUNDLE_MISSING", "detail": "No eligible independent GNSS_ENU validation bundle with full covariance was provided."},
+        control_gap,
         {"code": "PHASE_BRANCH_UNRESOLVED", "detail": "Native phase-to-displacement sign and date-potential cycle ambiguity are not uniquely resolved for physical validation."},
-        {"code": "REFERENCE_MOVEMENT_UNVERIFIED", "detail": "MintPy single-pixel reference is a roof candidate; independent stability/tie evidence is absent."},
+        {"code": "REFERENCE_MOVEMENT_UNVERIFIED", "detail": "MintPy single-pixel reference is a LiDAR-supported roof candidate; static roof geometry and prior internal consistency tests do not establish roof motion or stability over this acquisition interval."},
         {"code": "SAR_COVARIANCE_MISSING", "detail": "Native timeseries.h5 has no full temporal/spatial LOS covariance; velocityStd is not a substitute."},
-        {"code": "PHYSICAL_SUPPORT_UNTIED", "detail": "SAR radar pixels have geolocation but no surveyed control-to-pixel/reflector physical tie."},
-        {"code": "ACQUISITION_INSTANTS_UNAVAILABLE", "detail": "HDF5 date dataset stores YYYYMMDD only; exact acquisition UTC instants were not exported."},
+        {"code": "PHYSICAL_SUPPORT_UNTIED", "detail": "CBW1 station logs document mechanical GNSS-antenna/reflector coupling, and the target is near the requested CBW1 coordinate; a measured ARP-to-apex vector and exact reflector-to-pixel tie are absent. The reference roof has no repeat motion survey."},
+        *([] if inventory_document and inventory_document.get("sar_acquisitions") else [
+            {"code": "ACQUISITION_INSTANTS_UNAVAILABLE", "detail": "HDF5 date dataset stores YYYYMMDD only; no linked SAFE provenance with exact acquisition instants was supplied."}
+        ]),
         {"code": "COORDINATE_FRAME_EPOCH_UNDECLARED", "detail": "HDF5 radar geolocation has latitude/longitude arrays but no declared geodetic frame and coordinate epoch."},
     ]
     sar_candidate = {
@@ -160,7 +176,13 @@ def export_candidate(
         "coordinate_epoch_utc": None,
         "interval_start_utc": start_date,
         "interval_end_utc": end_date,
-        "acquisition_time_resolution": "DATE_ONLY",
+        "mintpy_time_series_reference_date_utc": (
+            f"{attrs['REF_DATE'][:4]}-{attrs['REF_DATE'][4:6]}-{attrs['REF_DATE'][6:8]}"
+            if isinstance(attrs.get("REF_DATE"), str) and len(attrs["REF_DATE"]) == 8 and attrs["REF_DATE"].isdigit()
+            else None
+        ),
+        "acquisition_time_resolution": "DATE_ONLY_WITH_LINKED_SAFE_PROVENANCE" if inventory_document and inventory_document.get("sar_acquisitions") else "DATE_ONLY",
+        "acquisition_provenance": inventory_document.get("sar_acquisitions") if inventory_document else None,
         "reference_id": f"mintpy-pixel-y{ry}-x{rx}",
         "reference_operator": "(target(end)-target(start)) - (reference(end)-reference(start)); exact single-pixel native reference",
         "reference_stability": "UNVERIFIED",
@@ -195,9 +217,13 @@ def export_candidate(
 
     # Supply only genuine source evidence. The existing protocol is explicitly a
     # draft and is passed unchanged so validate-science fails closed on its schema.
+    controls_document = {"export_status": "BLOCKED", "expected_schema": "insar-controls/1",
+                         "reason_codes": [control_gap["code"]]}
+    if geodetic_evidence_inventory is not None:
+        controls_document["evidence_inventory_source_id"] = "geodetic_evidence_inventory"
     documents = {
         "protocol": json.loads(quality_protocol.read_text(encoding="utf-8")),
-        "controls": {"export_status": "BLOCKED", "expected_schema": "insar-controls/1", "reason_codes": ["CONTROL_BUNDLE_MISSING"]},
+        "controls": controls_document,
         "sar": sar_candidate,
         "comparison": {"export_status": "BLOCKED", "expected_schema": "insar-los-comparison/1", "reason_codes": ["PHYSICAL_SUPPORT_UNTIED", "SAR_COVARIANCE_MISSING"]},
     }
@@ -216,12 +242,14 @@ def main() -> None:
     for name in ("timeseries", "geometry", "temporal-mask", "conncomp-mask", "velocity", "engine-receipt",
                  "diagnostic-summary", "input-manifest", "template", "quality-protocol", "output-dir"):
         parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument("--geodetic-evidence-inventory", type=Path)
     args = parser.parse_args()
     export_candidate(
         timeseries=args.timeseries, geometry=args.geometry, temporal_mask=args.temporal_mask,
         conncomp_mask=args.conncomp_mask, velocity=args.velocity, engine_receipt=args.engine_receipt,
         diagnostic_summary=args.diagnostic_summary, input_manifest=args.input_manifest,
         template=args.template, quality_protocol=args.quality_protocol, output_dir=args.output_dir,
+        geodetic_evidence_inventory=args.geodetic_evidence_inventory,
     )
     print(str(args.output_dir.absolute()))
 
