@@ -1,4 +1,14 @@
-# Що працює зараз, 2026-10-12
+# Що працює зараз, оновлено 2026-11-29
+
+Новий offline geodetic core імпортує normalized GNSS/leveling, переносить full
+covariance через LOS/reference/datum transforms, обчислює E/U за погодженими
+ASC/DESC спостереженнями та явною N-моделлю, перевіряє reference і незалежний
+relative LOS contrast. CLI `validate-science` читає manifest із перевіркою hashes
+та повертає scoped PASS/FAIL/INCONCLUSIVE/BLOCKED за явним протоколом.
+Документація: `QUALITY_CONTRACT_UK.md`, `CONTROLS_CONTRACT_UK.md`,
+`DATUM_COLLOCATION_CONTRACT_UK.md`, `REFERENCE_VALIDATION_CONTRACT_UK.md`.
+Це виконуваний код із offline tests; real-data scientific acceptance залишається
+окремою перевіркою. Наведені нижче досягнення 2026-10 збережені як історія.
 
 Програма вже готує й перевіряє реальні супутникові дані для InSAR.
 Повний автоматичний результат деформацій ще не реалізований.

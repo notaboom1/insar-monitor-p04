@@ -1218,5 +1218,13 @@
       "purpose": "Retries/redirect/auth/cache/resume/disk budgets і transfer failure cases.",
       "status": "TEST"
     }
-  ]
+  ],
+  "current_geodetic_increment": {
+    "date": "2026-11-29",
+    "scope": "Offline geodetic validation core",
+    "base_commit": "b0451326f56f55b766a503870244790ea002cb5e",
+    "files_manifest": "reports/geodetic-core-20261129/files.json",
+    "validation": "reports/geodetic-core-20261129/validation.json",
+    "historical_files_preserved": true
+  }
 }

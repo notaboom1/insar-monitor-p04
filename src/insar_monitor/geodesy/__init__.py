@@ -1,6 +1,8 @@
-"""Межа інтеграції reference, datum, колокації і hotspots.
+"""Offline geodetic datum, collocation and independent reference validation.
 
-TODO package namespace only. No service or processing capability is registered.
+The implemented submodules expose numerical contracts. Service orchestration,
+native-data extraction and full scientific product release remain separate.
 """
 
-IMPLEMENTED = False
+IMPLEMENTED = True
+FULL_PIPELINE_IMPLEMENTED = False

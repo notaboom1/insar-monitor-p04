@@ -1,0 +1,92 @@
+ГОТОВІ ГЕОДЕЗИЧНІ МОДУЛІ: ПЕРЕДАЧА CODEX, 2026-11-29
+
+Репозиторій: notaboom1/insar-monitor-p04.
+Публічна база: b0451326f56f55b766a503870244790ea002cb5e.
+База після попереднього audit package: 93cc1d2.
+Архітектуру Python/FastAPI, ISCE2 -> MintPy/StaMPS збережено.
+
+1. ІНТЕГРУВАТИ ГОТОВИЙ КОД
+
+Прочитай AGENTS.md та чотири нові CONTRACT_UK.md у docs/. Цей запит прямо
+дозволяє замінити попередні placeholders відповідними реалізаціями.
+Перевір git status і збережи локальні правки. Працюй у новій гілці.
+
+Архів містить ready_files/ із точними repo-relative шляхами, tests і docs,
+а також два альтернативні patches:
+- from-public-main.patch: для незміненого b0451326, містить попередні audit fixes;
+- modules-after-audit.patch: для source tree з уже застосованим попереднім аудитом.
+Вибери ОДИН patch. Спочатку git apply --check <шлях>, потім git apply <шлях>.
+Якщо локальна база інша, звір diff і перенеси зміни зі збереженням локальної роботи.
+Не застосовуй обидва patches і не скидай незакомічені правки.
+ready_files/ є альтернативою patches; не підмінюй ним увесь репозиторій.
+
+2. ВІДТВОРИТИ OFFLINE ПЕРЕВІРКУ
+
+Використай Python 3.12, нове або чинне сумісне venv та залежності pyproject.toml:
+
+python -m pip install -e ".[test,geodesy,io,diagnostics]"
+python -m pytest -q
+python scripts/check_project.py --report work/geodetic-core-local/project-check.json
+python -m insar_monitor.cli validate-science --help
+
+Результат тестів доводить реалізацію контрактів на synthetic/negative cases.
+Він не є результатом обробки реального SAR або доказом міліметрової точності.
+Не встановлюй global scientific_readiness=PASS на підставі tests/imports/ledger.
+quality_ledger.py залишається integrity/evidence evaluator із власним scope.
+
+3. ПІДГОТУВАТИ СПРАВЖНІ INPUTS ДЛЯ НОВОГО QUALITY
+
+Перший дозволений наступний інкремент: невеликий read-only exporter наявного
+native product у versioned contracts, описані в docs/QUALITY_CONTRACT_UK.md.
+Спочатку перевір фактичні HDF5 datasets/attributes, units, sign, masks, reference
+pixel/network, reference epoch, acquisition times і processor identity.
+
+Не оголошуй normalized SAR значення перевіреним читачем сирого HDF5: такий
+reader/exporter ще потрібно реалізувати та перевірити на справжньому файлі.
+Для v1 quality підтримано target-minus-one-physical-reference LOS change між
+двома точними датами. Якщо native product має weighted reference network,
+відтвори той самий observation operator і covariance окремим обґрунтованим
+exporter/розширенням контракту. Не перейменовуй network у одну GNSS-станцію.
+
+Controls імпортуй як GNSS_ENU або LEVELING_UP. Збережи frame, coordinate epoch,
+displacement reference epoch, height datum, full covariance, source hashes,
+antenna/reference segments, physical support, cluster IDs і ESTIMATION/VALIDATION.
+Сирі GPS/TAI або vendor-specific GNSS формати спочатку мають документований
+конвертер. Невідома covariance не дорівнює нулю. Leveling UP не є LOS.
+
+До відкриття validation data зафіксуй policy thresholds, comparisons, geometry,
+physical ties, corrections, uncertainty model, processing snapshot та їх hashes.
+Не підбирай SAR cycles, reference, маски, thresholds чи covariance за holdout.
+Для кожного local tie потрібні незалежні факти та uncertainty; nearest pixel
+або близькість GNSS/reflector самі по собі не є доказом однакового руху.
+
+4. ЗАПУСТИТИ ОБМЕЖЕНЕ ЗІСТАВЛЕННЯ
+
+Підготуй чотири документи protocol/controls/sar/comparison, immutable source
+artifacts та manifest із шляхами, bytes і SHA-256. Схема й covariance block order
+описані в QUALITY_CONTRACT_UK.md. Пороги задаються користувацьким протоколом;
+значення в tests/ є виключно synthetic test values.
+
+python -m insar_monitor.cli validate-science work/real-quality-inputs/manifest.json --output work/real-quality-report-01.json
+
+Обери новий output поза шляхами inputs. Код виходу 0 означає scoped PASS;
+2 означає FAIL/INCONCLUSIVE/BLOCKED після оцінювання; 1 означає помилку CLI I/O
+або захисту output. Помилки синтаксису argparse також можуть повертати 2.
+Звіт містить scope, actual residuals, full residual covariance, rank, GLS bias,
+RMSE, chi-square, confidence/precision gates, reason codes і verified hashes.
+
+5. ПРИЙМАННЯ І НАСТУПНИЙ ЗВІТ
+
+Окремо звітуй: код реалізовано / тести пройдено / real inputs наявні /
+native phase quality підтверджена / independent comparison виконано.
+Scientific decision нового evaluator застосовується лише до зазначених target,
+reference, дат, observable, processor і policy. Global product promotion,
+HTTP orchestration, workers/storage/publication не реалізуються цим пакетом.
+
+Якщо бракує covariance, tie, reference movement, незалежних controls або
+SAR-only resolution фазової неоднозначності, збережи BLOCKED/INCONCLUSIVE
+та точний перелік відсутніх доказів. Не підставляй synthetic fixtures.
+Після bounded exporter і першого реального scoped report надай:
+змінені файли, commands/counts, input hashes, метрики, рішення і наступний
+найменший крок. Не запускай нові повні завантаження або великі native jobs
+лише на підставі цієї інструкції.

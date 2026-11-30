@@ -274,6 +274,9 @@ def main() -> None:
                             help='SHA-256 of the pinned MintPy runtime image/build; must match INSAR_ENGINE_BUILD_DIGEST')
     mintpy_run.add_argument('--prepare-only', action='store_true',
                             help='Create the MintPy template and launch receipt; do not run processing')
+    quality_run = sub.add_parser('validate-science', help='Offline independent relative LOS comparison with verified evidence and explicit acceptance policy')
+    quality_run.add_argument('manifest', type=Path)
+    quality_run.add_argument('--output', type=Path, required=True)
     science_admission = sub.add_parser('assess-science-readiness',
         help='Assess one frozen scoped evaluator receipt against current MintPy/quality evidence; never processes SAR')
     science_admission.add_argument('scope', type=Path, help='Frozen scope JSON used for HDF5 validation')
@@ -325,7 +328,18 @@ def main() -> None:
             protect_output(args.output, inputs, new_file=True)
         settings=load_settings(args.config)
         configure_logging(settings.log_level)
-        if args.command == 'isce2-stack':
+        if args.command == 'validate-science':
+            from .quality import load_and_assess_quality, quality_manifest_input_paths
+            result = load_and_assess_quality(args.manifest)
+            declared_inputs = quality_manifest_input_paths(
+                args.manifest, expected_sha256=result.get('manifest_sha256'))
+            protect_output(args.output, declared_inputs, new_file=True)
+            atomic_json(args.output, result)
+            print(str(args.output))
+            if result['scientific_decision'] != 'PASS':
+                parser.exit(2, f"Scientific comparison {result['scientific_decision']}; inspect the scoped report.\n")
+            return
+        elif args.command == 'isce2-stack':
             from .processing.isce2 import execute_stack, prepare_stack_launch
             manifest = json.loads(args.manifest.read_text(encoding='utf-8'))
             if args.prepare_only:

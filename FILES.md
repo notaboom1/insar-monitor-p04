@@ -1,5 +1,15 @@
 # Повний файловий реєстр Codex handoff
 
+## Поточний геодезичний інкремент, 2026-11-29
+
+Нові/оновлені модулі, тести та контракти перелічені з SHA-256 у
+`reports/geodetic-core-20261129/files.json`; фактична перевірка записана у
+`reports/geodetic-core-20261129/validation.json`. Готова інструкція:
+`docs/CODEX_GEODETIC_MODULES_READY_UK.txt`.
+Нижчий реєстр зберігає первинний M0.2 handoff і не є поточним Git inventory.
+
+## Історичний M0.2 handoff
+
 Усього **196 файлів**. Нових: **78**; побайтово перенесених із M0.2: **115**; оновлених: **3**.
 
 `IMPLEMENTED_LOCAL` означає реальний код у межах M0.2, але не пройдену live/scientific валідацію. `IMPLEMENTED_LIMITED` - вузькі numerical/legacy primitives. `TODO` і `TODO_NAMESPACE` не містять готового workflow.

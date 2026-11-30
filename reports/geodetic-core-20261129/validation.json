@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "recorded_utc": "2026-11-29T16:16:26.395331+00:00",
+  "status": "PASSED",
+  "scope": "OFFLINE_GEODETIC_IMPLEMENTATION_AND_PACKAGE_VALIDATION",
+  "public_base_commit": "b0451326f56f55b766a503870244790ea002cb5e",
+  "audit_base_commit": "93cc1d2cdaad1e96d8d007ea15b582ba227a5a40",
+  "python": "3.12.14",
+  "platform": "Linux",
+  "dependencies": {
+    "defusedxml": "0.7.1",
+    "fastapi": "0.128.2",
+    "httpx": "0.28.1",
+    "numpy": "2.3.5",
+    "pydantic": "2.13.4",
+    "pyproj": "3.7.2",
+    "pytest": "9.0.2",
+    "scipy": "1.17.0",
+    "shapely": "2.1.2",
+    "tifffile": "2026.5.15",
+    "uvicorn": "0.48.0"
+  },
+  "pytest": {
+    "tests": 952,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 7,
+    "passed": 945
+  },
+  "new_test_files": {
+    "test_controls_scientific": 68,
+    "test_geodetic_collocation": 22,
+    "test_geodetic_datum": 18,
+    "test_quality_adversarial": 14,
+    "test_quality_input_safety": 16,
+    "test_quality_scientific": 50,
+    "test_reference_validation_scientific": 50
+  },
+  "test_command": "python -m pytest -q -ra --junitxml=work/geodetic-core-verification-20261129/pytest.xml",
+  "live_tests_enabled": false,
+  "skip_reasons": {
+    "live_asf_not_requested": 2,
+    "native_windows_only": 4,
+    "optional_lxml_module_unavailable": 1
+  },
+  "project_check": {
+    "status": "PASSED",
+    "python_files_compiled": 207,
+    "errors": []
+  },
+  "wheel_build": {
+    "returncode": 0,
+    "python": "3.12.14",
+    "setuptools": "84.2.1",
+    "wheel": "0.48.0",
+    "initial_attempt_note": "Test venv lacks setuptools.build_meta; build used existing primary runtime backend without changing runtime dependencies."
+  },
+  "installed_package": {
+    "status": "PASSED",
+    "wheel": "insar_monitor-0.3.0-py3-none-any.whl",
+    "wheel_sha256": "32456c553cb2cef84bf5a3000327661d30137b4002a8b5f57a553e751bce2e81",
+    "verified_package_files": 78,
+    "imported_from_isolated_target": true,
+    "cli_synthetic_cases": [
+      {
+        "synthetic_case": "pass",
+        "returncode": 0,
+        "scientific_decision": "PASS",
+        "global_scientific_readiness": "NOT_VALIDATED"
+      },
+      {
+        "synthetic_case": "fail",
+        "returncode": 2,
+        "scientific_decision": "FAIL",
+        "global_scientific_readiness": "NOT_VALIDATED"
+      }
+    ],
+    "native_scientific_validation": false
+  },
+  "source_sha256": {
+    "src/insar_monitor/controls.py": "c29e24bb6a8809c82445ba3bb92fec12fd5017466b0aff8e36738da2ceb49f5e",
+    "src/insar_monitor/quality.py": "eb795e9b0935749309f05a195a93cefc490afedc558a5a4ab64b576f3140f0ee",
+    "src/insar_monitor/cli.py": "e4997e99a770c0da83440ffec61d08bfb6bcc4b7c7a1ba4ef43dfa6c4f642aa2",
+    "src/insar_monitor/geodesy/__init__.py": "0ecf79d4ff293c4b4c97a1869d437b15ba6fb0de65ef76b69db83482fb83ea8c",
+    "src/insar_monitor/geodesy/_validation.py": "543440aaaccaec6e15913cfdfbf3ba438fb5688ea87f81cb763c2ab7a766b8f4",
+    "src/insar_monitor/geodesy/datum.py": "c7fe5eb53aa5d91a5205226fe4f3b617a8278644f406dd11580ea98996e2275c",
+    "src/insar_monitor/geodesy/collocation.py": "a798ceb73057ae904c3cc6f31523c8dbc85a9441659b4728181f6b19e1fb4761",
+    "src/insar_monitor/geodesy/reference_validation.py": "9c2d60a714607ad85b79e1d1bf2e8b8233e29a47bcece2d80f2bc55cd994a00f",
+    "tests/test_controls_scientific.py": "d5dd1a56282fb1575fcc73dfd748f3da5daa0cb0b79ded3c64cefe6588a9b181",
+    "tests/test_geodetic_collocation.py": "970eb02b83ad9fa90dda1cad45690fcfdfdb4a555bc6621f63260fa8133a096f",
+    "tests/test_geodetic_datum.py": "b154594951fda904454d4da0a3fa2f9f93028bc2a371d69b169f66ec3e917141",
+    "tests/test_quality_adversarial.py": "487b55dc02577d1cf5d601507bbf79f96b5681c2c5255a04a06b6ee27d51f2c6",
+    "tests/test_quality_input_safety.py": "4bd30bc66cbd1dc970468d07507b47f6461a12a7f798822b00d36260d110cab2",
+    "tests/test_quality_scientific.py": "527dc52906935895ed4881c5684eb5be05064c0735927a53c0fd5e0ec31f4181",
+    "tests/test_reference_validation_scientific.py": "9cb360c1a5855f37b02645d1597f1521101e0555ddcb42b5b0d416b202ddb1f3",
+    "tests/test_handoff.py": "140a23355d7b7cee478ba4f5572b982039bcfccff5eb0680dea6771442f174a9"
+  },
+  "scientific_readiness": "NOT_VALIDATED",
+  "real_sar_scientific_validation_performed": false,
+  "source_contracts_are_supported_not_source_authentication": true,
+  "remaining_work": [
+    "Native HDF5/StaMPS extraction and uncertainty model verification",
+    "Actual physical GNSS/SAR reference ties and independent measurements",
+    "Pinned native phase/ambiguity acceptance",
+    "Whole-product orchestration and scientific release"
+  ],
+  "evidence_files_in_delivery": [
+    "qa/pytest.txt",
+    "qa/pytest.xml",
+    "qa/project-check.json",
+    "qa/wheel-build.txt",
+    "qa/wheel-install.txt",
+    "qa/installed-smoke.json"
+  ]
+}

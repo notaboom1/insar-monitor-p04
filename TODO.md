@@ -2,6 +2,10 @@
 
 ## Наступний інкремент після аудиту 2026-11-29
 
+На запит користувача реалізовано модулі offline geodetic validation core.
+Готовий handoff: `docs/CODEX_GEODETIC_MODULES_READY_UK.txt`; вхідний контракт:
+`docs/QUALITY_CONTRACT_UK.md`. Наведений нижче аудит описує стан до цього інкременту.
+
 Поточні висновки: `docs/SCIENTIFIC_VALIDATION_AUDIT_20261129_UK.md`.
 Виконувана послідовність роботи: `docs/CODEX_SCIENTIFIC_VALIDATION_NEXT_UK.txt`.
 Нижчі записи про Calern, Польщу, Kyiv та ZEGV є історією окремих scopes;
@@ -14,8 +18,12 @@
   додати контроль процесного дерева й bounded logs.
 - [ ] Відновити portable evidence inventory наявного ZEGV stack і оригінальні
   missing helpers лише для вибраного workflow; зберегти первинні дані.
-- [ ] Реалізувати перевірку HDF5/ISCE products та scoped scientific evaluator
-  за наперед зафіксованим протоколом; провести bounded native pilot.
+- [x] Реалізувати scoped scientific evaluator для normalized relative LOS change:
+  повна joint covariance, перевірений manifest, frozen protocol, незалежні controls,
+  обчислювані PASS/FAIL/INCONCLUSIVE/BLOCKED та CLI `validate-science`.
+- [ ] Реалізувати витяг normalized inputs з HDF5/ISCE products із masks, units,
+  sign, reference/operator metadata та виміряними uncertainty components;
+  провести bounded native pilot і незалежно перевірити native phase evidence.
 - [ ] Незалежно перевірити LOS у тому самому scope із datum/epoch/tie/uncertainty;
   зберігати `BLOCKED` або `INCONCLUSIVE`, якщо відповідного доказу немає.
 
@@ -776,6 +784,9 @@
 - [ ] **P2.2. Geodetic product.** `controls.py`, `geodesy/`, `quality.py`: GNSS/leveling,
   reference validation, common datum/spatial/time support, E/U з явною north-моделлю,
   covariance scope, withheld controls і versioned products.
+  Offline core цих модулів реалізовано 2026-11-29 з чисельними та негативними тестами.
+  P2.2 залишається відкритим для raw-provider/native extraction, фактичних physical
+  ties/independent controls, end-to-end integration і приймання реального продукту.
   Майбутній зовнішній демонстраційний набір: польська PRPOG/BDSOG після вибору
   AOI із сумісними пунктами та SAR-датами; план і обмеження: `docs/POLISH_GEODETIC_VALIDATION_PLAN_UK.md`.
 - [ ] **P2.3. UI/publication.** `frontend/`, `publication.py`: погоджений React/Next.js

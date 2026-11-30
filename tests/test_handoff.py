@@ -16,8 +16,18 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def placeholder_paths() -> list[Path]:
-    return sorted(p for p in (ROOT / 'src' / 'insar_monitor').rglob('*.py')
-                  if 'IMPLEMENTED = False' in p.read_text(encoding='utf-8'))
+    # Match the actual module marker, not e.g. FULL_PIPELINE_IMPLEMENTED=False.
+    # Keep this definition aligned with scripts/check_project.py.
+    result = []
+    for path in (ROOT / 'src' / 'insar_monitor').rglob('*.py'):
+        tree = ast.parse(path.read_text(encoding='utf-8'))
+        if any(isinstance(node, ast.Assign)
+               and any(isinstance(target, ast.Name) and target.id == 'IMPLEMENTED'
+                       for target in node.targets)
+               and isinstance(node.value, ast.Constant) and node.value.value is False
+               for node in tree.body):
+            result.append(path)
+    return sorted(result)
 
 
 @pytest.mark.parametrize('path', placeholder_paths(), ids=lambda p: str(p.relative_to(ROOT / 'src')))
@@ -107,7 +117,9 @@ def test_artifact_helpers_do_not_claim_completed_registry():
 
 def test_quality_ledger_does_not_claim_complete_geodetic_quality_product():
     from insar_monitor import quality, quality_ledger
-    assert quality.IMPLEMENTED is False
+    assert quality.IMPLEMENTED is True
+    assert quality.FULL_PIPELINE_IMPLEMENTED is False
+    assert callable(quality.load_and_assess_quality)
     assert quality.TODO_ID == "P2.2"
     assert quality_ledger.IMPLEMENTED is True
     assert callable(quality_ledger.assess_ledger)

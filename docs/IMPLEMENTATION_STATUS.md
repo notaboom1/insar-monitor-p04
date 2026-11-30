@@ -1,5 +1,28 @@
 # Стан реалізації та відповідність погодженій архітектурі
 
+## Виконувані геодезичні модулі, 2026-11-29
+
+На запит користувача замінено placeholders у `controls.py`, `quality.py`,
+`geodesy/datum.py`, `geodesy/collocation.py`, `geodesy/reference_validation.py`.
+Їхній `IMPLEMENTED=True` означає реалізований нижче контракт, а не science acceptance
+усього InSAR pipeline. Дані для numerical tests є явно синтетичними лише в `tests/`.
+
+| Модуль | Реалізована поведінка | Межа |
+|---|---|---|
+| controls | normalized GNSS/leveling, m/cm/mm і covariance scale², UTC/frame/epoch/support/roles/lineage, ENU-to-LOS, explicit interpolation | Без vendor raw parsing, frame conversion або доказу фізичного tie |
+| datum | повна linear spatial/temporal covariance, fixed reference membership, GLS external offset лише ESTIMATION controls | Один offset не відновлює довільний time-dependent common mode |
+| collocation | same interval/model/support, ASC/DESC E/U, явна N-модель, coverage/conditioning, uncertainty propagation | Без прихованого nearest-date/pixel matching; корельований LOS/N prior явно відхиляється |
+| reference_validation | capped weighted median sensitivity, leave-point/cluster-out, original-datum alternatives, independent external reference checks | Internal consistency не доводить нерухомість reference |
+| quality | SHA-256/size-verified inputs, frozen protocol, target/reference four-endpoint LOS contrast, joint covariance, GLS/bias/RMSE/chi-square/rank/precision gates | PASS лише заданого relative LOS scope, не global release |
+| CLI | `insar-monitor validate-science MANIFEST --output NEW_REPORT` | Offline, жодного native SAR запуску або завантаження |
+
+Контракти: `CONTROLS_CONTRACT_UK.md`, `DATUM_COLLOCATION_CONTRACT_UK.md`,
+`REFERENCE_VALIDATION_CONTRACT_UK.md`, `QUALITY_CONTRACT_UK.md`.
+Актуальні фактичні перевірки: `../reports/geodetic-core-20261129/validation.json`.
+Інструкція для Codex: `CODEX_GEODETIC_MODULES_READY_UK.txt`.
+Історичні записи нижче збережено. Native data extraction, підтверджені фізичні ties,
+реальні незалежні controls, processor acceptance та product publication ще потрібні.
+
 ## Calern survey-epoch acquisition, 2026-10-19
 
 Acquired one real S1A IW1/VV burst 187128 on 2023-02-02, orbit 88,
@@ -815,7 +838,7 @@ reports/handoff/preservation.json. Повний перелік кожного ф
 | Single-burst IO | download_config.py, transfer.py, ingestion.py, safe_validation.py | real provider acceptance; full epoch/layout validation | ADR_0002/B1 |
 | Provenance | provenance.py, replay.py, diagnostics.py | durable distributed run registry | A2 |
 | SAR processing | network.py лише graph QA; endpoint 501 | processing/{preprocessing,isce2,sbas,mintpy,stamps,ps,auto}.py | B2-B5/C |
-| Geodesy | geometry.py: чисельна LOS inversion; reference.py: internal screening | controls.py, quality.py, geodesy/*.py | E/F/G2 |
+| Geodesy | geometry/reference primitives; controls, datum, matched collocation, reference validation і scoped quality core (2026-11-29) | native extraction, physical acceptance, hotspots і product integration | E/F/G2 |
 | Storage | локальні manifests/cache | storage/{postgres,object_store,timeseries}.py, migrations/ | A3 |
 | Workers | немає daemon/queue | workers/{scheduler,sar,geodesy,forecast}.py | A1/A2 |
 | Publication | metadata table/JSON у current UI | publication.py, results frontend | G1 |

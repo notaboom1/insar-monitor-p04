@@ -1,5 +1,15 @@
 # InSAR Monitor - готовий source tree для Codex
 
+**Оновлення 2026-11-29:** реалізовано offline geodetic validation core:
+`controls.py`, `geodesy/datum.py`, `geodesy/collocation.py`,
+`geodesy/reference_validation.py`, `quality.py` та CLI `validate-science`.
+Передача готових модулів: [інструкція для Codex](docs/CODEX_GEODETIC_MODULES_READY_UK.txt).
+Контракт входів і обмеження: [quality](docs/QUALITY_CONTRACT_UK.md),
+[controls](docs/CONTROLS_CONTRACT_UK.md), [datum/collocation](docs/DATUM_COLLOCATION_CONTRACT_UK.md),
+[reference validation](docs/REFERENCE_VALIDATION_CONTRACT_UK.md).
+Обчислюваний `scientific_decision=PASS` стосується лише заданого зіставлення;
+загальний `scientific_readiness=NOT_VALIDATED` потребує окремої native/product acceptance.
+
 Поточний аудит наукової валідації: [висновки та підтверджені дефекти](docs/SCIENTIFIC_VALIDATION_AUDIT_20261129_UK.md).
 Наступна обмежена послідовність для Codex: [інструкція](docs/CODEX_SCIENTIFIC_VALIDATION_NEXT_UK.txt).
 
@@ -33,7 +43,9 @@ AOI validation; реальний ASF HTTP adapter; SLC/BURST metadata normalizat
 ASC/DESC/relative-orbit grouping; acquisition/coverage/temporal screening;
 subset planning; local immutable evidence/hashes/replay; bounded single-burst transfer,
 cache/resume/resource preflight; limited SAFE/complex TIFF validation; numerical
-LOS inversion, internal reference screening та SBAS graph QA; local metadata API/UI.
+LOS inversion, internal reference screening та SBAS graph QA; local metadata API/UI;
+normalized GNSS/leveling import, full covariance datum transforms, matched ASC/DESC
+E/U inversion, reference sensitivity/external controls and scoped LOS acceptance.
 
 Історичний M0.2 baseline: 256 passed, 2 skipped; окремий live-check завершився DNS failure,
 без Earthdata credentials та без реального radar payload. Це не успішний live gate.

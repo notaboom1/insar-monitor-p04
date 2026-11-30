@@ -1,0 +1,176 @@
+{
+  "schema_version": 1,
+  "increment": "geodetic-core-20261129",
+  "base_commit": "93cc1d2cdaad1e96d8d007ea15b582ba227a5a40",
+  "scope": "Changed files in this geodetic increment; this manifest excludes itself",
+  "files": [
+    {
+      "path": "FILES.md",
+      "role": "documentation",
+      "bytes": 35079,
+      "sha256": "5703eeae4550d955334057609d53c693e65e04882e927dcfe785daa44fbc723b"
+    },
+    {
+      "path": "HANDOFF_MANIFEST.json",
+      "role": "documentation",
+      "bytes": 49824,
+      "sha256": "191261d4e38a9076fc91e3309374d75f1ee6573514ffdf5e48f20f5c8d004c3a"
+    },
+    {
+      "path": "README.md",
+      "role": "documentation",
+      "bytes": 23577,
+      "sha256": "21f92d41e5d4a79ae5fe370efdc46630db326d0393ef1bf480905e4493ff7a29"
+    },
+    {
+      "path": "TODO.md",
+      "role": "documentation",
+      "bytes": 180114,
+      "sha256": "93a0a7da12ac1ad6239be427a1a14f20afb40fb80ea746f0ae7019cfee3af321"
+    },
+    {
+      "path": "docs/CODEX_GEODETIC_MODULES_READY_UK.txt",
+      "role": "documentation",
+      "bytes": 6991,
+      "sha256": "5bac3560f72c4c36e365d5fcd2dbe3ca8f17ee59afc3b200ff4f80c0575bf9dc"
+    },
+    {
+      "path": "docs/CONTROLS_CONTRACT_UK.md",
+      "role": "documentation",
+      "bytes": 18294,
+      "sha256": "554d2085c852a2b582668116e907b4ca26f470b68d8131b4ddff23efd7462b9b"
+    },
+    {
+      "path": "docs/CURRENT_CAPABILITIES_UK.md",
+      "role": "documentation",
+      "bytes": 14577,
+      "sha256": "a14c4984255932366df3002d8c8918f94d391966f42899afc7ade39960b1cb8c"
+    },
+    {
+      "path": "docs/DATUM_COLLOCATION_CONTRACT_UK.md",
+      "role": "documentation",
+      "bytes": 11498,
+      "sha256": "05ce5b29fb7b006b165f64c9ec7e05a2e5a84a253eef6b8e11bc997183f8e954"
+    },
+    {
+      "path": "docs/IMPLEMENTATION_STATUS.md",
+      "role": "documentation",
+      "bytes": 177046,
+      "sha256": "e90856b1d0c3af6d6fb19108d9619c5a83424b2069a94d03f6a3360622c34659"
+    },
+    {
+      "path": "docs/QUALITY_CONTRACT_UK.md",
+      "role": "documentation",
+      "bytes": 27903,
+      "sha256": "11be374af5219256d71d42728c127d973045bb58e3dec3f5bb47cd0ffd7decac"
+    },
+    {
+      "path": "docs/REFERENCE_VALIDATION_CONTRACT_UK.md",
+      "role": "documentation",
+      "bytes": 14700,
+      "sha256": "f4cc374bfe08680489da6758a11d176db232887af9571575b75ce2f053155b61"
+    },
+    {
+      "path": "reports/geodetic-core-20261129/validation.json",
+      "role": "verification",
+      "bytes": 4794,
+      "sha256": "c5a7b12d42319ae6783a8643fc440af9c9325bfb86397c54d2332ed39990b4c5"
+    },
+    {
+      "path": "src/insar_monitor/cli.py",
+      "role": "source",
+      "bytes": 35354,
+      "sha256": "e4997e99a770c0da83440ffec61d08bfb6bcc4b7c7a1ba4ef43dfa6c4f642aa2"
+    },
+    {
+      "path": "src/insar_monitor/controls.py",
+      "role": "source",
+      "bytes": 29828,
+      "sha256": "c29e24bb6a8809c82445ba3bb92fec12fd5017466b0aff8e36738da2ceb49f5e"
+    },
+    {
+      "path": "src/insar_monitor/geodesy/__init__.py",
+      "role": "source",
+      "bytes": 290,
+      "sha256": "0ecf79d4ff293c4b4c97a1869d437b15ba6fb0de65ef76b69db83482fb83ea8c"
+    },
+    {
+      "path": "src/insar_monitor/geodesy/_validation.py",
+      "role": "source",
+      "bytes": 5460,
+      "sha256": "543440aaaccaec6e15913cfdfbf3ba438fb5688ea87f81cb763c2ab7a766b8f4"
+    },
+    {
+      "path": "src/insar_monitor/geodesy/collocation.py",
+      "role": "source",
+      "bytes": 17230,
+      "sha256": "a798ceb73057ae904c3cc6f31523c8dbc85a9441659b4728181f6b19e1fb4761"
+    },
+    {
+      "path": "src/insar_monitor/geodesy/datum.py",
+      "role": "source",
+      "bytes": 15904,
+      "sha256": "c7fe5eb53aa5d91a5205226fe4f3b617a8278644f406dd11580ea98996e2275c"
+    },
+    {
+      "path": "src/insar_monitor/geodesy/reference_validation.py",
+      "role": "source",
+      "bytes": 31448,
+      "sha256": "9c2d60a714607ad85b79e1d1bf2e8b8233e29a47bcece2d80f2bc55cd994a00f"
+    },
+    {
+      "path": "src/insar_monitor/quality.py",
+      "role": "source",
+      "bytes": 36421,
+      "sha256": "eb795e9b0935749309f05a195a93cefc490afedc558a5a4ab64b576f3140f0ee"
+    },
+    {
+      "path": "tests/test_controls_scientific.py",
+      "role": "test",
+      "bytes": 22859,
+      "sha256": "d5dd1a56282fb1575fcc73dfd748f3da5daa0cb0b79ded3c64cefe6588a9b181"
+    },
+    {
+      "path": "tests/test_geodetic_collocation.py",
+      "role": "test",
+      "bytes": 8872,
+      "sha256": "970eb02b83ad9fa90dda1cad45690fcfdfdb4a555bc6621f63260fa8133a096f"
+    },
+    {
+      "path": "tests/test_geodetic_datum.py",
+      "role": "test",
+      "bytes": 9395,
+      "sha256": "b154594951fda904454d4da0a3fa2f9f93028bc2a371d69b169f66ec3e917141"
+    },
+    {
+      "path": "tests/test_handoff.py",
+      "role": "test",
+      "bytes": 5429,
+      "sha256": "140a23355d7b7cee478ba4f5572b982039bcfccff5eb0680dea6771442f174a9"
+    },
+    {
+      "path": "tests/test_quality_adversarial.py",
+      "role": "test",
+      "bytes": 10841,
+      "sha256": "487b55dc02577d1cf5d601507bbf79f96b5681c2c5255a04a06b6ee27d51f2c6"
+    },
+    {
+      "path": "tests/test_quality_input_safety.py",
+      "role": "test",
+      "bytes": 6089,
+      "sha256": "4bd30bc66cbd1dc970468d07507b47f6461a12a7f798822b00d36260d110cab2"
+    },
+    {
+      "path": "tests/test_quality_scientific.py",
+      "role": "test",
+      "bytes": 17942,
+      "sha256": "527dc52906935895ed4881c5684eb5be05064c0735927a53c0fd5e0ec31f4181"
+    },
+    {
+      "path": "tests/test_reference_validation_scientific.py",
+      "role": "test",
+      "bytes": 19489,
+      "sha256": "9cb360c1a5855f37b02645d1597f1521101e0555ddcb42b5b0d416b202ddb1f3"
+    }
+  ]
+}
