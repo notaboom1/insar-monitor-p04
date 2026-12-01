@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.build-venv/
+build/
+dist/
+native/build/
+src/psinsar/_native/
+*.egg-info/
+demo-run/
+verification-run/

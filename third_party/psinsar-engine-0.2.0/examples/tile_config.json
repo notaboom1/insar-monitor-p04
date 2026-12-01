@@ -1,0 +1,18 @@
+{
+  "disconnected_policy": "separate",
+  "halo_m": 400.0,
+  "max_alignment_nodes": 32768,
+  "max_loop_phase_residual_rad": 0.1,
+  "max_loop_residual_mm": 0.5,
+  "max_loop_velocity_residual_mm_year": 0.25,
+  "max_merge_memory_mb": 2048,
+  "max_overlap_edges": 131072,
+  "max_overlap_phase_residual_rad": 0.25,
+  "max_overlap_residual_mm": 1.0,
+  "max_overlap_velocity_residual_mm_year": 0.5,
+  "max_split_depth": 32,
+  "max_tile_points": 20000,
+  "max_tiles": 4096,
+  "min_shared_points": 6,
+  "tile_size_m": 2000.0
+}

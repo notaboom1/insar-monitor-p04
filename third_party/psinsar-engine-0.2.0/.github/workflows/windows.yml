@@ -1,0 +1,35 @@
+name: Native Windows source and bundled worker
+on:
+  workflow_dispatch:
+  push:
+    paths: ['src/**', 'tests/**', 'native/**', 'packaging/**', 'examples/**', '*.txt', 'pyproject.toml', '.github/workflows/windows.yml']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  windows-x64:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Build, test and freeze
+        shell: pwsh
+        run: ./packaging/build_windows.ps1
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Compile framework-neutral .NET client
+        shell: pwsh
+        run: dotnet build examples/dotnet/PsInsar.WorkerClient.csproj --configuration Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: psinsar-windows-x64
+          path: |
+            dist/psinsar-worker-windows-x64.zip
+            build/windows-tests.xml
+            build/windows-frozen-validation.json
+            build/windows-frozen-tiling.json

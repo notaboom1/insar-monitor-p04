@@ -1,0 +1,277 @@
+{
+  "advanced_synthetic": {
+    "height_rmse_m": 0.10250326397689283,
+    "selected": 180,
+    "selected_good": 180,
+    "selected_unstable": 0,
+    "status": "PASSED_SYNTHETIC_ONLY",
+    "timeseries_rmse_mm": 0.08944874993927543,
+    "validation_kind": "synthetic_known_truth",
+    "velocity_abs_error_p95_mm_year": 0.06262001201463208,
+    "velocity_rmse_mm_year": 0.0342585598510041
+  },
+  "advanced_terminal": {
+    "artifacts": {
+      "csv": "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/advanced/points.csv",
+      "geojson": "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/advanced/points.geojson",
+      "quality_json": "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/advanced/quality.json",
+      "result_h5": "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/advanced/result.h5"
+    },
+    "event": "completed",
+    "quality_status": "INTERNAL_CONSISTENCY_ONLY",
+    "scientific_status": "NOT_INDEPENDENTLY_VALIDATED"
+  },
+  "binary_sha256": "77691f5395076a1633048c49c32df786a2fcc020565a6e86a088d29a837a5f6b",
+  "bundled_source_sha256": "b377c3e1c8759b7706c6a32bd34c7a730755f10b35bc74c344f6fb6fde0d2d32",
+  "commands": [
+    {
+      "arguments": [
+        "check-runtime"
+      ],
+      "exit_code": 0,
+      "last_event": {
+        "engine_version": "0.2.0",
+        "h5py": "3.16.0",
+        "native_backend": {
+          "abi_version": 1,
+          "available": false,
+          "load_error": null,
+          "loaded_sha256": null,
+          "mode": "off",
+          "path": null
+        },
+        "numpy": "2.3.5",
+        "platform": "Linux",
+        "python": "3.12.14",
+        "schema": "psinsar.runtime_check/1",
+        "scientific_acceptance": "NOT_ESTABLISHED_BY_RUNTIME_CHECK",
+        "scipy": "1.17.0",
+        "status": "PASSED_RUNTIME_CHECK",
+        "temporal_consensus": {
+          "actual_lp_executed": true,
+          "certificate": {
+            "absolute_certificate_guard": 1e-10,
+            "achieved_relative_margin": 0.6666666666666665,
+            "dual_divergence_l1": 1.6653345369377348e-16,
+            "dual_divergence_roundoff_bound": 3.552713678800501e-14,
+            "duality_gap_tolerance": 1.0000000499600361e-08,
+            "interpretation": "unique optimum of the supplied weighted-L1 graph problem only",
+            "kind": "strict_subgradient_margin_with_divergence_bound",
+            "minimum_accepted_edge_absolute_slack": 0.6666666666666665,
+            "primal_duality_gap": 2.220446049250313e-16,
+            "reason": "certified",
+            "requested_minimum_relative_margin": 0.02,
+            "solver_margin": 0.6666666666666667,
+            "strict_gap_lower_bound_per_total_accepted_edge_change": 0.6666666666666308,
+            "valid": true
+          },
+          "phase_max_absolute_error_rad": 0.0,
+          "rejected_temporal_edge_ids": [
+            0
+          ]
+        },
+        "thread_environment": {
+          "MKL_NUM_THREADS": "1",
+          "OMP_NUM_THREADS": "1",
+          "OPENBLAS_NUM_THREADS": "1",
+          "PSINSAR_NUM_THREADS": "1"
+        }
+      },
+      "seconds": 1.0951204490002056,
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "demo",
+        "--output",
+        "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/demo"
+      ],
+      "exit_code": 0,
+      "last_event": {
+        "artifacts": {
+          "csv": "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/demo/run/points.csv",
+          "geojson": "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/demo/run/points.geojson",
+          "quality_json": "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/demo/run/quality.json",
+          "result_h5": "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/demo/run/result.h5"
+        },
+        "event": "completed",
+        "synthetic_validation": {
+          "height_rmse_m": 0.09110863672414785,
+          "selected": 180,
+          "selected_good": 180,
+          "selected_unstable": 0,
+          "status": "PASSED_SYNTHETIC_ONLY",
+          "timeseries_rmse_mm": 0.08921500759469261,
+          "validation_kind": "synthetic_known_truth",
+          "velocity_abs_error_p95_mm_year": 0.0540916688514391,
+          "velocity_rmse_mm_year": 0.026044344829240545
+        }
+      },
+      "seconds": 1.3816359619995637,
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "run",
+        "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/demo/demo_stack.h5",
+        "--config",
+        "/workspace/scratch/b8ce2aec1611/psinsar_windows/examples/demo_clap_space_time_config.json",
+        "--output",
+        "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/advanced"
+      ],
+      "exit_code": 0,
+      "last_event": {
+        "artifacts": {
+          "csv": "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/advanced/points.csv",
+          "geojson": "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/advanced/points.geojson",
+          "quality_json": "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/advanced/quality.json",
+          "result_h5": "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/advanced/result.h5"
+        },
+        "event": "completed",
+        "quality_status": "INTERNAL_CONSISTENCY_ONLY",
+        "scientific_status": "NOT_INDEPENDENTLY_VALIDATED"
+      },
+      "seconds": 10.887430286999916,
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "import-stamps",
+        "/workspace/scratch/b8ce2aec1611/research/fixtures/hf_stamps_patch1/PATCH_1",
+        "--phase-convention",
+        "secondary_minus_reference",
+        "--max-points",
+        "256",
+        "--output",
+        "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/real256.h5"
+      ],
+      "exit_code": 0,
+      "last_event": {
+        "epochs": 76,
+        "event": "completed",
+        "points": 256,
+        "stack": "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/real256.h5"
+      },
+      "seconds": 0.911126367000179,
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "run",
+        "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/real256.h5",
+        "--output",
+        "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/real256"
+      ],
+      "exit_code": 0,
+      "last_event": {
+        "artifacts": {
+          "csv": "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/real256/points.csv",
+          "geojson": "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/real256/points.geojson",
+          "quality_json": "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/real256/quality.json",
+          "result_h5": "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/real256/result.h5"
+        },
+        "event": "completed",
+        "quality_status": "INTERNAL_CONSISTENCY_ONLY",
+        "scientific_status": "NOT_INDEPENDENTLY_VALIDATED"
+      },
+      "seconds": 3.263774791999822,
+      "stderr": ""
+    }
+  ],
+  "demo": {
+    "height_rmse_m": 0.09110863672414785,
+    "selected": 180,
+    "selected_good": 180,
+    "selected_unstable": 0,
+    "status": "PASSED_SYNTHETIC_ONLY",
+    "timeseries_rmse_mm": 0.08921500759469261,
+    "validation_kind": "synthetic_known_truth",
+    "velocity_abs_error_p95_mm_year": 0.0540916688514391,
+    "velocity_rmse_mm_year": 0.026044344829240545
+  },
+  "native_kernel_included": false,
+  "platform": "Linux",
+  "real_import": {
+    "epochs": 76,
+    "event": "completed",
+    "points": 256,
+    "stack": "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/real256.h5"
+  },
+  "real_summary": {
+    "epochs": 76,
+    "fit_ok": 241,
+    "input_points": 256,
+    "quality_status": "INTERNAL_CONSISTENCY_ONLY",
+    "raw_or_derived_real_data_redistributed": false,
+    "scientific_status": "NOT_INDEPENDENTLY_VALIDATED",
+    "selected": 241
+  },
+  "real_terminal": {
+    "artifacts": {
+      "csv": "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/real256/points.csv",
+      "geojson": "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/real256/points.geojson",
+      "quality_json": "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/real256/quality.json",
+      "result_h5": "/workspace/scratch/b8ce2aec1611/verification/v02_frozen/Перевірка worker з пробілами/real256/result.h5"
+    },
+    "event": "completed",
+    "quality_status": "INTERNAL_CONSISTENCY_ONLY",
+    "scientific_status": "NOT_INDEPENDENTLY_VALIDATED"
+  },
+  "runtime_check": {
+    "engine_version": "0.2.0",
+    "h5py": "3.16.0",
+    "native_backend": {
+      "abi_version": 1,
+      "available": false,
+      "load_error": null,
+      "loaded_sha256": null,
+      "mode": "off",
+      "path": null
+    },
+    "numpy": "2.3.5",
+    "platform": "Linux",
+    "python": "3.12.14",
+    "schema": "psinsar.runtime_check/1",
+    "scientific_acceptance": "NOT_ESTABLISHED_BY_RUNTIME_CHECK",
+    "scipy": "1.17.0",
+    "status": "PASSED_RUNTIME_CHECK",
+    "temporal_consensus": {
+      "actual_lp_executed": true,
+      "certificate": {
+        "absolute_certificate_guard": 1e-10,
+        "achieved_relative_margin": 0.6666666666666665,
+        "dual_divergence_l1": 1.6653345369377348e-16,
+        "dual_divergence_roundoff_bound": 3.552713678800501e-14,
+        "duality_gap_tolerance": 1.0000000499600361e-08,
+        "interpretation": "unique optimum of the supplied weighted-L1 graph problem only",
+        "kind": "strict_subgradient_margin_with_divergence_bound",
+        "minimum_accepted_edge_absolute_slack": 0.6666666666666665,
+        "primal_duality_gap": 2.220446049250313e-16,
+        "reason": "certified",
+        "requested_minimum_relative_margin": 0.02,
+        "solver_margin": 0.6666666666666667,
+        "strict_gap_lower_bound_per_total_accepted_edge_change": 0.6666666666666308,
+        "valid": true
+      },
+      "phase_max_absolute_error_rad": 0.0,
+      "rejected_temporal_edge_ids": [
+        0
+      ]
+    },
+    "thread_environment": {
+      "MKL_NUM_THREADS": "1",
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "PSINSAR_NUM_THREADS": "1"
+    }
+  },
+  "runtime_environment": {
+    "PATH": "/usr/bin",
+    "PSINSAR_NATIVE": "off",
+    "PSINSAR_NUM_THREADS": "1"
+  },
+  "schema": "psinsar.frozen_runtime_acceptance/2",
+  "status": "PASSED_RUNTIME_AND_SYNTHETIC_ONLY",
+  "windows_execution": false,
+  "working_directory": "/tmp"
+}

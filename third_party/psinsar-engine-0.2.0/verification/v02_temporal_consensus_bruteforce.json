@@ -1,0 +1,20 @@
+{
+  "kind": "independent_small_graph_integer_enumeration",
+  "seed": 314159,
+  "cases": 100,
+  "nodes": 5,
+  "edges": 10,
+  "integer_range": [
+    -5,
+    5
+  ],
+  "false_successes": [],
+  "accepted": 90,
+  "conservative_rejections": 1,
+  "ambiguous_rejections": 9,
+  "exceptions": [],
+  "module_sha256_start": "3e744d21ec76e5d3eb4a34ad8a6a37a7b99783efa9cbc91162cf6d8d273ea908",
+  "seconds": 0.8683791599996766,
+  "module_sha256_end": "3e744d21ec76e5d3eb4a34ad8a6a37a7b99783efa9cbc91162cf6d8d273ea908",
+  "source_changed_during_audit": false
+}

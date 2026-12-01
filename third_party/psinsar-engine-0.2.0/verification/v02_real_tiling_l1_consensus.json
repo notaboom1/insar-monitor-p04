@@ -1,0 +1,637 @@
+{
+  "absolute_los_sign_independently_verified": false,
+  "component_fit_ok_counts": [
+    2269,
+    1287,
+    2,
+    2
+  ],
+  "component_sizes": [
+    2369,
+    1604,
+    2,
+    2
+  ],
+  "configuration_rationale": "1500 m metric cores produce four occupied tiles in the phase-independent 4096-point crop; 400 m halo and all algorithm/overlap thresholds are defaults; only the explicitly recorded unwrap backend and temporal cycle policy can differ; no threshold tuning to force agreement",
+  "consensus_summary": {
+    "attempted_source_rows": 3494,
+    "fit_ok_among_attempted_source_rows": 3077,
+    "fit_ok_among_certificate_source_rows": 3077,
+    "link_axis_is_dates": false,
+    "link_axis_length": 222,
+    "link_mask_shape": [
+      3977,
+      222
+    ],
+    "optimization_certificate_source_rows": 3210,
+    "reason_code_counts": {
+      "0": 483,
+      "1": 3078,
+      "12": 284,
+      "13": 132
+    },
+    "scope": "chosen source-tile diagnostics for unique merged point records; optimization certificates are not physical validation",
+    "source_local_diagnostic_metadata": [
+      {
+        "algorithm": "spatial_increment_unwrap_with_redundant_temporal_graph",
+        "source_tile_index": 0,
+        "support_units": {
+          "source_spatial_support_count": "spatially supported incident temporal arcs",
+          "source_temporal_consensus_attempted": "boolean per point",
+          "source_temporal_consensus_certificate_valid": "-1 not attempted, 0 failed, 1 unique weighted-L1 optimization certificate; not physical truth",
+          "source_temporal_consensus_divergence_l1": "computed L1 free-node dual divergence; NaN unavailable",
+          "source_temporal_consensus_divergence_roundoff_bound": "conservative floating-point accumulation allowance; NaN unavailable",
+          "source_temporal_consensus_dual_margin": "relative zero-residual edge subgradient slack; NaN unavailable",
+          "source_temporal_consensus_inconsistent_link_count": "nonzero integer residual links in original-reference component; -1 unavailable",
+          "source_temporal_consensus_inconsistent_link_fraction": "inconsistent links divided by usable original-reference-component links; NaN unavailable",
+          "source_temporal_consensus_inconsistent_weight_fraction": "inconsistent weight divided by usable original-reference-component weight; NaN unavailable",
+          "source_temporal_consensus_minimum_absolute_slack": "normalized-weight slack; NaN unavailable",
+          "source_temporal_consensus_reason": "per-point integer enum in temporal_consensus_reason_codes; 0 not attempted",
+          "source_temporal_consensus_rejected_link_count": "excluded links among all temporal_link_pairs; -1 not attempted",
+          "source_temporal_consensus_rejected_link_fraction": "excluded links divided by all configured temporal_link_pairs; NaN not attempted",
+          "source_temporal_consensus_rejected_link_mask": "per point/link: -1 not attempted, 0 retained, 1 excluded including unavailable or unsupported links",
+          "source_temporal_consensus_solver_status": "SciPy primal LP status; -2 not attempted, -1 LP not run or no solver status",
+          "source_temporal_consensus_strict_gap_bound": "objective gap bound per total zero-residual edge change; NaN unavailable",
+          "source_temporal_cycle_residual_rms_rad": "radians",
+          "source_temporal_support_count": "accepted incident temporal arcs",
+          "source_unresolved_reason": "integer enum"
+        },
+        "temporal_consensus_reason_codes": {
+          "0": "not_attempted",
+          "1": "certified_optimization_with_redundant_reference_support",
+          "10": "excessive_inconsistent_constraints",
+          "11": "zero_residual_graph_not_connected",
+          "12": "optimization_uniqueness_not_certified",
+          "13": "insufficient_redundant_reference_support",
+          "14": "output_integer_phase_precision_exceeded",
+          "15": "unclassified_consensus_failure",
+          "2": "missing_original_reference",
+          "3": "insufficient_reference_component",
+          "4": "input_integer_congruence_failed",
+          "5": "unsupported_weight_dynamic_range",
+          "6": "integer_phase_precision_exceeded",
+          "7": "primal_optimization_failed",
+          "8": "primal_integrality_or_feasibility_failed",
+          "9": "rounded_primal_objective_changed"
+        },
+        "temporal_cycle_policy": "l1_consensus",
+        "unresolved_reason_codes": {
+          "0": "resolved",
+          "1": "missing_observation",
+          "2": "missing_component_reference",
+          "3": "no_supported_temporal_path_to_original_reference",
+          "4": "contradictory_temporal_cycle",
+          "5": "no_supported_spatial_increment_network",
+          "6": "missing_reference_epoch_observation"
+        }
+      },
+      {
+        "algorithm": "spatial_increment_unwrap_with_redundant_temporal_graph",
+        "source_tile_index": 1,
+        "support_units": {
+          "source_spatial_support_count": "spatially supported incident temporal arcs",
+          "source_temporal_consensus_attempted": "boolean per point",
+          "source_temporal_consensus_certificate_valid": "-1 not attempted, 0 failed, 1 unique weighted-L1 optimization certificate; not physical truth",
+          "source_temporal_consensus_divergence_l1": "computed L1 free-node dual divergence; NaN unavailable",
+          "source_temporal_consensus_divergence_roundoff_bound": "conservative floating-point accumulation allowance; NaN unavailable",
+          "source_temporal_consensus_dual_margin": "relative zero-residual edge subgradient slack; NaN unavailable",
+          "source_temporal_consensus_inconsistent_link_count": "nonzero integer residual links in original-reference component; -1 unavailable",
+          "source_temporal_consensus_inconsistent_link_fraction": "inconsistent links divided by usable original-reference-component links; NaN unavailable",
+          "source_temporal_consensus_inconsistent_weight_fraction": "inconsistent weight divided by usable original-reference-component weight; NaN unavailable",
+          "source_temporal_consensus_minimum_absolute_slack": "normalized-weight slack; NaN unavailable",
+          "source_temporal_consensus_reason": "per-point integer enum in temporal_consensus_reason_codes; 0 not attempted",
+          "source_temporal_consensus_rejected_link_count": "excluded links among all temporal_link_pairs; -1 not attempted",
+          "source_temporal_consensus_rejected_link_fraction": "excluded links divided by all configured temporal_link_pairs; NaN not attempted",
+          "source_temporal_consensus_rejected_link_mask": "per point/link: -1 not attempted, 0 retained, 1 excluded including unavailable or unsupported links",
+          "source_temporal_consensus_solver_status": "SciPy primal LP status; -2 not attempted, -1 LP not run or no solver status",
+          "source_temporal_consensus_strict_gap_bound": "objective gap bound per total zero-residual edge change; NaN unavailable",
+          "source_temporal_cycle_residual_rms_rad": "radians",
+          "source_temporal_support_count": "accepted incident temporal arcs",
+          "source_unresolved_reason": "integer enum"
+        },
+        "temporal_consensus_reason_codes": {
+          "0": "not_attempted",
+          "1": "certified_optimization_with_redundant_reference_support",
+          "10": "excessive_inconsistent_constraints",
+          "11": "zero_residual_graph_not_connected",
+          "12": "optimization_uniqueness_not_certified",
+          "13": "insufficient_redundant_reference_support",
+          "14": "output_integer_phase_precision_exceeded",
+          "15": "unclassified_consensus_failure",
+          "2": "missing_original_reference",
+          "3": "insufficient_reference_component",
+          "4": "input_integer_congruence_failed",
+          "5": "unsupported_weight_dynamic_range",
+          "6": "integer_phase_precision_exceeded",
+          "7": "primal_optimization_failed",
+          "8": "primal_integrality_or_feasibility_failed",
+          "9": "rounded_primal_objective_changed"
+        },
+        "temporal_cycle_policy": "l1_consensus",
+        "unresolved_reason_codes": {
+          "0": "resolved",
+          "1": "missing_observation",
+          "2": "missing_component_reference",
+          "3": "no_supported_temporal_path_to_original_reference",
+          "4": "contradictory_temporal_cycle",
+          "5": "no_supported_spatial_increment_network",
+          "6": "missing_reference_epoch_observation"
+        }
+      },
+      {
+        "algorithm": "spatial_increment_unwrap_with_redundant_temporal_graph",
+        "source_tile_index": 2,
+        "support_units": {
+          "source_spatial_support_count": "spatially supported incident temporal arcs",
+          "source_temporal_consensus_attempted": "boolean per point",
+          "source_temporal_consensus_certificate_valid": "-1 not attempted, 0 failed, 1 unique weighted-L1 optimization certificate; not physical truth",
+          "source_temporal_consensus_divergence_l1": "computed L1 free-node dual divergence; NaN unavailable",
+          "source_temporal_consensus_divergence_roundoff_bound": "conservative floating-point accumulation allowance; NaN unavailable",
+          "source_temporal_consensus_dual_margin": "relative zero-residual edge subgradient slack; NaN unavailable",
+          "source_temporal_consensus_inconsistent_link_count": "nonzero integer residual links in original-reference component; -1 unavailable",
+          "source_temporal_consensus_inconsistent_link_fraction": "inconsistent links divided by usable original-reference-component links; NaN unavailable",
+          "source_temporal_consensus_inconsistent_weight_fraction": "inconsistent weight divided by usable original-reference-component weight; NaN unavailable",
+          "source_temporal_consensus_minimum_absolute_slack": "normalized-weight slack; NaN unavailable",
+          "source_temporal_consensus_reason": "per-point integer enum in temporal_consensus_reason_codes; 0 not attempted",
+          "source_temporal_consensus_rejected_link_count": "excluded links among all temporal_link_pairs; -1 not attempted",
+          "source_temporal_consensus_rejected_link_fraction": "excluded links divided by all configured temporal_link_pairs; NaN not attempted",
+          "source_temporal_consensus_rejected_link_mask": "per point/link: -1 not attempted, 0 retained, 1 excluded including unavailable or unsupported links",
+          "source_temporal_consensus_solver_status": "SciPy primal LP status; -2 not attempted, -1 LP not run or no solver status",
+          "source_temporal_consensus_strict_gap_bound": "objective gap bound per total zero-residual edge change; NaN unavailable",
+          "source_temporal_cycle_residual_rms_rad": "radians",
+          "source_temporal_support_count": "accepted incident temporal arcs",
+          "source_unresolved_reason": "integer enum"
+        },
+        "temporal_consensus_reason_codes": {
+          "0": "not_attempted",
+          "1": "certified_optimization_with_redundant_reference_support",
+          "10": "excessive_inconsistent_constraints",
+          "11": "zero_residual_graph_not_connected",
+          "12": "optimization_uniqueness_not_certified",
+          "13": "insufficient_redundant_reference_support",
+          "14": "output_integer_phase_precision_exceeded",
+          "15": "unclassified_consensus_failure",
+          "2": "missing_original_reference",
+          "3": "insufficient_reference_component",
+          "4": "input_integer_congruence_failed",
+          "5": "unsupported_weight_dynamic_range",
+          "6": "integer_phase_precision_exceeded",
+          "7": "primal_optimization_failed",
+          "8": "primal_integrality_or_feasibility_failed",
+          "9": "rounded_primal_objective_changed"
+        },
+        "temporal_cycle_policy": "l1_consensus",
+        "unresolved_reason_codes": {
+          "0": "resolved",
+          "1": "missing_observation",
+          "2": "missing_component_reference",
+          "3": "no_supported_temporal_path_to_original_reference",
+          "4": "contradictory_temporal_cycle",
+          "5": "no_supported_spatial_increment_network",
+          "6": "missing_reference_epoch_observation"
+        }
+      },
+      {
+        "algorithm": "spatial_increment_unwrap_with_redundant_temporal_graph",
+        "source_tile_index": 3,
+        "support_units": {
+          "source_spatial_support_count": "spatially supported incident temporal arcs",
+          "source_temporal_consensus_attempted": "boolean per point",
+          "source_temporal_consensus_certificate_valid": "-1 not attempted, 0 failed, 1 unique weighted-L1 optimization certificate; not physical truth",
+          "source_temporal_consensus_divergence_l1": "computed L1 free-node dual divergence; NaN unavailable",
+          "source_temporal_consensus_divergence_roundoff_bound": "conservative floating-point accumulation allowance; NaN unavailable",
+          "source_temporal_consensus_dual_margin": "relative zero-residual edge subgradient slack; NaN unavailable",
+          "source_temporal_consensus_inconsistent_link_count": "nonzero integer residual links in original-reference component; -1 unavailable",
+          "source_temporal_consensus_inconsistent_link_fraction": "inconsistent links divided by usable original-reference-component links; NaN unavailable",
+          "source_temporal_consensus_inconsistent_weight_fraction": "inconsistent weight divided by usable original-reference-component weight; NaN unavailable",
+          "source_temporal_consensus_minimum_absolute_slack": "normalized-weight slack; NaN unavailable",
+          "source_temporal_consensus_reason": "per-point integer enum in temporal_consensus_reason_codes; 0 not attempted",
+          "source_temporal_consensus_rejected_link_count": "excluded links among all temporal_link_pairs; -1 not attempted",
+          "source_temporal_consensus_rejected_link_fraction": "excluded links divided by all configured temporal_link_pairs; NaN not attempted",
+          "source_temporal_consensus_rejected_link_mask": "per point/link: -1 not attempted, 0 retained, 1 excluded including unavailable or unsupported links",
+          "source_temporal_consensus_solver_status": "SciPy primal LP status; -2 not attempted, -1 LP not run or no solver status",
+          "source_temporal_consensus_strict_gap_bound": "objective gap bound per total zero-residual edge change; NaN unavailable",
+          "source_temporal_cycle_residual_rms_rad": "radians",
+          "source_temporal_support_count": "accepted incident temporal arcs",
+          "source_unresolved_reason": "integer enum"
+        },
+        "temporal_consensus_reason_codes": {
+          "0": "not_attempted",
+          "1": "certified_optimization_with_redundant_reference_support",
+          "10": "excessive_inconsistent_constraints",
+          "11": "zero_residual_graph_not_connected",
+          "12": "optimization_uniqueness_not_certified",
+          "13": "insufficient_redundant_reference_support",
+          "14": "output_integer_phase_precision_exceeded",
+          "15": "unclassified_consensus_failure",
+          "2": "missing_original_reference",
+          "3": "insufficient_reference_component",
+          "4": "input_integer_congruence_failed",
+          "5": "unsupported_weight_dynamic_range",
+          "6": "integer_phase_precision_exceeded",
+          "7": "primal_optimization_failed",
+          "8": "primal_integrality_or_feasibility_failed",
+          "9": "rounded_primal_objective_changed"
+        },
+        "temporal_cycle_policy": "l1_consensus",
+        "unresolved_reason_codes": {
+          "0": "resolved",
+          "1": "missing_observation",
+          "2": "missing_component_reference",
+          "3": "no_supported_temporal_path_to_original_reference",
+          "4": "contradictory_temporal_cycle",
+          "5": "no_supported_spatial_increment_network",
+          "6": "missing_reference_epoch_observation"
+        }
+      }
+    ]
+  },
+  "engine_sha256": "2dd6982f2dc38151becfdd4caf3af1d8bf45bda407075c96d923efa62a2f8491",
+  "engine_sha256_at_end": "2dd6982f2dc38151becfdd4caf3af1d8bf45bda407075c96d923efa62a2f8491",
+  "engine_sha256_at_start": "2dd6982f2dc38151becfdd4caf3af1d8bf45bda407075c96d923efa62a2f8491",
+  "export_reopen": "PASSED",
+  "fit_ok_points": 3560,
+  "independent_deformation_truth": false,
+  "input": {
+    "bounds_xy_m": [
+      -16000,
+      -6000,
+      -13000,
+      -3000
+    ],
+    "epochs": 76,
+    "first_date": "2023-03-04",
+    "geometry": {
+      "incidence": "la.la_incidence_from_gamma_loader",
+      "range": "ps.mean_range_scene_mean_approximation",
+      "wavelength": "parms.lambda"
+    },
+    "input_sha256": "e02ebcb94f7cc321a45c060b27fa31bb6a9f17b3b838222af68dcbec38602141",
+    "last_date": "2025-08-20",
+    "max_points": 4096,
+    "phase_convention_supplied": "secondary_minus_reference",
+    "points": 4096,
+    "reference_date": "2023-03-04",
+    "xy_max_m": [
+      -13070.1689453125,
+      -3045.452880859375
+    ],
+    "xy_min_m": [
+      -15997.4013671875,
+      -5488.14697265625
+    ]
+  },
+  "native_backend": {
+    "abi_version": 1,
+    "available": true,
+    "load_error": null,
+    "loaded_sha256": "e1e04e1956fb7aa66d287fcaa5499be7eeaa133ec2d2fc1fac3801452d14793f",
+    "mode": "auto"
+  },
+  "non_fit_rows": 417,
+  "nonfinite_displacement_cells": 34642,
+  "output_component_count": 4,
+  "overlap_summary": {
+    "accepted": 3,
+    "accepted_edges": [
+      {
+        "max_closure_residual_mm": 0.0,
+        "max_displacement_residual_mm": 0.0,
+        "max_phase_residual_rad": 0.0,
+        "minimum_epoch_support": 825,
+        "nodes": [
+          1,
+          2
+        ],
+        "shared_fit_points": 838,
+        "velocity_residual_mm_year": 0.0
+      },
+      {
+        "max_closure_residual_mm": 0.0,
+        "max_displacement_residual_mm": 0.0,
+        "max_phase_residual_rad": 0.0,
+        "minimum_epoch_support": 835,
+        "nodes": [
+          1,
+          4
+        ],
+        "shared_fit_points": 840,
+        "velocity_residual_mm_year": 0.0
+      },
+      {
+        "max_closure_residual_mm": 0.0,
+        "max_displacement_residual_mm": 0.0,
+        "max_phase_residual_rad": 0.0,
+        "minimum_epoch_support": 832,
+        "nodes": [
+          2,
+          4
+        ],
+        "shared_fit_points": 846,
+        "velocity_residual_mm_year": 0.0
+      }
+    ],
+    "duplicate_observation_count": 4160,
+    "graph_component_count": 4,
+    "max_dem_projection_error_rad": null,
+    "max_loop_displacement_residual_mm": 0.0,
+    "max_loop_phase_residual_rad": 0.0,
+    "max_loop_velocity_residual_mm_year": 0.0,
+    "node_count": 6,
+    "rejected": 4,
+    "rejected_edges": [
+      {
+        "a": 0,
+        "b": 1,
+        "max_displacement_residual_mm": 28.366478161394255,
+        "max_phase_residual_rad": 6.283185307179586,
+        "reason": "inconsistent_shared_points",
+        "shared_fit_points": 792,
+        "velocity_residual_mm_year": 14.5933386523083
+      },
+      {
+        "a": 0,
+        "b": 2,
+        "max_displacement_residual_mm": 28.40046620554463,
+        "max_phase_residual_rad": 6.283185307179586,
+        "reason": "inconsistent_shared_points",
+        "shared_fit_points": 1236,
+        "velocity_residual_mm_year": 14.551728046029123
+      },
+      {
+        "a": 0,
+        "b": 4,
+        "max_displacement_residual_mm": 28.41737127572654,
+        "max_phase_residual_rad": 6.283185307179586,
+        "reason": "inconsistent_shared_points",
+        "shared_fit_points": 679,
+        "velocity_residual_mm_year": 14.555193702263516
+      },
+      {
+        "a": 3,
+        "b": 5,
+        "reason": "insufficient_shared_points",
+        "shared_fit_points": 4
+      }
+    ],
+    "rejection_reasons": {
+      "inconsistent_shared_points": 3,
+      "insufficient_shared_points": 1
+    },
+    "tiles": 4
+  },
+  "pipeline_configuration": {
+    "estimation": {
+      "annual_motion": false,
+      "aps_enabled": false,
+      "aps_max_sigma_distance": 3.0,
+      "aps_min_spatial_neighbors": 2,
+      "aps_min_temporal_neighbors": 2,
+      "aps_neighbors": 32,
+      "aps_spatial_sigma_m": 500.0,
+      "aps_temporal_sigma_days": 90.0,
+      "estimate_dem": true,
+      "huber_k": 1.345,
+      "max_condition_number": 1000000.0,
+      "min_observations": 8,
+      "orbital_ramp": "none",
+      "robust_iterations": 8
+    },
+    "max_edge_length_m": 750.0,
+    "max_geometry_model_error_rad": 0.05,
+    "max_working_memory_mb": 4096,
+    "min_selected_points": 6,
+    "network_neighbors": 8,
+    "reference_point_id": null,
+    "selection": {
+      "amplitude_dispersion_max": 0.4,
+      "coherence_min": 0.6,
+      "convergence_tolerance": 0.001,
+      "dem_error_max_m": 100.0,
+      "dem_grid_step_m": 2.0,
+      "fdr": 0.05,
+      "fdr_method": "by",
+      "filter_backend": "knn",
+      "filter_grid_size_m": 50.0,
+      "filter_low_pass_wavelength_m": 800.0,
+      "fit_batch_points": 128,
+      "max_grid_points": 2001,
+      "max_iterations": 4,
+      "min_neighbor_resultant": 0.05,
+      "min_observations": 8,
+      "min_separation_m": 0.0,
+      "min_support_neighbors": 2,
+      "neighbors": 12,
+      "null_profile_limit": 64,
+      "null_profile_quantization_rad_per_m": 0.0005,
+      "null_samples": 1024,
+      "seed": 42,
+      "spatial_radius_m": 1000.0,
+      "spatial_sigma_m": 300.0
+    },
+    "space_time": {
+      "cycle_policy": "l1_consensus",
+      "max_gap_days": 48.0,
+      "max_rejected_link_fraction": 0.15,
+      "max_spatial_refinements": 2,
+      "max_temporal_links": 4096,
+      "max_working_memory_mb": 1024.0,
+      "min_consensus_dual_margin": 0.02,
+      "require_spatial_redundancy": true,
+      "require_temporal_redundancy": true,
+      "temporal_cycle_tolerance_rad": 0.1,
+      "temporal_neighbors": 3
+    },
+    "unwrap": {
+      "closure_tolerance_rad": 0.8,
+      "max_ambiguous_fraction": 0.2,
+      "max_iterations": 8,
+      "min_component_size": 3,
+      "near_pi_margin_rad": 0.25,
+      "robust_scale_rad": 0.5,
+      "solver_max_iterations": 2000,
+      "solver_tolerance": 1e-09
+    },
+    "unwrap_backend": "space_time"
+  },
+  "quality_status": "REVIEW_REQUIRED",
+  "raw_or_pointwise_derived_data_redistributed": false,
+  "reference_point_ids": {
+    "0": "10224",
+    "1": "16313",
+    "2": "15976",
+    "3": "16073"
+  },
+  "resume": {
+    "events": [
+      "resumed_completed"
+    ],
+    "seconds": 0.337442848000137,
+    "status": "PASSED_COMPLETED_CHECKSUM_REUSE"
+  },
+  "runtime": {
+    "h5py": "3.16.0",
+    "numpy": "2.3.5",
+    "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+    "python": "3.12.14",
+    "scipy": "1.17.0",
+    "thread_environment": {
+      "MKL_NUM_THREADS": "1",
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1"
+    }
+  },
+  "schema": "psinsar.real_tiling_exercise/1",
+  "scientific_status": "NOT_INDEPENDENTLY_VALIDATED",
+  "seconds_including_import_and_export": 404.59235776899914,
+  "selected_points": 3977,
+  "selection_fdr_scope": "individual tiles only; overlapping tile tests do not establish global FDR",
+  "source_results": [
+    {
+      "directory": "tiles/tile_00000",
+      "input_sha256": "26e44a76ba8eb0df81bf08a5feda9ad62dab83d13f18d2100a982fc1b9cd3f69",
+      "result": {
+        "filename": "result.h5",
+        "sha256": "037b57ece937bc2d5ea2e09c46da0e6839e2d79cabadd663f63979356eef77f4"
+      },
+      "state": {
+        "filename": "run_state.json",
+        "sha256": "9552e3839cfe500ab2d02609f29572524c7cf0090908ee6385e45ba30962f7ea"
+      }
+    },
+    {
+      "directory": "tiles/tile_00001",
+      "input_sha256": "2b780935a0a136a6565589886b102277a4468f473204f7109225770fc95305d3",
+      "result": {
+        "filename": "result.h5",
+        "sha256": "fbc9311b6e7b2ff0755f80ab42804a2ab91973501b23dad764760cd07f0d50ef"
+      },
+      "state": {
+        "filename": "run_state.json",
+        "sha256": "568932d1e4080ddae50fa2f027028d00e07d1196a717b89d0159d0416ac9462d"
+      }
+    },
+    {
+      "directory": "tiles/tile_00002",
+      "input_sha256": "d0e7f347658abe5e7d34907f581350925f10134b069ee8589edd556b034b1a30",
+      "result": {
+        "filename": "result.h5",
+        "sha256": "c7acb93bb5c0a9a811e07965ee036108693cf7debc9a30cc58fdb37f40851d03"
+      },
+      "state": {
+        "filename": "run_state.json",
+        "sha256": "2a09335558eaaaf315d9649933134d3d3ce42eb9e6d84e7a9d2587d38f9065fd"
+      }
+    },
+    {
+      "directory": "tiles/tile_00003",
+      "input_sha256": "d256f0fe67093343a65359fed58e34eab2414798ea96a64a0dec8dbc47957fe2",
+      "result": {
+        "filename": "result.h5",
+        "sha256": "95d0f45bb694aa642325f2f834201d7cdc8da4c4a48d56b2bb3a0be0415993c5"
+      },
+      "state": {
+        "filename": "run_state.json",
+        "sha256": "c5157e7fc40e53918555f650500c2b11c5a8fa47dcc20d69e36b84e23cc58674"
+      }
+    }
+  ],
+  "stamps_parity": "NOT_ESTABLISHED",
+  "status": "PROCESSED_INTERNAL_CONSISTENCY_ONLY",
+  "tile_configuration": {
+    "disconnected_policy": "separate",
+    "halo_m": 400,
+    "max_alignment_nodes": 32768,
+    "max_loop_phase_residual_rad": 0.1,
+    "max_loop_residual_mm": 0.5,
+    "max_loop_velocity_residual_mm_year": 0.25,
+    "max_merge_memory_mb": 2048,
+    "max_overlap_edges": 131072,
+    "max_overlap_phase_residual_rad": 0.25,
+    "max_overlap_residual_mm": 1.0,
+    "max_overlap_velocity_residual_mm_year": 0.5,
+    "max_split_depth": 32,
+    "max_tile_points": 4096,
+    "max_tiles": 4096,
+    "min_shared_points": 6,
+    "tile_size_m": 1500
+  },
+  "tiles": [
+    {
+      "core_bbox_m": [
+        -15997.4013671875,
+        -5488.14697265625,
+        -14497.4013671875,
+        -3988.14697265625
+      ],
+      "core_point_count": 2535,
+      "halo_bbox_m": [
+        -16397.4013671875,
+        -5888.14697265625,
+        -14097.4013671875,
+        -3588.14697265625
+      ],
+      "input_point_count": 3834
+    },
+    {
+      "core_bbox_m": [
+        -15997.4013671875,
+        -3988.14697265625,
+        -14497.4013671875,
+        -2488.14697265625
+      ],
+      "core_point_count": 215,
+      "halo_bbox_m": [
+        -16397.4013671875,
+        -4388.14697265625,
+        -14097.4013671875,
+        -2088.14697265625
+      ],
+      "input_point_count": 1402
+    },
+    {
+      "core_bbox_m": [
+        -14497.4013671875,
+        -5488.14697265625,
+        -12997.4013671875,
+        -3988.14697265625
+      ],
+      "core_point_count": 1156,
+      "halo_bbox_m": [
+        -14897.4013671875,
+        -5888.14697265625,
+        -12597.4013671875,
+        -3588.14697265625
+      ],
+      "input_point_count": 2115
+    },
+    {
+      "core_bbox_m": [
+        -14497.4013671875,
+        -3988.14697265625,
+        -12997.4013671875,
+        -2488.14697265625
+      ],
+      "core_point_count": 190,
+      "halo_bbox_m": [
+        -14897.4013671875,
+        -4388.14697265625,
+        -12597.4013671875,
+        -2088.14697265625
+      ],
+      "input_point_count": 1013
+    }
+  ],
+  "uncertainty_scope": "source_*_std fields retain one tile's conditional formal uncertainty; common-datum uncertainty is not propagated and canonical std fields are NaN",
+  "wrapped_branch_consistency": {
+    "above_1e_6_rad": 0,
+    "absolute_error_rad": {
+      "count": 264050,
+      "maximum": 2.384185811228487e-07,
+      "median": 2.220446049250313e-16,
+      "p95": 1.1920928955078125e-07
+    },
+    "interpretation": "Necessary modulo-2pi consistency only; it does not certify the chosen integer branches or physical motion",
+    "usable_points": 3560
+  }
+}

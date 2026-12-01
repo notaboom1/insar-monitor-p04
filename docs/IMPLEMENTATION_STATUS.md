@@ -1,5 +1,25 @@
 # Стан реалізації та відповідність погодженій архітектурі
 
+## PS-InSAR Engine 0.2.0 source integration — 2026-12-01
+
+Vendored the supplied 0.2.0 release tree at `third_party/psinsar-engine-0.2.0/`
+and its unchanged Python package at `src/psinsar/`. The application package
+finder now includes `psinsar`; the `ps-engine` optional dependency set uses
+the host's pinned SciPy/HDF5 runtime versions. The supplied release tree
+matches the source directory byte-for-byte (107 files). Its original test
+suite ran on Windows/Python 3.12.14: 302 passed, 6 skipped because CMake is
+unavailable. A host wheel built successfully from an isolated source copy and
+contains all 20 `psinsar` entries, engine version 0.2.0, its source digest and
+the existing ISCE2 DLL. This verifies Python package contents, not an app
+runtime or installer.
+
+No upstream-to-PS stack adapter, durable processing job service, run API/UI,
+private runtime, or application installer was added in this increment. The
+scene export does not yet meet the engine's `psinsar.stack/1` input contract;
+real integrated PS processing, StaMPS numerical parity, Windows installer
+validation and independent geodetic acceptance remain open. Scientific status
+remains `NOT_VALIDATED`.
+
 ## Виконувані геодезичні модулі, 2026-11-29
 
 На запит користувача замінено placeholders у `controls.py`, `quality.py`,

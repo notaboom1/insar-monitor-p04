@@ -1,0 +1,540 @@
+{
+  "schema": "psinsar.source_manifest/2",
+  "package": "psinsar-engine",
+  "version": "0.2.0",
+  "source_files_sha256": "b377c3e1c8759b7706c6a32bd34c7a730755f10b35bc74c344f6fb6fde0d2d32",
+  "manifest_self_hash_excluded": true,
+  "contents": "Independent PS-InSAR engine source, tests, synthetic fixtures, build recipes and aggregate verification; no real observations or platform binaries",
+  "files": [
+    {
+      "path": ".github/workflows/windows.yml",
+      "bytes": 1132,
+      "sha256": "f1272a821ae740b20533d4e620facd27156ecfeed574a2a34a97fd37ad2b3917"
+    },
+    {
+      "path": ".gitignore",
+      "bytes": 139,
+      "sha256": "9341364a2b48465bafe91bb8e0a4f160699b3b25c9b325abe96444e5b201727a"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "bytes": 3945,
+      "sha256": "d3d48e19db6489b950d3cfb1a4fe01f89e04f0e96fc66fa027385e403474128c"
+    },
+    {
+      "path": "INTEGRATE_WITH_CODEX_UK.md",
+      "bytes": 8951,
+      "sha256": "72e9ea0b08da88e82d874afd1637cc35d419649e875f6cd1ecda37811f8b9d1f"
+    },
+    {
+      "path": "LICENSE",
+      "bytes": 1085,
+      "sha256": "fef1dd7f4df02164f8f76a49fe5bba65c170a822c66b62e89441eec36519bfac"
+    },
+    {
+      "path": "NOTICE.md",
+      "bytes": 1353,
+      "sha256": "740cf2fdd54ffbdffaf2a49b30ca722bb98ca233306fea8eda6f1880f1491230"
+    },
+    {
+      "path": "README.md",
+      "bytes": 14439,
+      "sha256": "8037a63634c7196c10506a51e3960e111b345f96193dfd42d0467e2f09685f02"
+    },
+    {
+      "path": "artifacts/psinsar_engine-0.2.0-py3-none-any.whl",
+      "bytes": 114668,
+      "sha256": "5561f7d429b93dcf51f0dde78746260643acc546bf3d64dd0478a2e295dca11e"
+    },
+    {
+      "path": "docs/ALGORITHMS.md",
+      "bytes": 11534,
+      "sha256": "21db6947cf2d7885ea79945283820fed9555cadfd08801451f27249fcb8e94cd"
+    },
+    {
+      "path": "docs/DATA_CONTRACT.md",
+      "bytes": 9176,
+      "sha256": "be1d3310a94be63f64adf05337e0342b0f334c5c840b484a4057b95339900e45"
+    },
+    {
+      "path": "docs/FILTERING.md",
+      "bytes": 6999,
+      "sha256": "baf9b71ef283b7a5f8e36f9d3d47808e74bc3015779cacceeb1e8c00d8d63cee"
+    },
+    {
+      "path": "docs/TEMPORAL_CONSENSUS.md",
+      "bytes": 7017,
+      "sha256": "b36f5dfb946f70560aa18b4d3d87b56fef2c81008bc28752cea43dad09b3e238"
+    },
+    {
+      "path": "docs/TILING.md",
+      "bytes": 14958,
+      "sha256": "0a6bb77851f3124f00ec268d4c71a7ceda36b3e509c92ead84c9f11f5361d79d"
+    },
+    {
+      "path": "docs/WINDOWS_BUILD.md",
+      "bytes": 5254,
+      "sha256": "151b1f24ac34b1eda5044647e1036b8aadf3c6d63003e6e80da6b6b8bbe4cd87"
+    },
+    {
+      "path": "docs/WORKER_PROTOCOL.md",
+      "bytes": 6809,
+      "sha256": "d1ff4c5859597823cf3d2c8732130c07b764fd8992c35219bdbb77c94ba4c2e3"
+    },
+    {
+      "path": "docs/source_reference.md",
+      "bytes": 8549,
+      "sha256": "19af1a50a45084e0f185c788f0d87ce7b07bcd80478ed75a8c4b17bb1d484278"
+    },
+    {
+      "path": "examples/demo_clap_space_time_config.json",
+      "bytes": 2095,
+      "sha256": "0f92fc99044dfbe5912565e0522e4b39efa47ac64a79c7640af3f46c24a3e1a7"
+    },
+    {
+      "path": "examples/demo_config.json",
+      "bytes": 2085,
+      "sha256": "7b5aaba28e7b855973bc7ffd2cacca35319cdbbbc7806b16dd7792840a75c474"
+    },
+    {
+      "path": "examples/demo_stack.h5",
+      "bytes": 146206,
+      "sha256": "9498c7e49fe070567a3fa3d1292dc2df4c3f32d6933dfcf3fdb046fc77a77f49"
+    },
+    {
+      "path": "examples/demo_truth.npz",
+      "bytes": 51471,
+      "sha256": "3890850ab5b3e7f0b5229ed0009874d87490fef7710ebc1bab7e7a361776dd4d"
+    },
+    {
+      "path": "examples/dotnet/PsInsar.WorkerClient.csproj",
+      "bytes": 296,
+      "sha256": "d4caa5c43884fe453f5bd3a8b72a49e7481d6e409dfd32f2044248ab435d04ff"
+    },
+    {
+      "path": "examples/dotnet/PsInsarWorkerClient.cs",
+      "bytes": 29517,
+      "sha256": "898b8073a44d4993f5d665d94274904d6e540e9cac7cb07a706572556c97260e"
+    },
+    {
+      "path": "examples/dotnet/README.md",
+      "bytes": 6518,
+      "sha256": "70d254fa8263cfa533da8e51ca3e3aa49567efa331c31e38da0d866439f3949a"
+    },
+    {
+      "path": "examples/dotnet-smoke/Program.cs",
+      "bytes": 8002,
+      "sha256": "30ff4504852448fdf6c337cd75cb3dd7ebc8d23f0ecfddb4023885c19e024ba7"
+    },
+    {
+      "path": "examples/dotnet-smoke/PsInsar.ClientSmoke.csproj",
+      "bytes": 395,
+      "sha256": "425a8eb8204db20f6323443a08e2d5d138cc5c9196aa195f6140fe1399232e61"
+    },
+    {
+      "path": "examples/dotnet-smoke/README.md",
+      "bytes": 2832,
+      "sha256": "bf47751c9eee12f2704fcdf9a385e8c654cae428ebc3b969691b5c3d43de08e8"
+    },
+    {
+      "path": "examples/dotnet-smoke/prepare_fixtures.py",
+      "bytes": 3874,
+      "sha256": "c56e4d0c52071a57352a0b0cabb862c2790374a6578b73185a513ff71bfd2fc5"
+    },
+    {
+      "path": "examples/insar_monitor_adapter.py",
+      "bytes": 2953,
+      "sha256": "12ba395bd0f111f34a27005150724d7bdf8fac2e0e972567e62ded81799feb45"
+    },
+    {
+      "path": "examples/space_time_config.json",
+      "bytes": 2090,
+      "sha256": "2426ea99c2648efda31129d1009ec2d34d4e83ebe211d99590d04b4e5843ba5c"
+    },
+    {
+      "path": "examples/space_time_consensus_config.json",
+      "bytes": 2096,
+      "sha256": "c5ea96c3bc29b2ddd3e0637b953272466400a6a926fcd9e7ba8297ff9b4e0c2a"
+    },
+    {
+      "path": "examples/tile_config.json",
+      "bytes": 517,
+      "sha256": "7ce4b2eb12905128f7ef8dbc35a94e23b7bf7923402c096156f20691176011b3"
+    },
+    {
+      "path": "native/CMakeLists.txt",
+      "bytes": 701,
+      "sha256": "c8efd05ebad1a674a304f105f1cf1a82a1a648d5364ea5be08735b0adfa77045"
+    },
+    {
+      "path": "native/pskernels.cpp",
+      "bytes": 4799,
+      "sha256": "71887705bf280ccf7e1c3ad57b15f3649a6ab461febc0f95e5b7ee950d7a6e1f"
+    },
+    {
+      "path": "native/pskernels.h",
+      "bytes": 1378,
+      "sha256": "cc0e4d47a5d491ab0727e8d5990f8164d28b90f9dd9ae0ad69342c50ebd30233"
+    },
+    {
+      "path": "packaging/build_windows.ps1",
+      "bytes": 7387,
+      "sha256": "4a061b45310cf85cf2bdb104c3799e11b0c93a1ceacc89b866d598a556e72bba"
+    },
+    {
+      "path": "packaging/insar_engine.iss",
+      "bytes": 962,
+      "sha256": "85bce28c8353f35b7686def1513d3f42f85ada41fc87cda4e2f2d024ab32d080"
+    },
+    {
+      "path": "packaging/prepare_bundle.py",
+      "bytes": 6143,
+      "sha256": "04cbddedd46a654e9631898ef7e5f28c7e9b011e9119f17667ca33e8b8c23af9"
+    },
+    {
+      "path": "packaging/worker.spec",
+      "bytes": 2884,
+      "sha256": "85a08252d8b612d22b717102e242fc7a840e2b391a9869e705f0cb2042d8c270"
+    },
+    {
+      "path": "packaging/worker_entry.py",
+      "bytes": 1016,
+      "sha256": "30df7a93d5587c3ea628772e32928b87593d85f30977645b093581049bd853f6"
+    },
+    {
+      "path": "pyproject.toml",
+      "bytes": 1206,
+      "sha256": "8d241471acc157eff4787a04caa43f9e2d87896be15e17984e405707e55fcafe"
+    },
+    {
+      "path": "requirements-build.txt",
+      "bytes": 95,
+      "sha256": "058361851b069a47d2368a0f448287ee7d43ac31a0406f07a14e5c6ed97a4952"
+    },
+    {
+      "path": "requirements-runtime.txt",
+      "bytes": 191,
+      "sha256": "f1e6f137ab92e1e834e62ef6a2a3fee4aa8d16459b15ce01dd0f6d70bcd795b6"
+    },
+    {
+      "path": "src/psinsar/__init__.py",
+      "bytes": 1011,
+      "sha256": "9d22199732f8af1b8aba0cd662922c232c5b2feb1363be45d29fc12d9835909b"
+    },
+    {
+      "path": "src/psinsar/__main__.py",
+      "bytes": 48,
+      "sha256": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d"
+    },
+    {
+      "path": "src/psinsar/cli.py",
+      "bytes": 16183,
+      "sha256": "8860c3e0621cc29420a4186938df6c3d0a4fa072461ba2d5e678ac19022b552a"
+    },
+    {
+      "path": "src/psinsar/estimation.py",
+      "bytes": 17916,
+      "sha256": "4fa446bba892e04bb51ed3284b0a95fa92c705ed4e8c62e5e767420faa679337"
+    },
+    {
+      "path": "src/psinsar/filtering.py",
+      "bytes": 16346,
+      "sha256": "b9c4229ab23ec50a380cb084b0c1889534c8427001f39840eb0db4054fd439f4"
+    },
+    {
+      "path": "src/psinsar/io.py",
+      "bytes": 21959,
+      "sha256": "d34f588559a6ee95c5bd8e67a4c8fc142989102b7cf5dc653407d5b248787bd7"
+    },
+    {
+      "path": "src/psinsar/model.py",
+      "bytes": 14366,
+      "sha256": "24cd902c246842562d05359779fbc266d55e3a53d8243deca43ad29c73112f2c"
+    },
+    {
+      "path": "src/psinsar/native.py",
+      "bytes": 9062,
+      "sha256": "6092b93b421ab3c1cbd027f915a656fee9c959abf5472baca2a0c5fdbbce26f2"
+    },
+    {
+      "path": "src/psinsar/network.py",
+      "bytes": 23044,
+      "sha256": "b08912dcf28bf417994f635b9817ab72e888dc51abef156c3b4db63a34a97e1d"
+    },
+    {
+      "path": "src/psinsar/pipeline.py",
+      "bytes": 28188,
+      "sha256": "3ea6141c1fb077ff4c4df4cfd37a620b1b2e486d586a76bee2232f908083a7e5"
+    },
+    {
+      "path": "src/psinsar/runtime_check.py",
+      "bytes": 2500,
+      "sha256": "3abc10706138343f8644165cab8eeb4dec51f7d8f82b0c7bfd7af122f3938ee7"
+    },
+    {
+      "path": "src/psinsar/selection.py",
+      "bytes": 39902,
+      "sha256": "393a4dc39ed9ce7bf88cc9e9e8adf6b673b731d908441ae460ce02f4e58dd1e1"
+    },
+    {
+      "path": "src/psinsar/source.sha256",
+      "bytes": 65,
+      "sha256": "7827d95c365ed96c69b07c7a189ca8ffa25a4a1b696cf64e5b89e5686a35987c"
+    },
+    {
+      "path": "src/psinsar/stack_cache.py",
+      "bytes": 12687,
+      "sha256": "a1d65682647fb5edafa2dc8c742906ac143e3dc460805e8c776a45f769fac460"
+    },
+    {
+      "path": "src/psinsar/stamps.py",
+      "bytes": 21757,
+      "sha256": "9a221e18dd8d6fad91fc663174942fc8065994e94a7d44a14945b15b3165af4b"
+    },
+    {
+      "path": "src/psinsar/synthetic.py",
+      "bytes": 4491,
+      "sha256": "6c8de11ab782340a9a754113947ae9a9a2242927ab867ff68dea75c08b2872ce"
+    },
+    {
+      "path": "src/psinsar/temporal_consensus.py",
+      "bytes": 23113,
+      "sha256": "3e744d21ec76e5d3eb4a34ad8a6a37a7b99783efa9cbc91162cf6d8d273ea908"
+    },
+    {
+      "path": "src/psinsar/temporal_unwrap.py",
+      "bytes": 36987,
+      "sha256": "a4114a45f0754953c6b4158089c417c99dc9f0df3f8ddbeeefc39e34a6add541"
+    },
+    {
+      "path": "src/psinsar/tiling.py",
+      "bytes": 51607,
+      "sha256": "1e87e831f3bf74562bd66aa2fdc5df580b46187787f02d15b92c48e6872c959d"
+    },
+    {
+      "path": "src/psinsar/validation.py",
+      "bytes": 22245,
+      "sha256": "d85d9c1d7980815fe2437e36a4eb4096bc40460ef437251fd952e901b749a9a4"
+    },
+    {
+      "path": "tests/benchmark_temporal_unwrap.py",
+      "bytes": 2796,
+      "sha256": "e7f8e915110314733a01be93d6a121804ccc4e5dc6055c42a0dd1166abf8d680"
+    },
+    {
+      "path": "tests/test_cli.py",
+      "bytes": 10511,
+      "sha256": "4dac006ab5c829aaec239ebbe7903f6771dbee2fc73aaa6dfa0f05247a7c4527"
+    },
+    {
+      "path": "tests/test_estimation.py",
+      "bytes": 13715,
+      "sha256": "18bfd3135281a5b2ee8c06d2b373cea525b39735a85336c987c7fc5202fe6ce3"
+    },
+    {
+      "path": "tests/test_estimation_support.py",
+      "bytes": 3091,
+      "sha256": "52bc6f016caf4e307fc8ba3d0d7e7b3a915635dfb1b686002b0afec9bfb4fe81"
+    },
+    {
+      "path": "tests/test_filtering.py",
+      "bytes": 3914,
+      "sha256": "41179d56662feb656e7208971677aae0c0804497b159ff9b17a506b7d73576ce"
+    },
+    {
+      "path": "tests/test_io_integrity.py",
+      "bytes": 9963,
+      "sha256": "71f04ee2774548a92e099de3f4282f9dfbd77a114db1220dbbca9ebfe8cec6e0"
+    },
+    {
+      "path": "tests/test_native.py",
+      "bytes": 6640,
+      "sha256": "efcd7c3c4983093a6b55315db23be8853e1f047f4d1894db32342cde7620f46a"
+    },
+    {
+      "path": "tests/test_network.py",
+      "bytes": 7402,
+      "sha256": "ac6723945c5cf53d6f84816bbf1091b93e576a648526020109dd57158d63d960"
+    },
+    {
+      "path": "tests/test_pipeline.py",
+      "bytes": 16630,
+      "sha256": "d43f4c6832744bc03c8b55ac781a2c064278b6acf967254deaf05ce8f3538845"
+    },
+    {
+      "path": "tests/test_selection.py",
+      "bytes": 7644,
+      "sha256": "415d0e7e7d4c770123fb07de3d6ba51188445e4a7289643379d9a98dc77204ef"
+    },
+    {
+      "path": "tests/test_selection_spectral.py",
+      "bytes": 3969,
+      "sha256": "a792e428de78459fd040fc305e2c3549a98a82a6e0f9f99664b2da48e2fedbde"
+    },
+    {
+      "path": "tests/test_stamps.py",
+      "bytes": 11931,
+      "sha256": "41c6a72f04b4492bc84e2d36820bf343b0f793d4bf496276746ab7a67e8214e0"
+    },
+    {
+      "path": "tests/test_temporal_consensus.py",
+      "bytes": 14145,
+      "sha256": "236f479d6eca8e87a75a76f0de52fd5103de433ddbbc7407896ce917ab83f599"
+    },
+    {
+      "path": "tests/test_temporal_consensus_integration.py",
+      "bytes": 9812,
+      "sha256": "0478b92044da4d272f50c1a301e6941df6da78792add6a3d64bae01fa162b309"
+    },
+    {
+      "path": "tests/test_temporal_unwrap.py",
+      "bytes": 13468,
+      "sha256": "7a52d8a65b3af25c4b44d725d5c3b961c9b2125f9849ac8ae2e23df845e58fa6"
+    },
+    {
+      "path": "tests/test_tiling.py",
+      "bytes": 23778,
+      "sha256": "1a1b6071d588cdd6a3471d43b0fb4dfd9f63399da1cc7e28ba31c925d6c455a8"
+    },
+    {
+      "path": "tests/test_validation.py",
+      "bytes": 6953,
+      "sha256": "f69a38dca6895629352a37bf3739f6e856889ae924d690937c9b9c02c4c7518b"
+    },
+    {
+      "path": "validation/export_stamps_reference.m",
+      "bytes": 3767,
+      "sha256": "37182942bb73d5b82fb6be1bc31ba0ccec7eba7765b1ba6741d9ad35a89f3655"
+    },
+    {
+      "path": "verification/VALIDATION_REPORT.md",
+      "bytes": 26158,
+      "sha256": "392907ac44d97fa0da0ad953e8b8e8119e5eac6f058217501a405af244e030cf"
+    },
+    {
+      "path": "verification/acceptance.json",
+      "bytes": 4053,
+      "sha256": "50f8e0d159fcaf18cf9464962d14d3d4961ceb9a6e204c5e6e25814d5b2e93fb"
+    },
+    {
+      "path": "verification/dotnet_client_report.json",
+      "bytes": 5876,
+      "sha256": "946ba33ef76bba781889c46413978f319ff8b41ef1f5f740c6a88cd50465e4ee"
+    },
+    {
+      "path": "verification/dotnet_frozen_client_report.json",
+      "bytes": 6244,
+      "sha256": "d7d897ebbb7057a0891258dc870150f26d48eca707791308a37de481418fd91b"
+    },
+    {
+      "path": "verification/frozen_runtime_acceptance.json",
+      "bytes": 11647,
+      "sha256": "088b88756d648dc992f057d450e7e46a72dddf1e30e70a64149bd1398833287f"
+    },
+    {
+      "path": "verification/frozen_synthetic_validation.json",
+      "bytes": 345,
+      "sha256": "3b9e7e85a2870ee6a97f439004071a7a5f2120895a4a57d82d0151e11c122f6f"
+    },
+    {
+      "path": "verification/real_fixture_provenance.json",
+      "bytes": 1669,
+      "sha256": "6bcd6033476a46b7d298941edd68eaa80cf8ecd7c46586fb5a1f390d1d280be2"
+    },
+    {
+      "path": "verification/run_acceptance.py",
+      "bytes": 4911,
+      "sha256": "cd6484a87944b07d352861540c212d45820eb0907aa61576781e5ea1c3834ba6"
+    },
+    {
+      "path": "verification/run_wheel_acceptance.py",
+      "bytes": 4674,
+      "sha256": "89a97ca8d6a1abc913a9922eac115132da55717a7b84f7b28a095b454a0f60be"
+    },
+    {
+      "path": "verification/tests.xml",
+      "bytes": 39387,
+      "sha256": "b10b35cc1299a5a4fff1fa5f981c84a43085e9711a1b04b995994691f74ddea8"
+    },
+    {
+      "path": "verification/v02_check_tiled_diagnostics.py",
+      "bytes": 3947,
+      "sha256": "ec754df9d52344f061c2ef96731265470ccbb59e3f64ae7a50762b73ed3976ca"
+    },
+    {
+      "path": "verification/v02_filter_temporal_consensus_report.json",
+      "bytes": 73062,
+      "sha256": "de91a0b8cf5a7988bee4ef86e0985dc2d6127420db6e415fcaf7d3f9df34909b"
+    },
+    {
+      "path": "verification/v02_filter_temporal_report.json",
+      "bytes": 21155,
+      "sha256": "efdcdb0fa4d1573eee518785d4dccd8b8b927747fd7dce0c353795e9f7cb5fde"
+    },
+    {
+      "path": "verification/v02_filter_temporal_run.py",
+      "bytes": 21664,
+      "sha256": "8299b0d67448be48148b3b507e773036eb7c5a9f65e230bbe20cbefda738f6ee"
+    },
+    {
+      "path": "verification/v02_real_tiling_before_consensus.md",
+      "bytes": 4413,
+      "sha256": "a4c5a459f52f540d57425ca06ecd50396993c1a3e9174c919eff7404afa2469d"
+    },
+    {
+      "path": "verification/v02_real_tiling_benchmark.py",
+      "bytes": 12144,
+      "sha256": "ab327fe0f18d68759f0f56d8adaacb5106e3d9082ca55ac367097a0dad369ed1"
+    },
+    {
+      "path": "verification/v02_real_tiling_l1_consensus.json",
+      "bytes": 27624,
+      "sha256": "c8c6f9b107265161680121f84fb8f517a807e1cf92c2f75cfca0f3f6b07b6e0a"
+    },
+    {
+      "path": "verification/v02_real_tiling_l1_diagnostic_fidelity.json",
+      "bytes": 1327,
+      "sha256": "814834b727602d7c92d2000c09453c557d3e5576003a782ecf3c1351482bd12e"
+    },
+    {
+      "path": "verification/v02_real_tiling_l1_summary.md",
+      "bytes": 7180,
+      "sha256": "02b25667e6143662bf6b2824934119ee8a5d5ac1581c0900692b72e1b7b65177"
+    },
+    {
+      "path": "verification/v02_real_tiling_report.json",
+      "bytes": 11792,
+      "sha256": "41ca4525b704b53867bc3e8afab2e83fa794c018276a3915c75eace72da80ff7"
+    },
+    {
+      "path": "verification/v02_real_tiling_space_time.json",
+      "bytes": 11225,
+      "sha256": "68086abfb6918581658855a9d6726609bcbd9b950ab41d83d6d646efef6051e6"
+    },
+    {
+      "path": "verification/v02_real_tiling_spatial.json",
+      "bytes": 11792,
+      "sha256": "41ca4525b704b53867bc3e8afab2e83fa794c018276a3915c75eace72da80ff7"
+    },
+    {
+      "path": "verification/v02_real_tiling_summary.md",
+      "bytes": 6709,
+      "sha256": "2007970c253a00c56e8ede5e0011053e8415d3a2a9e87f2839e78fcdd4d0ff33"
+    },
+    {
+      "path": "verification/v02_temporal_consensus_bruteforce.json",
+      "bytes": 544,
+      "sha256": "9d23de343f497b30d1d76dde409fb33d754a715ba3e33a1803cc877af1711394"
+    },
+    {
+      "path": "verification/v02_temporal_consensus_bruteforce.py",
+      "bytes": 4146,
+      "sha256": "5fd74ba9edf1253bb8b29a69e726dc0e1f523b52740cd2aee8c7ae1f16150c17"
+    },
+    {
+      "path": "verification/wheel_acceptance.json",
+      "bytes": 3825,
+      "sha256": "3b909fa63dbd28cc65303ce4687be8b2255c8a7c13b5dd8f7af35986c29218e8"
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+# Versions actually exercised by the source validation in this deliverable.
+# Developer/build environment only. End users receive the bundled runtime.
+numpy==2.3.5
+scipy==1.17.0
+h5py==3.16.0

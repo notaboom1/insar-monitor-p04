@@ -1,0 +1,119 @@
+{
+  "engine_sha256": "37a42f5220c1f7036709abffdb48b83fe6fd0d594cbdab37c5fe63d621de6dbf",
+  "export_reopen": "PASSED",
+  "independent_geodetic_accuracy": "NOT_ESTABLISHED",
+  "native_backend": {
+    "abi_version": 1,
+    "available": false,
+    "load_error": null,
+    "loaded_sha256": null,
+    "mode": "off",
+    "path": null
+  },
+  "real_input": {
+    "absolute_los_sign_independently_verified": false,
+    "component_count": 2,
+    "data_redistributed": false,
+    "epochs": 76,
+    "export_reopen": "PASSED",
+    "first_date": "2023-03-04",
+    "fit_ok_points": 3977,
+    "geometry_approximation_bound_rad": 0.007231418084253927,
+    "geometry_provenance": {
+      "incidence": "la.la_incidence_from_gamma_loader",
+      "range": "ps.mean_range_scene_mean_approximation",
+      "wavelength": "parms.lambda"
+    },
+    "independent_deformation_truth": false,
+    "input_points": 4096,
+    "input_sha256": "e02ebcb94f7cc321a45c060b27fa31bb6a9f17b3b838222af68dcbec38602141",
+    "last_date": "2025-08-20",
+    "master_date": "2023-03-04",
+    "phase_convention_supplied": "secondary_minus_reference",
+    "quality_status": "INTERNAL_CONSISTENCY_ONLY",
+    "rewrap_max_abs_error_rad": 2.384185813677781e-07,
+    "seconds_including_export": 50.00383060900003,
+    "selected_points": 3977,
+    "stamps_numerical_parity": false,
+    "status": "PROCESSED_INTERNAL_CONSISTENCY_ONLY"
+  },
+  "runtime": {
+    "h5py": "3.16.0",
+    "numpy": "2.3.5",
+    "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+    "python": "3.12.14",
+    "scipy": "1.17.0"
+  },
+  "schema": "psinsar.acceptance/1",
+  "stamps_equivalence": "NOT_ESTABLISHED",
+  "synthetic": {
+    "height_rmse_m": 0.09110863672414785,
+    "selected": 180,
+    "selected_good": 180,
+    "selected_unstable": 0,
+    "status": "PASSED_SYNTHETIC_ONLY",
+    "timeseries_rmse_mm": 0.08921500759469261,
+    "validation_kind": "synthetic_known_truth",
+    "velocity_abs_error_p95_mm_year": 0.0540916688514391,
+    "velocity_rmse_mm_year": 0.026044344829240545
+  },
+  "synthetic_source_sha256": "d3cbf875475b6f5698d5f70c229de679f706747bb192ce5a74ae7a6f57022b04",
+  "windows_execution": "NOT_RUN_BY_THIS_SCRIPT",
+  "fixture_provenance": {
+    "url": "https://huggingface.co/datasets/mdelgadoblasco/InSAR_dataset_test",
+    "revision": "cabed239a0e7f5fe4db8db45ce6d17466dc2b800",
+    "files": [
+      {
+        "file": "PATCH_1/ps1.mat",
+        "size": 1547407,
+        "sha256": "06c1251d46de6263581330ffe088c42d45fa3c0e58242cd67e598bc53526f681"
+      },
+      {
+        "file": "PATCH_1/ph1.mat",
+        "size": 46194610,
+        "sha256": "09ea76748aff4f944fe029d4f76c2d5e0e9312a28b216541f20682ac6cc6df19"
+      },
+      {
+        "file": "PATCH_1/bp1.mat",
+        "size": 15894263,
+        "sha256": "db926cf06ecdc988b9960929ea13734fb8283f313fb0f6b7bdb52050fff07f30"
+      },
+      {
+        "file": "PATCH_1/da1.mat",
+        "size": 507063,
+        "sha256": "31afd94e9568bd6efd57a9bdeb678f4f5aaff814e31c0db9cec10ea0c271ec77"
+      },
+      {
+        "file": "PATCH_1/la1.mat",
+        "size": 281211,
+        "sha256": "5a0665e124dfd9bd218ca56859e7f2c243834d64b4266917e24e246c4466519b"
+      },
+      {
+        "file": "PATCH_1/hgt1.mat",
+        "size": 305189,
+        "sha256": "4607311e10f8afe645291c60d243d788af85effdf044107f1da0a3c682a8c2c7"
+      },
+      {
+        "file": "PATCH_1/parms.mat",
+        "size": 25528,
+        "sha256": "fadf85e9223e32a3db11a320e210d736f62d38e7ba0338d758b09c94e0be1650"
+      },
+      {
+        "file": "PATCH_1/STAMPS.log",
+        "size": 26925,
+        "sha256": "3e6209b159814589155fe714cc51ae8b39c44ded778202ca6fc38f9a7a0252aa"
+      },
+      {
+        "file": "header",
+        "size": 1528,
+        "sha256": "de01fbe627124dd7198e115e6411587a7e4ceac84d87032c6b631f08ed347d72"
+      },
+      {
+        "file": "rslc/20230304.rslc.par",
+        "size": 5234,
+        "sha256": "453c9b9c7c2adea5022903051363ea174ff091600e9377b5d0ee55d4f483b818"
+      }
+    ]
+  },
+  "source_files_sha256": "b377c3e1c8759b7706c6a32bd34c7a730755f10b35bc74c344f6fb6fde0d2d32"
+}

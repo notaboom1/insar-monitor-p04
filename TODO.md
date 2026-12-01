@@ -1,5 +1,23 @@
 # Наступні задачі InSAR Monitor
 
+## PS-InSAR Engine 0.2.0 integration, 2026-12-01
+
+- [x] Vendor the supplied engine source under `third_party/`, package its
+  unchanged `psinsar` Python modules in the application wheel, and retain its
+  license, build scripts, data contracts and 308-test suite.
+- [x] Run the supplied suite on this Windows host: 302 passed, 6 skipped
+  because CMake is unavailable. Build and inspect a host wheel containing all
+  20 `psinsar` package entries and engine source digest.
+- [ ] Convert actual embedded ISCE2 scene products to the engine's prepared
+  PS stack only after phase/reference, signed DEM sensitivity, metric geometry
+  and real amplitude inputs are verified. Current scene products do not yet
+  satisfy that contract.
+- [ ] Implement persisted PS runs, worker supervision, API/UI progress and
+  cancellation; the processing route is still 501 and no job store exists.
+- [ ] Bundle a private runtime/worker into the actual Windows installer and
+  validate it on Windows. StaMPS parity, real integrated-stack processing and
+  independent geodetic validation remain open.
+
 ## Embedded engine integration, 2026-12-01
 
 - [x] Include the supplied ISCE2 S1 Embedded 0.4.0 source, Windows DLL,

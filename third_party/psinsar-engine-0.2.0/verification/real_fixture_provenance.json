@@ -1,0 +1,56 @@
+{
+  "url": "https://huggingface.co/datasets/mdelgadoblasco/InSAR_dataset_test",
+  "revision": "cabed239a0e7f5fe4db8db45ce6d17466dc2b800",
+  "files": [
+    {
+      "file": "PATCH_1/ps1.mat",
+      "size": 1547407,
+      "sha256": "06c1251d46de6263581330ffe088c42d45fa3c0e58242cd67e598bc53526f681"
+    },
+    {
+      "file": "PATCH_1/ph1.mat",
+      "size": 46194610,
+      "sha256": "09ea76748aff4f944fe029d4f76c2d5e0e9312a28b216541f20682ac6cc6df19"
+    },
+    {
+      "file": "PATCH_1/bp1.mat",
+      "size": 15894263,
+      "sha256": "db926cf06ecdc988b9960929ea13734fb8283f313fb0f6b7bdb52050fff07f30"
+    },
+    {
+      "file": "PATCH_1/da1.mat",
+      "size": 507063,
+      "sha256": "31afd94e9568bd6efd57a9bdeb678f4f5aaff814e31c0db9cec10ea0c271ec77"
+    },
+    {
+      "file": "PATCH_1/la1.mat",
+      "size": 281211,
+      "sha256": "5a0665e124dfd9bd218ca56859e7f2c243834d64b4266917e24e246c4466519b"
+    },
+    {
+      "file": "PATCH_1/hgt1.mat",
+      "size": 305189,
+      "sha256": "4607311e10f8afe645291c60d243d788af85effdf044107f1da0a3c682a8c2c7"
+    },
+    {
+      "file": "PATCH_1/parms.mat",
+      "size": 25528,
+      "sha256": "fadf85e9223e32a3db11a320e210d736f62d38e7ba0338d758b09c94e0be1650"
+    },
+    {
+      "file": "PATCH_1/STAMPS.log",
+      "size": 26925,
+      "sha256": "3e6209b159814589155fe714cc51ae8b39c44ded778202ca6fc38f9a7a0252aa"
+    },
+    {
+      "file": "header",
+      "size": 1528,
+      "sha256": "de01fbe627124dd7198e115e6411587a7e4ceac84d87032c6b631f08ed347d72"
+    },
+    {
+      "file": "rslc/20230304.rslc.par",
+      "size": 5234,
+      "sha256": "453c9b9c7c2adea5022903051363ea174ff091600e9377b5d0ee55d4f483b818"
+    }
+  ]
+}

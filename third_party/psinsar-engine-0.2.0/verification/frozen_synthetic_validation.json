@@ -1,0 +1,11 @@
+{
+  "height_rmse_m": 0.09110863672414785,
+  "selected": 180,
+  "selected_good": 180,
+  "selected_unstable": 0,
+  "status": "PASSED_SYNTHETIC_ONLY",
+  "timeseries_rmse_mm": 0.08921500759469261,
+  "validation_kind": "synthetic_known_truth",
+  "velocity_abs_error_p95_mm_year": 0.0540916688514391,
+  "velocity_rmse_mm_year": 0.026044344829240545
+}

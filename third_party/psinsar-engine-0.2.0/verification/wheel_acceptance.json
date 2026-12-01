@@ -1,0 +1,115 @@
+{
+  "schema": "psinsar.wheel_acceptance/1",
+  "created_utc": "2026-11-30T18:33:42.593280+00:00",
+  "status": "PASSED_DISTRIBUTION_RUNTIME_AND_SYNTHETIC_ONLY",
+  "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+  "python": "3.12.14",
+  "wheel": {
+    "name": "psinsar_engine-0.2.0-py3-none-any.whl",
+    "bytes": 114668,
+    "sha256": "5561f7d429b93dcf51f0dde78746260643acc546bf3d64dd0478a2e295dca11e"
+  },
+  "identity": {
+    "module_path": "/workspace/scratch/b8ce2aec1611/verification/v02_wheel_install/psinsar/__init__.py",
+    "module_version": "0.2.0",
+    "distribution_version": "0.2.0",
+    "source_sha256": "b377c3e1c8759b7706c6a32bd34c7a730755f10b35bc74c344f6fb6fde0d2d32"
+  },
+  "imported_from_installed_target": true,
+  "working_directory_outside_checkout": true,
+  "runtime": {
+    "schema": "psinsar.runtime_check/1",
+    "engine_version": "0.2.0",
+    "status": "PASSED_RUNTIME_CHECK",
+    "platform": "Linux",
+    "python": "3.12.14",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "h5py": "3.16.0",
+    "native_backend": {
+      "mode": "off",
+      "available": false,
+      "abi_version": 1,
+      "path": null,
+      "loaded_sha256": null,
+      "load_error": null
+    },
+    "temporal_consensus": {
+      "actual_lp_executed": true,
+      "phase_max_absolute_error_rad": 0.0,
+      "rejected_temporal_edge_ids": [
+        0
+      ],
+      "certificate": {
+        "valid": true,
+        "reason": "certified",
+        "requested_minimum_relative_margin": 0.02,
+        "solver_margin": 0.6666666666666667,
+        "achieved_relative_margin": 0.6666666666666665,
+        "minimum_accepted_edge_absolute_slack": 0.6666666666666665,
+        "dual_divergence_l1": 1.6653345369377348e-16,
+        "dual_divergence_roundoff_bound": 3.552713678800501e-14,
+        "strict_gap_lower_bound_per_total_accepted_edge_change": 0.6666666666666308,
+        "absolute_certificate_guard": 1e-10,
+        "primal_duality_gap": 2.220446049250313e-16,
+        "duality_gap_tolerance": 1.0000000499600361e-08,
+        "kind": "strict_subgradient_margin_with_divergence_bound",
+        "interpretation": "unique optimum of the supplied weighted-L1 graph problem only"
+      }
+    },
+    "thread_environment": {
+      "PSINSAR_NUM_THREADS": null,
+      "OPENBLAS_NUM_THREADS": "1",
+      "OMP_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1"
+    },
+    "scientific_acceptance": "NOT_ESTABLISHED_BY_RUNTIME_CHECK"
+  },
+  "synthetic": {
+    "validation_kind": "synthetic_known_truth",
+    "selected": 180,
+    "selected_good": 180,
+    "selected_unstable": 0,
+    "velocity_rmse_mm_year": 0.026044344829240545,
+    "velocity_abs_error_p95_mm_year": 0.0540916688514391,
+    "timeseries_rmse_mm": 0.08921500759469261,
+    "height_rmse_m": 0.09110863672414785,
+    "status": "PASSED_SYNTHETIC_ONLY"
+  },
+  "commands": [
+    {
+      "arguments": [
+        "-c",
+        "import json, pathlib, importlib.metadata, psinsar; print(json.dumps({'module_path':str(pathlib.Path(psinsar.__file__).resolve()),'module_version':psinsar.__version__,'distribution_version':importlib.metadata.version('psinsar-engine'),'source_sha256':pathlib.Path(psinsar.__file__).with_name('source.sha256').read_text().strip()}))"
+      ],
+      "exit_code": 0,
+      "seconds": 0.25385616200037475,
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "-m",
+        "psinsar",
+        "check-runtime"
+      ],
+      "exit_code": 0,
+      "seconds": 1.0767021810006554,
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "-m",
+        "psinsar",
+        "demo",
+        "--output",
+        "/tmp/psinsar-wheel-check-oer7dkm4/demo"
+      ],
+      "exit_code": 0,
+      "seconds": 1.1581337679999706,
+      "stderr": ""
+    }
+  ],
+  "windows_execution": false,
+  "stamps_parity_established": false,
+  "physical_accuracy_established": false
+}

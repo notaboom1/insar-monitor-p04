@@ -1,0 +1,32 @@
+{
+  "schema": "psinsar.tiled_diagnostic_fidelity/1",
+  "status": "PASSED",
+  "validation_scope": "exact serialized chosen-source diagnostic retention, not physical accuracy",
+  "engine_sha256": "2dd6982f2dc38151becfdd4caf3af1d8bf45bda407075c96d923efa62a2f8491",
+  "points": 3977,
+  "epochs": 76,
+  "temporal_links": 222,
+  "rejected_link_mask_shape": [
+    3977,
+    222
+  ],
+  "checked_fields": [
+    "source_temporal_consensus_attempted",
+    "source_temporal_consensus_certificate_valid",
+    "source_temporal_consensus_divergence_l1",
+    "source_temporal_consensus_divergence_roundoff_bound",
+    "source_temporal_consensus_dual_margin",
+    "source_temporal_consensus_inconsistent_link_count",
+    "source_temporal_consensus_inconsistent_link_fraction",
+    "source_temporal_consensus_inconsistent_weight_fraction",
+    "source_temporal_consensus_minimum_absolute_slack",
+    "source_temporal_consensus_reason",
+    "source_temporal_consensus_rejected_link_count",
+    "source_temporal_consensus_rejected_link_fraction",
+    "source_temporal_consensus_rejected_link_mask",
+    "source_temporal_consensus_solver_status",
+    "source_temporal_consensus_strict_gap_bound"
+  ],
+  "checked_scalar_values": 938572,
+  "checks": "original point ID join, exact dtype/shape/value equality including NaN, identical Kx2 link axis"
+}

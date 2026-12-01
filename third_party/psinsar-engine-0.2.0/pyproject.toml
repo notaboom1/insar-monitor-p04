@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=77", "wheel>=0.45"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "psinsar-engine"
+version = "0.2.0"
+description = "Embeddable prepared-stack PS-InSAR processor with optional C++ kernels"
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "PS-InSAR Engine contributors"}]
+dependencies = ["numpy>=2.0,<3", "scipy>=1.14,<2", "h5py>=3.11,<4"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: GIS",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8,<10"]
+
+[project.scripts]
+psinsar = "psinsar.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+psinsar = ["source.sha256"]
+
+# Optional native binaries belong to the platform-specific frozen worker. The
+# Python wheel stays genuinely platform independent and uses NumPy by default.
+[tool.setuptools.exclude-package-data]
+psinsar = ["_native/*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-ra"
