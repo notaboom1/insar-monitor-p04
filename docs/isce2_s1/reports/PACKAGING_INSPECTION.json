@@ -1,0 +1,231 @@
+{
+  "kind": "RELEASE_0_3_0_PACKAGING_INSPECTION",
+  "created_utc": "2026-11-30T19:37:09.170026+00:00",
+  "python_version": "3.12.14 (main, Aug 25 2026, 14:00:49) [Clang 22.1.3 ]",
+  "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+  "runtime_versions": {
+    "isce2-s1": "0.3.0",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "tifffile": "2026.5.15",
+    "h5py": "3.16.0",
+    "bpack": "1.3.1",
+    "bitstruct": "8.24.0",
+    "pyerfa": "2.0.1.5",
+    "pytest": "9.2.0",
+    "setuptools": "84.2.1",
+    "wheel": "0.48.0"
+  },
+  "pip_check": "No broken requirements found.",
+  "clean_virtualenv_without_system_site_packages": true,
+  "source_test_command": "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 build/release-check-env/bin/python -m pytest -q --junitxml=reports/pytest-linux.xml",
+  "installed_self_test_isolated_python": true,
+  "installed_package_path": "/workspace/scratch/e882301529ab/isce2_s1_windows/build/release-check-env/lib/python3.12/site-packages/isce2_s1",
+  "all_installed_python_source_bytes_match": true,
+  "installed_source_files": 45,
+  "all_cross_compilation_source_hashes_match": true,
+  "wheels": [
+    {
+      "filename": "isce2_s1-0.3.0-py3-none-win_amd64.whl",
+      "bytes": 463660,
+      "sha256": "aec284fd2546754ae7ef52a807bfb4a7c21649308da49411c83b4f74ebd33b1b",
+      "wheel_metadata": "Wheel-Version: 1.0\nGenerator: setuptools (84.2.1)\nRoot-Is-Purelib: false\nTag: py3-none-win_amd64\n\n",
+      "python_source_count": 45,
+      "all_source_bytes_match": true,
+      "license_files": [
+        "isce2_s1-0.3.0.dist-info/licenses/LICENSE",
+        "isce2_s1-0.3.0.dist-info/licenses/NOTICE",
+        "isce2_s1-0.3.0.dist-info/licenses/prebuilt/windows-x86_64/toolchain-notices/LIBCXX-LICENSE.txt",
+        "isce2_s1-0.3.0.dist-info/licenses/prebuilt/windows-x86_64/toolchain-notices/LIBCXXABI-LICENSE.txt",
+        "isce2_s1-0.3.0.dist-info/licenses/prebuilt/windows-x86_64/toolchain-notices/LIBUNWIND-LICENSE.txt",
+        "isce2_s1-0.3.0.dist-info/licenses/prebuilt/windows-x86_64/toolchain-notices/MINGW-COPYING.txt",
+        "isce2_s1-0.3.0.dist-info/licenses/prebuilt/windows-x86_64/toolchain-notices/ZIG-LICENSE.txt",
+        "isce2_s1-0.3.0.dist-info/licenses/third_party/ISCE2_LICENSE.txt",
+        "isce2_s1-0.3.0.dist-info/licenses/third_party/ISCE3_LICENSE.txt",
+        "isce2_s1-0.3.0.dist-info/licenses/third_party/S1ISP_LICENSE.txt"
+      ],
+      "native_sha256": "69f6a7f6e75ca715af6b0703ea0500a4a099e85ff8bf0b1acd1ed44867ebeb00",
+      "native_inspection": {
+        "coff_timestamp": 2747119122,
+        "exported_symbols": [
+          "s1_backproject",
+          "s1_backproject_calibrated",
+          "s1_huffman_decode",
+          "s1_icu_unwrap",
+          "s1_icu_version",
+          "s1_native_version",
+          "s1_orbit_interpolate",
+          "s1_resample_complex"
+        ],
+        "format": "PE32+",
+        "imported_dlls": [
+          "KERNEL32.dll",
+          "api-ms-win-crt-heap-l1-1-0.dll",
+          "api-ms-win-crt-math-l1-1-0.dll",
+          "api-ms-win-crt-private-l1-1-0.dll",
+          "api-ms-win-crt-runtime-l1-1-0.dll",
+          "api-ms-win-crt-stdio-l1-1-0.dll",
+          "api-ms-win-crt-string-l1-1-0.dll"
+        ],
+        "is_dll": true,
+        "machine": "AMD64",
+        "machine_hex": "0x8664",
+        "non_system_runtime_dlls": []
+      }
+    },
+    {
+      "filename": "isce2_s1-0.3.0-py3-none-linux_x86_64.whl",
+      "bytes": 337852,
+      "sha256": "2f8c6579513b21e93daa3c3c723d04d04b0fb8f86711139331cecc4130926660",
+      "wheel_metadata": "Wheel-Version: 1.0\nGenerator: setuptools (84.2.1)\nRoot-Is-Purelib: false\nTag: py3-none-linux_x86_64\n\n",
+      "python_source_count": 45,
+      "all_source_bytes_match": true,
+      "license_files": [
+        "isce2_s1-0.3.0.dist-info/licenses/LICENSE",
+        "isce2_s1-0.3.0.dist-info/licenses/NOTICE",
+        "isce2_s1-0.3.0.dist-info/licenses/prebuilt/windows-x86_64/toolchain-notices/LIBCXX-LICENSE.txt",
+        "isce2_s1-0.3.0.dist-info/licenses/prebuilt/windows-x86_64/toolchain-notices/LIBCXXABI-LICENSE.txt",
+        "isce2_s1-0.3.0.dist-info/licenses/prebuilt/windows-x86_64/toolchain-notices/LIBUNWIND-LICENSE.txt",
+        "isce2_s1-0.3.0.dist-info/licenses/prebuilt/windows-x86_64/toolchain-notices/MINGW-COPYING.txt",
+        "isce2_s1-0.3.0.dist-info/licenses/prebuilt/windows-x86_64/toolchain-notices/ZIG-LICENSE.txt",
+        "isce2_s1-0.3.0.dist-info/licenses/third_party/ISCE2_LICENSE.txt",
+        "isce2_s1-0.3.0.dist-info/licenses/third_party/ISCE3_LICENSE.txt",
+        "isce2_s1-0.3.0.dist-info/licenses/third_party/S1ISP_LICENSE.txt"
+      ]
+    }
+  ],
+  "windows_runtime_dependency_wheels": [
+    {
+      "filename": "bitstruct-8.24.0-cp312-cp312-win_amd64.whl",
+      "bytes": 36272,
+      "sha256": "815935a7d5a02947e6f75d0416516a097639567362a7d0755a7045eb5b6839db",
+      "license_files": [
+        "bitstruct-8.24.0.dist-info/licenses/LICENSE"
+      ]
+    },
+    {
+      "filename": "bpack-1.3.1-py3-none-any.whl",
+      "bytes": 57817,
+      "sha256": "9d5ba1ea1e3b502a38e418c48168509fa5c6a2a1989d2195da14d820cbbd7d7d",
+      "license_files": [
+        "bpack-1.3.1.dist-info/licenses/LICENSE"
+      ]
+    },
+    {
+      "filename": "h5py-3.16.0-cp312-cp312-win_amd64.whl",
+      "bytes": 3182868,
+      "sha256": "96b422019a1c8975c2d5dadcf61d4ba6f01c31f92bbde6e4649607885fe502d6",
+      "license_files": [
+        "h5py-3.16.0.dist-info/licenses/LICENSE",
+        "h5py-3.16.0.dist-info/licenses/licenses/license.txt",
+        "h5py-3.16.0.dist-info/licenses/lzf/LICENSE.txt"
+      ]
+    },
+    {
+      "filename": "numpy-2.3.5-cp312-cp312-win_amd64.whl",
+      "bytes": 12782922,
+      "sha256": "86945f2ee6d10cdfd67bcb4069c1662dd711f7e2a4343db5cecec06b87cf31aa",
+      "license_files": [
+        "numpy/ma/LICENSE",
+        "numpy/random/LICENSE.md",
+        "numpy/_core/include/numpy/random/LICENSE.txt",
+        "numpy-2.3.5.dist-info/LICENSE.txt"
+      ]
+    },
+    {
+      "filename": "pyerfa-2.0.1.5-cp39-abi3-win_amd64.whl",
+      "bytes": 349410,
+      "sha256": "66292d437dcf75925b694977aa06eb697126e7b86553e620371ed3e48b5e0ad0",
+      "license_files": [
+        "pyerfa-2.0.1.5.dist-info/LICENSE.rst"
+      ]
+    },
+    {
+      "filename": "scipy-1.17.0-cp312-cp312-win_amd64.whl",
+      "bytes": 36328121,
+      "sha256": "0937a0b0d8d593a198cededd4c439a0ea216a3f36653901ea1f3e4be949056f8",
+      "license_files": [
+        "scipy/fft/_pocketfft/LICENSE.md",
+        "scipy/integrate/LICENSE_DOP",
+        "scipy/spatial/qhull_src/COPYING_QHULL.txt",
+        "scipy/_lib/_uarray/LICENSE",
+        "scipy-1.17.0.dist-info/LICENSE.txt"
+      ]
+    },
+    {
+      "filename": "tifffile-2026.5.15-py3-none-any.whl",
+      "bytes": 266665,
+      "sha256": "6715515a53cabc0cefc5c9f13a0ae2c250e63e2ca784ce02d0b6c333810c2a17",
+      "license_files": [
+        "tifffile-2026.5.15.dist-info/licenses/LICENSE"
+      ]
+    }
+  ],
+  "windows_execution_tested": false,
+  "installed_engine_fingerprint": {
+    "schema_version": "1.0",
+    "algorithm": "sha256-canonical-json-v1",
+    "files": {
+      "__init__.py": "232c0ea5d19212b2f992513506e003f7abd497b40977ddec687d0068bbbc36e0",
+      "__main__.py": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d",
+      "_native.py": "a0826cd45c6592dcf707644c46db4705e4ccd474b012b1f9aba19dce6a4c1d83",
+      "_vendor/__init__.py": "a7d06b97fe298bc20384ce0e72575f97c41e57eda10ffae808101f5ee1d88a35",
+      "_vendor/s1isp/__init__.py": "83b32265c21f43926cba5e05fdfb38f87894c5ac554a847f20c6cbccafe48c7a",
+      "_vendor/s1isp/_huffman.py": "9e90405181a036da789e149f4bb2ab2e2f86fbf72946629c048a1524072e37ac",
+      "_vendor/s1isp/constants.py": "8a2b425b6dcb0cdf326abea89bc58208d276273a6a3e57e9ae2a5bb0abbc85e6",
+      "_vendor/s1isp/descriptors.py": "d7615606f88c5c76c70950c2d8c9b4a6a86591c2b8ff9c846d5acfba95d74701",
+      "_vendor/s1isp/enums.py": "9ab42bae6989ca1a199439b56897e7a81b2e82b3cb3ede2fb6b8306351608c3c",
+      "_vendor/s1isp/luts.py": "eca820905d3a8987c65661f25f6c352d4dc75e5c5e61a5b59c336df2d8f42396",
+      "_vendor/s1isp/udf.py": "438ef3b43c5bbf145e686dbb6e35bc91f858dc60ef9f4b7da8fe6ceb1ca6ee8e",
+      "acceptance.py": "d12107798b63f02607fed05960f98811b28d3dd67dd8032b49adeafb3d38b39f",
+      "antenna.py": "a18ab0491a0aaca4881306cf11ef910429a5755ddb79858721cda3e99f31a852",
+      "atmosphere.py": "81452eb9344e4671770f2949dc3b70f0cc4164c7dd228e53b3d8bea6a7ea2e9a",
+      "attitude.py": "3b94d082316e25c7b0f13c2350d6ae5d130ea9517d78766d028fe704b092604a",
+      "cli.py": "d5fd4537b6cca5eb63aa607bfa044c83577dd90d4d2b9f1b393c5d4d423ee1b0",
+      "coregistration.py": "8b6bd0316cd83d6d28834a3272a507987ea23a036b8d651899791832b08652f7",
+      "errors.py": "e6d39c168b88b30db6a464371567253a833fe1d057c5c1b3120a6d35c9a2550c",
+      "esd.py": "6409123c954f63e0fd061cf22f8aab673584ab099a96ba019ee343fd78771e5f",
+      "export.py": "f711ac99dc3a4debc2d86c744e3833d1a393c4684df1e13c4ef1bb19529adaf5",
+      "filtering.py": "ca15599ee555476a85e9e5e2840b836245683d897c8202381a6e14e4add8b24e",
+      "focus.py": "8491e56f7768dbc53748fa3c8d507009f1b2880e904837497772c9b1f0681c94",
+      "geometry.py": "54f0d19d972e32a86b523f66f46e3cf0f682e60a27e7682b0e50ababe4c1bfea",
+      "icu.py": "15ea23a3992d2d1e578896d0e670d3552e259a4b17f0ea80aafc5a8f6af088f5",
+      "icu_tiled.py": "e52f6fd1a153480ce82d425f77f3ad062662c0da6fb579d411f950b6a77ffce6",
+      "isce2_compat.py": "9038361852bd812f57a31961bda07a8316a2cf11acf7abe2d3b3e1eccd0f31eb",
+      "models.py": "f1dcac6a10b12962ae7d37d59573580bf4af9f8455506d63b3fe4cf2a379a963",
+      "mosaic.py": "8692573500a1578a9b5a04698170ecb26da508363f3c607b8985bb7ea32749d0",
+      "orbit.py": "508f1d71ccdb34c45849d88f2d1ab2099cd2ea92a18b840eb9a7f420fe3fc929",
+      "phase.py": "ddb34083454b4ad2eff54e050ba1c1e8917c5fbaae7bac697daef1e91af927b3",
+      "pipeline.py": "8d467cd2d4f49e2d2eef7668158b43aa94f7e3e89f82c1479da641ccbad6764d",
+      "radiometry.py": "434a31f53cd909d671c43115dbae6ee8f6f9cf4b0bba8595120a00713c0eff29",
+      "raw.py": "fdb5b762635db67996a95cf258cee5ab92980247078fe379154b79de228d135a",
+      "raw_auxiliary.py": "6cccfa092f69dbf02a3a2947ac6027a63b0b2b535c62f52227fdba6f4780c2bd",
+      "raw_calibration.py": "e4580ed482d6b00041023aaa13d6a9c7dad09d084a76770449ba357bbcb51fd3",
+      "raw_models.py": "4a0bb4828e87b17c968a189d0a3595e446dbd411bc0a5e1ee59419ce4d244613",
+      "raw_preprocessing.py": "bd8438bc0fac2c458771173c848ca67abcff3ca870eb9196350756f94a5a188d",
+      "runtime.py": "15cd2c2fc7585379c8fe2debf1dc31a602716b291768646bb9f08707896a6fd7",
+      "safe.py": "6b49f933525aa56eaf13200ce0fb1519afd8d5aeabd549a5221313c03c1a7f4b",
+      "scene.py": "eea970616341480a0ef01caf70ee54de306be0b7da0db0aeccbf72f8ecccba54",
+      "selftest.py": "12e9efd81c267658a8d3ccb51e0f379d2efb7f75e24070559d39df01c1cdb27c",
+      "stack.py": "94f04ca0e250b38ad0e05a086c181cbd71a513a0588c41bd061399aac31e328b",
+      "temporal.py": "36462cf05ca1f4ead4c2106e35856c70f909e812af51e59e5931d3f95b3d826d",
+      "unwrap.py": "26d5ea78769270d39ac7ed108398469e2339609d6a7ca5680b6ad966dd99dbd5",
+      "visibility.py": "116388cd78981050bb2e1b80248973318a5cbd3b4737c038543a2c10e1e87fc9",
+      "lib/libisce2_s1_native.so": "a5f2ecbeffcca1171c903dbf1fe48c37b5572a0f5710d7d0ab5b55fb3edccc45"
+    },
+    "runtime": {
+      "python": "3.12.14",
+      "numpy": "2.3.5",
+      "scipy": "1.17.0",
+      "tifffile": "2026.5.15",
+      "h5py": "3.16.0",
+      "bpack": "1.3.1",
+      "bitstruct": "8.24.0",
+      "pyerfa": "2.0.1.5"
+    },
+    "platform": "linux",
+    "machine": "x86_64",
+    "frozen_container": null,
+    "sha256": "d498f11ef70b3fa11284402ba8ed15dfed4d33cb381285960a9b9f8646a60d7b"
+  }
+}

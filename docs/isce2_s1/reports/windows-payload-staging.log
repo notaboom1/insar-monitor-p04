@@ -1,0 +1,13 @@
+Looking in links: /workspace/scratch/e882301529ab/isce2_s1_windows/wheelhouse/windows-cp312
+Processing ./dist/isce2_s1-0.3.0-py3-none-win_amd64.whl
+Processing ./wheelhouse/windows-cp312/numpy-2.3.5-cp312-cp312-win_amd64.whl
+Processing ./wheelhouse/windows-cp312/scipy-1.17.0-cp312-cp312-win_amd64.whl
+Processing ./wheelhouse/windows-cp312/tifffile-2026.5.15-py3-none-any.whl
+Processing ./wheelhouse/windows-cp312/h5py-3.16.0-cp312-cp312-win_amd64.whl
+Processing ./wheelhouse/windows-cp312/bpack-1.3.1-py3-none-any.whl
+Processing ./wheelhouse/windows-cp312/bitstruct-8.24.0-cp312-cp312-win_amd64.whl
+Processing ./wheelhouse/windows-cp312/pyerfa-2.0.1.5-cp39-abi3-win_amd64.whl
+Installing collected packages: tifffile, scipy, pyerfa, numpy, isce2-s1, h5py, bpack, bitstruct
+
+Successfully installed bitstruct-8.24.0 bpack-1.3.1 h5py-3.16.0 isce2-s1-0.3.0 numpy-2.3.5 pyerfa-2.0.1.5 scipy-1.17.0 tifffile-2026.5.15
+{"destination": "/workspace/scratch/e882301529ab/isce2_s1_windows/build/windows-payload-cp312-030", "files": 2715, "execution_checked": false}

@@ -1,0 +1,128 @@
+{
+  "kind": "SYNTHETIC_PINNED_ICU_KERNEL_COMPARISON",
+  "created_utc": "2026-11-30T17:33:32.890338+00:00",
+  "upstream_commit": "edc76bfdc03259b69c265997fe24d5f2250c516d",
+  "source_hashes_verified": true,
+  "reference_adaptations": [
+    "unused GDAL include replaced by forward declaration",
+    "standard C++ portability headers",
+    "in-memory test harness"
+  ],
+  "scope": "Raw residue/tree/grass kernels; adapter mask/gauge/grounding extensions tested separately",
+  "commands": [
+    [
+      "c++",
+      "-std=c++17",
+      "-O2",
+      "-fno-fast-math",
+      "-shared",
+      "-fPIC",
+      "-fvisibility=hidden",
+      "-I",
+      "/workspace/scratch/e882301529ab/isce2_s1_windows/build/icu-reference/pristine-src",
+      "/workspace/scratch/e882301529ab/isce2_s1_windows/build/icu-reference/pristine_harness.cpp",
+      "/workspace/scratch/e882301529ab/isce2_s1_windows/build/icu-reference/pristine-src/Residue.cpp",
+      "/workspace/scratch/e882301529ab/isce2_s1_windows/build/icu-reference/pristine-src/Tree.cpp",
+      "/workspace/scratch/e882301529ab/isce2_s1_windows/build/icu-reference/pristine-src/Grass.cpp",
+      "-o",
+      "/workspace/scratch/e882301529ab/isce2_s1_windows/build/icu-reference/pristine.so"
+    ],
+    [
+      "c++",
+      "-std=c++17",
+      "-O2",
+      "-fno-fast-math",
+      "-shared",
+      "-fPIC",
+      "-fvisibility=hidden",
+      "-I",
+      "/workspace/scratch/e882301529ab/isce2_s1_windows/native/icu/src",
+      "-DPORTED_ICU=1",
+      "/workspace/scratch/e882301529ab/isce2_s1_windows/build/icu-reference/ported_harness.cpp",
+      "/workspace/scratch/e882301529ab/isce2_s1_windows/native/icu/src/Residue.cpp",
+      "/workspace/scratch/e882301529ab/isce2_s1_windows/native/icu/src/Tree.cpp",
+      "/workspace/scratch/e882301529ab/isce2_s1_windows/native/icu/src/Grass.cpp",
+      "-o",
+      "/workspace/scratch/e882301529ab/isce2_s1_windows/build/icu-reference/ported.so"
+    ]
+  ],
+  "cases": [
+    {
+      "name": "multifringe_ramp",
+      "shape": [
+        64,
+        96
+      ],
+      "exact_equal": {
+        "phase": true,
+        "components": true,
+        "branch_cuts": true,
+        "residues": true
+      },
+      "residues": 0,
+      "branch_cut_pixels": 0
+    },
+    {
+      "name": "two_residue_dipole",
+      "shape": [
+        64,
+        96
+      ],
+      "exact_equal": {
+        "phase": true,
+        "components": true,
+        "branch_cuts": true,
+        "residues": true
+      },
+      "residues": 2,
+      "branch_cut_pixels": 44
+    },
+    {
+      "name": "winding_masked_hole",
+      "shape": [
+        64,
+        96
+      ],
+      "exact_equal": {
+        "phase": true,
+        "components": true,
+        "branch_cuts": true,
+        "residues": true
+      },
+      "residues": 1,
+      "branch_cut_pixels": 32
+    },
+    {
+      "name": "noisy_multiple_residues",
+      "shape": [
+        64,
+        96
+      ],
+      "exact_equal": {
+        "phase": true,
+        "components": true,
+        "branch_cuts": true,
+        "residues": true
+      },
+      "residues": 52,
+      "branch_cut_pixels": 52
+    },
+    {
+      "name": "upstream_buckley_residue_example",
+      "shape": [
+        2,
+        4
+      ],
+      "exact_equal": {
+        "phase": true,
+        "components": true,
+        "branch_cuts": true,
+        "residues": true
+      },
+      "residues": 2,
+      "branch_cut_pixels": 2
+    }
+  ],
+  "real_sentinel1_validation": false,
+  "scientific_acceptance": false
+}

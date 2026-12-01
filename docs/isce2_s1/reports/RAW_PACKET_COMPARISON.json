@@ -1,0 +1,44 @@
+{
+  "kind": "REAL_ESA_DERIVED_RAW_PACKET_DECODE_REFERENCE",
+  "created_utc": "2026-11-30T19:37:09.170026+00:00",
+  "package_version": "0.3.0",
+  "installed_package_path": "/workspace/scratch/e882301529ab/isce2_s1_windows/build/release-check-env/lib/python3.12/site-packages/isce2_s1",
+  "isolated_python": true,
+  "upstream": "https://github.com/avalentino/s1isp",
+  "upstream_commit": "b40ba344c5871e90034cef62387417458f714e2b",
+  "cases": [
+    {
+      "name": "000008-txcal",
+      "complex_samples": 3034,
+      "maximum_absolute_sample_error": 0.0,
+      "rtol": 2e-07,
+      "atol": 3e-06,
+      "passed": true,
+      "packet_sha256": "e233000287c9aaec9dc6cb5507275800fe89d6301a81d1e4225d014c974529a1",
+      "reference_sha256": "69761c29abfc680874e774a1d325274fe4d7b71665dd395467dbf7f71cbab918"
+    },
+    {
+      "name": "000000-noise",
+      "complex_samples": 21558,
+      "maximum_absolute_sample_error": 0.0,
+      "rtol": 2e-07,
+      "atol": 3e-06,
+      "passed": true,
+      "packet_sha256": "5bacd8f5ca5e68cd0630db207b080ad6f5c453e0e6a1558939450f9089a1cadb",
+      "reference_sha256": "5d44186cfab3fd5b13a5f1a50ed912ecc3d1c34da53b890392a90de3dba851eb"
+    },
+    {
+      "name": "000408-echo",
+      "complex_samples": 21558,
+      "maximum_absolute_sample_error": 2.6973982585332124e-06,
+      "rtol": 2e-07,
+      "atol": 3e-06,
+      "passed": true,
+      "packet_sha256": "eea41601d49307cea6cddb98a0500d1161cdbefd6841bc030f37e59a5ef92325",
+      "reference_sha256": "d479c68a030fc9ca385e4fc2baaa3ad142f1838d7c07bee72a8c537187aa144a"
+    }
+  ],
+  "scope": "Packet sample decoding only; not real RAW focusing or geodetic validation",
+  "windows_execution": false,
+  "scientific_acceptance": false
+}

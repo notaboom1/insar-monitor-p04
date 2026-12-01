@@ -1,0 +1,423 @@
+{
+  "schema_version": "1.0",
+  "artifact": "ISCE2_S1_Windows_Embedded",
+  "version": "0.1.0",
+  "created_utc": "2026-11-30T17:10:07.705910+00:00",
+  "kind": "source_and_cross_compiled_windows_module",
+  "target_host_repository": "https://github.com/notaboom1/insar-monitor-p04",
+  "target_host_commit": "b0451326f56f55b766a503870244790ea002cb5e",
+  "upstream_isce2_commit": "b7702cfbd571681a133ebc5c3b23a10c78d52706",
+  "windows_execution_tested": false,
+  "scientific_acceptance": false,
+  "pytest_passed": 208,
+  "pytest_subtests_passed": 8,
+  "windows_wheel_sha256": "d4e4d6e6499f1408b739c687ab80c72292837bbb8ab526a22f7339241da43488",
+  "files": [
+    {
+      "path": ".github/workflows/windows.yml",
+      "size_bytes": 1473,
+      "sha256": "ea47ae63a0301f1ce235273117745ca13ba45265d3e68d8b1080dea57574bbcf"
+    },
+    {
+      "path": ".gitignore",
+      "size_bytes": 161,
+      "sha256": "30ddcbaa7176c45e6ce29e0a36ec639454e858362af03130e87587590fb44e0c"
+    },
+    {
+      "path": "AGENTS.md",
+      "size_bytes": 1741,
+      "sha256": "f3a0a34642c69360ebbd680817bf3fa27047d82e2536220703c578907cf739b9"
+    },
+    {
+      "path": "CMakeLists.txt",
+      "size_bytes": 928,
+      "sha256": "216bedc41f1c5993078ed72c4b4201c4292f5fd9d5a513c9999bc86b82cc5c1b"
+    },
+    {
+      "path": "CODEX_HANDOFF_UK.md",
+      "size_bytes": 4290,
+      "sha256": "e52e98bdaec2b3c91d55de32cc5b43321342cbe3a5729897cd681df75a45527e"
+    },
+    {
+      "path": "LICENSE",
+      "size_bytes": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "path": "MANIFEST.in",
+      "size_bytes": 846,
+      "sha256": "5dd10e63ffff2344d22cf1a293f685ac10b26089675d3d33c744eded6c499c3e"
+    },
+    {
+      "path": "NOTICE",
+      "size_bytes": 1635,
+      "sha256": "1eb21cbea0062c2b9c8fd5c26ccfc8bcdfca5734547cca69dbeaacfd50cbb929"
+    },
+    {
+      "path": "README.md",
+      "size_bytes": 15636,
+      "sha256": "36ad79fe45be870e2dca51a78d37e55f00f06af100d9acdf30dd14c614fddc98"
+    },
+    {
+      "path": "dist/isce2_s1-0.1.0-py3-none-win_amd64.whl",
+      "size_bytes": 185576,
+      "sha256": "d4e4d6e6499f1408b739c687ab80c72292837bbb8ab526a22f7339241da43488"
+    },
+    {
+      "path": "docs/INTEGRATION_INSAR_MONITOR.md",
+      "size_bytes": 11479,
+      "sha256": "699cd90b71362a6ebc6747b25bc53d67a7e8b9af191368f46e4e60e8d7af4546"
+    },
+    {
+      "path": "docs/SAFE_SUPPORT.md",
+      "size_bytes": 4330,
+      "sha256": "f4184aaf47a7cde8c7c009f45ab14510587d751fd804ef9d999fce247dcad679"
+    },
+    {
+      "path": "docs/SOURCE_AUDIT.md",
+      "size_bytes": 10854,
+      "sha256": "cd50c810466c37844d366ad49abd097678ff9d2253e9364dce24972328115fb9"
+    },
+    {
+      "path": "docs/WINDOWS_BUILD.md",
+      "size_bytes": 10012,
+      "sha256": "cf6ebf7821809bcb567d0892f41e9effd7ef990c9ee9657edb6aea91951b6822"
+    },
+    {
+      "path": "examples/pair_request.json",
+      "size_bytes": 449,
+      "sha256": "6eb5c0a715a1f56eefe853a366122575ee9f9b337780ba7352a6a140612eb245"
+    },
+    {
+      "path": "examples/stack_request.json",
+      "size_bytes": 518,
+      "sha256": "13eee8ace7007be638acdb0bd2e2d1814f184695cbe19504f318f8d49b0734e8"
+    },
+    {
+      "path": "integration/isce2_embedded.py",
+      "size_bytes": 23898,
+      "sha256": "9f846fa7645ece13f230ec1ad787c74e8997f3147c78a4929ce50ed24450d6bc"
+    },
+    {
+      "path": "native/UPSTREAM.md",
+      "size_bytes": 1531,
+      "sha256": "e086487ab55be2a982ab5ae7f8fdbb2825d7f916a68b5f0e06a81827158a2203"
+    },
+    {
+      "path": "native/isce2_s1_native.cpp",
+      "size_bytes": 4989,
+      "sha256": "fbc2f01b3b16b05b032e7358457dc5590e25dedb3b856ec9dcf90b2938ecfd7c"
+    },
+    {
+      "path": "native/isce2_s1_native.h",
+      "size_bytes": 1165,
+      "sha256": "edd4a1551cefb0eb5ade6fb58e867d9840f7e2ee2679947024eb1e34e1527285"
+    },
+    {
+      "path": "native/orbitHermite.c",
+      "size_bytes": 2016,
+      "sha256": "e0421ff10c5288d3978d9c9c84d3dc0cc9c665f60115c316facb695f3200a7f2"
+    },
+    {
+      "path": "packaging/host.spec",
+      "size_bytes": 1800,
+      "sha256": "902fac6284ac8a63c26280d20428ee88266585603b21ba5fbd335d4ca0f0acf7"
+    },
+    {
+      "path": "packaging/smoke_host.py",
+      "size_bytes": 1745,
+      "sha256": "0c78228830198b3af6fbea55e444bbca208f4c064e49686581e956f3c586ea0f"
+    },
+    {
+      "path": "prebuilt/windows-x86_64/README.md",
+      "size_bytes": 1951,
+      "sha256": "770120954a878070c7e7cbca4512e19c87824c79b55ad4f63db9971b1c6cb045"
+    },
+    {
+      "path": "prebuilt/windows-x86_64/build-report.json",
+      "size_bytes": 2677,
+      "sha256": "347c59e92d97748f40ce0a72ce33586606db108c78be6b565350f08cde3f3a7b"
+    },
+    {
+      "path": "prebuilt/windows-x86_64/cross-build.log",
+      "size_bytes": 766,
+      "sha256": "c020067f8fe1b1e8119837c61eccd9d9039384d53ea70ab8d7c15bca488e4bab"
+    },
+    {
+      "path": "prebuilt/windows-x86_64/isce2_s1_native.dll",
+      "size_bytes": 172032,
+      "sha256": "3ab546f507ac7805b6259597b7c17e4177897d553aed609f5d03c58b6a70a866"
+    },
+    {
+      "path": "prebuilt/windows-x86_64/toolchain-notices/LIBCXX-LICENSE.txt",
+      "size_bytes": 16703,
+      "sha256": "539dd7aed86e8a4f12cbdd0e6c50c189c7d74847e4fecc64ce2c6ee3a01da38b"
+    },
+    {
+      "path": "prebuilt/windows-x86_64/toolchain-notices/LIBCXXABI-LICENSE.txt",
+      "size_bytes": 16706,
+      "sha256": "e2b35be49f7284a45b7baca8fc7b3ab7440e7902392b2528a457816b5bb2a15c"
+    },
+    {
+      "path": "prebuilt/windows-x86_64/toolchain-notices/LIBUNWIND-LICENSE.txt",
+      "size_bytes": 16706,
+      "sha256": "b5efebcaca80879234098e52d1725e6d9eb8fb96a19fce625d39184b705f7b6d"
+    },
+    {
+      "path": "prebuilt/windows-x86_64/toolchain-notices/MINGW-COPYING.txt",
+      "size_bytes": 2326,
+      "sha256": "99a69660981156c21336fdb5661f89341b013c94e4bf9e1c7467b4745718397f"
+    },
+    {
+      "path": "prebuilt/windows-x86_64/toolchain-notices/ZIG-LICENSE.txt",
+      "size_bytes": 1080,
+      "sha256": "5c537d6853e005298a285d508cff9ac7192cea23576c840d485b2b586a7ff177"
+    },
+    {
+      "path": "pyproject.toml",
+      "size_bytes": 1001,
+      "sha256": "23613bbf86b418387969d56817424bd34105e7b7166dbe750ec22aaeab8a59ea"
+    },
+    {
+      "path": "reports/VALIDATION_UK.md",
+      "size_bytes": 10085,
+      "sha256": "c2444d094c5ff4c5872d72864f54d3b9a7ec33255ef404463b96bd48ad7d9f61"
+    },
+    {
+      "path": "reports/environment.json",
+      "size_bytes": 955,
+      "sha256": "94902bc0d07cc65c69ce0673028b3f887525b5747fb07fb7b3f488fec14f7481"
+    },
+    {
+      "path": "reports/installed-isolated-linux-wheel.txt",
+      "size_bytes": 2504,
+      "sha256": "d89a1c8d0001fe85dc9826a403d8fe767be39af1bba99130858d3e38907dabe3"
+    },
+    {
+      "path": "reports/installed-linux-wheel.txt",
+      "size_bytes": 396,
+      "sha256": "3daf712e090d1cd4fc3d7f03fb02a6cc66e307da5cee1a70c9de26ed1ca118a4"
+    },
+    {
+      "path": "reports/installed-selftest-linux.json",
+      "size_bytes": 465,
+      "sha256": "254ffe0a83aecea2a7ab455b2accfeb150ed9a21e4e24f1a9ff34fde373dd35f"
+    },
+    {
+      "path": "reports/pytest-junit.xml",
+      "size_bytes": 25187,
+      "sha256": "ecbb36301062d407d6f1a6cd346f14234f359632db58d69b801b7d81949d0364"
+    },
+    {
+      "path": "reports/pytest.txt",
+      "size_bytes": 271,
+      "sha256": "aabb0799b2b91a3ef1913a953238315819ca3a1b9d7c2ba549ddec7cbf42d7db"
+    },
+    {
+      "path": "reports/windows-wheel-build.txt",
+      "size_bytes": 10328,
+      "sha256": "3d2927ec95d9e2a82f2047864f63314554c4b2d5f71a04b15ee2a0e70a19f977"
+    },
+    {
+      "path": "reports/windows-wheel-inspection.json",
+      "size_bytes": 1176,
+      "sha256": "2bdb2148d5ea1980118f154d446a315da8a0739be19b141466c5bc1452cf1991"
+    },
+    {
+      "path": "requirements-windows.lock",
+      "size_bytes": 264,
+      "sha256": "bde56ce13e78094b6036fb060e5e518968a9e7aa15a1cb3e25bc7e075c10f1fa"
+    },
+    {
+      "path": "setup.py",
+      "size_bytes": 10000,
+      "sha256": "c5cc8d372ec49838d088a04fddd3e36be65e3b1581c2377bd1aa4d3b704dbc9d"
+    },
+    {
+      "path": "src/isce2_s1/__init__.py",
+      "size_bytes": 1177,
+      "sha256": "f9305f240344fc76577ed20ab38765cc3a85d033d6cab3c818a4f09a1e9eec14"
+    },
+    {
+      "path": "src/isce2_s1/__main__.py",
+      "size_bytes": 48,
+      "sha256": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d"
+    },
+    {
+      "path": "src/isce2_s1/_native.py",
+      "size_bytes": 8255,
+      "sha256": "a0826cd45c6592dcf707644c46db4705e4ccd474b012b1f9aba19dce6a4c1d83"
+    },
+    {
+      "path": "src/isce2_s1/cli.py",
+      "size_bytes": 5772,
+      "sha256": "eed58778d42a1cd43905eded85410f8af7d1b4a5183dd96d040e486b139daca7"
+    },
+    {
+      "path": "src/isce2_s1/coregistration.py",
+      "size_bytes": 13405,
+      "sha256": "a8cc4f0bcee9128ce2365af7eadacfbde6b55a3540efc7b3c17c9c6d1f5ca45d"
+    },
+    {
+      "path": "src/isce2_s1/errors.py",
+      "size_bytes": 391,
+      "sha256": "e6d39c168b88b30db6a464371567253a833fe1d057c5c1b3120a6d35c9a2550c"
+    },
+    {
+      "path": "src/isce2_s1/esd.py",
+      "size_bytes": 16611,
+      "sha256": "6409123c954f63e0fd061cf22f8aab673584ab099a96ba019ee343fd78771e5f"
+    },
+    {
+      "path": "src/isce2_s1/export.py",
+      "size_bytes": 46371,
+      "sha256": "cd5bca9e81c032ab98448f193ad35c972fabdb3f6493bbd634237e649167b79f"
+    },
+    {
+      "path": "src/isce2_s1/filtering.py",
+      "size_bytes": 6440,
+      "sha256": "ca15599ee555476a85e9e5e2840b836245683d897c8202381a6e14e4add8b24e"
+    },
+    {
+      "path": "src/isce2_s1/geometry.py",
+      "size_bytes": 21089,
+      "sha256": "54f0d19d972e32a86b523f66f46e3cf0f682e60a27e7682b0e50ababe4c1bfea"
+    },
+    {
+      "path": "src/isce2_s1/models.py",
+      "size_bytes": 2413,
+      "sha256": "f1dcac6a10b12962ae7d37d59573580bf4af9f8455506d63b3fe4cf2a379a963"
+    },
+    {
+      "path": "src/isce2_s1/orbit.py",
+      "size_bytes": 3624,
+      "sha256": "508f1d71ccdb34c45849d88f2d1ab2099cd2ea92a18b840eb9a7f420fe3fc929"
+    },
+    {
+      "path": "src/isce2_s1/phase.py",
+      "size_bytes": 6218,
+      "sha256": "a228be136c6d03261a195b0ac458a5824a0ebc1384c938f33dab6e3b7f106a8b"
+    },
+    {
+      "path": "src/isce2_s1/pipeline.py",
+      "size_bytes": 22430,
+      "sha256": "16df8138af25782f7732aa4e46050877abe62d5572fc4d3235a3f006571275f8"
+    },
+    {
+      "path": "src/isce2_s1/runtime.py",
+      "size_bytes": 4829,
+      "sha256": "56aefe126cc09f2bfa6ece8a3aee5614a5f39c4c4c7e1588419060c455208fc8"
+    },
+    {
+      "path": "src/isce2_s1/safe.py",
+      "size_bytes": 26410,
+      "sha256": "6b49f933525aa56eaf13200ce0fb1519afd8d5aeabd549a5221313c03c1a7f4b"
+    },
+    {
+      "path": "src/isce2_s1/selftest.py",
+      "size_bytes": 2524,
+      "sha256": "901240ee6dc53ebb6a7b39bec7201bdf9d2058e645ba413c9b2996adea49bb41"
+    },
+    {
+      "path": "src/isce2_s1/stack.py",
+      "size_bytes": 17970,
+      "sha256": "a8f44220656b0062b32eefa4e9111d519c068ef0619d45656e70321be9b8bbee"
+    },
+    {
+      "path": "src/isce2_s1/unwrap.py",
+      "size_bytes": 5561,
+      "sha256": "89f166ccd412924b9659c9621dda7ad5a4028e07ec7881b1de1f1010b3156472"
+    },
+    {
+      "path": "tests/fixtures.py",
+      "size_bytes": 11412,
+      "sha256": "23388daada46e2e96fdb514321e3aa15bc17ae1e7e47b9993f7ed7cd70963a18"
+    },
+    {
+      "path": "tests/test_bundle.py",
+      "size_bytes": 9824,
+      "sha256": "f37e7d19843e6d873cbc1837ab0a5f00283f4e81910cce9135efbb5165c806c1"
+    },
+    {
+      "path": "tests/test_end_to_end.py",
+      "size_bytes": 7298,
+      "sha256": "80b3ecdaa694eae7b74506f403285a3b9ba6ec4b79d372643ca490a80bc2227b"
+    },
+    {
+      "path": "tests/test_esd.py",
+      "size_bytes": 9315,
+      "sha256": "db9059ca74ab4cedb93cc8a21729b3f4ba25ab43eb96f8ff546850ba8af44891"
+    },
+    {
+      "path": "tests/test_export.py",
+      "size_bytes": 17346,
+      "sha256": "4e3c2edf8d0debf349b447c476765a29d6209f21f612ea2589d9cc5dffd88613"
+    },
+    {
+      "path": "tests/test_export_cancellation.py",
+      "size_bytes": 6555,
+      "sha256": "811a99c3d1890329cbb8c54790f2338326cc931569db64235a712f50ddcdeaf5"
+    },
+    {
+      "path": "tests/test_host_adapter.py",
+      "size_bytes": 11565,
+      "sha256": "e16d951037c3a4910bd6763d9e8fc42da594c55656add3246709c2a168bf6c59"
+    },
+    {
+      "path": "tests/test_native_geometry.py",
+      "size_bytes": 12015,
+      "sha256": "336dab11ba590a3590a9ebadee59c6cb7ac82633c1b19d01d1a90f9b4071bc18"
+    },
+    {
+      "path": "tests/test_phase_filtering.py",
+      "size_bytes": 5953,
+      "sha256": "5cf928f6318daf8480a20e4068391a3903d45ff736e4f86e5d0a09355163728d"
+    },
+    {
+      "path": "tests/test_pipeline_review.py",
+      "size_bytes": 9367,
+      "sha256": "852b476985ef6ebbfba4b6500d0dd94aa5b9b06cff66b568b05f9dfd12a2f77c"
+    },
+    {
+      "path": "tests/test_safe.py",
+      "size_bytes": 10488,
+      "sha256": "744d22a11d757d81b356c74377ed2d42d04ef184bec018ad6d7c2577d0b45a80"
+    },
+    {
+      "path": "tests/test_wheel_policy.py",
+      "size_bytes": 9390,
+      "sha256": "b3d8e27d6ba51d13ca066c25cb77065c6b80dfab46fde75d676c5cbfdb7669f7"
+    },
+    {
+      "path": "third_party/ISCE2_LICENSE.txt",
+      "size_bytes": 1197,
+      "sha256": "5a48fbb7240f18098f0a071af468ba24526cf9a9376833eb762f61bd0ed6cbae"
+    },
+    {
+      "path": "tools/build_native.py",
+      "size_bytes": 2589,
+      "sha256": "830473012af6601f2b6d0a9f2a31a07252188263d53a31b58b545f3a9b243102"
+    },
+    {
+      "path": "tools/build_windows.ps1",
+      "size_bytes": 5593,
+      "sha256": "9a444f07a5bcd0008345d5cece46f3d2df28289d744f8f12cd967e1a05778332"
+    },
+    {
+      "path": "tools/build_windows_cross.py",
+      "size_bytes": 7529,
+      "sha256": "f3af53369e1b6dba858076c6a2c3dc66dc8fd76b74187f39260ccbf1f9a9286b"
+    },
+    {
+      "path": "tools/bundle_host.py",
+      "size_bytes": 11740,
+      "sha256": "e85767c5551daaac28ecd57d237302150b4681d10cfc7a6f19cecc518f3b542b"
+    },
+    {
+      "path": "tools/compare_reference.py",
+      "size_bytes": 11557,
+      "sha256": "01c9aa92eaa124dbdbcfb1b13bfb25d7824ab990cbebc52d5faf6dcd4a652aa0"
+    }
+  ],
+  "manifest_self_hash_included": false
+}

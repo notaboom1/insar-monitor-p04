@@ -116,6 +116,13 @@ python -m uvicorn insar_monitor.api:app --host 127.0.0.1 --port 8000
 | POST /v1/processing/runs | HTTP 501, processing ще не реалізовано |
 | GET /ui/ | Пакований static metadata client |
 
+**Embedded engine source 0.4.0 is now included** under `src/isce2_s1/`, with
+the Windows native DLL and host input-admission/scene-stack adapters. This is
+not yet a user-facing processing feature: `/v1/processing/runs` remains 501,
+the static UI has no run controls, and the job/project/worker service is still
+unimplemented. See [`docs/isce2_s1/HOST_INTEGRATION_REPORT_UK.md`](docs/isce2_s1/HOST_INTEGRATION_REPORT_UK.md)
+for Windows test evidence, packaging results and remaining release gates.
+
 ## CLI: metadata, subset та відтворення
 
 ```bash

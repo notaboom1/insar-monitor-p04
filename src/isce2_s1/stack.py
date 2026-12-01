@@ -1,0 +1,398 @@
+"""Common-reference SLC stack, pair network and per-burst MintPy exchange.
+
+All epochs are resampled to ONE selected reference geometry before any network
+edge is formed. Independently coregistered pair grids are never mixed into a
+time-series cube. Cross-subswath mosaicking is outside this module's boundary.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, replace
+from datetime import datetime, timezone
+from pathlib import Path
+import shutil
+import time
+
+import numpy as np
+
+from . import __version__
+from .coregistration import Mapping, mapping_geometry, validate_pair
+from .errors import ProcessingError
+from .geometry import RegularDEM, ecef_to_llh, rdr2geo
+from .models import UPSTREAM_COMMIT
+from .pipeline import (GEOMETRY_KEYS, VISIBILITY_KEYS, PairConfig, _dem_identity, _mmap, _signal_sources,
+                       _tile_rows, _visibility, _atmospheric_inputs, build_pair_products,
+                       load_mmap, prepare_swath, process_pair, processing_capabilities,
+                       _product_disk_bytes, _unwrap_work_disk_bytes)
+from .acceptance import engine_fingerprint, prepare_qualification, finalize_qualification
+from .temporal import build_closure_products
+from .phase import interferogram
+from .runtime import (Deadline, assert_inputs_unchanged, check_cancelled, close_memmaps,
+                      input_fingerprints, managed_memmaps, reserve_output, sha256_file, write_json)
+from .safe import read_burst
+from .filtering import multilook
+
+
+def _network(dates, pairs, connections):
+    if pairs is None:
+        if isinstance(connections,bool) or not isinstance(connections,int) or connections < 1:
+            raise ProcessingError('NETWORK_CONNECTIONS','connections must be a positive integer')
+        pairs=[(dates[i],dates[j]) for i in range(len(dates))
+               for j in range(i+1,min(len(dates),i+connections+1))]
+    edges=[]
+    graph={date:set() for date in dates}
+    for pair in pairs:
+        if len(pair)!=2 or pair[0] not in graph or pair[1] not in graph or pair[0]>=pair[1]:
+            raise ProcessingError('NETWORK_PAIR','Pairs must contain known chronological date pairs')
+        edge=tuple(pair)
+        if edge in edges:
+            raise ProcessingError('NETWORK_DUPLICATE','Duplicate pair')
+        edges.append(edge);graph[edge[0]].add(edge[1]);graph[edge[1]].add(edge[0])
+    found={dates[0]};todo=[dates[0]]
+    while todo:
+        here=todo.pop()
+        for other in graph[here]-found:
+            found.add(other);todo.append(other)
+    if len(found)!=len(dates):
+        raise ProcessingError('NETWORK_DISCONNECTED','Every acquisition must be connected to the reference')
+    return edges
+
+
+@managed_memmaps
+def _write_reference(reference, bursts, dem, directory, config, cancelled):
+    records={}
+    for rb in bursts:
+        target=directory/f'burst_{rb.index:04d}'
+        target.mkdir(parents=True)
+        shape=(rb.lines,rb.samples)
+        out={name:_mmap(target/(name+'.npy'),shape,dtype) for name,dtype in [
+            ('slc','<c8'),('valid','|u1'),('geometric_phase','<f8'),('flattening_phase','<f8'),
+            ('atmospheric_phase','<f8'),*[(key,'|u1') for key in VISIBILITY_KEYS],
+            ('visibilityReason','<u2'),('localIncidenceAngle','<f4'),
+            *[(name,'<f8' if name in {'latitude','longitude'} else '<f4') for name in GEOMETRY_KEYS]]}
+        out['ecef']=_mmap(target/'ecef.npy',(*shape,3),'<f8',np.nan)
+        tile=_tile_rows(config,rb.samples)
+        for start in range(0,rb.lines,tile):
+            check_cancelled(cancelled)
+            stop=min(rb.lines,start+tile)
+            rows,cols=np.broadcast_arrays(np.arange(start,stop)[:,None],np.arange(rb.samples)[None,:])
+            times=rb.sensing_start+rows*rb.azimuth_interval
+            ranges=rb.starting_range+cols*rb.range_pixel_spacing
+            xyz,valid=rdr2geo(reference.orbit,times,ranges,dem)
+            signal,support=read_burst(rb,start,stop)
+            valid &= support
+            if config.terrain_visibility:
+                visibility=_visibility(reference.orbit,times,xyz,dem,config,cancelled)
+                out['shadowMask'][start:stop]=visibility.shadow
+                out['layoverMask'][start:stop]=visibility.layover
+                out['visibilityUnknown'][start:stop]=visibility.unknown
+                out['visibilityReason'][start:stop]=visibility.reason_codes
+                out['localIncidenceAngle'][start:stop]=visibility.local_incidence_angle
+                valid &= visibility.usable
+            else:
+                out['shadowMask'][start:stop]=0;out['layoverMask'][start:stop]=0
+                out['visibilityUnknown'][start:stop]=1;out['visibilityReason'][start:stop]=0
+                out['localIncidenceAngle'][start:stop]=np.nan
+            # Identity reference geometry gives exactly zero relative baseline
+            # and zero flatten phase, not a substituted secondary measurement.
+            mapping=Mapping(rows,cols,xyz,times,ranges,times,ranges,rows,cols,valid,np.zeros(rows.shape))
+            geo=mapping_geometry(reference,reference,mapping)
+            out['slc'][start:stop]=np.where(valid,signal,0)
+            out['valid'][start:stop]=valid
+            out['ecef'][start:stop]=np.where(valid[...,None],xyz,np.nan)
+            out['geometric_phase'][start:stop]=np.where(valid,0.,np.nan)
+            out['flattening_phase'][start:stop]=np.where(valid,0.,np.nan)
+            out['atmospheric_phase'][start:stop]=np.where(valid,0.,np.nan)
+            for key in GEOMETRY_KEYS:
+                out[key][start:stop]=np.where(valid,geo[key],np.nan)
+        close_memmaps(out)
+        records[rb.index]=target
+    return records
+
+
+@managed_memmaps
+def _form_edge(a,b,geometry,output,config,*,cancelled=None):
+    """a,b have slc,valid,geometric_phase,bperp paths on common master grid."""
+    source_a={key:load_mmap(path) for key,path in a.items()}
+    source_b={key:load_mmap(path) for key,path in b.items()}
+    geom={key:load_mmap(path) for key,path in geometry.items()}
+    shape=source_a['slc'].shape
+    if any(value.shape!=shape for value in (*source_a.values(),*source_b.values(),*geom.values())):
+        raise ProcessingError('COMMON_GRID_MISMATCH','Coregistered epoch shapes disagree')
+    output.mkdir(parents=True)
+    out={name:_mmap(output/(name+'.npy'),shape,dtype) for name,dtype in [
+        ('reference','<c8'),('secondary','<c8'),('valid','|u1'),('geometric_phase','<f8'),
+        ('interferogram','<c8'),*[(key,'<f8' if key in {'latitude','longitude'} else '<f4') for key in GEOMETRY_KEYS]]}
+    extra=tuple(key for key in ('flattening_phase','atmospheric_phase',*VISIBILITY_KEYS,
+                                'visibilityReason','localIncidenceAngle') if key in source_a and key in source_b)
+    for key in extra:
+        dtype='|u1' if key in VISIBILITY_KEYS else '<u2' if key=='visibilityReason' else '<f8'
+        out[key]=_mmap(output/(key+'.npy'),shape,dtype)
+    tile=_tile_rows(config,shape[1],geometry=False)
+    for start in range(0,shape[0],tile):
+        check_cancelled(cancelled)
+        stop=min(shape[0],start+tile)
+        valid=np.asarray(source_a['valid'][start:stop],bool)&np.asarray(source_b['valid'][start:stop],bool)
+        ref,sec=source_a['slc'][start:stop],source_b['slc'][start:stop]
+        geometric=source_b['geometric_phase'][start:stop]-source_a['geometric_phase'][start:stop]
+        flatten=(source_b.get('flattening_phase',source_b['geometric_phase'])[start:stop]
+                 -source_a.get('flattening_phase',source_a['geometric_phase'])[start:stop])
+        ifg,valid=interferogram(ref,sec,valid=valid,flatten_phase=flatten)
+        out['reference'][start:stop]=np.where(valid,ref,0)
+        out['secondary'][start:stop]=np.where(valid,sec,0)
+        out['geometric_phase'][start:stop]=np.where(valid,geometric,np.nan)
+        for key in extra:
+            a_value,b_value=source_a[key][start:stop],source_b[key][start:stop]
+            if key in VISIBILITY_KEYS or key=='visibilityReason':
+                out[key][start:stop]=np.bitwise_or(a_value,b_value)
+            elif key=='localIncidenceAngle':out[key][start:stop]=a_value
+            else:out[key][start:stop]=np.where(valid,b_value-a_value,np.nan)
+        out['valid'][start:stop]=valid
+        out['interferogram'][start:stop]=ifg
+        for key in GEOMETRY_KEYS:
+            value=(source_b['bperp'][start:stop]-source_a['bperp'][start:stop]
+                   if key=='bperp' else geom[key][start:stop])
+            out[key][start:stop]=np.where(valid,value,np.nan)
+    close_memmaps(out)
+
+
+@managed_memmaps
+def _look_reference_geometry(source,config,*,diagnostic_sources=None,cancelled=None):
+    source=Path(source)
+    target=source/'looked_geometry'
+    target.mkdir()
+    mask=load_mmap(source/'valid.npy')
+    keys=tuple(key for key in GEOMETRY_KEYS if key!='bperp')
+    inputs={key:load_mmap(source/(key+'.npy')) for key in keys}
+    ay,rx=config.looks
+    shape=(mask.shape[0]//ay,mask.shape[1]//rx)
+    out={key:_mmap(target/(key+'.npy'),shape,'<f8' if key in {'latitude','longitude'} else '<f4') for key in keys}
+    diagnostics={}
+    for key in (*VISIBILITY_KEYS,'visibilityReason'):
+        paths=([product[key] for product in diagnostic_sources if key in product] if diagnostic_sources
+               else [source/(key+'.npy')] if (source/(key+'.npy')).is_file() else [])
+        if paths:
+            diagnostics[key]=[load_mmap(path) for path in paths]
+            dtype='?' if key in {'shadowMask','layoverMask'} else '<u2' if key=='visibilityReason' else '|u1'
+            out[key]=_mmap(target/(key+'.npy'),shape,dtype)
+    tile=max(ay,(_tile_rows(config,mask.shape[1],geometry=False)//ay)*ay)
+    for start in range(0,shape[0]*ay,tile):
+        check_cancelled(cancelled)
+        stop=min(shape[0]*ay,start+tile)
+        valid=np.asarray(mask[start:stop],bool)
+        for key in keys:
+            array=inputs[key][start:stop]
+            if key=='azimuthAngle':
+                vector,good,_=multilook(np.exp(1j*np.deg2rad(array)),config.looks,valid=valid,
+                    min_valid_fraction=config.minimum_valid_fraction)
+                result=np.rad2deg(np.angle(vector))
+            else:
+                result,good,_=multilook(array,config.looks,valid=valid,
+                    min_valid_fraction=config.minimum_valid_fraction)
+            out[key][start//ay:stop//ay]=np.where(good,result,np.nan)
+        dst=slice(start//ay,stop//ay)
+        for key,sources in diagnostics.items():
+            combined=np.zeros((stop//ay-start//ay,shape[1]),dtype=np.uint16 if key=='visibilityReason' else np.uint8)
+            for array in sources:
+                if diagnostic_sources:
+                    block=array[dst]
+                else:
+                    block=np.asarray(array[start:stop,:shape[1]*rx]).reshape(-1,ay,shape[1],rx)
+                    block=np.bitwise_or.reduce(np.bitwise_or.reduce(block,axis=3),axis=1)
+                combined=np.bitwise_or(combined,block.astype(combined.dtype))
+            out[key][dst]=combined
+    return {key:target/(key+'.npy') for key in out}
+
+
+@managed_memmaps
+def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
+                  pairs=None, connections=2, config=None, export_mintpy=False,
+                  atmospheric_files=None, qualification_policy=None, qualification_evidence=None,
+                  progress=None, cancelled=None):
+    """Process explicit local {safe, orbit?} acquisitions into a shared stack.
+
+    A separate export bundle is produced for each reference burst. The caller
+    can pass it to a compatible SBAS engine. Classic StaMPS still needs a host
+    adapter for its native inputs; SLC arrays here are the actual shared stack.
+    """
+    config=PairConfig() if config is None else config
+    config.validate()
+    if export_mintpy and not config.unwrap:
+        raise ProcessingError('UNWRAPPING_REQUIRED','MintPy inputs require explicit successful phase unwrapping')
+    if not isinstance(acquisitions,(list,tuple)) or len(acquisitions)<2:
+        raise ProcessingError('STACK_TOO_SMALL','Supply at least two explicit acquisitions')
+    dem_path=Path(dem) if isinstance(dem,(str,Path)) else None
+    terrain=RegularDEM.load(dem_path) if dem_path else dem
+    if not isinstance(terrain,RegularDEM):
+        raise ProcessingError('DEM_TYPE','Supply a RegularDEM or a DEM file')
+    by_date={}
+    for item in acquisitions:
+        if not isinstance(item,dict) or 'safe' not in item or set(item)-{'safe','orbit'}:
+            raise ProcessingError('ACQUISITION_INPUT','Each acquisition has safe and optional orbit paths')
+        swath=prepare_swath(item['safe'],item.get('orbit'),config)
+        date=swath.acquisition_id[:8]
+        if date in by_date:
+            raise ProcessingError('DATE_DUPLICATE','Assemble same-date slices before stack processing')
+        by_date[date]=(item,swath)
+    dates=sorted(by_date)
+    deadline=Deadline(cancelled,config.timeout_seconds)
+    _,atmosphere_paths=_atmospheric_inputs(atmospheric_files,dates,deadline)
+    if reference_date is None:
+        reference_date=dates[0]
+    if reference_date not in by_date:
+        raise ProcessingError('REFERENCE_DATE','Reference YYYYMMDD must be one of the acquisitions')
+    ref_item,reference=by_date[reference_date]
+    for date,(_,swath) in by_date.items():
+        if date!=reference_date:
+            validate_pair(reference,swath)
+    edges=_network(dates,pairs,connections)
+    capabilities=processing_capabilities(config,atmospheric_files,cycle_count=len(edges)-len(dates)+1)
+    if qualification_evidence is not None and qualification_policy is None:
+        raise ProcessingError('QUALIFICATION_POLICY_MISSING','Evidence requires an independently supplied pre-run policy')
+    qualification=(prepare_qualification(qualification_policy,capabilities) if qualification_policy is not None else None)
+    engine_identity=engine_fingerprint()
+    bursts=tuple(b for b in reference.bursts if config.selected_bursts is None or b.index in config.selected_bursts)
+    if not bursts or (config.selected_bursts is not None and set(config.selected_bursts)!={b.index for b in bursts}):
+        raise ProcessingError('BURST_SELECTION','Invalid common reference burst selection')
+    paths=[Path(item['safe']) for item,_ in by_date.values()]
+    paths += [Path(item['orbit']) for item,_ in by_date.values() if item.get('orbit')]
+    if dem_path:paths.append(dem_path)
+    paths.extend(atmosphere_paths)
+    dem_identity=_dem_identity(terrain)
+    root=reserve_output(output_directory,paths)
+    started=time.monotonic()
+    record={'schema_version':'2.0','kind':'ISCE2_S1_COMMON_REFERENCE_STACK',
+        'status':'IN_PROGRESS','engine':{'name':'isce2-s1','version':__version__,'upstream_commit':UPSTREAM_COMMIT},
+        'reference_date':reference_date,'dates':dates,'pairs':[list(pair) for pair in edges],
+        'network':{'connected':True,'cycle_count':len(edges)-len(dates)+1},
+        'scientific_readiness':'NOT_VALIDATED','scientific_acceptance':False,'config':asdict(config),
+        'started_utc':datetime.now(timezone.utc).isoformat(),'engine_fingerprint':engine_identity,
+        'qualification_request':qualification,'required_capabilities':capabilities,
+        'dem':dem_identity,'coregistered':{},'bursts':{},'exports':{},
+        'atmosphere':{'applied':atmospheric_files is not None,
+                      'reference_model':'epoch delay differences relative to common master'},
+        'terrain_visibility':{'applied':config.terrain_visibility,'unknown_is_excluded':config.terrain_visibility},
+        'phase_convention':'earlier_times_conjugate_later; geometric_and_atmospheric_differences_subtracted_once',
+        'temporal_closure':{},
+        'limitations':['Use process_scene_stack for combined burst/swath geographic products',
+                       'Pairwise overlap ESD to reference is not full ISCE2 topsStack NESD',
+                       'Unwrapped component gauge/temporal closure remain downstream validation gates']}
+    def emit(event):
+        check_cancelled(deadline)
+        if progress:progress(event)
+    try:
+        write_json(root/'manifest.json',record)
+        files=[]
+        for item,swath in by_date.values():
+            files.extend(_signal_sources(swath))
+            if item.get('orbit'):files.append(item['orbit'])
+        if dem_path:files.append(dem_path)
+        files.extend(atmosphere_paths)
+        record['inputs']=input_fingerprints(files,cancelled=deadline)
+        # Include full edge intermediates and looked products; check before
+        # starting, then individual pair calls check their own work directories.
+        pixels=sum(b.lines*b.samples for b in bursts)
+        looked=sum((b.lines//config.looks[0])*(b.samples//config.looks[1]) for b in bursts)
+        product_bytes=_product_disk_bytes(config)
+        needed=(pixels*(102+118*(len(dates)-1+len(edges)))+
+                looked*(66*(len(dates)-1)+product_bytes*len(edges)+9*max(0,len(edges)-len(dates)+1)))
+        needed+=max((_unwrap_work_disk_bytes(config,(b.lines//config.looks[0],b.samples//config.looks[1]))
+                     for b in bursts),default=0)
+        if export_mintpy:
+            needed += looked*(16*len(edges)+64)
+        if shutil.disk_usage(root).free < needed+64*1024**2:
+            raise ProcessingError('DISK_BUDGET','Insufficient disk for the requested shared stack and edges')
+        emit({'stage':'common_reference'})
+        reference_dirs=_write_reference(reference,bursts,terrain,root/'reference',config,deadline)
+        epoch_sources={reference_date:{i:{key:str(path/(name+'.npy')) for key,name in
+            [('slc','slc'),('valid','valid'),('geometric_phase','geometric_phase'),('bperp','bperp'),
+             *[(name,name) for name in ('flattening_phase','atmospheric_phase',*VISIBILITY_KEYS,
+                                       'visibilityReason','localIncidenceAngle')]]}
+            for i,path in reference_dirs.items()}}
+        for index,date in enumerate(d for d in dates if d!=reference_date):
+            emit({'stage':'coregister_acquisition','date':date,'index':index,'total':len(dates)-1})
+            item,_=by_date[date]
+            pair_dir=root/'coregistered'/date
+            coreg_config=replace(config,unwrap=False,filter_alpha=None)
+            result=process_pair(ref_item['safe'],item['safe'],terrain,pair_dir,
+                reference_orbit=ref_item.get('orbit'),secondary_orbit=item.get('orbit'),
+                config=coreg_config,atmospheric_files=atmospheric_files,progress=progress,cancelled=deadline)
+            if {b['reference_burst'] for b in result['bursts']}!={b.index for b in bursts}:
+                raise ProcessingError('COMMON_GRID_MISMATCH','Epochs do not cover identical reference bursts')
+            epoch_sources[date]={}
+            for b in result['bursts']:
+                path=pair_dir/b['full_directory']
+                epoch_sources[date][b['reference_burst']]={key:str(path/(name+'.npy')) for key,name in
+                    [('slc','secondary'),('valid','valid'),('geometric_phase','geometric_phase'),('bperp','bperp'),
+                     *[(name,name) for name in ('flattening_phase','atmospheric_phase',*VISIBILITY_KEYS,
+                                               'visibilityReason','localIncidenceAngle')]]}
+            record['coregistered'][date]={'manifest':str((pair_dir/'manifest.json').relative_to(root)),
+                                         'esd':result['esd']}
+            write_json(root/'manifest.json',record)
+        for rb in bursts:
+            burst_record=[]
+            geometry={key:str(reference_dirs[rb.index]/(key+'.npy')) for key in GEOMETRY_KEYS if key!='bperp'}
+            product_paths=[]
+            for first,second in edges:
+                emit({'stage':'stack_interferogram','burst':rb.index,'pair':[first,second]})
+                edge_dir=root/'bursts'/f'burst_{rb.index:04d}'/'pairs'/f'{first}_{second}'
+                _form_edge(epoch_sources[first][rb.index],epoch_sources[second][rb.index],geometry,
+                           edge_dir/'full',config,cancelled=deadline)
+                products=build_pair_products(edge_dir/'full',edge_dir/'products',config,cancelled=deadline)
+                product_paths.append(products['paths'])
+                burst_record.append({'pair':[first,second], 'products':{**products,'paths':{
+                    key:str(Path(value).relative_to(root)) for key,value in products['paths'].items()}}})
+            record['bursts'][str(rb.index)]=burst_record
+            record['temporal_closure'][str(rb.index)]=build_closure_products(
+                root/'bursts'/f'burst_{rb.index:04d}'/'closure',dates,edges,product_paths,
+                tile_rows=config.tile_rows,cancelled=deadline)
+            if export_mintpy:
+                from .export import write_mintpy_inputs_streaming
+                emit({'stage':'hdf5_export','burst':rb.index})
+                # Geometry has the same pixel coordinates for every edge.
+                # Rebuild looked geometry using reference validity, not an
+                # arbitrary first edge's possibly narrower overlap mask.
+                looked_paths=_look_reference_geometry(reference_dirs[rb.index],config,
+                    diagnostic_sources=product_paths,cancelled=deadline)
+                geo={key:load_mmap(path) for key,path in looked_paths.items()}
+                centre=rb.sensing_mid
+                position,_=reference.orbit.interpolate(centre)
+                _,_,sat_height=ecef_to_llh(position)
+                geocentric_radius=float(np.linalg.norm(position))-float(sat_height)
+                dt=datetime.fromtimestamp(centre,timezone.utc)
+                utc_seconds=dt.hour*3600+dt.minute*60+dt.second+dt.microsecond/1e6
+                metadata={'RANGE_PIXEL_SIZE':rb.range_pixel_spacing*config.looks[1],
+                    'AZIMUTH_TIME_INTERVAL':rb.azimuth_interval*config.looks[0],
+                    'EARTH_RADIUS':geocentric_radius,'HEIGHT':float(sat_height),'CENTER_LINE_UTC':utc_seconds,
+                    'STARTING_RANGE':rb.starting_range+(config.looks[1]-1)*rb.range_pixel_spacing/2,
+                    'PLATFORM':reference.platform,'ORBIT_DIRECTION':reference.direction,
+                    'ALOOKS':config.looks[0],'RLOOKS':config.looks[1],
+                    'REFERENCE_DATE':reference_date,'REFERENCE_BURST':rb.index,
+                    'BPERP_REPRESENTATION':'difference_of_epoch_baselines_relative_to_common_reference',
+                    'TERRAIN_MASK_AGGREGATION':'conservative_union_of_all_network_edges',
+                    'SHADOW_MASK_CONVENTION':'true_means_excluded',
+                    'LAYOVER_MASK_CONVENTION':'true_means_excluded',
+                    'TERRAIN_VISIBILITY_APPLIED':str(config.terrain_visibility),
+                    'SCIENTIFIC_READINESS':'NOT_VALIDATED'}
+                bundle=write_mintpy_inputs_streaming(root/'bursts'/f'burst_{rb.index:04d}'/'inputs',
+                    dates,edges,product_paths,geo,rb.wavelength,metadata=metadata,cancelled=deadline)
+                record['exports'][str(rb.index)]={key:str(Path(value).relative_to(root)) for key,value in bundle.items()}
+                close_memmaps(geo)
+            write_json(root/'manifest.json',record)
+        assert_inputs_unchanged(record['inputs'])
+        record['artifacts']={p.relative_to(root).as_posix():{'sha256':sha256_file(p,cancelled=deadline),'bytes':p.stat().st_size}
+                             for p in sorted(root.rglob('*')) if p.is_file() and p.suffix in {'.npy','.h5'}}
+        record['status']='COMPLETED'
+        record['elapsed_seconds']=time.monotonic()-started
+        record['manifest_path']=str(root/'manifest.json')
+        finalize_qualification(record,root,policy_path=qualification_policy,evidence_path=qualification_evidence,
+                               required_capabilities=capabilities,cancelled=deadline)
+        write_json(root/'manifest.json',record)
+        return record
+    except BaseException as exc:
+        record['status']='CANCELLED' if isinstance(exc,KeyboardInterrupt) or getattr(exc,'code',None)=='CANCELLED' else 'FAILED'
+        record['error']={'code':getattr(exc,'code',type(exc).__name__),'message':str(exc)}
+        record['elapsed_seconds']=time.monotonic()-started
+        write_json(root/'manifest.json',record)
+        raise
+    finally:
+        (root/'run.lock').unlink(missing_ok=True)

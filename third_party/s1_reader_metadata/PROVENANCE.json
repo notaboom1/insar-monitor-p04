@@ -1,0 +1,41 @@
+{
+  "commit": "5a78c32608b493df32ae9c336d85af88b092aab5",
+  "contains_slc_measurement_samples": false,
+  "files": {
+    "S1A_IW_SLC__1SDV_20200511T135117_20200511T135144_032518_03C421_7768.zip": {
+      "bytes": 2344330,
+      "git_blob": "becc3b56707799bb6977f820ca9441b397eeb664",
+      "name": "S1A_IW_SLC__1SDV_20200511T135117_20200511T135144_032518_03C421_7768.zip",
+      "path": "tests/data/S1A_IW_SLC__1SDV_20200511T135117_20200511T135144_032518_03C421_7768.zip",
+      "role": "safe_metadata",
+      "sha256": "da3486fccddb5b9a0373febea85dbcfde897a244a9b10365af7fd303da8f4784"
+    },
+    "S1A_OPER_AUX_POEORB_OPOD_20210318T120818_V20200510T225942_20200512T005942.EOF": {
+      "bytes": 4409894,
+      "git_blob": "f41b2f6fd359deb299bb83a8ce6ff4165ab5cd8b",
+      "name": "S1A_OPER_AUX_POEORB_OPOD_20210318T120818_V20200510T225942_20200512T005942.EOF",
+      "path": "tests/data/orbits/S1A_OPER_AUX_POEORB_OPOD_20210318T120818_V20200510T225942_20200512T005942.EOF",
+      "role": "precise_orbit",
+      "sha256": "f8b31e92aa4c7b82be1f1197f69fcfd8db567a874edf16684617a586530c4cab"
+    },
+    "S1_READER_LICENSE.txt": {
+      "bytes": 11426,
+      "sha256": "bf283fbad642880797a4dcd8d4c4f5ccd3db6f2aa47c87e9eed2f058b3c50437",
+      "source_path": "LICENSE",
+      "source_url": "https://raw.githubusercontent.com/isce-framework/s1-reader/5a78c32608b493df32ae9c336d85af88b092aab5/LICENSE"
+    },
+    "UPSTREAM_TEST_DATA_README.md": {
+      "bytes": 356,
+      "sha256": "2ade89bd0ddc2af0e969ccb80c78a1e584c13668e58ff57f019842a04fd1b977",
+      "source_path": "tests/README.md",
+      "source_url": "https://raw.githubusercontent.com/isce-framework/s1-reader/5a78c32608b493df32ae9c336d85af88b092aab5/tests/README.md"
+    }
+  },
+  "kind": "REAL_SENTINEL1_METADATA_ONLY",
+  "orbit_notice": "Copernicus Sentinel data 2020 (precise orbit product generated 2021)",
+  "redistribution_terms": "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
+  "repository": "https://github.com/isce-framework/s1-reader",
+  "schema_version": "1.0",
+  "sentinel_data_notice": "Contains modified Copernicus Sentinel data 2020",
+  "source_repository_license": "S1_READER_LICENSE.txt"
+}

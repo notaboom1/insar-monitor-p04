@@ -1,0 +1,1054 @@
+{
+  "schema_version": "2.0",
+  "artifact": "ISCE2_S1_Windows_Embedded",
+  "version": "0.2.0",
+  "created_utc": "2026-11-30T18:27:21.854931+00:00",
+  "kind": "embedded_source_windows_module_and_offline_runtime_wheels",
+  "target_platform": "Windows AMD64",
+  "bundled_runtime_abi": "CPython 3.12",
+  "target_host_repository": "https://github.com/notaboom1/insar-monitor-p04",
+  "target_host_commit": "b0451326f56f55b766a503870244790ea002cb5e",
+  "upstreams": {
+    "isce2": "b7702cfbd571681a133ebc5c3b23a10c78d52706",
+    "isce3_icu": "edc76bfdc03259b69c265997fe24d5f2250c516d",
+    "s1isp": "b40ba344c5871e90034cef62387417458f714e2b"
+  },
+  "verification": {
+    "pytest_passed": 381,
+    "pytest_subtests_passed": 23,
+    "installed_linux_self_test": "passed",
+    "windows_cross_compilation": "passed",
+    "windows_pe_inspection": "passed",
+    "windows_offline_payload_staging": "passed",
+    "windows_execution_tested": false,
+    "real_scene_qualified_scopes": [],
+    "scientific_acceptance_policy": "Evaluated per exact run and preregistered scope; no unconditional true or false workflow gate"
+  },
+  "windows_wheel_sha256": "f439d2279f2af01734b60ad578c09e9822f7c67e5794fa7bb241945de1eff7af",
+  "windows_dll_sha256": "457101e4e37c47963e0c292e1f9dac559ac78eb3c9012c960b590441666d7441",
+  "contains_python_interpreter": false,
+  "contains_host_application_installer": false,
+  "runtime_dependency_wheels": 6,
+  "file_count_excluding_manifest": 200,
+  "source_statistics": {
+    "python_package_including_vendored_decoder": {
+      "files": 37,
+      "lines": 11999
+    },
+    "native_including_pinned_upstream_bank": {
+      "files": 35,
+      "lines": 4565
+    },
+    "tests": {
+      "files": 24,
+      "lines": 5235
+    },
+    "integration_build_and_packaging": {
+      "files": 9,
+      "lines": 1521
+    }
+  },
+  "historical_reports": "reports/v0.1.0",
+  "files": [
+    {
+      "path": ".github/workflows/windows.yml",
+      "size_bytes": 1697,
+      "sha256": "7e8bac2c0475cd39805efc7f83541db2229df27986210d1ccc128df266129e17"
+    },
+    {
+      "path": ".gitignore",
+      "size_bytes": 161,
+      "sha256": "30ddcbaa7176c45e6ce29e0a36ec639454e858362af03130e87587590fb44e0c"
+    },
+    {
+      "path": "AGENTS.md",
+      "size_bytes": 1741,
+      "sha256": "f3a0a34642c69360ebbd680817bf3fa27047d82e2536220703c578907cf739b9"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "size_bytes": 2481,
+      "sha256": "6086b3cada7672353fed3d644e70a5dc0ba7149351287fcc347ac4cd9471a356"
+    },
+    {
+      "path": "CMakeLists.txt",
+      "size_bytes": 1070,
+      "sha256": "e04ba2ef06954fc9c9edd52509cf179302a161c9a4043083c716ceb7d3239397"
+    },
+    {
+      "path": "CODEX_HANDOFF_UK.md",
+      "size_bytes": 6030,
+      "sha256": "1355311dbaae827c62ea5466c2c3b191402a9e99c8d029ef0a99468de38d9f92"
+    },
+    {
+      "path": "LICENSE",
+      "size_bytes": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "path": "MANIFEST.in",
+      "size_bytes": 1076,
+      "sha256": "89a18eba059b5e3268cc88967a4ad3efa0970c9d365a654d10a24bad5100e275"
+    },
+    {
+      "path": "NOTICE",
+      "size_bytes": 2890,
+      "sha256": "8fb2190dc3b45810c8a8427f1ffe79fbf18d74c4cfe7903b749ff846635b92c6"
+    },
+    {
+      "path": "README.md",
+      "size_bytes": 16776,
+      "sha256": "93f63a3762d9b41a11cfc7ae3a425467e5f5c3da8bbb152ff85c4f36dd27d9c3"
+    },
+    {
+      "path": "dist/isce2_s1-0.2.0-py3-none-win_amd64.whl",
+      "size_bytes": 389584,
+      "sha256": "f439d2279f2af01734b60ad578c09e9822f7c67e5794fa7bb241945de1eff7af"
+    },
+    {
+      "path": "dist/isce2_s1-0.2.0.tar.gz",
+      "size_bytes": 720688,
+      "sha256": "ce96218d04a8b4a08b81e375cfb5bc104881c38c293dba0465972bbc2333124c"
+    },
+    {
+      "path": "docs/ICU.md",
+      "size_bytes": 4217,
+      "sha256": "30542fe6a6495020a4d200e5871e9d272811ea8043f00614c45604181fd58ddc"
+    },
+    {
+      "path": "docs/ICU_TILED.md",
+      "size_bytes": 8825,
+      "sha256": "fe2ec74d4159cdb0b408597ad14e41098fc613e4493c300dd3389c0ba7232d65"
+    },
+    {
+      "path": "docs/INTEGRATION_INSAR_MONITOR.md",
+      "size_bytes": 11980,
+      "sha256": "abbb39882c469494c02b6563b1ef40d5e1c78be5828e4909cae1a7c4b0c7901d"
+    },
+    {
+      "path": "docs/INTEGRATION_SCENE.md",
+      "size_bytes": 8631,
+      "sha256": "80851fad85efde58a801825ddd890550c0a64c6178f9e07981ab0a717787bd72"
+    },
+    {
+      "path": "docs/OFFLINE_BUNDLE_UK.md",
+      "size_bytes": 4673,
+      "sha256": "d8acc74338ffb203d6e70ada528381762957570224124dd7b1d325e64993c19e"
+    },
+    {
+      "path": "docs/QUALIFICATION.md",
+      "size_bytes": 14599,
+      "sha256": "1c6ef7eb436ee68074bfe8c88df1de9d6e9131ccf9f62cfe1cdf58c28b3dff71"
+    },
+    {
+      "path": "docs/RAW_FOCUS_TIMING.md",
+      "size_bytes": 6267,
+      "sha256": "5801056469bb76afacab4f0bb41906a146507a87b491dccb5c036c75e84207a0"
+    },
+    {
+      "path": "docs/SAFE_SUPPORT.md",
+      "size_bytes": 4330,
+      "sha256": "f4184aaf47a7cde8c7c009f45ab14510587d751fd804ef9d999fce247dcad679"
+    },
+    {
+      "path": "docs/SCENE_MOSAICS.md",
+      "size_bytes": 20782,
+      "sha256": "8cb720a985bd79fc98852c43fbcf1ab85e2349843e4279c8bce87446dd67795d"
+    },
+    {
+      "path": "docs/SOURCE_AUDIT.md",
+      "size_bytes": 13241,
+      "sha256": "39cfcaf209fb32d701dcc5038d6e19888906e01b57d2f8d8732360c06f2070ca"
+    },
+    {
+      "path": "docs/TERRAIN_ATMOSPHERE.md",
+      "size_bytes": 13802,
+      "sha256": "0b378ca409f2147ce21dcfddc68efe42fb4d9402914e82b9e319b03a0d835a68"
+    },
+    {
+      "path": "docs/WINDOWS_BUILD.md",
+      "size_bytes": 10927,
+      "sha256": "b1f22a1528b3692f441a26c81dd52fa60ae08a306d2ac50f89c0c0458b37fecd"
+    },
+    {
+      "path": "examples/pair_request.json",
+      "size_bytes": 449,
+      "sha256": "6eb5c0a715a1f56eefe853a366122575ee9f9b337780ba7352a6a140612eb245"
+    },
+    {
+      "path": "examples/raw_focus_request.json",
+      "size_bytes": 527,
+      "sha256": "1db9aec54dc46c72da3714ebdbec2d95c480f1e64289c0b8302c92da0f6dab21"
+    },
+    {
+      "path": "examples/scene_pair_request.json",
+      "size_bytes": 846,
+      "sha256": "270299c8b47956d5cdf06afcf97f430e5d3cbf723d702a239d5ba520b0ac709b"
+    },
+    {
+      "path": "examples/scene_stack_request.json",
+      "size_bytes": 991,
+      "sha256": "172f075615b9d48107d33ebbd87fe12e8a4c992b813c6daca7295eec47d0f648"
+    },
+    {
+      "path": "examples/stack_request.json",
+      "size_bytes": 518,
+      "sha256": "13eee8ace7007be638acdb0bd2e2d1814f184695cbe19504f318f8d49b0734e8"
+    },
+    {
+      "path": "integration/isce2_embedded.py",
+      "size_bytes": 23898,
+      "sha256": "9f846fa7645ece13f230ec1ad787c74e8997f3147c78a4929ce50ed24450d6bc"
+    },
+    {
+      "path": "integration/isce2_scene_embedded.py",
+      "size_bytes": 21204,
+      "sha256": "8e53d8dfe4d9cc550b01b47e3d4ba9322f8bbc2ea3753c240f1eb6b63b1a6be5"
+    },
+    {
+      "path": "native/UPSTREAM.md",
+      "size_bytes": 1531,
+      "sha256": "e086487ab55be2a982ab5ae7f8fdbb2825d7f916a68b5f0e06a81827158a2203"
+    },
+    {
+      "path": "native/icu/UPSTREAM.md",
+      "size_bytes": 5146,
+      "sha256": "d78cdfb9da0265c2967f0588f9127019191d1b5b32f5d5cf373666f3b93facb4"
+    },
+    {
+      "path": "native/icu/icu.cmake",
+      "size_bytes": 628,
+      "sha256": "0d39d6f130453463d7ab6e24d0b1610f2e464a6df535044a3e353e367800bcc7"
+    },
+    {
+      "path": "native/icu/isce2_s1_icu.cpp",
+      "size_bytes": 10638,
+      "sha256": "993d0d36a17911004a0c29761d84d1e19b00f27f2d8019cfb4db652a2be25cd7"
+    },
+    {
+      "path": "native/icu/isce2_s1_icu.h",
+      "size_bytes": 1688,
+      "sha256": "f001ed09c3d9a9ace090548b2dd84d8723924cf863c30297df303c4328c8cf4e"
+    },
+    {
+      "path": "native/icu/port_upstream.py",
+      "size_bytes": 9286,
+      "sha256": "93cc0f5dd013b6717eeaf060b66eb2a16215022299ad09f749a0b6f0d33d0fa7"
+    },
+    {
+      "path": "native/icu/src/Grass.cpp",
+      "size_bytes": 12504,
+      "sha256": "806c32010c1bac84fc134243caa53c12cf703f71a02d5ae2bebf8b826435e59a"
+    },
+    {
+      "path": "native/icu/src/ICU.h",
+      "size_bytes": 6536,
+      "sha256": "a8f4ba3203821c1bd550451a09e9ba9dde8e994998f52ee3c58f18b714bda010"
+    },
+    {
+      "path": "native/icu/src/ICU.icc",
+      "size_bytes": 5711,
+      "sha256": "14d4d1cb7f4fa6f150e18ef512e4657025efdda7a09a692c677d9a79f0a1a9ae"
+    },
+    {
+      "path": "native/icu/src/LabelMap.h",
+      "size_bytes": 1199,
+      "sha256": "58bcd4c8675f315e23dfa4536ff475b4ce6f39abb40d849d9d24f1b735f96d95"
+    },
+    {
+      "path": "native/icu/src/LabelMap.icc",
+      "size_bytes": 1320,
+      "sha256": "ad0587286ecbd0670df3648c5cefecab4afc9e335977a955210f11b653a4082c"
+    },
+    {
+      "path": "native/icu/src/Neutron.cpp",
+      "size_bytes": 3016,
+      "sha256": "3e901d769d5962dab97a45076df700567cd46a2c2789d7ff8b36494d99d3a5fc"
+    },
+    {
+      "path": "native/icu/src/PhaseGrad.cpp",
+      "size_bytes": 5362,
+      "sha256": "f45682f38a8267f2fe2ca119d7a0e0f6631319b22d57679610a4d9100e9457a2"
+    },
+    {
+      "path": "native/icu/src/PhaseGrad.h",
+      "size_bytes": 1003,
+      "sha256": "052dab9c67dbee975c0f65b77894c233d5bfba79af1794ad5243a3d8f69e622b"
+    },
+    {
+      "path": "native/icu/src/Residue.cpp",
+      "size_bytes": 1586,
+      "sha256": "320a8a70a8f8f61673abcd5a814a0a86d7346d38d9a4719a656787cb867f17bf"
+    },
+    {
+      "path": "native/icu/src/Runtime.h",
+      "size_bytes": 1563,
+      "sha256": "3872c6a8d4ae8f4b3475baff432a3efc432261942e2ed45a00bafcb8f76910fb"
+    },
+    {
+      "path": "native/icu/src/SearchTable.h",
+      "size_bytes": 1323,
+      "sha256": "d2d9d05301526331057c8a9f13cccd681e97a3eaee551b3bcbff9807838baf4b"
+    },
+    {
+      "path": "native/icu/src/SearchTable.icc",
+      "size_bytes": 2602,
+      "sha256": "2205ff084dbea1e0805a9e22cb39f855be0453fca9c4fbf17dfb5cf0f9958e8b"
+    },
+    {
+      "path": "native/icu/src/Tree.cpp",
+      "size_bytes": 11467,
+      "sha256": "f949caf2928e1a8ac92e3fbf86c76de45baf1ee0a87dd59c17748388efae9ab1"
+    },
+    {
+      "path": "native/icu/upstream/Grass.cpp",
+      "size_bytes": 12021,
+      "sha256": "44cd4438ed3f6f3bece39c943f86a652ba8f3aa002f5c7c53a533c79a5bd1583"
+    },
+    {
+      "path": "native/icu/upstream/ICU.h",
+      "size_bytes": 6214,
+      "sha256": "fc4e1b6e485cc73393e2703fe9061b0c8ce39fb78420b31c3edb322d081dfed3"
+    },
+    {
+      "path": "native/icu/upstream/ICU.icc",
+      "size_bytes": 5401,
+      "sha256": "507801c1896dffbe4eb87a5a5663b10d3c9d63ca29ed5be3d9349f3ca1d84c6d"
+    },
+    {
+      "path": "native/icu/upstream/LICENSE",
+      "size_bytes": 1860,
+      "sha256": "216471a69c35b3d23a004d43bdce864af5bdad446adfbb21bae7ba920b2bd31b"
+    },
+    {
+      "path": "native/icu/upstream/LabelMap.h",
+      "size_bytes": 882,
+      "sha256": "9a0cf8728599ac767334854ea08ffd666b4b02a5767df1738b12746e3c69b4f4"
+    },
+    {
+      "path": "native/icu/upstream/LabelMap.icc",
+      "size_bytes": 1002,
+      "sha256": "1244e953b4230d99d3faaff286e0423cd815f1b918eb6fb908264c2ca1e1e654"
+    },
+    {
+      "path": "native/icu/upstream/Neutron.cpp",
+      "size_bytes": 2578,
+      "sha256": "fc9d9cb7fbbcfd9a83350d24274fec59667af967c725f2aae2b9abde2672f4f5"
+    },
+    {
+      "path": "native/icu/upstream/PhaseGrad.cpp",
+      "size_bytes": 5119,
+      "sha256": "e253a7ba9fc68d3be5485c65bf49b53681a8ba5a79e375255ee8cfeebda8d439"
+    },
+    {
+      "path": "native/icu/upstream/PhaseGrad.h",
+      "size_bytes": 693,
+      "sha256": "cb8a42dd54a8ddd865e2d9838bcafeac080b0ab91e20424f25a0b5f86dacc757"
+    },
+    {
+      "path": "native/icu/upstream/Residue.cpp",
+      "size_bytes": 1229,
+      "sha256": "a7aa70cc34bb45bdd270f3951a092a66a10f5ae55e37f145f87327adc6c5c327"
+    },
+    {
+      "path": "native/icu/upstream/SearchTable.h",
+      "size_bytes": 979,
+      "sha256": "38885f0f38d39ad6df420e9a9afbaf7ff46bd04efdd93ab2748a10e762005257"
+    },
+    {
+      "path": "native/icu/upstream/SearchTable.icc",
+      "size_bytes": 2315,
+      "sha256": "4ff788ff23d3d584c46646adc43a3fdc8e19b7797b5b6489acd1fc91caa7e2a8"
+    },
+    {
+      "path": "native/icu/upstream/Tree.cpp",
+      "size_bytes": 9967,
+      "sha256": "c121bedb9427ca9b8bbd8b1c08f49388a72fd92f3aafb4335eacbf3e9c98191d"
+    },
+    {
+      "path": "native/icu/upstream/Unwrap.cpp",
+      "size_bytes": 5208,
+      "sha256": "225a3116cc0d3d7d0f1d44a14aae030f1cb3a7e58f1fbebdfe7b85d1f5ac6f39"
+    },
+    {
+      "path": "native/icu/upstream/manifest.json",
+      "size_bytes": 3231,
+      "sha256": "9cb8667d684ea6c399eb8df946063041462b3306fbb0dbf6fec4ca3bb8859690"
+    },
+    {
+      "path": "native/icu/verify_upstream.py",
+      "size_bytes": 9062,
+      "sha256": "6a42c8caa5ca02c4f235522f7d894e04b5d391e2317a5e92c0875ab39f099881"
+    },
+    {
+      "path": "native/isce2_s1_native.cpp",
+      "size_bytes": 4989,
+      "sha256": "fc57ac04ba23546decfa5130158750a55a5ace114472c067ec683d4d266b20e9"
+    },
+    {
+      "path": "native/isce2_s1_native.h",
+      "size_bytes": 1165,
+      "sha256": "edd4a1551cefb0eb5ade6fb58e867d9840f7e2ee2679947024eb1e34e1527285"
+    },
+    {
+      "path": "native/orbitHermite.c",
+      "size_bytes": 2016,
+      "sha256": "e0421ff10c5288d3978d9c9c84d3dc0cc9c665f60115c316facb695f3200a7f2"
+    },
+    {
+      "path": "native/raw/backproject.cpp",
+      "size_bytes": 4911,
+      "sha256": "9fd56cf980584aab3fc29c16c5eff0eea8bca00b262cab02c5b9152715c81c50"
+    },
+    {
+      "path": "native/raw/huffman.c",
+      "size_bytes": 7434,
+      "sha256": "69c46eef73bc805df605d1ee42e0cb620111e6c66818604f884a526a40ab649e"
+    },
+    {
+      "path": "native/raw/huffman.h",
+      "size_bytes": 623,
+      "sha256": "33872ca04df6faf617417aaf75a7174295370694ca28169c53197f1bd80b7bcd"
+    },
+    {
+      "path": "native/raw/raw_bridge.c",
+      "size_bytes": 682,
+      "sha256": "db979db78a12bddbe5d5193165edd13a44ad95bc28c2679a6eeba4ccf1d3ef24"
+    },
+    {
+      "path": "packaging/host.spec",
+      "size_bytes": 1822,
+      "sha256": "527f4c78c14326e21305cfee682153eae94298f5431c0c35f2060e3ee5b5bcc8"
+    },
+    {
+      "path": "packaging/smoke_host.py",
+      "size_bytes": 435,
+      "sha256": "bbfba0c8e248f6231872eea57406fb853b01aef69dd56a28e98a8334b0b29824"
+    },
+    {
+      "path": "prebuilt/windows-x86_64/README.md",
+      "size_bytes": 2364,
+      "sha256": "e5a3600b2f57bd1c8b0c4fd8e6bf7ce59739fe5eac206e3a1c64c405950b50e3"
+    },
+    {
+      "path": "prebuilt/windows-x86_64/build-report.json",
+      "size_bytes": 7207,
+      "sha256": "c3f05bedf33f969083967dde627d94aafbdafbe13b3ae0658e092617122d0138"
+    },
+    {
+      "path": "prebuilt/windows-x86_64/cross-build.log",
+      "size_bytes": 2098,
+      "sha256": "6578da3820f3e0d8b607e66053d6f52d144150f69dfc4d96610bf5d2015c5835"
+    },
+    {
+      "path": "prebuilt/windows-x86_64/isce2_s1_native.dll",
+      "size_bytes": 394752,
+      "sha256": "457101e4e37c47963e0c292e1f9dac559ac78eb3c9012c960b590441666d7441"
+    },
+    {
+      "path": "prebuilt/windows-x86_64/isce2_s1_native.lib",
+      "size_bytes": 2816,
+      "sha256": "fa66aa06f3f28f531bcb65d28a177105ec1a0c964e16b16804f83c421a8668de"
+    },
+    {
+      "path": "prebuilt/windows-x86_64/isce2_s1_native.pdb",
+      "size_bytes": 2658304,
+      "sha256": "87b6fea24d284ca3b5a1d4f524ab5219bb099dcb8b66f5f28589ad364b9d445a"
+    },
+    {
+      "path": "prebuilt/windows-x86_64/toolchain-notices/LIBCXX-LICENSE.txt",
+      "size_bytes": 16703,
+      "sha256": "539dd7aed86e8a4f12cbdd0e6c50c189c7d74847e4fecc64ce2c6ee3a01da38b"
+    },
+    {
+      "path": "prebuilt/windows-x86_64/toolchain-notices/LIBCXXABI-LICENSE.txt",
+      "size_bytes": 16706,
+      "sha256": "e2b35be49f7284a45b7baca8fc7b3ab7440e7902392b2528a457816b5bb2a15c"
+    },
+    {
+      "path": "prebuilt/windows-x86_64/toolchain-notices/LIBUNWIND-LICENSE.txt",
+      "size_bytes": 16706,
+      "sha256": "b5efebcaca80879234098e52d1725e6d9eb8fb96a19fce625d39184b705f7b6d"
+    },
+    {
+      "path": "prebuilt/windows-x86_64/toolchain-notices/MINGW-COPYING.txt",
+      "size_bytes": 2326,
+      "sha256": "99a69660981156c21336fdb5661f89341b013c94e4bf9e1c7467b4745718397f"
+    },
+    {
+      "path": "prebuilt/windows-x86_64/toolchain-notices/ZIG-LICENSE.txt",
+      "size_bytes": 1080,
+      "sha256": "5c537d6853e005298a285d508cff9ac7192cea23576c840d485b2b586a7ff177"
+    },
+    {
+      "path": "pyproject.toml",
+      "size_bytes": 1030,
+      "sha256": "1e03e9b79dcc5254134c6d7f4873ef38f5f4e6759021072063aece90a9324546"
+    },
+    {
+      "path": "reports/ICU_TILED_BENCHMARK.json",
+      "size_bytes": 571,
+      "sha256": "b2d8f0de0b4694a1b29a19013eb9086b073dc777256665f8a4baecafa555c5ed"
+    },
+    {
+      "path": "reports/ICU_UPSTREAM_COMPARISON.json",
+      "size_bytes": 3477,
+      "sha256": "a3561049e6c45b342d7741008dd60aae18d38492b9503aaca9bb05ba63f24384"
+    },
+    {
+      "path": "reports/PACKAGING_INSPECTION.json",
+      "size_bytes": 7395,
+      "sha256": "d1df2608e376b570dc546ea42be2769e4317bde59d2ed433fb214c43f7ff1719"
+    },
+    {
+      "path": "reports/RAW_PACKET_COMPARISON.json",
+      "size_bytes": 1466,
+      "sha256": "469c6a43e1ed27e6a4a5a2af7283372656db7cbfe561b1085c057715a627d2ae"
+    },
+    {
+      "path": "reports/SOURCE_DISTRIBUTION_INSPECTION.json",
+      "size_bytes": 686,
+      "sha256": "0300f33bf31f25b0bf033d294f75cd5621f2fc618bfcc87ddfc6ed4957074c0a"
+    },
+    {
+      "path": "reports/VALIDATION_UK.md",
+      "size_bytes": 12433,
+      "sha256": "af9cc5b124a9f803ca28346655c6825c64ef76752acdfbe42d7c47e6d8a6545c"
+    },
+    {
+      "path": "reports/WINDOWS_PAYLOAD_MANIFEST.json",
+      "size_bytes": 476372,
+      "sha256": "6ee398ea3dfa4a9875758b403b6b2c6894da80017ab0e7e63a3b302666151fcb"
+    },
+    {
+      "path": "reports/environment.json",
+      "size_bytes": 755,
+      "sha256": "562907f64df74c8cb5b674a8da9de67b20549f70e0ec3b506550fd23b5e6cf68"
+    },
+    {
+      "path": "reports/installed-self-test-linux.json",
+      "size_bytes": 4936,
+      "sha256": "9a3e9c96a8370c23028f2b920a053d4a8292bceaeefaa12d0e4c817a44a59be5"
+    },
+    {
+      "path": "reports/pytest-development.xml",
+      "size_bytes": 45758,
+      "sha256": "08d7e6720e4fa3ed29d4ca7a037b3d4cdcbe5d5c76169efaa486ef208762ce2f"
+    },
+    {
+      "path": "reports/pytest-linux.log",
+      "size_bytes": 498,
+      "sha256": "f0815e53aee65b5cf2056e0a3b2ff7a84073961ef35519bee9477d2dfbf5c9b2"
+    },
+    {
+      "path": "reports/pytest-linux.xml",
+      "size_bytes": 47686,
+      "sha256": "545c143bd431ef6d8e5eb9a2a59b7c7f347645b851d8c63847cd66263bd7b5f3"
+    },
+    {
+      "path": "reports/source-distribution-build.log",
+      "size_bytes": 19847,
+      "sha256": "0372a5f3d20adfce36f1e74f3c5467ce5799790602ab9a6608c42ce284239486"
+    },
+    {
+      "path": "reports/v0.1.0/ARTIFACT_MANIFEST.json",
+      "size_bytes": 14156,
+      "sha256": "1734d1f80f9c4f07585b9ae54558d0c6cf5431c70558205e85c8e8c66bd99f78"
+    },
+    {
+      "path": "reports/v0.1.0/CODEX_HANDOFF_UK.md",
+      "size_bytes": 4290,
+      "sha256": "e52e98bdaec2b3c91d55de32cc5b43321342cbe3a5729897cd681df75a45527e"
+    },
+    {
+      "path": "reports/v0.1.0/README.md",
+      "size_bytes": 15636,
+      "sha256": "36ad79fe45be870e2dca51a78d37e55f00f06af100d9acdf30dd14c614fddc98"
+    },
+    {
+      "path": "reports/v0.1.0/VALIDATION_UK.md",
+      "size_bytes": 10085,
+      "sha256": "c2444d094c5ff4c5872d72864f54d3b9a7ec33255ef404463b96bd48ad7d9f61"
+    },
+    {
+      "path": "reports/v0.1.0/environment.json",
+      "size_bytes": 955,
+      "sha256": "94902bc0d07cc65c69ce0673028b3f887525b5747fb07fb7b3f488fec14f7481"
+    },
+    {
+      "path": "reports/v0.1.0/installed-isolated-linux-wheel.txt",
+      "size_bytes": 2504,
+      "sha256": "d89a1c8d0001fe85dc9826a403d8fe767be39af1bba99130858d3e38907dabe3"
+    },
+    {
+      "path": "reports/v0.1.0/installed-linux-wheel.txt",
+      "size_bytes": 396,
+      "sha256": "3daf712e090d1cd4fc3d7f03fb02a6cc66e307da5cee1a70c9de26ed1ca118a4"
+    },
+    {
+      "path": "reports/v0.1.0/installed-selftest-linux.json",
+      "size_bytes": 465,
+      "sha256": "254ffe0a83aecea2a7ab455b2accfeb150ed9a21e4e24f1a9ff34fde373dd35f"
+    },
+    {
+      "path": "reports/v0.1.0/pytest-junit.xml",
+      "size_bytes": 25187,
+      "sha256": "ecbb36301062d407d6f1a6cd346f14234f359632db58d69b801b7d81949d0364"
+    },
+    {
+      "path": "reports/v0.1.0/pytest.txt",
+      "size_bytes": 271,
+      "sha256": "aabb0799b2b91a3ef1913a953238315819ca3a1b9d7c2ba549ddec7cbf42d7db"
+    },
+    {
+      "path": "reports/v0.1.0/windows-wheel-build.txt",
+      "size_bytes": 10328,
+      "sha256": "3d2927ec95d9e2a82f2047864f63314554c4b2d5f71a04b15ee2a0e70a19f977"
+    },
+    {
+      "path": "reports/v0.1.0/windows-wheel-inspection.json",
+      "size_bytes": 1176,
+      "sha256": "2bdb2148d5ea1980118f154d446a315da8a0739be19b141466c5bc1452cf1991"
+    },
+    {
+      "path": "requirements-windows.lock",
+      "size_bytes": 294,
+      "sha256": "34b5878aef543e8ba132866088f8ec8c60883d3ebc4189c883699d6035456804"
+    },
+    {
+      "path": "setup.py",
+      "size_bytes": 10000,
+      "sha256": "c5cc8d372ec49838d088a04fddd3e36be65e3b1581c2377bd1aa4d3b704dbc9d"
+    },
+    {
+      "path": "src/include/icu/isce2_s1_icu.h",
+      "size_bytes": 1688,
+      "sha256": "f001ed09c3d9a9ace090548b2dd84d8723924cf863c30297df303c4328c8cf4e"
+    },
+    {
+      "path": "src/include/isce2_s1_icu.h",
+      "size_bytes": 1688,
+      "sha256": "f001ed09c3d9a9ace090548b2dd84d8723924cf863c30297df303c4328c8cf4e"
+    },
+    {
+      "path": "src/include/isce2_s1_native.h",
+      "size_bytes": 1165,
+      "sha256": "edd4a1551cefb0eb5ade6fb58e867d9840f7e2ee2679947024eb1e34e1527285"
+    },
+    {
+      "path": "src/isce2_s1/__init__.py",
+      "size_bytes": 3291,
+      "sha256": "c93390a5d8bd876b35f865741e75d1816408bbd2f43ef981d9f57b292a9230fc"
+    },
+    {
+      "path": "src/isce2_s1/__main__.py",
+      "size_bytes": 48,
+      "sha256": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d"
+    },
+    {
+      "path": "src/isce2_s1/_native.py",
+      "size_bytes": 8255,
+      "sha256": "a0826cd45c6592dcf707644c46db4705e4ccd474b012b1f9aba19dce6a4c1d83"
+    },
+    {
+      "path": "src/isce2_s1/_vendor/__init__.py",
+      "size_bytes": 62,
+      "sha256": "a7d06b97fe298bc20384ce0e72575f97c41e57eda10ffae808101f5ee1d88a35"
+    },
+    {
+      "path": "src/isce2_s1/_vendor/s1isp/__init__.py",
+      "size_bytes": 65,
+      "sha256": "83b32265c21f43926cba5e05fdfb38f87894c5ac554a847f20c6cbccafe48c7a"
+    },
+    {
+      "path": "src/isce2_s1/_vendor/s1isp/_huffman.py",
+      "size_bytes": 1809,
+      "sha256": "9e90405181a036da789e149f4bb2ab2e2f86fbf72946629c048a1524072e37ac"
+    },
+    {
+      "path": "src/isce2_s1/_vendor/s1isp/constants.py",
+      "size_bytes": 482,
+      "sha256": "8a2b425b6dcb0cdf326abea89bc58208d276273a6a3e57e9ae2a5bb0abbc85e6"
+    },
+    {
+      "path": "src/isce2_s1/_vendor/s1isp/descriptors.py",
+      "size_bytes": 21652,
+      "sha256": "d7615606f88c5c76c70950c2d8c9b4a6a86591c2b8ff9c846d5acfba95d74701"
+    },
+    {
+      "path": "src/isce2_s1/_vendor/s1isp/enums.py",
+      "size_bytes": 4590,
+      "sha256": "9ab42bae6989ca1a199439b56897e7a81b2e82b3cb3ede2fb6b8306351608c3c"
+    },
+    {
+      "path": "src/isce2_s1/_vendor/s1isp/luts.py",
+      "size_bytes": 19973,
+      "sha256": "eca820905d3a8987c65661f25f6c352d4dc75e5c5e61a5b59c336df2d8f42396"
+    },
+    {
+      "path": "src/isce2_s1/_vendor/s1isp/udf.py",
+      "size_bytes": 10524,
+      "sha256": "438ef3b43c5bbf145e686dbb6e35bc91f858dc60ef9f4b7da8fe6ceb1ca6ee8e"
+    },
+    {
+      "path": "src/isce2_s1/acceptance.py",
+      "size_bytes": 62346,
+      "sha256": "306eaf7ad23319a74af3f7ed7fcbdbc790563b2a9ef356f7e7e64d09d213f0ac"
+    },
+    {
+      "path": "src/isce2_s1/atmosphere.py",
+      "size_bytes": 35748,
+      "sha256": "81452eb9344e4671770f2949dc3b70f0cc4164c7dd228e53b3d8bea6a7ea2e9a"
+    },
+    {
+      "path": "src/isce2_s1/cli.py",
+      "size_bytes": 12038,
+      "sha256": "437196b79ec5f99acdd660a79b90699b7c40b6bf2eb871d50efe75956dee2fb4"
+    },
+    {
+      "path": "src/isce2_s1/coregistration.py",
+      "size_bytes": 13405,
+      "sha256": "a8cc4f0bcee9128ce2365af7eadacfbde6b55a3540efc7b3c17c9c6d1f5ca45d"
+    },
+    {
+      "path": "src/isce2_s1/errors.py",
+      "size_bytes": 391,
+      "sha256": "e6d39c168b88b30db6a464371567253a833fe1d057c5c1b3120a6d35c9a2550c"
+    },
+    {
+      "path": "src/isce2_s1/esd.py",
+      "size_bytes": 16611,
+      "sha256": "6409123c954f63e0fd061cf22f8aab673584ab099a96ba019ee343fd78771e5f"
+    },
+    {
+      "path": "src/isce2_s1/export.py",
+      "size_bytes": 47808,
+      "sha256": "f711ac99dc3a4debc2d86c744e3833d1a393c4684df1e13c4ef1bb19529adaf5"
+    },
+    {
+      "path": "src/isce2_s1/filtering.py",
+      "size_bytes": 6440,
+      "sha256": "ca15599ee555476a85e9e5e2840b836245683d897c8202381a6e14e4add8b24e"
+    },
+    {
+      "path": "src/isce2_s1/focus.py",
+      "size_bytes": 27965,
+      "sha256": "8b9083903643a5b450c346422b0689e81859c33015bc456f9f3cc2169e664302"
+    },
+    {
+      "path": "src/isce2_s1/geometry.py",
+      "size_bytes": 21089,
+      "sha256": "54f0d19d972e32a86b523f66f46e3cf0f682e60a27e7682b0e50ababe4c1bfea"
+    },
+    {
+      "path": "src/isce2_s1/icu.py",
+      "size_bytes": 11993,
+      "sha256": "15ea23a3992d2d1e578896d0e670d3552e259a4b17f0ea80aafc5a8f6af088f5"
+    },
+    {
+      "path": "src/isce2_s1/icu_tiled.py",
+      "size_bytes": 26831,
+      "sha256": "e52f6fd1a153480ce82d425f77f3ad062662c0da6fb579d411f950b6a77ffce6"
+    },
+    {
+      "path": "src/isce2_s1/models.py",
+      "size_bytes": 2413,
+      "sha256": "f1dcac6a10b12962ae7d37d59573580bf4af9f8455506d63b3fe4cf2a379a963"
+    },
+    {
+      "path": "src/isce2_s1/mosaic.py",
+      "size_bytes": 41719,
+      "sha256": "8692573500a1578a9b5a04698170ecb26da508363f3c607b8985bb7ea32749d0"
+    },
+    {
+      "path": "src/isce2_s1/orbit.py",
+      "size_bytes": 3624,
+      "sha256": "508f1d71ccdb34c45849d88f2d1ab2099cd2ea92a18b840eb9a7f420fe3fc929"
+    },
+    {
+      "path": "src/isce2_s1/phase.py",
+      "size_bytes": 6218,
+      "sha256": "a228be136c6d03261a195b0ac458a5824a0ebc1384c938f33dab6e3b7f106a8b"
+    },
+    {
+      "path": "src/isce2_s1/pipeline.py",
+      "size_bytes": 34664,
+      "sha256": "c8892adc71f101d05c42d534c6a7baa251e26b0d572e10201bac8f08abda1f5c"
+    },
+    {
+      "path": "src/isce2_s1/raw.py",
+      "size_bytes": 19263,
+      "sha256": "fdb5b762635db67996a95cf258cee5ab92980247078fe379154b79de228d135a"
+    },
+    {
+      "path": "src/isce2_s1/runtime.py",
+      "size_bytes": 4829,
+      "sha256": "56aefe126cc09f2bfa6ece8a3aee5614a5f39c4c4c7e1588419060c455208fc8"
+    },
+    {
+      "path": "src/isce2_s1/safe.py",
+      "size_bytes": 26410,
+      "sha256": "6b49f933525aa56eaf13200ce0fb1519afd8d5aeabd549a5221313c03c1a7f4b"
+    },
+    {
+      "path": "src/isce2_s1/scene.py",
+      "size_bytes": 34420,
+      "sha256": "eea970616341480a0ef01caf70ee54de306be0b7da0db0aeccbf72f8ecccba54"
+    },
+    {
+      "path": "src/isce2_s1/selftest.py",
+      "size_bytes": 5614,
+      "sha256": "281f9cf44fde14b250c2da34e3496dca981294aaded1275d3c3261c97e2ffea4"
+    },
+    {
+      "path": "src/isce2_s1/stack.py",
+      "size_bytes": 24457,
+      "sha256": "94f04ca0e250b38ad0e05a086c181cbd71a513a0588c41bd061399aac31e328b"
+    },
+    {
+      "path": "src/isce2_s1/temporal.py",
+      "size_bytes": 9937,
+      "sha256": "36462cf05ca1f4ead4c2106e35856c70f909e812af51e59e5931d3f95b3d826d"
+    },
+    {
+      "path": "src/isce2_s1/unwrap.py",
+      "size_bytes": 7103,
+      "sha256": "26d5ea78769270d39ac7ed108398469e2339609d6a7ca5680b6ad966dd99dbd5"
+    },
+    {
+      "path": "src/isce2_s1/visibility.py",
+      "size_bytes": 17256,
+      "sha256": "116388cd78981050bb2e1b80248973318a5cbd3b4737c038543a2c10e1e87fc9"
+    },
+    {
+      "path": "tests/data/s1isp/000000-noise.dat",
+      "size_bytes": 27104,
+      "sha256": "5bacd8f5ca5e68cd0630db207b080ad6f5c453e0e6a1558939450f9089a1cadb"
+    },
+    {
+      "path": "tests/data/s1isp/000000-noise.npz",
+      "size_bytes": 175030,
+      "sha256": "5d44186cfab3fd5b13a5f1a50ed912ecc3d1c34da53b890392a90de3dba851eb"
+    },
+    {
+      "path": "tests/data/s1isp/000008-txcal.dat",
+      "size_bytes": 7660,
+      "sha256": "e233000287c9aaec9dc6cb5507275800fe89d6301a81d1e4225d014c974529a1"
+    },
+    {
+      "path": "tests/data/s1isp/000008-txcal.npz",
+      "size_bytes": 26838,
+      "sha256": "69761c29abfc680874e774a1d325274fe4d7b71665dd395467dbf7f71cbab918"
+    },
+    {
+      "path": "tests/data/s1isp/000408-echo.dat",
+      "size_bytes": 15664,
+      "sha256": "eea41601d49307cea6cddb98a0500d1161cdbefd6841bc030f37e59a5ef92325"
+    },
+    {
+      "path": "tests/data/s1isp/000408-echo.npz",
+      "size_bytes": 347750,
+      "sha256": "d479c68a030fc9ca385e4fc2baaa3ad142f1838d7c07bee72a8c537187aa144a"
+    },
+    {
+      "path": "tests/fixtures.py",
+      "size_bytes": 11412,
+      "sha256": "23388daada46e2e96fdb514321e3aa15bc17ae1e7e47b9993f7ed7cd70963a18"
+    },
+    {
+      "path": "tests/test_acceptance.py",
+      "size_bytes": 29031,
+      "sha256": "5bb1596f87037ed891fba4683ab5b4fb196bdb499fc5f4ea6adf3c090b0b9932"
+    },
+    {
+      "path": "tests/test_atmospheric_pipeline.py",
+      "size_bytes": 3086,
+      "sha256": "43b1316eab98efcebc39d3c34aec61a6d6891c5a76a37506ec051a287ce3a760"
+    },
+    {
+      "path": "tests/test_bundle.py",
+      "size_bytes": 9824,
+      "sha256": "f37e7d19843e6d873cbc1837ab0a5f00283f4e81910cce9135efbb5165c806c1"
+    },
+    {
+      "path": "tests/test_end_to_end.py",
+      "size_bytes": 7298,
+      "sha256": "80b3ecdaa694eae7b74506f403285a3b9ba6ec4b79d372643ca490a80bc2227b"
+    },
+    {
+      "path": "tests/test_esd.py",
+      "size_bytes": 9315,
+      "sha256": "db9059ca74ab4cedb93cc8a21729b3f4ba25ab43eb96f8ff546850ba8af44891"
+    },
+    {
+      "path": "tests/test_export.py",
+      "size_bytes": 17346,
+      "sha256": "4e3c2edf8d0debf349b447c476765a29d6209f21f612ea2589d9cc5dffd88613"
+    },
+    {
+      "path": "tests/test_export_cancellation.py",
+      "size_bytes": 6555,
+      "sha256": "811a99c3d1890329cbb8c54790f2338326cc931569db64235a712f50ddcdeaf5"
+    },
+    {
+      "path": "tests/test_export_geometry_streaming.py",
+      "size_bytes": 4468,
+      "sha256": "33788384f3f16795b7556be2f8800e8653ee4c1a83e2ed70bcd113906ca30385"
+    },
+    {
+      "path": "tests/test_host_adapter.py",
+      "size_bytes": 11565,
+      "sha256": "e16d951037c3a4910bd6763d9e8fc42da594c55656add3246709c2a168bf6c59"
+    },
+    {
+      "path": "tests/test_icu.py",
+      "size_bytes": 12121,
+      "sha256": "8cf64e9f4c281ecfc4b17bd0b0f738873bc0b118860ee0fee91df4dbb09ec4a9"
+    },
+    {
+      "path": "tests/test_icu_tiled.py",
+      "size_bytes": 8473,
+      "sha256": "68337880afcc8197a386a7ef2bd5b15f7178fc4701b857b84173581dfbb3c793"
+    },
+    {
+      "path": "tests/test_mosaic.py",
+      "size_bytes": 11926,
+      "sha256": "a29ddb2f6ee5f1078e01d875714782fd52cdce505408eea72ebd3c6d123cb995"
+    },
+    {
+      "path": "tests/test_native_geometry.py",
+      "size_bytes": 12015,
+      "sha256": "336dab11ba590a3590a9ebadee59c6cb7ac82633c1b19d01d1a90f9b4071bc18"
+    },
+    {
+      "path": "tests/test_phase_filtering.py",
+      "size_bytes": 5953,
+      "sha256": "5cf928f6318daf8480a20e4068391a3903d45ff736e4f86e5d0a09355163728d"
+    },
+    {
+      "path": "tests/test_pipeline_review.py",
+      "size_bytes": 9526,
+      "sha256": "e81c6d3696c479092af74026e5d0f3c35b96efff67848fa88a05fc697caec9a6"
+    },
+    {
+      "path": "tests/test_raw_focus.py",
+      "size_bytes": 4973,
+      "sha256": "a8c13056f1f5b76b97141ab38918cb78baa56ca9112bf8208568579d9c97762c"
+    },
+    {
+      "path": "tests/test_raw_focus_integration.py",
+      "size_bytes": 15037,
+      "sha256": "d6e4516bc01e882663f0f4835336834e3cfffd8d2b070bc4bae0047352f44f81"
+    },
+    {
+      "path": "tests/test_safe.py",
+      "size_bytes": 10488,
+      "sha256": "744d22a11d757d81b356c74377ed2d42d04ef184bec018ad6d7c2577d0b45a80"
+    },
+    {
+      "path": "tests/test_scene.py",
+      "size_bytes": 12606,
+      "sha256": "f94904901e98136ad95c551fcbc2adc227350bc598ba4257ac0f8d9ce9576078"
+    },
+    {
+      "path": "tests/test_scene_host_adapter.py",
+      "size_bytes": 9700,
+      "sha256": "8bbb7aa4b5e9a0bf566fa10e550631f553be429647998272785981bbd2590627"
+    },
+    {
+      "path": "tests/test_temporal.py",
+      "size_bytes": 3580,
+      "sha256": "1aa9b5558c74b3e26f7f25e80f03458ee6647e2e5499d6c998cb507842b4c0e0"
+    },
+    {
+      "path": "tests/test_visibility_atmosphere.py",
+      "size_bytes": 16805,
+      "sha256": "a6d4ff809761e361008992eac96866f99bd0ce2255eead2fa7e0911377a43cf9"
+    },
+    {
+      "path": "tests/test_wheel_policy.py",
+      "size_bytes": 9390,
+      "sha256": "b3d8e27d6ba51d13ca066c25cb77065c6b80dfab46fde75d676c5cbfdb7669f7"
+    },
+    {
+      "path": "tests/tiled_icu_synthetic_benchmark.json",
+      "size_bytes": 571,
+      "sha256": "b2d8f0de0b4694a1b29a19013eb9086b073dc777256665f8a4baecafa555c5ed"
+    },
+    {
+      "path": "third_party/ISCE2_LICENSE.txt",
+      "size_bytes": 1197,
+      "sha256": "5a48fbb7240f18098f0a071af468ba24526cf9a9376833eb762f61bd0ed6cbae"
+    },
+    {
+      "path": "third_party/ISCE3_LICENSE.txt",
+      "size_bytes": 1860,
+      "sha256": "216471a69c35b3d23a004d43bdce864af5bdad446adfbb21bae7ba920b2bd31b"
+    },
+    {
+      "path": "third_party/S1ISP_LICENSE.txt",
+      "size_bytes": 11357,
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    {
+      "path": "third_party/S1ISP_PROVENANCE.json",
+      "size_bytes": 1579,
+      "sha256": "0e5da19df1526b51163b124b8325c349672af465c28bbb5f568113ab060dd586"
+    },
+    {
+      "path": "tools/build_native.py",
+      "size_bytes": 2589,
+      "sha256": "830473012af6601f2b6d0a9f2a31a07252188263d53a31b58b545f3a9b243102"
+    },
+    {
+      "path": "tools/build_windows.ps1",
+      "size_bytes": 5997,
+      "sha256": "376cc9b3fae12a2f6cc9d1460c53aa87fd0432ff4123ffe2fa33024b2cb5ffb1"
+    },
+    {
+      "path": "tools/build_windows_cross.py",
+      "size_bytes": 8388,
+      "sha256": "ff412904a59875ec064c94626233720106bf7eb42652424e3746bf34e984b0f8"
+    },
+    {
+      "path": "tools/bundle_host.py",
+      "size_bytes": 11740,
+      "sha256": "e85767c5551daaac28ecd57d237302150b4681d10cfc7a6f19cecc518f3b542b"
+    },
+    {
+      "path": "tools/compare_reference.py",
+      "size_bytes": 11557,
+      "sha256": "01c9aa92eaa124dbdbcfb1b13bfb25d7824ab990cbebc52d5faf6dcd4a652aa0"
+    },
+    {
+      "path": "wheelhouse/windows-cp312/bitstruct-8.24.0-cp312-cp312-win_amd64.whl",
+      "size_bytes": 36272,
+      "sha256": "815935a7d5a02947e6f75d0416516a097639567362a7d0755a7045eb5b6839db"
+    },
+    {
+      "path": "wheelhouse/windows-cp312/bpack-1.3.1-py3-none-any.whl",
+      "size_bytes": 57817,
+      "sha256": "9d5ba1ea1e3b502a38e418c48168509fa5c6a2a1989d2195da14d820cbbd7d7d"
+    },
+    {
+      "path": "wheelhouse/windows-cp312/h5py-3.16.0-cp312-cp312-win_amd64.whl",
+      "size_bytes": 3182868,
+      "sha256": "96b422019a1c8975c2d5dadcf61d4ba6f01c31f92bbde6e4649607885fe502d6"
+    },
+    {
+      "path": "wheelhouse/windows-cp312/numpy-2.3.5-cp312-cp312-win_amd64.whl",
+      "size_bytes": 12782922,
+      "sha256": "86945f2ee6d10cdfd67bcb4069c1662dd711f7e2a4343db5cecec06b87cf31aa"
+    },
+    {
+      "path": "wheelhouse/windows-cp312/scipy-1.17.0-cp312-cp312-win_amd64.whl",
+      "size_bytes": 36328121,
+      "sha256": "0937a0b0d8d593a198cededd4c439a0ea216a3f36653901ea1f3e4be949056f8"
+    },
+    {
+      "path": "wheelhouse/windows-cp312/tifffile-2026.5.15-py3-none-any.whl",
+      "size_bytes": 266665,
+      "sha256": "6715515a53cabc0cefc5c9f13a0ae2c250e63e2ca784ce02d0b6c333810c2a17"
+    }
+  ]
+}

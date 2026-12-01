@@ -1,0 +1,22 @@
+{
+  "filename": "isce2_s1-0.2.0.tar.gz",
+  "bytes": 720688,
+  "sha256": "ce96218d04a8b4a08b81e375cfb5bc104881c38c293dba0465972bbc2333124c",
+  "members": 215,
+  "required_source_and_fixture_members_present": [
+    "CMakeLists.txt",
+    "native/raw/backproject.cpp",
+    "native/raw/huffman.c",
+    "native/icu/isce2_s1_icu.cpp",
+    "native/icu/src/ICU.icc",
+    "native/icu/upstream/Grass.cpp",
+    "tests/data/s1isp/000408-echo.dat",
+    "tests/data/s1isp/000408-echo.npz",
+    "packaging/smoke_host.py",
+    "tools/build_windows.ps1",
+    "docs/OFFLINE_BUNDLE_UK.md",
+    "reports/VALIDATION_UK.md"
+  ],
+  "python_files_match": 37,
+  "no_compiled_native_or_dependency_wheels": true
+}

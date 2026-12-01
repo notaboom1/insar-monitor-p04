@@ -1,0 +1,311 @@
+* Getting build dependencies for sdist...
+running egg_info
+creating src/isce2_s1.egg-info
+writing src/isce2_s1.egg-info/PKG-INFO
+writing dependency_links to src/isce2_s1.egg-info/dependency_links.txt
+writing entry points to src/isce2_s1.egg-info/entry_points.txt
+writing requirements to src/isce2_s1.egg-info/requires.txt
+writing top-level names to src/isce2_s1.egg-info/top_level.txt
+writing manifest file 'src/isce2_s1.egg-info/SOURCES.txt'
+reading manifest file 'src/isce2_s1.egg-info/SOURCES.txt'
+reading manifest template 'MANIFEST.in'
+warning: no files found matching '*.txt' under directory 'docs'
+warning: no files found matching '*.json' under directory 'docs'
+warning: no files found matching '*.md' under directory 'integration'
+warning: no files found matching '*.json' under directory 'integration'
+warning: no files found matching '*.txt' under directory 'integration'
+warning: no files found matching '*.py' under directory 'examples'
+warning: no files found matching '*.md' under directory 'examples'
+warning: no files found matching '*.txt' under directory 'examples'
+warning: no files found matching '*.xml' under directory 'tests'
+warning: no files found matching '*.txt' under directory 'tests'
+warning: no files found matching '*.npy' under directory 'tests'
+warning: no files found matching '*.md' under directory 'third_party'
+no previously-included directories found matching 'build'
+no previously-included directories found matching 'dist'
+no previously-included directories found matching '.git'
+no previously-included directories found matching '.pytest_cache'
+warning: no previously-included files matching '*.pyc' found anywhere in distribution
+warning: no previously-included files matching '*.pyo' found anywhere in distribution
+warning: no previously-included files matching '__pycache__' found anywhere in distribution
+warning: no previously-included files matching '*.so' found anywhere in distribution
+warning: no previously-included files matching '*.dll' found anywhere in distribution
+warning: no previously-included files matching '*.dylib' found anywhere in distribution
+warning: no previously-included files matching '*.pyd' found anywhere in distribution
+warning: no previously-included files matching '*.lib' found anywhere in distribution
+warning: no previously-included files matching '*.pdb' found anywhere in distribution
+warning: no previously-included files matching '*.o' found anywhere in distribution
+warning: no previously-included files matching '*.obj' found anywhere in distribution
+adding license file 'LICENSE'
+adding license file 'NOTICE'
+adding license file 'third_party/ISCE2_LICENSE.txt'
+adding license file 'third_party/ISCE3_LICENSE.txt'
+adding license file 'third_party/S1ISP_LICENSE.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/LIBCXX-LICENSE.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/LIBCXXABI-LICENSE.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/LIBUNWIND-LICENSE.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/MINGW-COPYING.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/ZIG-LICENSE.txt'
+writing manifest file 'src/isce2_s1.egg-info/SOURCES.txt'
+* Building sdist...
+running sdist
+running egg_info
+writing src/isce2_s1.egg-info/PKG-INFO
+writing dependency_links to src/isce2_s1.egg-info/dependency_links.txt
+writing entry points to src/isce2_s1.egg-info/entry_points.txt
+writing requirements to src/isce2_s1.egg-info/requires.txt
+writing top-level names to src/isce2_s1.egg-info/top_level.txt
+reading manifest file 'src/isce2_s1.egg-info/SOURCES.txt'
+reading manifest template 'MANIFEST.in'
+warning: no files found matching '*.txt' under directory 'docs'
+warning: no files found matching '*.json' under directory 'docs'
+warning: no files found matching '*.md' under directory 'integration'
+warning: no files found matching '*.json' under directory 'integration'
+warning: no files found matching '*.txt' under directory 'integration'
+warning: no files found matching '*.py' under directory 'examples'
+warning: no files found matching '*.md' under directory 'examples'
+warning: no files found matching '*.txt' under directory 'examples'
+warning: no files found matching '*.xml' under directory 'tests'
+warning: no files found matching '*.txt' under directory 'tests'
+warning: no files found matching '*.npy' under directory 'tests'
+warning: no files found matching '*.md' under directory 'third_party'
+no previously-included directories found matching 'build'
+no previously-included directories found matching 'dist'
+no previously-included directories found matching '.git'
+no previously-included directories found matching '.pytest_cache'
+warning: no previously-included files matching '*.pyc' found anywhere in distribution
+warning: no previously-included files matching '*.pyo' found anywhere in distribution
+warning: no previously-included files matching '__pycache__' found anywhere in distribution
+warning: no previously-included files matching '*.so' found anywhere in distribution
+warning: no previously-included files matching '*.dll' found anywhere in distribution
+warning: no previously-included files matching '*.dylib' found anywhere in distribution
+warning: no previously-included files matching '*.pyd' found anywhere in distribution
+warning: no previously-included files matching '*.lib' found anywhere in distribution
+warning: no previously-included files matching '*.pdb' found anywhere in distribution
+warning: no previously-included files matching '*.o' found anywhere in distribution
+warning: no previously-included files matching '*.obj' found anywhere in distribution
+adding license file 'LICENSE'
+adding license file 'NOTICE'
+adding license file 'third_party/ISCE2_LICENSE.txt'
+adding license file 'third_party/ISCE3_LICENSE.txt'
+adding license file 'third_party/S1ISP_LICENSE.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/LIBCXX-LICENSE.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/LIBCXXABI-LICENSE.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/LIBUNWIND-LICENSE.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/MINGW-COPYING.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/ZIG-LICENSE.txt'
+writing manifest file 'src/isce2_s1.egg-info/SOURCES.txt'
+running check
+creating isce2_s1-0.2.0
+creating isce2_s1-0.2.0/.github/workflows
+creating isce2_s1-0.2.0/docs
+creating isce2_s1-0.2.0/examples
+creating isce2_s1-0.2.0/integration
+creating isce2_s1-0.2.0/native
+creating isce2_s1-0.2.0/native/icu
+creating isce2_s1-0.2.0/native/icu/src
+creating isce2_s1-0.2.0/native/icu/upstream
+creating isce2_s1-0.2.0/native/raw
+creating isce2_s1-0.2.0/packaging
+creating isce2_s1-0.2.0/prebuilt/windows-x86_64/toolchain-notices
+creating isce2_s1-0.2.0/reports
+creating isce2_s1-0.2.0/reports/v0.1.0
+creating isce2_s1-0.2.0/src/isce2_s1
+creating isce2_s1-0.2.0/src/isce2_s1.egg-info
+creating isce2_s1-0.2.0/src/isce2_s1/_vendor
+creating isce2_s1-0.2.0/src/isce2_s1/_vendor/s1isp
+creating isce2_s1-0.2.0/tests
+creating isce2_s1-0.2.0/tests/data/s1isp
+creating isce2_s1-0.2.0/third_party
+creating isce2_s1-0.2.0/tools
+copying files to isce2_s1-0.2.0...
+copying AGENTS.md -> isce2_s1-0.2.0
+copying CHANGELOG.md -> isce2_s1-0.2.0
+copying CMakeLists.txt -> isce2_s1-0.2.0
+copying CODEX_HANDOFF_UK.md -> isce2_s1-0.2.0
+copying LICENSE -> isce2_s1-0.2.0
+copying MANIFEST.in -> isce2_s1-0.2.0
+copying NOTICE -> isce2_s1-0.2.0
+copying README.md -> isce2_s1-0.2.0
+copying pyproject.toml -> isce2_s1-0.2.0
+copying requirements-windows.lock -> isce2_s1-0.2.0
+copying setup.py -> isce2_s1-0.2.0
+copying .github/workflows/windows.yml -> isce2_s1-0.2.0/.github/workflows
+copying docs/ICU.md -> isce2_s1-0.2.0/docs
+copying docs/ICU_TILED.md -> isce2_s1-0.2.0/docs
+copying docs/INTEGRATION_INSAR_MONITOR.md -> isce2_s1-0.2.0/docs
+copying docs/INTEGRATION_SCENE.md -> isce2_s1-0.2.0/docs
+copying docs/OFFLINE_BUNDLE_UK.md -> isce2_s1-0.2.0/docs
+copying docs/QUALIFICATION.md -> isce2_s1-0.2.0/docs
+copying docs/RAW_FOCUS_TIMING.md -> isce2_s1-0.2.0/docs
+copying docs/SAFE_SUPPORT.md -> isce2_s1-0.2.0/docs
+copying docs/SCENE_MOSAICS.md -> isce2_s1-0.2.0/docs
+copying docs/SOURCE_AUDIT.md -> isce2_s1-0.2.0/docs
+copying docs/TERRAIN_ATMOSPHERE.md -> isce2_s1-0.2.0/docs
+copying docs/WINDOWS_BUILD.md -> isce2_s1-0.2.0/docs
+copying examples/pair_request.json -> isce2_s1-0.2.0/examples
+copying examples/raw_focus_request.json -> isce2_s1-0.2.0/examples
+copying examples/scene_pair_request.json -> isce2_s1-0.2.0/examples
+copying examples/scene_stack_request.json -> isce2_s1-0.2.0/examples
+copying examples/stack_request.json -> isce2_s1-0.2.0/examples
+copying integration/isce2_embedded.py -> isce2_s1-0.2.0/integration
+copying integration/isce2_scene_embedded.py -> isce2_s1-0.2.0/integration
+copying native/UPSTREAM.md -> isce2_s1-0.2.0/native
+copying native/isce2_s1_native.cpp -> isce2_s1-0.2.0/native
+copying native/isce2_s1_native.h -> isce2_s1-0.2.0/native
+copying native/orbitHermite.c -> isce2_s1-0.2.0/native
+copying native/icu/UPSTREAM.md -> isce2_s1-0.2.0/native/icu
+copying native/icu/icu.cmake -> isce2_s1-0.2.0/native/icu
+copying native/icu/isce2_s1_icu.cpp -> isce2_s1-0.2.0/native/icu
+copying native/icu/isce2_s1_icu.h -> isce2_s1-0.2.0/native/icu
+copying native/icu/port_upstream.py -> isce2_s1-0.2.0/native/icu
+copying native/icu/verify_upstream.py -> isce2_s1-0.2.0/native/icu
+copying native/icu/src/Grass.cpp -> isce2_s1-0.2.0/native/icu/src
+copying native/icu/src/ICU.h -> isce2_s1-0.2.0/native/icu/src
+copying native/icu/src/ICU.icc -> isce2_s1-0.2.0/native/icu/src
+copying native/icu/src/LabelMap.h -> isce2_s1-0.2.0/native/icu/src
+copying native/icu/src/LabelMap.icc -> isce2_s1-0.2.0/native/icu/src
+copying native/icu/src/Neutron.cpp -> isce2_s1-0.2.0/native/icu/src
+copying native/icu/src/PhaseGrad.cpp -> isce2_s1-0.2.0/native/icu/src
+copying native/icu/src/PhaseGrad.h -> isce2_s1-0.2.0/native/icu/src
+copying native/icu/src/Residue.cpp -> isce2_s1-0.2.0/native/icu/src
+copying native/icu/src/Runtime.h -> isce2_s1-0.2.0/native/icu/src
+copying native/icu/src/SearchTable.h -> isce2_s1-0.2.0/native/icu/src
+copying native/icu/src/SearchTable.icc -> isce2_s1-0.2.0/native/icu/src
+copying native/icu/src/Tree.cpp -> isce2_s1-0.2.0/native/icu/src
+copying native/icu/upstream/Grass.cpp -> isce2_s1-0.2.0/native/icu/upstream
+copying native/icu/upstream/ICU.h -> isce2_s1-0.2.0/native/icu/upstream
+copying native/icu/upstream/ICU.icc -> isce2_s1-0.2.0/native/icu/upstream
+copying native/icu/upstream/LICENSE -> isce2_s1-0.2.0/native/icu/upstream
+copying native/icu/upstream/LabelMap.h -> isce2_s1-0.2.0/native/icu/upstream
+copying native/icu/upstream/LabelMap.icc -> isce2_s1-0.2.0/native/icu/upstream
+copying native/icu/upstream/Neutron.cpp -> isce2_s1-0.2.0/native/icu/upstream
+copying native/icu/upstream/PhaseGrad.cpp -> isce2_s1-0.2.0/native/icu/upstream
+copying native/icu/upstream/PhaseGrad.h -> isce2_s1-0.2.0/native/icu/upstream
+copying native/icu/upstream/Residue.cpp -> isce2_s1-0.2.0/native/icu/upstream
+copying native/icu/upstream/SearchTable.h -> isce2_s1-0.2.0/native/icu/upstream
+copying native/icu/upstream/SearchTable.icc -> isce2_s1-0.2.0/native/icu/upstream
+copying native/icu/upstream/Tree.cpp -> isce2_s1-0.2.0/native/icu/upstream
+copying native/icu/upstream/Unwrap.cpp -> isce2_s1-0.2.0/native/icu/upstream
+copying native/icu/upstream/manifest.json -> isce2_s1-0.2.0/native/icu/upstream
+copying native/raw/backproject.cpp -> isce2_s1-0.2.0/native/raw
+copying native/raw/huffman.c -> isce2_s1-0.2.0/native/raw
+copying native/raw/huffman.h -> isce2_s1-0.2.0/native/raw
+copying native/raw/raw_bridge.c -> isce2_s1-0.2.0/native/raw
+copying packaging/host.spec -> isce2_s1-0.2.0/packaging
+copying packaging/smoke_host.py -> isce2_s1-0.2.0/packaging
+copying prebuilt/windows-x86_64/toolchain-notices/LIBCXX-LICENSE.txt -> isce2_s1-0.2.0/prebuilt/windows-x86_64/toolchain-notices
+copying prebuilt/windows-x86_64/toolchain-notices/LIBCXXABI-LICENSE.txt -> isce2_s1-0.2.0/prebuilt/windows-x86_64/toolchain-notices
+copying prebuilt/windows-x86_64/toolchain-notices/LIBUNWIND-LICENSE.txt -> isce2_s1-0.2.0/prebuilt/windows-x86_64/toolchain-notices
+copying prebuilt/windows-x86_64/toolchain-notices/MINGW-COPYING.txt -> isce2_s1-0.2.0/prebuilt/windows-x86_64/toolchain-notices
+copying prebuilt/windows-x86_64/toolchain-notices/ZIG-LICENSE.txt -> isce2_s1-0.2.0/prebuilt/windows-x86_64/toolchain-notices
+copying reports/ICU_TILED_BENCHMARK.json -> isce2_s1-0.2.0/reports
+copying reports/ICU_UPSTREAM_COMPARISON.json -> isce2_s1-0.2.0/reports
+copying reports/PACKAGING_INSPECTION.json -> isce2_s1-0.2.0/reports
+copying reports/RAW_PACKET_COMPARISON.json -> isce2_s1-0.2.0/reports
+copying reports/VALIDATION_UK.md -> isce2_s1-0.2.0/reports
+copying reports/WINDOWS_PAYLOAD_MANIFEST.json -> isce2_s1-0.2.0/reports
+copying reports/environment.json -> isce2_s1-0.2.0/reports
+copying reports/installed-self-test-linux.json -> isce2_s1-0.2.0/reports
+copying reports/pytest-development.xml -> isce2_s1-0.2.0/reports
+copying reports/pytest-linux.log -> isce2_s1-0.2.0/reports
+copying reports/pytest-linux.xml -> isce2_s1-0.2.0/reports
+copying reports/v0.1.0/ARTIFACT_MANIFEST.json -> isce2_s1-0.2.0/reports/v0.1.0
+copying reports/v0.1.0/CODEX_HANDOFF_UK.md -> isce2_s1-0.2.0/reports/v0.1.0
+copying reports/v0.1.0/README.md -> isce2_s1-0.2.0/reports/v0.1.0
+copying reports/v0.1.0/VALIDATION_UK.md -> isce2_s1-0.2.0/reports/v0.1.0
+copying reports/v0.1.0/environment.json -> isce2_s1-0.2.0/reports/v0.1.0
+copying reports/v0.1.0/installed-isolated-linux-wheel.txt -> isce2_s1-0.2.0/reports/v0.1.0
+copying reports/v0.1.0/installed-linux-wheel.txt -> isce2_s1-0.2.0/reports/v0.1.0
+copying reports/v0.1.0/installed-selftest-linux.json -> isce2_s1-0.2.0/reports/v0.1.0
+copying reports/v0.1.0/pytest-junit.xml -> isce2_s1-0.2.0/reports/v0.1.0
+copying reports/v0.1.0/pytest.txt -> isce2_s1-0.2.0/reports/v0.1.0
+copying reports/v0.1.0/windows-wheel-build.txt -> isce2_s1-0.2.0/reports/v0.1.0
+copying reports/v0.1.0/windows-wheel-inspection.json -> isce2_s1-0.2.0/reports/v0.1.0
+copying src/isce2_s1/__init__.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/__main__.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/_native.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/acceptance.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/atmosphere.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/cli.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/coregistration.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/errors.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/esd.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/export.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/filtering.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/focus.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/geometry.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/icu.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/icu_tiled.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/models.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/mosaic.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/orbit.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/phase.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/pipeline.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/raw.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/runtime.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/safe.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/scene.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/selftest.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/stack.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/temporal.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/unwrap.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1/visibility.py -> isce2_s1-0.2.0/src/isce2_s1
+copying src/isce2_s1.egg-info/PKG-INFO -> isce2_s1-0.2.0/src/isce2_s1.egg-info
+copying src/isce2_s1.egg-info/SOURCES.txt -> isce2_s1-0.2.0/src/isce2_s1.egg-info
+copying src/isce2_s1.egg-info/dependency_links.txt -> isce2_s1-0.2.0/src/isce2_s1.egg-info
+copying src/isce2_s1.egg-info/entry_points.txt -> isce2_s1-0.2.0/src/isce2_s1.egg-info
+copying src/isce2_s1.egg-info/requires.txt -> isce2_s1-0.2.0/src/isce2_s1.egg-info
+copying src/isce2_s1.egg-info/top_level.txt -> isce2_s1-0.2.0/src/isce2_s1.egg-info
+copying src/isce2_s1/_vendor/__init__.py -> isce2_s1-0.2.0/src/isce2_s1/_vendor
+copying src/isce2_s1/_vendor/s1isp/__init__.py -> isce2_s1-0.2.0/src/isce2_s1/_vendor/s1isp
+copying src/isce2_s1/_vendor/s1isp/_huffman.py -> isce2_s1-0.2.0/src/isce2_s1/_vendor/s1isp
+copying src/isce2_s1/_vendor/s1isp/constants.py -> isce2_s1-0.2.0/src/isce2_s1/_vendor/s1isp
+copying src/isce2_s1/_vendor/s1isp/descriptors.py -> isce2_s1-0.2.0/src/isce2_s1/_vendor/s1isp
+copying src/isce2_s1/_vendor/s1isp/enums.py -> isce2_s1-0.2.0/src/isce2_s1/_vendor/s1isp
+copying src/isce2_s1/_vendor/s1isp/luts.py -> isce2_s1-0.2.0/src/isce2_s1/_vendor/s1isp
+copying src/isce2_s1/_vendor/s1isp/udf.py -> isce2_s1-0.2.0/src/isce2_s1/_vendor/s1isp
+copying tests/fixtures.py -> isce2_s1-0.2.0/tests
+copying tests/test_acceptance.py -> isce2_s1-0.2.0/tests
+copying tests/test_atmospheric_pipeline.py -> isce2_s1-0.2.0/tests
+copying tests/test_bundle.py -> isce2_s1-0.2.0/tests
+copying tests/test_end_to_end.py -> isce2_s1-0.2.0/tests
+copying tests/test_esd.py -> isce2_s1-0.2.0/tests
+copying tests/test_export.py -> isce2_s1-0.2.0/tests
+copying tests/test_export_cancellation.py -> isce2_s1-0.2.0/tests
+copying tests/test_export_geometry_streaming.py -> isce2_s1-0.2.0/tests
+copying tests/test_host_adapter.py -> isce2_s1-0.2.0/tests
+copying tests/test_icu.py -> isce2_s1-0.2.0/tests
+copying tests/test_icu_tiled.py -> isce2_s1-0.2.0/tests
+copying tests/test_mosaic.py -> isce2_s1-0.2.0/tests
+copying tests/test_native_geometry.py -> isce2_s1-0.2.0/tests
+copying tests/test_phase_filtering.py -> isce2_s1-0.2.0/tests
+copying tests/test_pipeline_review.py -> isce2_s1-0.2.0/tests
+copying tests/test_raw_focus.py -> isce2_s1-0.2.0/tests
+copying tests/test_raw_focus_integration.py -> isce2_s1-0.2.0/tests
+copying tests/test_safe.py -> isce2_s1-0.2.0/tests
+copying tests/test_scene.py -> isce2_s1-0.2.0/tests
+copying tests/test_scene_host_adapter.py -> isce2_s1-0.2.0/tests
+copying tests/test_temporal.py -> isce2_s1-0.2.0/tests
+copying tests/test_visibility_atmosphere.py -> isce2_s1-0.2.0/tests
+copying tests/test_wheel_policy.py -> isce2_s1-0.2.0/tests
+copying tests/tiled_icu_synthetic_benchmark.json -> isce2_s1-0.2.0/tests
+copying tests/data/s1isp/000000-noise.dat -> isce2_s1-0.2.0/tests/data/s1isp
+copying tests/data/s1isp/000000-noise.npz -> isce2_s1-0.2.0/tests/data/s1isp
+copying tests/data/s1isp/000008-txcal.dat -> isce2_s1-0.2.0/tests/data/s1isp
+copying tests/data/s1isp/000008-txcal.npz -> isce2_s1-0.2.0/tests/data/s1isp
+copying tests/data/s1isp/000408-echo.dat -> isce2_s1-0.2.0/tests/data/s1isp
+copying tests/data/s1isp/000408-echo.npz -> isce2_s1-0.2.0/tests/data/s1isp
+copying third_party/ISCE2_LICENSE.txt -> isce2_s1-0.2.0/third_party
+copying third_party/ISCE3_LICENSE.txt -> isce2_s1-0.2.0/third_party
+copying third_party/S1ISP_LICENSE.txt -> isce2_s1-0.2.0/third_party
+copying third_party/S1ISP_PROVENANCE.json -> isce2_s1-0.2.0/third_party
+copying tools/build_native.py -> isce2_s1-0.2.0/tools
+copying tools/build_windows.ps1 -> isce2_s1-0.2.0/tools
+copying tools/build_windows_cross.py -> isce2_s1-0.2.0/tools
+copying tools/bundle_host.py -> isce2_s1-0.2.0/tools
+copying tools/compare_reference.py -> isce2_s1-0.2.0/tools
+Writing isce2_s1-0.2.0/setup.cfg
+Creating tar archive
+removing 'isce2_s1-0.2.0' (and everything under it)
+Successfully built isce2_s1-0.2.0.tar.gz

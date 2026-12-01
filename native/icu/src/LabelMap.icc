@@ -1,0 +1,51 @@
+/* Adapted from ISCE3 ICU, commit edc76bfdc03259b69c265997fe24d5f2250c516d.
+ * Copyright 2008-2019 California Institute of Technology. Apache-2.0.
+ * Modifications: in-memory portability, RAII, cancellation, uint32 labels,
+ * serial tree generation and efficient component bookkeeping. See ../UPSTREAM.md.
+ */
+#if !defined(ISCE_UNWRAP_ICU_LABELMAP_ICC)
+#error "LabelMap.icc is an implementation detail of class LabelMap"
+#endif
+
+#include <cstdint> // UINT32_MAX
+#include <stdexcept> // std::overflow_error
+
+namespace isce3::unwrap::icu
+{
+
+inline
+LabelMap::LabelMap()
+{
+    // Init with a single unused element so the first label used is 1 (0 is not 
+    // a valid label).
+    _labels.resize(1);
+}
+
+inline
+uint32_t LabelMap::nextlabel()
+{
+    if (_labels.size() > UINT32_MAX)
+    {
+        throw std::overflow_error("exceeded max connected components\n");
+    }
+
+    uint32_t newlabel = _labels.size();
+    _labels.push_back(newlabel);
+    return newlabel;
+}
+
+inline uint32_t LabelMap::getlabel(const uint32_t l) const { return _labels[l]; }
+
+inline
+void LabelMap::setlabel(const uint32_t oldlabel, const uint32_t newlabel)
+{
+    for (size_t l = 1; l < _labels.size(); ++l)
+    {
+        if (_labels[l] == oldlabel) { _labels[l] = newlabel; }
+    }
+}
+
+inline size_t LabelMap::size() const { return _labels.size(); }
+
+}
+

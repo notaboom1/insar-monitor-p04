@@ -1,0 +1,266 @@
+* Getting build dependencies for wheel...
+running egg_info
+creating src/isce2_s1.egg-info
+writing src/isce2_s1.egg-info/PKG-INFO
+writing dependency_links to src/isce2_s1.egg-info/dependency_links.txt
+writing entry points to src/isce2_s1.egg-info/entry_points.txt
+writing requirements to src/isce2_s1.egg-info/requires.txt
+writing top-level names to src/isce2_s1.egg-info/top_level.txt
+writing manifest file 'src/isce2_s1.egg-info/SOURCES.txt'
+reading manifest file 'src/isce2_s1.egg-info/SOURCES.txt'
+reading manifest template 'MANIFEST.in'
+warning: no files found matching '*.txt' under directory 'docs'
+warning: no files found matching '*.json' under directory 'docs'
+warning: no files found matching '*.md' under directory 'integration'
+warning: no files found matching '*.json' under directory 'integration'
+warning: no files found matching '*.txt' under directory 'integration'
+warning: no files found matching '*.py' under directory 'examples'
+warning: no files found matching '*.md' under directory 'examples'
+warning: no files found matching '*.txt' under directory 'examples'
+warning: no files found matching '*.txt' under directory 'tests'
+warning: no files found matching '*.npy' under directory 'tests'
+no previously-included directories found matching 'build'
+no previously-included directories found matching 'dist'
+no previously-included directories found matching '.git'
+no previously-included directories found matching '.pytest_cache'
+warning: no previously-included files matching '*.pyc' found anywhere in distribution
+warning: no previously-included files matching '*.pyo' found anywhere in distribution
+warning: no previously-included files matching '__pycache__' found anywhere in distribution
+warning: no previously-included files matching '*.dll' found anywhere in distribution
+warning: no previously-included files matching '*.dylib' found anywhere in distribution
+warning: no previously-included files matching '*.pyd' found anywhere in distribution
+warning: no previously-included files matching '*.lib' found anywhere in distribution
+warning: no previously-included files matching '*.pdb' found anywhere in distribution
+warning: no previously-included files matching '*.o' found anywhere in distribution
+warning: no previously-included files matching '*.obj' found anywhere in distribution
+adding license file 'LICENSE'
+adding license file 'NOTICE'
+adding license file 'third_party/ISCE2_LICENSE.txt'
+adding license file 'third_party/ISCE3_LICENSE.txt'
+adding license file 'third_party/S1ISP_LICENSE.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/LIBCXX-LICENSE.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/LIBCXXABI-LICENSE.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/LIBUNWIND-LICENSE.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/MINGW-COPYING.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/ZIG-LICENSE.txt'
+writing manifest file 'src/isce2_s1.egg-info/SOURCES.txt'
+* Building wheel...
+running bdist_wheel
+running build
+running build_py
+creating build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/scene.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/pipeline.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/_native.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/orbit.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/selftest.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/esd.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/radiometry.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/__init__.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/filtering.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/models.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/isce2_compat.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/icu.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/geometry.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/attitude.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/mosaic.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/raw_models.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/export.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/unwrap.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/phase.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/temporal.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/raw_auxiliary.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/focus.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/icu_tiled.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/errors.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/cli.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/antenna.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/raw.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/raw_preprocessing.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/visibility.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/__main__.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/acceptance.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/stack.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/runtime.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/coregistration.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/raw_calibration.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/safe.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+copying src/isce2_s1/atmosphere.py -> build/lib.linux-x86_64-cpython-312/isce2_s1
+creating build/lib.linux-x86_64-cpython-312/isce2_s1/_vendor
+copying src/isce2_s1/_vendor/__init__.py -> build/lib.linux-x86_64-cpython-312/isce2_s1/_vendor
+creating build/lib.linux-x86_64-cpython-312/isce2_s1/_vendor/s1isp
+copying src/isce2_s1/_vendor/s1isp/udf.py -> build/lib.linux-x86_64-cpython-312/isce2_s1/_vendor/s1isp
+copying src/isce2_s1/_vendor/s1isp/enums.py -> build/lib.linux-x86_64-cpython-312/isce2_s1/_vendor/s1isp
+copying src/isce2_s1/_vendor/s1isp/__init__.py -> build/lib.linux-x86_64-cpython-312/isce2_s1/_vendor/s1isp
+copying src/isce2_s1/_vendor/s1isp/_huffman.py -> build/lib.linux-x86_64-cpython-312/isce2_s1/_vendor/s1isp
+copying src/isce2_s1/_vendor/s1isp/descriptors.py -> build/lib.linux-x86_64-cpython-312/isce2_s1/_vendor/s1isp
+copying src/isce2_s1/_vendor/s1isp/constants.py -> build/lib.linux-x86_64-cpython-312/isce2_s1/_vendor/s1isp
+copying src/isce2_s1/_vendor/s1isp/luts.py -> build/lib.linux-x86_64-cpython-312/isce2_s1/_vendor/s1isp
+running egg_info
+writing src/isce2_s1.egg-info/PKG-INFO
+writing dependency_links to src/isce2_s1.egg-info/dependency_links.txt
+writing entry points to src/isce2_s1.egg-info/entry_points.txt
+writing requirements to src/isce2_s1.egg-info/requires.txt
+writing top-level names to src/isce2_s1.egg-info/top_level.txt
+reading manifest file 'src/isce2_s1.egg-info/SOURCES.txt'
+reading manifest template 'MANIFEST.in'
+warning: no files found matching '*.txt' under directory 'docs'
+warning: no files found matching '*.json' under directory 'docs'
+warning: no files found matching '*.md' under directory 'integration'
+warning: no files found matching '*.json' under directory 'integration'
+warning: no files found matching '*.txt' under directory 'integration'
+warning: no files found matching '*.py' under directory 'examples'
+warning: no files found matching '*.md' under directory 'examples'
+warning: no files found matching '*.txt' under directory 'examples'
+warning: no files found matching '*.txt' under directory 'tests'
+warning: no files found matching '*.npy' under directory 'tests'
+no previously-included directories found matching 'build'
+no previously-included directories found matching 'dist'
+no previously-included directories found matching '.git'
+no previously-included directories found matching '.pytest_cache'
+warning: no previously-included files matching '*.pyc' found anywhere in distribution
+warning: no previously-included files matching '*.pyo' found anywhere in distribution
+warning: no previously-included files matching '__pycache__' found anywhere in distribution
+warning: no previously-included files matching '*.dll' found anywhere in distribution
+warning: no previously-included files matching '*.dylib' found anywhere in distribution
+warning: no previously-included files matching '*.pyd' found anywhere in distribution
+warning: no previously-included files matching '*.lib' found anywhere in distribution
+warning: no previously-included files matching '*.pdb' found anywhere in distribution
+warning: no previously-included files matching '*.o' found anywhere in distribution
+warning: no previously-included files matching '*.obj' found anywhere in distribution
+adding license file 'LICENSE'
+adding license file 'NOTICE'
+adding license file 'third_party/ISCE2_LICENSE.txt'
+adding license file 'third_party/ISCE3_LICENSE.txt'
+adding license file 'third_party/S1ISP_LICENSE.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/LIBCXX-LICENSE.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/LIBCXXABI-LICENSE.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/LIBUNWIND-LICENSE.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/MINGW-COPYING.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/ZIG-LICENSE.txt'
+writing manifest file 'src/isce2_s1.egg-info/SOURCES.txt'
+creating build/lib.linux-x86_64-cpython-312/isce2_s1/lib
+copying src/isce2_s1/lib/libisce2_s1_native.so -> build/lib.linux-x86_64-cpython-312/isce2_s1/lib
+running build_ext
+installing to build/bdist.linux-x86_64/wheel
+running install
+running install_lib
+creating build/bdist.linux-x86_64/wheel
+creating build/bdist.linux-x86_64/wheel/isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/scene.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/pipeline.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/_native.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/orbit.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/selftest.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/esd.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/radiometry.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/__init__.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/filtering.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/models.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/isce2_compat.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/icu.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/geometry.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/attitude.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+creating build/bdist.linux-x86_64/wheel/isce2_s1/lib
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/lib/libisce2_s1_native.so -> build/bdist.linux-x86_64/wheel/./isce2_s1/lib
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/mosaic.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/raw_models.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/export.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/unwrap.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/phase.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/temporal.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/raw_auxiliary.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/focus.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/icu_tiled.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/errors.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/cli.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/antenna.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/raw.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/raw_preprocessing.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/visibility.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/__main__.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/acceptance.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/stack.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/runtime.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/coregistration.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/raw_calibration.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/safe.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+creating build/bdist.linux-x86_64/wheel/isce2_s1/_vendor
+creating build/bdist.linux-x86_64/wheel/isce2_s1/_vendor/s1isp
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/_vendor/s1isp/udf.py -> build/bdist.linux-x86_64/wheel/./isce2_s1/_vendor/s1isp
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/_vendor/s1isp/enums.py -> build/bdist.linux-x86_64/wheel/./isce2_s1/_vendor/s1isp
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/_vendor/s1isp/__init__.py -> build/bdist.linux-x86_64/wheel/./isce2_s1/_vendor/s1isp
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/_vendor/s1isp/_huffman.py -> build/bdist.linux-x86_64/wheel/./isce2_s1/_vendor/s1isp
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/_vendor/s1isp/descriptors.py -> build/bdist.linux-x86_64/wheel/./isce2_s1/_vendor/s1isp
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/_vendor/s1isp/constants.py -> build/bdist.linux-x86_64/wheel/./isce2_s1/_vendor/s1isp
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/_vendor/s1isp/luts.py -> build/bdist.linux-x86_64/wheel/./isce2_s1/_vendor/s1isp
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/_vendor/__init__.py -> build/bdist.linux-x86_64/wheel/./isce2_s1/_vendor
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/atmosphere.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+running install_egg_info
+Copying src/isce2_s1.egg-info to build/bdist.linux-x86_64/wheel/./isce2_s1-0.3.0-py3.12.egg-info
+running install_scripts
+creating build/bdist.linux-x86_64/wheel/isce2_s1-0.3.0.dist-info/WHEEL
+creating '/workspace/scratch/e882301529ab/isce2_s1_windows/build/release-linux-wheel-030/.tmp-_g_jm6qx/isce2_s1-0.3.0-py3-none-linux_x86_64.whl' and adding 'build/bdist.linux-x86_64/wheel' to it
+adding 'isce2_s1/__init__.py'
+adding 'isce2_s1/__main__.py'
+adding 'isce2_s1/_native.py'
+adding 'isce2_s1/acceptance.py'
+adding 'isce2_s1/antenna.py'
+adding 'isce2_s1/atmosphere.py'
+adding 'isce2_s1/attitude.py'
+adding 'isce2_s1/cli.py'
+adding 'isce2_s1/coregistration.py'
+adding 'isce2_s1/errors.py'
+adding 'isce2_s1/esd.py'
+adding 'isce2_s1/export.py'
+adding 'isce2_s1/filtering.py'
+adding 'isce2_s1/focus.py'
+adding 'isce2_s1/geometry.py'
+adding 'isce2_s1/icu.py'
+adding 'isce2_s1/icu_tiled.py'
+adding 'isce2_s1/isce2_compat.py'
+adding 'isce2_s1/models.py'
+adding 'isce2_s1/mosaic.py'
+adding 'isce2_s1/orbit.py'
+adding 'isce2_s1/phase.py'
+adding 'isce2_s1/pipeline.py'
+adding 'isce2_s1/radiometry.py'
+adding 'isce2_s1/raw.py'
+adding 'isce2_s1/raw_auxiliary.py'
+adding 'isce2_s1/raw_calibration.py'
+adding 'isce2_s1/raw_models.py'
+adding 'isce2_s1/raw_preprocessing.py'
+adding 'isce2_s1/runtime.py'
+adding 'isce2_s1/safe.py'
+adding 'isce2_s1/scene.py'
+adding 'isce2_s1/selftest.py'
+adding 'isce2_s1/stack.py'
+adding 'isce2_s1/temporal.py'
+adding 'isce2_s1/unwrap.py'
+adding 'isce2_s1/visibility.py'
+adding 'isce2_s1/_vendor/__init__.py'
+adding 'isce2_s1/_vendor/s1isp/__init__.py'
+adding 'isce2_s1/_vendor/s1isp/_huffman.py'
+adding 'isce2_s1/_vendor/s1isp/constants.py'
+adding 'isce2_s1/_vendor/s1isp/descriptors.py'
+adding 'isce2_s1/_vendor/s1isp/enums.py'
+adding 'isce2_s1/_vendor/s1isp/luts.py'
+adding 'isce2_s1/_vendor/s1isp/udf.py'
+adding 'isce2_s1/lib/libisce2_s1_native.so'
+adding 'isce2_s1-0.3.0.dist-info/licenses/LICENSE'
+adding 'isce2_s1-0.3.0.dist-info/licenses/NOTICE'
+adding 'isce2_s1-0.3.0.dist-info/licenses/prebuilt/windows-x86_64/toolchain-notices/LIBCXX-LICENSE.txt'
+adding 'isce2_s1-0.3.0.dist-info/licenses/prebuilt/windows-x86_64/toolchain-notices/LIBCXXABI-LICENSE.txt'
+adding 'isce2_s1-0.3.0.dist-info/licenses/prebuilt/windows-x86_64/toolchain-notices/LIBUNWIND-LICENSE.txt'
+adding 'isce2_s1-0.3.0.dist-info/licenses/prebuilt/windows-x86_64/toolchain-notices/MINGW-COPYING.txt'
+adding 'isce2_s1-0.3.0.dist-info/licenses/prebuilt/windows-x86_64/toolchain-notices/ZIG-LICENSE.txt'
+adding 'isce2_s1-0.3.0.dist-info/licenses/third_party/ISCE2_LICENSE.txt'
+adding 'isce2_s1-0.3.0.dist-info/licenses/third_party/ISCE3_LICENSE.txt'
+adding 'isce2_s1-0.3.0.dist-info/licenses/third_party/S1ISP_LICENSE.txt'
+adding 'isce2_s1-0.3.0.dist-info/METADATA'
+adding 'isce2_s1-0.3.0.dist-info/WHEEL'
+adding 'isce2_s1-0.3.0.dist-info/entry_points.txt'
+adding 'isce2_s1-0.3.0.dist-info/top_level.txt'
+adding 'isce2_s1-0.3.0.dist-info/RECORD'
+removing build/bdist.linux-x86_64/wheel
+Successfully built isce2_s1-0.3.0-py3-none-linux_x86_64.whl

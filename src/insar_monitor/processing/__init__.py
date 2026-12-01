@@ -1,6 +1,3 @@
-"""Межа погоджених SAR processor adapters і workflows.
+"""Host processing adapters for the external and embedded SAR engines."""
 
-TODO package namespace only. No service or processing capability is registered.
-"""
-
-IMPLEMENTED = False
+IMPLEMENTED = True

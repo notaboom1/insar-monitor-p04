@@ -1,0 +1,1878 @@
+{
+  "schema_version": "1.0",
+  "kind": "ISCE2_PRISTINE_SUBSET_REFERENCE_COMPARISON",
+  "created_utc": "2026-11-30T18:56:46.124646+00:00",
+  "upstream_repository": "https://github.com/isce-framework/isce2",
+  "upstream_commit": "b7702cfbd571681a133ebc5c3b23a10c78d52706",
+  "execution": {
+    "system": "Linux",
+    "machine": "x86_64",
+    "python": "3.12.14",
+    "candidate_backend": "native"
+  },
+  "engine_fingerprint": {
+    "schema_version": "1.0",
+    "algorithm": "sha256-canonical-json-v1",
+    "files": {
+      "__init__.py": "9975cd4812f570e4d63ddbd3b59de3403ea2c67157013631b4d632812f99b049",
+      "__main__.py": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d",
+      "_native.py": "a0826cd45c6592dcf707644c46db4705e4ccd474b012b1f9aba19dce6a4c1d83",
+      "_vendor/__init__.py": "a7d06b97fe298bc20384ce0e72575f97c41e57eda10ffae808101f5ee1d88a35",
+      "_vendor/s1isp/__init__.py": "83b32265c21f43926cba5e05fdfb38f87894c5ac554a847f20c6cbccafe48c7a",
+      "_vendor/s1isp/_huffman.py": "9e90405181a036da789e149f4bb2ab2e2f86fbf72946629c048a1524072e37ac",
+      "_vendor/s1isp/constants.py": "8a2b425b6dcb0cdf326abea89bc58208d276273a6a3e57e9ae2a5bb0abbc85e6",
+      "_vendor/s1isp/descriptors.py": "d7615606f88c5c76c70950c2d8c9b4a6a86591c2b8ff9c846d5acfba95d74701",
+      "_vendor/s1isp/enums.py": "9ab42bae6989ca1a199439b56897e7a81b2e82b3cb3ede2fb6b8306351608c3c",
+      "_vendor/s1isp/luts.py": "eca820905d3a8987c65661f25f6c352d4dc75e5c5e61a5b59c336df2d8f42396",
+      "_vendor/s1isp/udf.py": "438ef3b43c5bbf145e686dbb6e35bc91f858dc60ef9f4b7da8fe6ceb1ca6ee8e",
+      "acceptance.py": "9e8ab273166d77619bf602bcdd7f7e4b0b66a0d6acf3a94f035568f1bede4939",
+      "antenna.py": "a18ab0491a0aaca4881306cf11ef910429a5755ddb79858721cda3e99f31a852",
+      "atmosphere.py": "81452eb9344e4671770f2949dc3b70f0cc4164c7dd228e53b3d8bea6a7ea2e9a",
+      "cli.py": "437196b79ec5f99acdd660a79b90699b7c40b6bf2eb871d50efe75956dee2fb4",
+      "coregistration.py": "1922a89cdf76a23616b113e69039178d4d5b6bb5a62a22a652e4c319cc51026b",
+      "errors.py": "e6d39c168b88b30db6a464371567253a833fe1d057c5c1b3120a6d35c9a2550c",
+      "esd.py": "6409123c954f63e0fd061cf22f8aab673584ab099a96ba019ee343fd78771e5f",
+      "export.py": "f711ac99dc3a4debc2d86c744e3833d1a393c4684df1e13c4ef1bb19529adaf5",
+      "filtering.py": "ca15599ee555476a85e9e5e2840b836245683d897c8202381a6e14e4add8b24e",
+      "focus.py": "a4165d3467c3b2056d4e8ef5cff6b74139c8340e8c66e50aba3304b5fc70d076",
+      "geometry.py": "54f0d19d972e32a86b523f66f46e3cf0f682e60a27e7682b0e50ababe4c1bfea",
+      "icu.py": "15ea23a3992d2d1e578896d0e670d3552e259a4b17f0ea80aafc5a8f6af088f5",
+      "icu_tiled.py": "e52f6fd1a153480ce82d425f77f3ad062662c0da6fb579d411f950b6a77ffce6",
+      "isce2_compat.py": "9038361852bd812f57a31961bda07a8316a2cf11acf7abe2d3b3e1eccd0f31eb",
+      "models.py": "f1dcac6a10b12962ae7d37d59573580bf4af9f8455506d63b3fe4cf2a379a963",
+      "mosaic.py": "8692573500a1578a9b5a04698170ecb26da508363f3c607b8985bb7ea32749d0",
+      "orbit.py": "508f1d71ccdb34c45849d88f2d1ab2099cd2ea92a18b840eb9a7f420fe3fc929",
+      "phase.py": "7c01e7b1fab69b6cdb197fc923f4cd6ba5bbd569238c0a0cf322c3f71408b2dc",
+      "pipeline.py": "f8ee5592fd03f751d1cc85ace3e19ede3dffd2ad32c753d0ce48f99a828e58d4",
+      "radiometry.py": "9631543cb95624767135a201e18d5e88048960fe3ea175f4dd3b4400fb011054",
+      "raw.py": "fdb5b762635db67996a95cf258cee5ab92980247078fe379154b79de228d135a",
+      "raw_auxiliary.py": "6cccfa092f69dbf02a3a2947ac6027a63b0b2b535c62f52227fdba6f4780c2bd",
+      "raw_calibration.py": "e054415822a2f2bbbb47dbfb3bf80fc356a63f43a832a198cb092d661f74180a",
+      "runtime.py": "56aefe126cc09f2bfa6ece8a3aee5614a5f39c4c4c7e1588419060c455208fc8",
+      "safe.py": "6b49f933525aa56eaf13200ce0fb1519afd8d5aeabd549a5221313c03c1a7f4b",
+      "scene.py": "eea970616341480a0ef01caf70ee54de306be0b7da0db0aeccbf72f8ecccba54",
+      "selftest.py": "281f9cf44fde14b250c2da34e3496dca981294aaded1275d3c3261c97e2ffea4",
+      "stack.py": "94f04ca0e250b38ad0e05a086c181cbd71a513a0588c41bd061399aac31e328b",
+      "temporal.py": "36462cf05ca1f4ead4c2106e35856c70f909e812af51e59e5931d3f95b3d826d",
+      "unwrap.py": "26d5ea78769270d39ac7ed108398469e2339609d6a7ca5680b6ad966dd99dbd5",
+      "visibility.py": "116388cd78981050bb2e1b80248973318a5cbd3b4737c038543a2c10e1e87fc9",
+      "lib/libisce2_s1_native.so": "0a05c34c0470d359d9d8e2806ba380c55142afe53d68412238b02429a27fcb9f"
+    },
+    "runtime": {
+      "python": "3.12.14",
+      "numpy": "2.3.5",
+      "scipy": "1.17.0",
+      "tifffile": "2026.11.26",
+      "h5py": "3.16.0",
+      "bpack": "1.3.1",
+      "bitstruct": "8.24.0"
+    },
+    "platform": "linux",
+    "machine": "x86_64",
+    "frozen_container": null,
+    "sha256": "f90a8b94f24cf4398c1df9f8f7735144fd96f4d557d34b998e482430171c9c5d"
+  },
+  "engine_fingerprint_after": {
+    "schema_version": "1.0",
+    "algorithm": "sha256-canonical-json-v1",
+    "files": {
+      "__init__.py": "9975cd4812f570e4d63ddbd3b59de3403ea2c67157013631b4d632812f99b049",
+      "__main__.py": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d",
+      "_native.py": "a0826cd45c6592dcf707644c46db4705e4ccd474b012b1f9aba19dce6a4c1d83",
+      "_vendor/__init__.py": "a7d06b97fe298bc20384ce0e72575f97c41e57eda10ffae808101f5ee1d88a35",
+      "_vendor/s1isp/__init__.py": "83b32265c21f43926cba5e05fdfb38f87894c5ac554a847f20c6cbccafe48c7a",
+      "_vendor/s1isp/_huffman.py": "9e90405181a036da789e149f4bb2ab2e2f86fbf72946629c048a1524072e37ac",
+      "_vendor/s1isp/constants.py": "8a2b425b6dcb0cdf326abea89bc58208d276273a6a3e57e9ae2a5bb0abbc85e6",
+      "_vendor/s1isp/descriptors.py": "d7615606f88c5c76c70950c2d8c9b4a6a86591c2b8ff9c846d5acfba95d74701",
+      "_vendor/s1isp/enums.py": "9ab42bae6989ca1a199439b56897e7a81b2e82b3cb3ede2fb6b8306351608c3c",
+      "_vendor/s1isp/luts.py": "eca820905d3a8987c65661f25f6c352d4dc75e5c5e61a5b59c336df2d8f42396",
+      "_vendor/s1isp/udf.py": "438ef3b43c5bbf145e686dbb6e35bc91f858dc60ef9f4b7da8fe6ceb1ca6ee8e",
+      "acceptance.py": "9e8ab273166d77619bf602bcdd7f7e4b0b66a0d6acf3a94f035568f1bede4939",
+      "antenna.py": "a18ab0491a0aaca4881306cf11ef910429a5755ddb79858721cda3e99f31a852",
+      "atmosphere.py": "81452eb9344e4671770f2949dc3b70f0cc4164c7dd228e53b3d8bea6a7ea2e9a",
+      "cli.py": "437196b79ec5f99acdd660a79b90699b7c40b6bf2eb871d50efe75956dee2fb4",
+      "coregistration.py": "1922a89cdf76a23616b113e69039178d4d5b6bb5a62a22a652e4c319cc51026b",
+      "errors.py": "e6d39c168b88b30db6a464371567253a833fe1d057c5c1b3120a6d35c9a2550c",
+      "esd.py": "6409123c954f63e0fd061cf22f8aab673584ab099a96ba019ee343fd78771e5f",
+      "export.py": "f711ac99dc3a4debc2d86c744e3833d1a393c4684df1e13c4ef1bb19529adaf5",
+      "filtering.py": "ca15599ee555476a85e9e5e2840b836245683d897c8202381a6e14e4add8b24e",
+      "focus.py": "a4165d3467c3b2056d4e8ef5cff6b74139c8340e8c66e50aba3304b5fc70d076",
+      "geometry.py": "54f0d19d972e32a86b523f66f46e3cf0f682e60a27e7682b0e50ababe4c1bfea",
+      "icu.py": "15ea23a3992d2d1e578896d0e670d3552e259a4b17f0ea80aafc5a8f6af088f5",
+      "icu_tiled.py": "e52f6fd1a153480ce82d425f77f3ad062662c0da6fb579d411f950b6a77ffce6",
+      "isce2_compat.py": "9038361852bd812f57a31961bda07a8316a2cf11acf7abe2d3b3e1eccd0f31eb",
+      "models.py": "f1dcac6a10b12962ae7d37d59573580bf4af9f8455506d63b3fe4cf2a379a963",
+      "mosaic.py": "8692573500a1578a9b5a04698170ecb26da508363f3c607b8985bb7ea32749d0",
+      "orbit.py": "508f1d71ccdb34c45849d88f2d1ab2099cd2ea92a18b840eb9a7f420fe3fc929",
+      "phase.py": "7c01e7b1fab69b6cdb197fc923f4cd6ba5bbd569238c0a0cf322c3f71408b2dc",
+      "pipeline.py": "f8ee5592fd03f751d1cc85ace3e19ede3dffd2ad32c753d0ce48f99a828e58d4",
+      "radiometry.py": "9631543cb95624767135a201e18d5e88048960fe3ea175f4dd3b4400fb011054",
+      "raw.py": "fdb5b762635db67996a95cf258cee5ab92980247078fe379154b79de228d135a",
+      "raw_auxiliary.py": "6cccfa092f69dbf02a3a2947ac6027a63b0b2b535c62f52227fdba6f4780c2bd",
+      "raw_calibration.py": "e054415822a2f2bbbb47dbfb3bf80fc356a63f43a832a198cb092d661f74180a",
+      "runtime.py": "56aefe126cc09f2bfa6ece8a3aee5614a5f39c4c4c7e1588419060c455208fc8",
+      "safe.py": "6b49f933525aa56eaf13200ce0fb1519afd8d5aeabd549a5221313c03c1a7f4b",
+      "scene.py": "eea970616341480a0ef01caf70ee54de306be0b7da0db0aeccbf72f8ecccba54",
+      "selftest.py": "281f9cf44fde14b250c2da34e3496dca981294aaded1275d3c3261c97e2ffea4",
+      "stack.py": "94f04ca0e250b38ad0e05a086c181cbd71a513a0588c41bd061399aac31e328b",
+      "temporal.py": "36462cf05ca1f4ead4c2106e35856c70f909e812af51e59e5931d3f95b3d826d",
+      "unwrap.py": "26d5ea78769270d39ac7ed108398469e2339609d6a7ca5680b6ad966dd99dbd5",
+      "visibility.py": "116388cd78981050bb2e1b80248973318a5cbd3b4737c038543a2c10e1e87fc9",
+      "lib/libisce2_s1_native.so": "0a05c34c0470d359d9d8e2806ba380c55142afe53d68412238b02429a27fcb9f"
+    },
+    "runtime": {
+      "python": "3.12.14",
+      "numpy": "2.3.5",
+      "scipy": "1.17.0",
+      "tifffile": "2026.11.26",
+      "h5py": "3.16.0",
+      "bpack": "1.3.1",
+      "bitstruct": "8.24.0"
+    },
+    "platform": "linux",
+    "machine": "x86_64",
+    "frozen_container": null,
+    "sha256": "f90a8b94f24cf4398c1df9f8f7735144fd96f4d557d34b998e482430171c9c5d"
+  },
+  "engine_changed_during_reference_run": false,
+  "candidate_compared_files": {
+    "_native.py": "a0826cd45c6592dcf707644c46db4705e4ccd474b012b1f9aba19dce6a4c1d83",
+    "orbit.py": "508f1d71ccdb34c45849d88f2d1ab2099cd2ea92a18b840eb9a7f420fe3fc929",
+    "models.py": "f1dcac6a10b12962ae7d37d59573580bf4af9f8455506d63b3fe4cf2a379a963",
+    "phase.py": "7c01e7b1fab69b6cdb197fc923f4cd6ba5bbd569238c0a0cf322c3f71408b2dc",
+    "filtering.py": "ca15599ee555476a85e9e5e2840b836245683d897c8202381a6e14e4add8b24e",
+    "isce2_compat.py": "9038361852bd812f57a31961bda07a8316a2cf11acf7abe2d3b3e1eccd0f31eb",
+    "safe.py": "6b49f933525aa56eaf13200ce0fb1519afd8d5aeabd549a5221313c03c1a7f4b",
+    "libisce2_s1_native.so": "0a05c34c0470d359d9d8e2806ba380c55142afe53d68412238b02429a27fcb9f"
+  },
+  "harness_sha256": "5609054e95276a996090b734ea5635b2702a38476e397a474b7843583e3d3350",
+  "sources": {
+    "components/isceobj/Util/Library/orbit/src/orbit.c": {
+      "git_blob": "f7eed6a79a3d693da39c0e537d4641d1babccd40",
+      "sha256": "dea37ec1ad2910e9e5c955f944a1d7fe23cbbbba4b3b3d00b7f41860e7587bb5",
+      "bytes": 9871
+    },
+    "components/isceobj/Util/Library/orbit/src/orbitHermite.c": {
+      "git_blob": "b1eb546135a4827028d2ff0f6b3a96e555912c4a",
+      "sha256": "e0421ff10c5288d3978d9c9c84d3dc0cc9c665f60115c316facb695f3200a7f2",
+      "bytes": 2016
+    },
+    "components/isceobj/Util/Library/orbit/include/orbit.h": {
+      "git_blob": "17c7af66451b90ad29f2cf12bc6ab31fa5b30b64",
+      "sha256": "2f3f3599c0f8c927cb66c0fe161c06a5d29dfeee0d76c44bc2015cefd8f25c66",
+      "bytes": 2565
+    },
+    "components/isceobj/Util/Library/geometry/include/geometry.h": {
+      "git_blob": "1e7ef0f83882a4373a78168d459a367185580e70",
+      "sha256": "e55aa5a6bf51317466e71be0cd078b1fa40ba177dcb88696c5c9329343c912b2",
+      "bytes": 2716
+    },
+    "components/isceobj/Sensor/TOPS/TOPSSwathSLCProduct.py": {
+      "git_blob": "7dacc92e24c9dfd9ad4bd3b8c6b7f1b8dba441d7",
+      "sha256": "6276920fce2d3f84362c3a67017fd7acd8dc08fd94acdfddf03d9c0e22ec585b",
+      "bytes": 10576
+    },
+    "contrib/stack/topsStack/generateIgram.py": {
+      "git_blob": "7a0314857ec3c71e24ed008d7887a011522e0b1a",
+      "sha256": "e40dff7e4a0fff13cf2bbe0caf8bbb4467a7a60295d9e2edab26e7bef7d0bc4a",
+      "bytes": 11075
+    },
+    "components/isceobj/TopsProc/runIon.py": {
+      "git_blob": "d19e622d85455df04db0b529690511d4c33e2a24",
+      "sha256": "b5b3ec03f8da767e9b3f648b761cb9e5e00351a3def76b142ea4211a1531ad3a",
+      "bytes": 121002
+    },
+    "components/zerodop/GPUresampslc/src/Interpolator.cpp": {
+      "git_blob": "21176174a35bcc9220261270674836f0a82185aa",
+      "sha256": "79f682d13957c8ae27d995a67e85313a441069093906729bc508949013693f79",
+      "bytes": 16736
+    },
+    "components/zerodop/GPUresampslc/src/ResampMethods.cpp": {
+      "git_blob": "448a9fdd7067da6ec22b35fa3d10d7b66014242a",
+      "sha256": "a4cd415c06ccbd7b08b2f57c24627574e111435f78accdc22a713ac0bff8ed48",
+      "bytes": 2523
+    },
+    "components/zerodop/GPUresampslc/include/Interpolator.h": {
+      "git_blob": "88866cccaa9e8cf02e73f73d6f0d2dfb34209069",
+      "sha256": "7e2b21788d22d6b7299cacad3284fb3dcf731e8accf7235f7d49c3efa5196d59",
+      "bytes": 1155
+    },
+    "components/zerodop/GPUresampslc/include/ResampMethods.h": {
+      "git_blob": "d0aff425c0c939ad3d2d8428ef3be3901a816ab1",
+      "sha256": "57c36cd814b55fba95b75512e518f0f5bface920baf0b38713c3d3ea216cccdc",
+      "bytes": 411
+    },
+    "components/zerodop/GPUresampslc/include/Constants.h": {
+      "git_blob": "d50dbfc34b89e278ec662cc91b268facec5724d9",
+      "sha256": "a375f3f1f51aa8345cdeadb9271660c234b2ddd3bfc7e76f692d8f16044cfb54",
+      "bytes": 1178
+    }
+  },
+  "extracted_python": {
+    "computeAzimuthCarrier": {
+      "file": "components/isceobj/Sensor/TOPS/TOPSSwathSLCProduct.py",
+      "first_line": 165,
+      "last_line": 205,
+      "extracted_sha256": "45a38ec7e4790ef8c3a2f832f39923c84f43998025e787cddc1f43daf0664322"
+    },
+    "computeRamp": {
+      "file": "components/isceobj/Sensor/TOPS/TOPSSwathSLCProduct.py",
+      "first_line": 208,
+      "last_line": 215,
+      "extracted_sha256": "50ad4d6ea3c81ddf1f8b4142bd300a8e3690d7bb7e8a0f75f077381e5ea9a176"
+    },
+    "multiply": {
+      "file": "contrib/stack/topsStack/generateIgram.py",
+      "first_line": 53,
+      "last_line": 115,
+      "extracted_sha256": "84c7a128094d84dc764fc522303245c56aacfd26c7b704b82dba4c3ea47bb546"
+    },
+    "cal_coherence": {
+      "file": "components/isceobj/TopsProc/runIon.py",
+      "first_line": 619,
+      "last_line": 680,
+      "extracted_sha256": "031c50a1cfb50799ab4fa39e324288eb48adc9eb9e3e4441c1416d45ecd48023"
+    }
+  },
+  "build": {
+    "commands": [
+      [
+        "cmake",
+        "-S",
+        "/workspace/scratch/e882301529ab/isce2_s1_windows/build/upstream-subset-reference",
+        "-B",
+        "/workspace/scratch/e882301529ab/isce2_s1_windows/build/upstream-subset-reference/build",
+        "-DCMAKE_BUILD_TYPE=Release"
+      ],
+      [
+        "cmake",
+        "--build",
+        "/workspace/scratch/e882301529ab/isce2_s1_windows/build/upstream-subset-reference/build",
+        "--config",
+        "Release",
+        "--parallel",
+        "2"
+      ]
+    ],
+    "cmake_version": "cmake version 4.4.5",
+    "binary_sha256": "861b68c3e94f23c331542ba7cbcd5abf3c2ba9a8a997a98ecfb08f46832c9e4f",
+    "build_log_sha256": "d4c35e74fdbf41c79aa2d302a780313a2db1e51f1d3dd0452b9693367c0244fc",
+    "adapter_sha256": {
+      "orbit_adapter.c": "9ab625d27a87e11438f45d47a75c1c3a1752d68025573a27b734558932edab8d",
+      "sinc_adapter.cpp": "d1a8510a02d2af1e24fb7ec6f54c1253eb2012f2793ea543694947a94839118f"
+    }
+  },
+  "cases": [
+    {
+      "id": "orbit_nonuniform_local_native_position",
+      "algorithm": "orbit_hermite",
+      "data_kind": "synthetic_signal",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "70ae6c41fb42788984f9009904ed6621b7fa5a826451d65b7f8061d21efc67ad",
+      "candidate_array_sha256": "9500988e995d58765b34de29785e00415b023e81fc8a5d4f3a1a328771f38672",
+      "metrics": {
+        "samples": 447,
+        "max_error": 7.275957614183426e-12,
+        "rmse": 6.88281972311091e-13
+      },
+      "engineering_limits": {
+        "max_error": 2e-07
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "orbit_nonuniform_local_native_velocity",
+      "algorithm": "orbit_hermite",
+      "data_kind": "synthetic_signal",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "fd3a8f4e4dade9beeb58c7a6511e4b576a7bf25ce0af7261000cf1773009be34",
+      "candidate_array_sha256": "5be447e7ddb393d16ffb518e4668dfd1a838efbab10084362e0b4a1af06b62ed",
+      "metrics": {
+        "samples": 447,
+        "max_error": 2.333209181415441e-10,
+        "rmse": 1.7939978730355434e-11
+      },
+      "engineering_limits": {
+        "max_error": 2e-08
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "orbit_nonuniform_local_python_position",
+      "algorithm": "orbit_hermite",
+      "data_kind": "synthetic_signal",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "70ae6c41fb42788984f9009904ed6621b7fa5a826451d65b7f8061d21efc67ad",
+      "candidate_array_sha256": "a5d2fb33c6dc24768ee913461de5cc8214748f28234b82b9fdd073c0514c0ac6",
+      "metrics": {
+        "samples": 447,
+        "max_error": 2.7939677238464355e-09,
+        "rmse": 3.5530341698706885e-10
+      },
+      "engineering_limits": {
+        "max_error": 2e-07
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "orbit_nonuniform_local_python_velocity",
+      "algorithm": "orbit_hermite",
+      "data_kind": "synthetic_signal",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "fd3a8f4e4dade9beeb58c7a6511e4b576a7bf25ce0af7261000cf1773009be34",
+      "candidate_array_sha256": "aecc1410ef10c8978b0ce3f394a24d153390c3634f2e6793cb2b8ab3def2b0be",
+      "metrics": {
+        "samples": 447,
+        "max_error": 4.3655745685100555e-10,
+        "rmse": 5.895695551083215e-11
+      },
+      "engineering_limits": {
+        "max_error": 2e-08
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "orbit_nonuniform_posix_native_position",
+      "algorithm": "orbit_hermite",
+      "data_kind": "synthetic_signal",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "09efe3279255b393e259ad1fe30d8bc123e482292366a82dd14442da46a0c833",
+      "candidate_array_sha256": "09efe3279255b393e259ad1fe30d8bc123e482292366a82dd14442da46a0c833",
+      "metrics": {
+        "samples": 447,
+        "max_error": 0.0,
+        "rmse": 0.0
+      },
+      "engineering_limits": {
+        "max_error": 2e-07
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "orbit_nonuniform_posix_native_velocity",
+      "algorithm": "orbit_hermite",
+      "data_kind": "synthetic_signal",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "c30eff6fe78a09ccc18e15acf24972af5ee99eb44556e97f912c10a881656b01",
+      "candidate_array_sha256": "c30eff6fe78a09ccc18e15acf24972af5ee99eb44556e97f912c10a881656b01",
+      "metrics": {
+        "samples": 447,
+        "max_error": 0.0,
+        "rmse": 0.0
+      },
+      "engineering_limits": {
+        "max_error": 2e-08
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "orbit_nonuniform_posix_python_position",
+      "algorithm": "orbit_hermite",
+      "data_kind": "synthetic_signal",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "09efe3279255b393e259ad1fe30d8bc123e482292366a82dd14442da46a0c833",
+      "candidate_array_sha256": "8ca75cdde2b1bf39b579172ba93c84c82c213a3f7b1280624eb61b65256b345c",
+      "metrics": {
+        "samples": 447,
+        "max_error": 1.862645149230957e-09,
+        "rmse": 3.415554265074216e-10
+      },
+      "engineering_limits": {
+        "max_error": 2e-07
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "orbit_nonuniform_posix_python_velocity",
+      "algorithm": "orbit_hermite",
+      "data_kind": "synthetic_signal",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "c30eff6fe78a09ccc18e15acf24972af5ee99eb44556e97f912c10a881656b01",
+      "candidate_array_sha256": "78f6af84854580bdef39d3e3fb5dd585c1218341eb9931e47478cad906d58e9b",
+      "metrics": {
+        "samples": 447,
+        "max_error": 5.238689482212067e-10,
+        "rmse": 6.425213692008482e-11
+      },
+      "engineering_limits": {
+        "max_error": 2e-08
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "synthetic_63_lines_carrier_offset_0.0",
+      "algorithm": "tops_carrier",
+      "data_kind": "synthetic_parameters",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "bd1784569f605da2275cb66901a4a09a7598c4f5882622b227d42d15cf23a9b2",
+      "candidate_array_sha256": "bd1784569f605da2275cb66901a4a09a7598c4f5882622b227d42d15cf23a9b2",
+      "metrics": {
+        "samples": 151,
+        "max_error": 0.0,
+        "rmse": 0.0
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "synthetic_63_lines_carrier_offset_-0.375",
+      "algorithm": "tops_carrier",
+      "data_kind": "synthetic_parameters",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "d857ef6d1b2d6f81a90c283a01af141d17598e377d60eb1b514e545709f16055",
+      "candidate_array_sha256": "ed4d868e49c4e57533b2addcdbb6ef7eea60d1a9184276a57ad845bf90546bfa",
+      "metrics": {
+        "samples": 151,
+        "max_error": 7.105427357601002e-15,
+        "rmse": 1.8358149950760687e-15
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "synthetic_63_lines_carrier_offset_0.61",
+      "algorithm": "tops_carrier",
+      "data_kind": "synthetic_parameters",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "027b83b62d27159615fbaa186255359b4e56dd29b6d6441cac0166dc146a73b5",
+      "candidate_array_sha256": "f1d585e584ab2b27a5cd4973345611c379b2c8f7c2c55f09e62d6c523a19b928",
+      "metrics": {
+        "samples": 151,
+        "max_error": 1.7763568394002505e-14,
+        "rmse": 1.6916436493417182e-15
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "synthetic_63_lines_deramp_tile",
+      "algorithm": "tops_deramp",
+      "data_kind": "synthetic_signal",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "ec69422c5615fb5a9044fa1b756243a08165600dcdbc449fbbd426c9eca67c99",
+      "candidate_array_sha256": "ec69422c5615fb5a9044fa1b756243a08165600dcdbc449fbbd426c9eca67c99",
+      "metrics": {
+        "samples": 1027,
+        "phase_samples": 1027,
+        "max_complex_error": 0.0,
+        "complex_rmse": 0.0,
+        "phase_rmse_rad": 0.0,
+        "max_phase_error_rad": 0.0,
+        "relative_amplitude_rmse": 0.0
+      },
+      "engineering_limits": {
+        "max_complex_error": 2e-06,
+        "max_phase_error_rad": 2e-06
+      },
+      "engineering_checks": {
+        "max_complex_error": true,
+        "max_phase_error_rad": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "synthetic_63_lines_full_grid",
+      "algorithm": "tops_carrier",
+      "data_kind": "synthetic_parameters",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "a77b9801f137bf9f071820b0e5fda949d2b086526bf6d7fd148774f2ec2155af",
+      "candidate_array_sha256": "a77b9801f137bf9f071820b0e5fda949d2b086526bf6d7fd148774f2ec2155af",
+      "metrics": {
+        "samples": 4977,
+        "max_error": 0.0,
+        "rmse": 0.0
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "synthetic_64_lines_carrier_offset_0.0",
+      "algorithm": "tops_carrier",
+      "data_kind": "synthetic_parameters",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "dc43d7eeb38ed255ec4c1bcd6153b11aeebbf6556bd28401c779286982857b6c",
+      "candidate_array_sha256": "dc43d7eeb38ed255ec4c1bcd6153b11aeebbf6556bd28401c779286982857b6c",
+      "metrics": {
+        "samples": 151,
+        "max_error": 0.0,
+        "rmse": 0.0
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "synthetic_64_lines_carrier_offset_-0.375",
+      "algorithm": "tops_carrier",
+      "data_kind": "synthetic_parameters",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "4f97e77c4733d1f93346e23bb0a4e3ef00ee868358846cd6611319d49d2eeb1f",
+      "candidate_array_sha256": "8c5c6830ca118d912eb2718c6758b033d497ca1c39d1573e863ed3b30f3e6f3f",
+      "metrics": {
+        "samples": 151,
+        "max_error": 1.0658141036401503e-14,
+        "rmse": 1.8643664456906357e-15
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "synthetic_64_lines_carrier_offset_0.61",
+      "algorithm": "tops_carrier",
+      "data_kind": "synthetic_parameters",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "53f2f4452524ce3d14f2ae9e85e6e3fcaac3299d936548a3c57f768f7b0ad423",
+      "candidate_array_sha256": "caed7d2285ec5b82dd5ba5f1c6a483a6bcf8af63102430a76a34cecfb0c78556",
+      "metrics": {
+        "samples": 151,
+        "max_error": 1.0658141036401503e-14,
+        "rmse": 1.143346106429925e-15
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "synthetic_64_lines_deramp_tile",
+      "algorithm": "tops_deramp",
+      "data_kind": "synthetic_signal",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "d64709d80654db51e35a56d2eb4bcb02482a5dfdeddbe5409193320c3eae36e2",
+      "candidate_array_sha256": "d64709d80654db51e35a56d2eb4bcb02482a5dfdeddbe5409193320c3eae36e2",
+      "metrics": {
+        "samples": 1027,
+        "phase_samples": 1027,
+        "max_complex_error": 0.0,
+        "complex_rmse": 0.0,
+        "phase_rmse_rad": 0.0,
+        "max_phase_error_rad": 0.0,
+        "relative_amplitude_rmse": 0.0
+      },
+      "engineering_limits": {
+        "max_complex_error": 2e-06,
+        "max_phase_error_rad": 2e-06
+      },
+      "engineering_checks": {
+        "max_complex_error": true,
+        "max_phase_error_rad": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "synthetic_64_lines_full_grid",
+      "algorithm": "tops_carrier",
+      "data_kind": "synthetic_parameters",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "b6efb76d40de8ba7680a214e4a56b1fbfae517c60a306535cba2dc10c1931eb0",
+      "candidate_array_sha256": "b6efb76d40de8ba7680a214e4a56b1fbfae517c60a306535cba2dc10c1931eb0",
+      "metrics": {
+        "samples": 5056,
+        "max_error": 0.0,
+        "rmse": 0.0
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "interferogram_flatten_False",
+      "algorithm": "interferogram_and_flatten_sign",
+      "data_kind": "synthetic_signal",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "ef46054728aac9bb11daa39c323373821c7f6a2319b6d3d97ab93b9c92652d0d",
+      "candidate_array_sha256": "ef46054728aac9bb11daa39c323373821c7f6a2319b6d3d97ab93b9c92652d0d",
+      "metrics": {
+        "samples": 1395,
+        "phase_samples": 1395,
+        "max_complex_error": 0.0,
+        "complex_rmse": 0.0,
+        "phase_rmse_rad": 0.0,
+        "max_phase_error_rad": 0.0,
+        "relative_amplitude_rmse": 0.0
+      },
+      "engineering_limits": {
+        "max_phase_error_rad": 4e-05,
+        "relative_amplitude_rmse": 4e-07
+      },
+      "engineering_checks": {
+        "max_phase_error_rad": true,
+        "relative_amplitude_rmse": true
+      },
+      "status": "PASS",
+      "detail": "Unmodified topsStack multiply executes ref*conj(sec) and its negative range-offset phase. Equal Sentinel-1 wavelengths; legacy complex64 phase arithmetic limits agreement."
+    },
+    {
+      "id": "interferogram_flatten_True",
+      "algorithm": "interferogram_and_flatten_sign",
+      "data_kind": "synthetic_signal",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "1ea57fcec2b0850f8be87a1d8ee52dfc119cf8b4818598733d246a0dd1780be9",
+      "candidate_array_sha256": "ccfa7b7fcde4c57dc9a27051703f66db2ecd59cc97b1553b3abbc15482245c73",
+      "metrics": {
+        "samples": 1395,
+        "phase_samples": 1395,
+        "max_complex_error": 5.6709551800989174e-05,
+        "complex_rmse": 6.692357976467324e-06,
+        "phase_rmse_rad": 3.466741146085202e-06,
+        "max_phase_error_rad": 1.7781068509327854e-05,
+        "relative_amplitude_rmse": 3.714556927472949e-08
+      },
+      "engineering_limits": {
+        "max_phase_error_rad": 4e-05,
+        "relative_amplitude_rmse": 4e-07
+      },
+      "engineering_checks": {
+        "max_phase_error_rad": true,
+        "relative_amplitude_rmse": true
+      },
+      "status": "PASS",
+      "detail": "Unmodified topsStack multiply executes ref*conj(sec) and its negative range-offset phase. Equal Sentinel-1 wavelengths; legacy complex64 phase arithmetic limits agreement."
+    },
+    {
+      "id": "coherence_unit_amplitude_with_holes",
+      "algorithm": "phase_only_coherence_common_domain",
+      "data_kind": "synthetic_signal",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "6e8a1f9ca5ef62ea1c0105249d4c62376549a7583952e16cef8be7eca513d7da",
+      "candidate_array_sha256": "33aed413c925b0e1dc48d0d899923c909970b71b9259d23d4404337ebbf26163",
+      "metrics": {
+        "samples": 2825,
+        "max_error": 8.461203260257122e-08,
+        "rmse": 2.8532507002837593e-08
+      },
+      "engineering_limits": {
+        "max_error": 2e-07
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "Unmodified runIon.cal_coherence edge=4; unit-amplitude domain only. Upstream zero-invalid versus candidate NaN-invalid is deliberately separate."
+    },
+    {
+      "id": "coherence_variable_amplitude_not_equivalent",
+      "algorithm": "weighted_coherence",
+      "data_kind": "synthetic_signal",
+      "relationship": "different_estimators",
+      "reference_array_sha256": "32c4b89cff2e045e65c385f269acc6cef8330abbfee0e93806c330f8e90f2aff",
+      "candidate_array_sha256": "42db4abdf33551b6dcc563aa4080b898998fb04d75ca59e14e25f520c0c0f893",
+      "metrics": {
+        "samples": 2867,
+        "max_error": 0.87438122041903,
+        "rmse": 0.5112125435268063
+      },
+      "engineering_limits": {},
+      "engineering_checks": {},
+      "status": "MEASURED_DIFFERENCE",
+      "detail": "Candidate uses complex cross-power normalization; original runIon helper normalizes every input phasor first. This comparison is diagnostic, not an equivalence gate."
+    },
+    {
+      "id": "sinc_constant_fractional",
+      "algorithm": "complex_sinc",
+      "data_kind": "synthetic_signal",
+      "relationship": "different_window_table_and_normalization",
+      "reference_array_sha256": "fe68f5b7722b1469c978be5a65f55090245d482a8b934c45b20a7bc8d95cc994",
+      "candidate_array_sha256": "721050cc119352173bcbcb6b8bc7cdb4c2cc7a1b30fd576208c78f4de66651a1",
+      "metrics": {
+        "samples": 211,
+        "phase_samples": 211,
+        "max_complex_error": 0.006066083908081055,
+        "complex_rmse": 0.0035713696408400113,
+        "phase_rmse_rad": 0.0,
+        "max_phase_error_rad": 0.0,
+        "relative_amplitude_rmse": 0.003555739577098338
+      },
+      "engineering_limits": {},
+      "engineering_checks": {},
+      "status": "MEASURED_DIFFERENCE",
+      "detail": "Pristine ISCE2 GPUresampslc CPU C++ sinc primitive: 8 taps, 8192 table phases, cosine window. Candidate: normalized analytic Lanczos. This does not execute CPU Fortran resamp_slc or a CUDA kernel."
+    },
+    {
+      "id": "sinc_slow_phase_integer",
+      "algorithm": "complex_sinc",
+      "data_kind": "synthetic_signal",
+      "relationship": "integer_sample_identity",
+      "reference_array_sha256": "7b66aeaad291f0ced64ec476c429d6f5bef674200a791daf64a94305610a3c1b",
+      "candidate_array_sha256": "7b66aeaad291f0ced64ec476c429d6f5bef674200a791daf64a94305610a3c1b",
+      "metrics": {
+        "samples": 211,
+        "phase_samples": 211,
+        "max_complex_error": 0.0,
+        "complex_rmse": 0.0,
+        "phase_rmse_rad": 0.0,
+        "max_phase_error_rad": 0.0,
+        "relative_amplitude_rmse": 0.0
+      },
+      "engineering_limits": {
+        "max_complex_error": 2e-06,
+        "max_phase_error_rad": 2e-06
+      },
+      "engineering_checks": {
+        "max_complex_error": true,
+        "max_phase_error_rad": true
+      },
+      "status": "PASS",
+      "detail": "Pristine ISCE2 GPUresampslc CPU C++ sinc primitive: 8 taps, 8192 table phases, cosine window. Candidate: normalized analytic Lanczos. This does not execute CPU Fortran resamp_slc or a CUDA kernel."
+    },
+    {
+      "id": "sinc_slow_phase_fractional",
+      "algorithm": "complex_sinc",
+      "data_kind": "synthetic_signal",
+      "relationship": "different_window_table_and_normalization",
+      "reference_array_sha256": "3e4d256bb8f8f81dc82402a0565a75bcd063ca8bf28d9d08a20f86e8e6e538b8",
+      "candidate_array_sha256": "6363e34d12e8d3415250335475be23cdc87d8ac5d5543363119221d8a4b7392c",
+      "metrics": {
+        "samples": 211,
+        "phase_samples": 211,
+        "max_complex_error": 0.005535045640026542,
+        "complex_rmse": 0.0035652607458729066,
+        "phase_rmse_rad": 0.001449030754427902,
+        "max_phase_error_rad": 0.002826779417254784,
+        "relative_amplitude_rmse": 0.003243596245687458
+      },
+      "engineering_limits": {},
+      "engineering_checks": {},
+      "status": "MEASURED_DIFFERENCE",
+      "detail": "Pristine ISCE2 GPUresampslc CPU C++ sinc primitive: 8 taps, 8192 table phases, cosine window. Candidate: normalized analytic Lanczos. This does not execute CPU Fortran resamp_slc or a CUDA kernel."
+    },
+    {
+      "id": "sinc_high_doppler_fractional",
+      "algorithm": "complex_sinc",
+      "data_kind": "synthetic_signal",
+      "relationship": "different_window_table_and_normalization",
+      "reference_array_sha256": "d6b591d41f4f0aa7cb4368ecf7cd7c411148d02b4bea0790ea19c0a9acf7b334",
+      "candidate_array_sha256": "3c01a9c98a6493a1c4bf4798dbf5f45cbdff301b234c03597acfa4ce3872238b",
+      "metrics": {
+        "samples": 211,
+        "phase_samples": 211,
+        "max_complex_error": 0.005647760470051818,
+        "complex_rmse": 0.00358397648343403,
+        "phase_rmse_rad": 0.001332013312648453,
+        "max_phase_error_rad": 0.0018379930467880981,
+        "relative_amplitude_rmse": 0.0033129275725458135
+      },
+      "engineering_limits": {},
+      "engineering_checks": {},
+      "status": "MEASURED_DIFFERENCE",
+      "detail": "Pristine ISCE2 GPUresampslc CPU C++ sinc primitive: 8 taps, 8192 table phases, cosine window. Candidate: normalized analytic Lanczos. This does not execute CPU Fortran resamp_slc or a CUDA kernel."
+    },
+    {
+      "id": "sinc_chirped_fractional",
+      "algorithm": "complex_sinc",
+      "data_kind": "synthetic_signal",
+      "relationship": "different_window_table_and_normalization",
+      "reference_array_sha256": "f3b2745a2fa4bdb158a40cf0572df8bf94b009a8788a0c5ded75d7f5404f9143",
+      "candidate_array_sha256": "746014fa9a09048f4816fa6abb66cfd001089acf377fe7252d5bb145667bf535",
+      "metrics": {
+        "samples": 211,
+        "phase_samples": 211,
+        "max_complex_error": 0.09482016293658618,
+        "complex_rmse": 0.026515974599168633,
+        "phase_rmse_rad": 0.015421681536703265,
+        "max_phase_error_rad": 0.05097564732180615,
+        "relative_amplitude_rmse": 0.023918461430842048
+      },
+      "engineering_limits": {},
+      "engineering_checks": {},
+      "status": "MEASURED_DIFFERENCE",
+      "detail": "Pristine ISCE2 GPUresampslc CPU C++ sinc primitive: 8 taps, 8192 table phases, cosine window. Candidate: normalized analytic Lanczos. This does not execute CPU Fortran resamp_slc or a CUDA kernel."
+    },
+    {
+      "id": "sinc_speckle_integer",
+      "algorithm": "complex_sinc",
+      "data_kind": "synthetic_signal",
+      "relationship": "integer_sample_identity",
+      "reference_array_sha256": "d42bc09cf39b4c24ff7d149715cf1c85a35b719fd93269fa9ddbc9ea6c6a67de",
+      "candidate_array_sha256": "d42bc09cf39b4c24ff7d149715cf1c85a35b719fd93269fa9ddbc9ea6c6a67de",
+      "metrics": {
+        "samples": 211,
+        "phase_samples": 211,
+        "max_complex_error": 0.0,
+        "complex_rmse": 0.0,
+        "phase_rmse_rad": 0.0,
+        "max_phase_error_rad": 0.0,
+        "relative_amplitude_rmse": 0.0
+      },
+      "engineering_limits": {
+        "max_complex_error": 2e-06,
+        "max_phase_error_rad": 2e-06
+      },
+      "engineering_checks": {
+        "max_complex_error": true,
+        "max_phase_error_rad": true
+      },
+      "status": "PASS",
+      "detail": "Pristine ISCE2 GPUresampslc CPU C++ sinc primitive: 8 taps, 8192 table phases, cosine window. Candidate: normalized analytic Lanczos. This does not execute CPU Fortran resamp_slc or a CUDA kernel."
+    },
+    {
+      "id": "sinc_speckle_fractional",
+      "algorithm": "complex_sinc",
+      "data_kind": "synthetic_signal",
+      "relationship": "different_window_table_and_normalization",
+      "reference_array_sha256": "d5a10993dfc584d3cd9dde8ea1894c8fb7ebb9b2c0aa10cd5e478ea3ba57feeb",
+      "candidate_array_sha256": "5128b9c708c395ae8edf80e017d3c198fb8e0c95ef9922227639591d5ed4d613",
+      "metrics": {
+        "samples": 211,
+        "phase_samples": 211,
+        "max_complex_error": 0.15467765022042101,
+        "complex_rmse": 0.06271626117618274,
+        "phase_rmse_rad": 0.056705652223232615,
+        "max_phase_error_rad": 0.3505160232105176,
+        "relative_amplitude_rmse": 0.054420177258614186
+      },
+      "engineering_limits": {},
+      "engineering_checks": {},
+      "status": "MEASURED_DIFFERENCE",
+      "detail": "Pristine ISCE2 GPUresampslc CPU C++ sinc primitive: 8 taps, 8192 table phases, cosine window. Candidate: normalized analytic Lanczos. This does not execute CPU Fortran resamp_slc or a CUDA kernel."
+    },
+    {
+      "id": "isce2_compat_sinc_constant",
+      "algorithm": "isce2_table_sinc_compat",
+      "data_kind": "synthetic_signal",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "bc6d5a23571aac81be9fb9c45af3b9994b18585cf109148de905aa77afb5b38d",
+      "candidate_array_sha256": "bc6d5a23571aac81be9fb9c45af3b9994b18585cf109148de905aa77afb5b38d",
+      "metrics": {
+        "samples": 377,
+        "phase_samples": 377,
+        "max_complex_error": 0.0,
+        "complex_rmse": 0.0,
+        "phase_rmse_rad": 0.0,
+        "max_phase_error_rad": 0.0,
+        "relative_amplitude_rmse": 0.0
+      },
+      "engineering_limits": {
+        "max_complex_error": 5e-06,
+        "max_phase_error_rad": 5e-06
+      },
+      "engineering_checks": {
+        "max_complex_error": true,
+        "max_phase_error_rad": true
+      },
+      "status": "PASS",
+      "detail": "Optional portable compatibility primitive; same original C++ table, float32 accumulation and explicit Doppler. Bounds/masks are checked separately."
+    },
+    {
+      "id": "isce2_compat_sinc_chirped",
+      "algorithm": "isce2_table_sinc_compat",
+      "data_kind": "synthetic_signal",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "775009b524fffef8048403303da157e4e07ae8383d30afe526a77d84ce9f441a",
+      "candidate_array_sha256": "d818fb3401ed2c8c093bff7ac462cfec17aa665cc3cb2bbb4beb9ce92d198302",
+      "metrics": {
+        "samples": 377,
+        "phase_samples": 377,
+        "max_complex_error": 2.7476383618393204e-07,
+        "complex_rmse": 4.879773261430663e-08,
+        "phase_rmse_rad": 3.7563979106809645e-08,
+        "max_phase_error_rad": 3.53435221715785e-07,
+        "relative_amplitude_rmse": 4.267700510265301e-08
+      },
+      "engineering_limits": {
+        "max_complex_error": 5e-06,
+        "max_phase_error_rad": 5e-06
+      },
+      "engineering_checks": {
+        "max_complex_error": true,
+        "max_phase_error_rad": true
+      },
+      "status": "PASS",
+      "detail": "Optional portable compatibility primitive; same original C++ table, float32 accumulation and explicit Doppler. Bounds/masks are checked separately."
+    },
+    {
+      "id": "isce2_compat_sinc_speckle",
+      "algorithm": "isce2_table_sinc_compat",
+      "data_kind": "synthetic_signal",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "4a3d07d705cf5e46f01a5218cf782e8527de877417d8687479805d42be9ff06d",
+      "candidate_array_sha256": "230753059a591bf4a32ac54f3980931e54e1695f7d9e9033915d39cfe74161cc",
+      "metrics": {
+        "samples": 377,
+        "phase_samples": 377,
+        "max_complex_error": 5.331201499700045e-07,
+        "complex_rmse": 6.976612444580235e-08,
+        "phase_rmse_rad": 4.705299428873932e-08,
+        "max_phase_error_rad": 4.135351541629e-07,
+        "relative_amplitude_rmse": 5.215776206263445e-08
+      },
+      "engineering_limits": {
+        "max_complex_error": 5e-06,
+        "max_phase_error_rad": 5e-06
+      },
+      "engineering_checks": {
+        "max_complex_error": true,
+        "max_phase_error_rad": true
+      },
+      "status": "PASS",
+      "detail": "Optional portable compatibility primitive; same original C++ table, float32 accumulation and explicit Doppler. Bounds/masks are checked separately."
+    },
+    {
+      "id": "isce2_compat_phase_coherence_edge_0",
+      "algorithm": "isce2_phase_only_coherence_compat",
+      "data_kind": "synthetic_signal",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "528a80cc1bfedc2450bd710ea2a9490c992e65bf948f022e2bb75a1218c0c7aa",
+      "candidate_array_sha256": "436377d25b995bb4adf5029183586a5e76ad4b70dc67a07ba40026b47014c089",
+      "metrics": {
+        "samples": 2731,
+        "max_error": 2.980038726896339e-08,
+        "rmse": 1.64911513704329e-08
+      },
+      "engineering_limits": {
+        "max_error": 1.2e-07
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "Optional original phase-only estimator and original edge mode; caller masks extend zero-invalid input semantics. Float32 output, NaN invalid, physical-range roundoff clipping."
+    },
+    {
+      "id": "isce2_compat_phase_coherence_edge_1",
+      "algorithm": "isce2_phase_only_coherence_compat",
+      "data_kind": "synthetic_signal",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "b409ed13d991ee6bd431255e2bff5c4a761807aadf0b22fb9eea6d07a00b391e",
+      "candidate_array_sha256": "06b8ac97e5762c3a449df4c6b5d02af328c830148a5ed8ba1b83ea05b96740e5",
+      "metrics": {
+        "samples": 3235,
+        "max_error": 2.980038726896339e-08,
+        "rmse": 1.654400178701458e-08
+      },
+      "engineering_limits": {
+        "max_error": 1.2e-07
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "Optional original phase-only estimator and original edge mode; caller masks extend zero-invalid input semantics. Float32 output, NaN invalid, physical-range roundoff clipping."
+    },
+    {
+      "id": "isce2_compat_phase_coherence_edge_2",
+      "algorithm": "isce2_phase_only_coherence_compat",
+      "data_kind": "synthetic_signal",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "78fd099ec835703600e896c342056a1571df616aeb9299f0de72f96d86c1f0de",
+      "candidate_array_sha256": "3c2c658da5e45dcbb551c30f6429506272dfb641e057d32341045672f074f584",
+      "metrics": {
+        "samples": 3247,
+        "max_error": 2.980038726896339e-08,
+        "rmse": 1.6560053777469745e-08
+      },
+      "engineering_limits": {
+        "max_error": 1.2e-07
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "Optional original phase-only estimator and original edge mode; caller masks extend zero-invalid input semantics. Float32 output, NaN invalid, physical-range roundoff clipping."
+    },
+    {
+      "id": "isce2_compat_phase_coherence_edge_3",
+      "algorithm": "isce2_phase_only_coherence_compat",
+      "data_kind": "synthetic_signal",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "80989742e330346d14dcc34550e8b8cda333c9cae56f7a0695cd128665ed977c",
+      "candidate_array_sha256": "40751826ce5fb29ca04f1d3bebe052c2780414b0bfaa81ede0133212b1429722",
+      "metrics": {
+        "samples": 2799,
+        "max_error": 2.980038726896339e-08,
+        "rmse": 1.6504239651792472e-08
+      },
+      "engineering_limits": {
+        "max_error": 1.2e-07
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "Optional original phase-only estimator and original edge mode; caller masks extend zero-invalid input semantics. Float32 output, NaN invalid, physical-range roundoff clipping."
+    },
+    {
+      "id": "isce2_compat_phase_coherence_edge_4",
+      "algorithm": "isce2_phase_only_coherence_compat",
+      "data_kind": "synthetic_signal",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "78fd099ec835703600e896c342056a1571df616aeb9299f0de72f96d86c1f0de",
+      "candidate_array_sha256": "3c2c658da5e45dcbb551c30f6429506272dfb641e057d32341045672f074f584",
+      "metrics": {
+        "samples": 3247,
+        "max_error": 2.980038726896339e-08,
+        "rmse": 1.6560053777469745e-08
+      },
+      "engineering_limits": {
+        "max_error": 1.2e-07
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "Optional original phase-only estimator and original edge mode; caller masks extend zero-invalid input semantics. Float32 output, NaN invalid, physical-range roundoff clipping."
+    },
+    {
+      "id": "actual_S1A_POEORB_position",
+      "algorithm": "orbit_hermite",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "2892b96672927d9c19aa57c28b04a6b402400781294d7c92bed121fcb52e9477",
+      "candidate_array_sha256": "2892b96672927d9c19aa57c28b04a6b402400781294d7c92bed121fcb52e9477",
+      "metrics": {
+        "samples": 771,
+        "max_error": 0.0,
+        "rmse": 0.0
+      },
+      "engineering_limits": {
+        "max_error": 2e-07
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_POEORB_velocity",
+      "algorithm": "orbit_hermite",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "adeb51997adc1559a109191a6c9718a498e45d938f122ecdab8b612e99189a58",
+      "candidate_array_sha256": "adeb51997adc1559a109191a6c9718a498e45d938f122ecdab8b612e99189a58",
+      "metrics": {
+        "samples": 771,
+        "max_error": 0.0,
+        "rmse": 0.0
+      },
+      "engineering_limits": {
+        "max_error": 2e-08
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_IW1_burst_0_carrier_offset_0.0",
+      "algorithm": "tops_carrier",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "e313b4a8057990145d8e4f2815d453c39da6df56b0e6a894b1a6fd3bb41f07a8",
+      "candidate_array_sha256": "e313b4a8057990145d8e4f2815d453c39da6df56b0e6a894b1a6fd3bb41f07a8",
+      "metrics": {
+        "samples": 151,
+        "max_error": 0.0,
+        "rmse": 0.0
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_IW1_burst_0_carrier_offset_-0.375",
+      "algorithm": "tops_carrier",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "cd80439e7150db63a3bde50b4d223cfd66541d0b3f6153c7d07673eccc821e73",
+      "candidate_array_sha256": "92ae21d5bccef8a129238169bf747a75f77c5d4261f23fde24cf2068617b95cf",
+      "metrics": {
+        "samples": 151,
+        "max_error": 5.4569682106375694e-12,
+        "rmse": 1.1429429736149332e-12
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_IW1_burst_0_carrier_offset_0.61",
+      "algorithm": "tops_carrier",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "b425bb64bdf646e23f0ea618dd4674be3010f206b140b39f1b15716b10056b15",
+      "candidate_array_sha256": "9258c53305631f591cf08579a7131a99996d212e0e23917f980334b417cc52a4",
+      "metrics": {
+        "samples": 151,
+        "max_error": 7.275957614183426e-12,
+        "rmse": 2.223215471378013e-12
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_IW1_burst_4_carrier_offset_0.0",
+      "algorithm": "tops_carrier",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "f586d90891096576fec803e6c2a8f95ce7e0ea9e455eae302607d18159a09c95",
+      "candidate_array_sha256": "f586d90891096576fec803e6c2a8f95ce7e0ea9e455eae302607d18159a09c95",
+      "metrics": {
+        "samples": 151,
+        "max_error": 0.0,
+        "rmse": 0.0
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_IW1_burst_4_carrier_offset_-0.375",
+      "algorithm": "tops_carrier",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "a97daeee5ad99fb5149bd4b5788bfaa34d1a4abcfeb649b5b1ba84a1715bd9e6",
+      "candidate_array_sha256": "8a5357512dd4c46719a8ebb8180c631e7ec8b39fec94845ff8d9645a3cb4bbaa",
+      "metrics": {
+        "samples": 151,
+        "max_error": 5.4569682106375694e-12,
+        "rmse": 1.1615519410079738e-12
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_IW1_burst_4_carrier_offset_0.61",
+      "algorithm": "tops_carrier",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "2fd48387a52d9f21119d12fac6ee60b2bdb4413d309ffe656cbceded79535e8d",
+      "candidate_array_sha256": "86eeb931e99383024229ba17094c6839aa3d7cf6c2c4112f51b68a0537a3ae8a",
+      "metrics": {
+        "samples": 151,
+        "max_error": 7.275957614183426e-12,
+        "rmse": 2.2534157974549073e-12
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_IW1_burst_8_carrier_offset_0.0",
+      "algorithm": "tops_carrier",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "91871cabc89277012a3a0fbe34dc0eb97c90921aae527a06d67a6e9e2b09dfe9",
+      "candidate_array_sha256": "91871cabc89277012a3a0fbe34dc0eb97c90921aae527a06d67a6e9e2b09dfe9",
+      "metrics": {
+        "samples": 151,
+        "max_error": 0.0,
+        "rmse": 0.0
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_IW1_burst_8_carrier_offset_-0.375",
+      "algorithm": "tops_carrier",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "e0d217ce2ce16e2a4bc7e791b7c4cb30564a1ec76c5d745fbc50492cd4a6c0b3",
+      "candidate_array_sha256": "2abfe6f0e27700adbf9ff0c8fd4389b28b2650777dfe3bc5bf6c4e668393191b",
+      "metrics": {
+        "samples": 151,
+        "max_error": 5.4569682106375694e-12,
+        "rmse": 1.1270726929717512e-12
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_IW1_burst_8_carrier_offset_0.61",
+      "algorithm": "tops_carrier",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "8f81010475a74a3a8461570f9c113dc73150562746be2a09618f685d551b8d50",
+      "candidate_array_sha256": "23dd990dc50c07291972d23810490c2f2be28b19a30744d56714eac271ecfe2b",
+      "metrics": {
+        "samples": 151,
+        "max_error": 7.275957614183426e-12,
+        "rmse": 2.162189351692467e-12
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_IW2_burst_0_carrier_offset_0.0",
+      "algorithm": "tops_carrier",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "3a5043fec9069380c2019dd14949ddbe026cd3de84046419441a8703cf56b254",
+      "candidate_array_sha256": "3a5043fec9069380c2019dd14949ddbe026cd3de84046419441a8703cf56b254",
+      "metrics": {
+        "samples": 151,
+        "max_error": 0.0,
+        "rmse": 0.0
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_IW2_burst_0_carrier_offset_-0.375",
+      "algorithm": "tops_carrier",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "5bf28e1320d31a41fd98468b28eb50c98ddd3da2b77b19d5f3d2655a780d186b",
+      "candidate_array_sha256": "8e5dfbf3622a0b59719c55d89c01761288dcbf847eda688bd02f4bde63b48eb3",
+      "metrics": {
+        "samples": 151,
+        "max_error": 3.637978807091713e-12,
+        "rmse": 1.0263917508042884e-12
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_IW2_burst_0_carrier_offset_0.61",
+      "algorithm": "tops_carrier",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "ac7edb888803b6ded1906912e1075a9504ffc62ee5c3744352bc7177a024726b",
+      "candidate_array_sha256": "3375d6bdad6beab8a9ce178c8925dccc9c54e6ab56ef4a3f7a8100d9979e2880",
+      "metrics": {
+        "samples": 151,
+        "max_error": 5.4569682106375694e-12,
+        "rmse": 1.7816643909915124e-12
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_IW2_burst_4_carrier_offset_0.0",
+      "algorithm": "tops_carrier",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "36180922bff70f7e7aed0604376cf05bdb613ac452bd2307779654a5a410f50d",
+      "candidate_array_sha256": "36180922bff70f7e7aed0604376cf05bdb613ac452bd2307779654a5a410f50d",
+      "metrics": {
+        "samples": 151,
+        "max_error": 0.0,
+        "rmse": 0.0
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_IW2_burst_4_carrier_offset_-0.375",
+      "algorithm": "tops_carrier",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "4b62295b0332fae49265794fd9a3715129d62854403f9c1c481241cc53cc0778",
+      "candidate_array_sha256": "7d4104a6ea9ff6100beb3cb31b87a3177064cd6180e472627db794161b45bc6b",
+      "metrics": {
+        "samples": 151,
+        "max_error": 3.637978807091713e-12,
+        "rmse": 1.0002445378534977e-12
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_IW2_burst_4_carrier_offset_0.61",
+      "algorithm": "tops_carrier",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "0f1bd039a83bf890d3dffae9603dbd6c6fdf6b513384b62e148c5000dadf3d2c",
+      "candidate_array_sha256": "9e0303575f7ea023b8b05934de25b3e528ffc91a7fd29db9276b43a5b89c9f6d",
+      "metrics": {
+        "samples": 151,
+        "max_error": 5.4569682106375694e-12,
+        "rmse": 1.8309255622519004e-12
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_IW2_burst_8_carrier_offset_0.0",
+      "algorithm": "tops_carrier",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "7fe00a35fd0c98b2c64e3e0ddf40fb04145160bf27fd26b32c89e06b9cc3b5f8",
+      "candidate_array_sha256": "7fe00a35fd0c98b2c64e3e0ddf40fb04145160bf27fd26b32c89e06b9cc3b5f8",
+      "metrics": {
+        "samples": 151,
+        "max_error": 0.0,
+        "rmse": 0.0
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_IW2_burst_8_carrier_offset_-0.375",
+      "algorithm": "tops_carrier",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "721781c9c0b95bf9e16229bc9d97a861b795c4b2e27a72bc9c9f14f0259022e2",
+      "candidate_array_sha256": "01565a2da73d9162efb5ae1c23d46a2848a01496df42867c7f643b91fdaaea70",
+      "metrics": {
+        "samples": 151,
+        "max_error": 5.4569682106375694e-12,
+        "rmse": 1.0294115603761056e-12
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_IW2_burst_8_carrier_offset_0.61",
+      "algorithm": "tops_carrier",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "67f323d741e42f13c992b08a3bd46fe5c3c045b29cb375bab0932d5ca461f535",
+      "candidate_array_sha256": "eb1b837cf6709cb7e42096074907d095cee374a288c3e8abf2b3f6e9eeb5c702",
+      "metrics": {
+        "samples": 151,
+        "max_error": 5.4569682106375694e-12,
+        "rmse": 1.883171130551617e-12
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_IW3_burst_0_carrier_offset_0.0",
+      "algorithm": "tops_carrier",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "b2f8ab8dc39f49e72a50f382dc1d2ab10da53c71b0e884f35949b3073ca6a087",
+      "candidate_array_sha256": "b2f8ab8dc39f49e72a50f382dc1d2ab10da53c71b0e884f35949b3073ca6a087",
+      "metrics": {
+        "samples": 151,
+        "max_error": 0.0,
+        "rmse": 0.0
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_IW3_burst_0_carrier_offset_-0.375",
+      "algorithm": "tops_carrier",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "138d345913b4ceef25510eaf50eb47464f9e267f7ee84994023d88e2cca11ff8",
+      "candidate_array_sha256": "b06b827504e468c48f4cf66427872969ea0940f878d496aa420197fa1f808b60",
+      "metrics": {
+        "samples": 151,
+        "max_error": 3.637978807091713e-12,
+        "rmse": 8.467528293459639e-13
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_IW3_burst_0_carrier_offset_0.61",
+      "algorithm": "tops_carrier",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "4192bcaf7ab64873bda83eb98eea870757f808a7e6d64fdb1706973663f04b31",
+      "candidate_array_sha256": "8bc4a05b5703b8cdfeb981a5faeff3741e412a3c9ea7f3d94640510902b9dd9a",
+      "metrics": {
+        "samples": 151,
+        "max_error": 5.4569682106375694e-12,
+        "rmse": 1.9137240111530696e-12
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_IW3_burst_4_carrier_offset_0.0",
+      "algorithm": "tops_carrier",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "bc9e5f309c7d11e2b7679e37a65894749f2d8f7cbdb8c340992daf1d27b3c3f5",
+      "candidate_array_sha256": "bc9e5f309c7d11e2b7679e37a65894749f2d8f7cbdb8c340992daf1d27b3c3f5",
+      "metrics": {
+        "samples": 151,
+        "max_error": 0.0,
+        "rmse": 0.0
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_IW3_burst_4_carrier_offset_-0.375",
+      "algorithm": "tops_carrier",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "11404df96719845efd2b0e720fe115508f70c5107655ad1c9d9af2e311b89fa0",
+      "candidate_array_sha256": "fdf336163f0a0676e180ca23ac24b79c3ca766a982afb393307b2f42ebaba20a",
+      "metrics": {
+        "samples": 151,
+        "max_error": 3.637978807091713e-12,
+        "rmse": 1.0115589201214507e-12
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_IW3_burst_4_carrier_offset_0.61",
+      "algorithm": "tops_carrier",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "d6c226058f720496a7dc016cb479ac17d0c5632c0dc82bb4bf20d0ba756d7993",
+      "candidate_array_sha256": "01c147dc6d281adf07fcf876b047f6550fbb2025d994d65c0033859cd3c73304",
+      "metrics": {
+        "samples": 151,
+        "max_error": 7.275957614183426e-12,
+        "rmse": 1.9951881160986515e-12
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_IW3_burst_8_carrier_offset_0.0",
+      "algorithm": "tops_carrier",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "a9537160b7b988ba47c9344254ad83f742f812fa80cefc6a793e077a5486ce18",
+      "candidate_array_sha256": "a9537160b7b988ba47c9344254ad83f742f812fa80cefc6a793e077a5486ce18",
+      "metrics": {
+        "samples": 151,
+        "max_error": 0.0,
+        "rmse": 0.0
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_IW3_burst_8_carrier_offset_-0.375",
+      "algorithm": "tops_carrier",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "256ccc58edc597fa2c71c7243203e47ed6de5624ecc588b2d8f92cfce952b820",
+      "candidate_array_sha256": "c215256fa65a6742d9fcff925d9a704c787664bd4b7e14ae1fb8ca19663bb391",
+      "metrics": {
+        "samples": 151,
+        "max_error": 5.4569682106375694e-12,
+        "rmse": 1.0078017369881695e-12
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    },
+    {
+      "id": "actual_S1A_IW3_burst_8_carrier_offset_0.61",
+      "algorithm": "tops_carrier",
+      "data_kind": "real_metadata_only",
+      "relationship": "matching_operations",
+      "reference_array_sha256": "5cac21fa188676639911a50fea9084f8f0512a10b16712224c4ad336a7e20fea",
+      "candidate_array_sha256": "0279dcd0c2b51998533cc4697db9974c7f1ee4deec40d9957510d38e04dfed24",
+      "metrics": {
+        "samples": 151,
+        "max_error": 7.275957614183426e-12,
+        "rmse": 1.9735144571104913e-12
+      },
+      "engineering_limits": {
+        "max_error": 2e-09
+      },
+      "engineering_checks": {
+        "max_error": true
+      },
+      "status": "PASS",
+      "detail": "This is a bounded numerical comparison, not scientific qualification."
+    }
+  ],
+  "engineering_checks_passed": true,
+  "failed_cases": [],
+  "primary_metadata_dataset": {
+    "repository": "https://github.com/isce-framework/s1-reader",
+    "commit": "5a78c32608b493df32ae9c336d85af88b092aab5",
+    "data_kind": "real_metadata_only",
+    "contains_slc_samples": false,
+    "files": {
+      "safe_metadata": {
+        "name": "S1A_IW_SLC__1SDV_20200511T135117_20200511T135144_032518_03C421_7768.zip",
+        "path": "tests/data/S1A_IW_SLC__1SDV_20200511T135117_20200511T135144_032518_03C421_7768.zip",
+        "sha256": "da3486fccddb5b9a0373febea85dbcfde897a244a9b10365af7fd303da8f4784",
+        "git_blob": "becc3b56707799bb6977f820ca9441b397eeb664",
+        "bytes": 2344330,
+        "source_url": "https://github.com/isce-framework/s1-reader/blob/5a78c32608b493df32ae9c336d85af88b092aab5/tests/data/S1A_IW_SLC__1SDV_20200511T135117_20200511T135144_032518_03C421_7768.zip"
+      },
+      "precise_orbit": {
+        "name": "S1A_OPER_AUX_POEORB_OPOD_20210318T120818_V20200510T225942_20200512T005942.EOF",
+        "path": "tests/data/orbits/S1A_OPER_AUX_POEORB_OPOD_20210318T120818_V20200510T225942_20200512T005942.EOF",
+        "sha256": "f8b31e92aa4c7b82be1f1197f69fcfd8db567a874edf16684617a586530c4cab",
+        "git_blob": "f41b2f6fd359deb299bb83a8ce6ff4165ab5cd8b",
+        "bytes": 4409894,
+        "source_url": "https://github.com/isce-framework/s1-reader/blob/5a78c32608b493df32ae9c336d85af88b092aab5/tests/data/orbits/S1A_OPER_AUX_POEORB_OPOD_20210318T120818_V20200510T225942_20200512T005942.EOF"
+      }
+    },
+    "annotations": [
+      {
+        "path": "safe/S1A_IW_SLC__1SDV_20200511T135117_20200511T135144_032518_03C421_7768.SAFE/annotation/s1a-iw1-slc-vv-20200511t135119-20200511t135144-032518-03c421-004.xml",
+        "sha256": "31e21841cde837ce2ecdd9926a9cf49f98f4577ac50ee484793460904640d4ee",
+        "swath": "IW1",
+        "burst_count": 9,
+        "compared_bursts": [
+          0,
+          4,
+          8
+        ]
+      },
+      {
+        "path": "safe/S1A_IW_SLC__1SDV_20200511T135117_20200511T135144_032518_03C421_7768.SAFE/annotation/s1a-iw2-slc-vv-20200511t135117-20200511t135142-032518-03c421-005.xml",
+        "sha256": "87b0511cd690331250709fb2a8b5860b461ca404de401c2eebc4c9f2e7a7864c",
+        "swath": "IW2",
+        "burst_count": 9,
+        "compared_bursts": [
+          0,
+          4,
+          8
+        ]
+      },
+      {
+        "path": "safe/S1A_IW_SLC__1SDV_20200511T135117_20200511T135144_032518_03C421_7768.SAFE/annotation/s1a-iw3-slc-vv-20200511t135118-20200511t135143-032518-03c421-006.xml",
+        "sha256": "23a79e0460c13ca6fb739507077795ca78452cd22767a8c0a3fc1c4edb2a08e6",
+        "swath": "IW3",
+        "burst_count": 9,
+        "compared_bursts": [
+          0,
+          4,
+          8
+        ]
+      }
+    ]
+  },
+  "coverage": {
+    "compared_algorithm_groups": {
+      "complex_sinc": [
+        "sinc_constant_fractional",
+        "sinc_slow_phase_integer",
+        "sinc_slow_phase_fractional",
+        "sinc_high_doppler_fractional",
+        "sinc_chirped_fractional",
+        "sinc_speckle_integer",
+        "sinc_speckle_fractional"
+      ],
+      "interferogram_and_flatten_sign": [
+        "interferogram_flatten_False",
+        "interferogram_flatten_True"
+      ],
+      "isce2_phase_only_coherence_compat": [
+        "isce2_compat_phase_coherence_edge_0",
+        "isce2_compat_phase_coherence_edge_1",
+        "isce2_compat_phase_coherence_edge_2",
+        "isce2_compat_phase_coherence_edge_3",
+        "isce2_compat_phase_coherence_edge_4"
+      ],
+      "isce2_table_sinc_compat": [
+        "isce2_compat_sinc_constant",
+        "isce2_compat_sinc_chirped",
+        "isce2_compat_sinc_speckle"
+      ],
+      "orbit_hermite": [
+        "orbit_nonuniform_local_native_position",
+        "orbit_nonuniform_local_native_velocity",
+        "orbit_nonuniform_local_python_position",
+        "orbit_nonuniform_local_python_velocity",
+        "orbit_nonuniform_posix_native_position",
+        "orbit_nonuniform_posix_native_velocity",
+        "orbit_nonuniform_posix_python_position",
+        "orbit_nonuniform_posix_python_velocity",
+        "actual_S1A_POEORB_position",
+        "actual_S1A_POEORB_velocity"
+      ],
+      "phase_only_coherence_common_domain": [
+        "coherence_unit_amplitude_with_holes"
+      ],
+      "tops_carrier": [
+        "synthetic_63_lines_carrier_offset_0.0",
+        "synthetic_63_lines_carrier_offset_-0.375",
+        "synthetic_63_lines_carrier_offset_0.61",
+        "synthetic_63_lines_full_grid",
+        "synthetic_64_lines_carrier_offset_0.0",
+        "synthetic_64_lines_carrier_offset_-0.375",
+        "synthetic_64_lines_carrier_offset_0.61",
+        "synthetic_64_lines_full_grid",
+        "actual_S1A_IW1_burst_0_carrier_offset_0.0",
+        "actual_S1A_IW1_burst_0_carrier_offset_-0.375",
+        "actual_S1A_IW1_burst_0_carrier_offset_0.61",
+        "actual_S1A_IW1_burst_4_carrier_offset_0.0",
+        "actual_S1A_IW1_burst_4_carrier_offset_-0.375",
+        "actual_S1A_IW1_burst_4_carrier_offset_0.61",
+        "actual_S1A_IW1_burst_8_carrier_offset_0.0",
+        "actual_S1A_IW1_burst_8_carrier_offset_-0.375",
+        "actual_S1A_IW1_burst_8_carrier_offset_0.61",
+        "actual_S1A_IW2_burst_0_carrier_offset_0.0",
+        "actual_S1A_IW2_burst_0_carrier_offset_-0.375",
+        "actual_S1A_IW2_burst_0_carrier_offset_0.61",
+        "actual_S1A_IW2_burst_4_carrier_offset_0.0",
+        "actual_S1A_IW2_burst_4_carrier_offset_-0.375",
+        "actual_S1A_IW2_burst_4_carrier_offset_0.61",
+        "actual_S1A_IW2_burst_8_carrier_offset_0.0",
+        "actual_S1A_IW2_burst_8_carrier_offset_-0.375",
+        "actual_S1A_IW2_burst_8_carrier_offset_0.61",
+        "actual_S1A_IW3_burst_0_carrier_offset_0.0",
+        "actual_S1A_IW3_burst_0_carrier_offset_-0.375",
+        "actual_S1A_IW3_burst_0_carrier_offset_0.61",
+        "actual_S1A_IW3_burst_4_carrier_offset_0.0",
+        "actual_S1A_IW3_burst_4_carrier_offset_-0.375",
+        "actual_S1A_IW3_burst_4_carrier_offset_0.61",
+        "actual_S1A_IW3_burst_8_carrier_offset_0.0",
+        "actual_S1A_IW3_burst_8_carrier_offset_-0.375",
+        "actual_S1A_IW3_burst_8_carrier_offset_0.61"
+      ],
+      "tops_deramp": [
+        "synthetic_63_lines_deramp_tile",
+        "synthetic_64_lines_deramp_tile"
+      ],
+      "weighted_coherence": [
+        "coherence_variable_amplitude_not_equivalent"
+      ]
+    },
+    "different_algorithms": [
+      "default fractional Lanczos versus ISCE2 cosine-window table sinc; optional original-table compatibility primitive is compared separately",
+      "default complex weighted coherence versus runIon phase-only coherence; optional phase-only compatibility primitive is compared separately",
+      "Goldstein filter implementation",
+      "tiled ICU driver"
+    ],
+    "not_compared": [
+      "full CPU Fortran resamp_slc",
+      "GPU CUDA execution",
+      "GDAL/ISCE2 raster IO",
+      "TOPS coregistration and ESD on real SLCs",
+      "range-Doppler geometry against full topo/geo2rdr",
+      "Goldstein/ICU phsig coherence",
+      "full scene mosaicking against ISCE2",
+      "RAW focusing against ESA IPF",
+      "displacement against geodetic observations"
+    ],
+    "limitations": [
+      "Synthetic signal cases remain synthetic; real metadata contains no SLC samples.",
+      "Known algorithm differences are reported without pass thresholds.",
+      "Tolerance passes apply only to these inputs and mathematical operations."
+    ]
+  },
+  "scientific_acceptance": false,
+  "full_isce2_equivalence": false,
+  "real_slc_interferometric_validation": false,
+  "native_windows_execution_evidence": false
+}

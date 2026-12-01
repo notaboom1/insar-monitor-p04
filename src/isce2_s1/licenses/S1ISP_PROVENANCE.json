@@ -1,0 +1,30 @@
+{
+  "project": "s1isp",
+  "repository": "https://github.com/avalentino/s1isp",
+  "commit": "b40ba344c5871e90034cef62387417458f714e2b",
+  "license": "Apache-2.0",
+  "files": {
+    "s1isp/constants.py": "8a2b425b6dcb0cdf326abea89bc58208d276273a6a3e57e9ae2a5bb0abbc85e6",
+    "s1isp/enums.py": "9ab42bae6989ca1a199439b56897e7a81b2e82b3cb3ede2fb6b8306351608c3c",
+    "s1isp/luts.py": "eca820905d3a8987c65661f25f6c352d4dc75e5c5e61a5b59c336df2d8f42396",
+    "s1isp/descriptors.py": "d7615606f88c5c76c70950c2d8c9b4a6a86591c2b8ff9c846d5acfba95d74701",
+    "s1isp/udf.py": "438ef3b43c5bbf145e686dbb6e35bc91f858dc60ef9f4b7da8fe6ceb1ca6ee8e"
+  },
+  "changes": [
+    "Private package namespace",
+    "Cython interface replaced with portable ctypes C ABI",
+    "Huffman bit reads bounded for truncated packets"
+  ],
+  "reference_data": {
+    "product": "S1B_S3_RAW__0SDV_20200615T162409_20200615T162435_022046_029D76_F3E6",
+    "source": "upstream tests/data, derived from ESA Level-0 Decoding Package",
+    "files": {
+      "000008-txcal.dat": "e233000287c9aaec9dc6cb5507275800fe89d6301a81d1e4225d014c974529a1",
+      "000000-noise.dat": "5bacd8f5ca5e68cd0630db207b080ad6f5c453e0e6a1558939450f9089a1cadb",
+      "000008-txcal.npz": "69761c29abfc680874e774a1d325274fe4d7b71665dd395467dbf7f71cbab918",
+      "000000-noise.npz": "5d44186cfab3fd5b13a5f1a50ed912ecc3d1c34da53b890392a90de3dba851eb",
+      "000408-echo.npz": "d479c68a030fc9ca385e4fc2baaa3ad142f1838d7c07bee72a8c537187aa144a",
+      "000408-echo.dat": "eea41601d49307cea6cddb98a0500d1161cdbefd6841bc030f37e59a5ef92325"
+    }
+  }
+}

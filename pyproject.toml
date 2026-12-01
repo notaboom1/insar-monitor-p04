@@ -19,6 +19,7 @@ io = ["tifffile==2026.5.15", "defusedxml==0.7.1"]
 geodesy = ["scipy==1.17.0"]
 test = ["pytest==9.0.2", "httpx==0.28.1", "h5py==3.15.1"]
 hdf5 = ["h5py==3.15.1"]
+embedded = ["scipy==1.17.0", "tifffile==2026.5.15", "h5py==3.15.1", "bpack==1.3.1", "bitstruct==8.24.0", "pyerfa==2.0.1.5"]
 diagnostics = ["requests==2.32.5", "asf-search==10.2.0", "tifffile==2026.5.15", "defusedxml==0.7.1"]
 browser = ["playwright==1.63.0"]
 snap-bridge = ["JPype1==1.6.0"]
@@ -36,3 +37,4 @@ markers = ["live: public ASF catalogue integration; opt-in and internet required
 
 [tool.setuptools.package-data]
 insar_monitor = ["web/*.html", "web/*.css", "web/*.js"]
+isce2_s1 = ["LICENSE", "NOTICE", "licenses/*.txt", "licenses/*.json", "licenses/toolchain/*.txt", "lib/*.dll", "lib/*.so", "lib/*.dylib", "lib/*.json"]

@@ -1,0 +1,88 @@
+isce2-s1: a selected ISCE2 kernel port and an embedded Sentinel-1 processor
+
+This distribution includes work from ISCE2, version 2.6.5, pinned to commit
+b7702cfbd571681a133ebc5c3b23a10c78d52706:
+https://github.com/isce-framework/isce2
+
+Copyright 2008 California Institute of Technology. ALL RIGHTS RESERVED.
+United States Government Sponsorship acknowledged.
+The complete upstream notice is retained in third_party/ISCE2_LICENSE.txt.
+The Apache License, Version 2.0 is reproduced in LICENSE.
+
+Copied without modification:
+  native/orbitHermite.c
+  Original: components/isceobj/Util/Library/orbit/src/orbitHermite.c
+
+Adapted mathematical implementation with framework and OS dependencies removed:
+  src/isce2_s1/orbit.py: original four-state Hermite arithmetic and stencil
+  src/isce2_s1/phase.py: TOPSSwathSLCProduct.computeAzimuthCarrier and TOPS
+    deramp/reramp/flattening conventions, original author Piyush Agram
+  src/isce2_s1/isce2_compat.py: optional eight-tap, 8192-phase interpolation
+    adapted from components/zerodop/GPUresampslc/src/Interpolator.cpp and
+    ResampMethods.cpp, original author Joshua Cohen, 2017; optional phase-only
+    coherence adapted from components/isceobj/TopsProc/runIon.py::cal_coherence,
+    original author Cunren Liang, 2018. These Apache-licensed implementations
+    are translated to portable NumPy/SciPy with explicit masks, bounded memory
+    and cancellation. The GPUresampslc source family is attribution and does
+    not imply CUDA execution. It is not the original CPU Fortran resampler.
+
+New portable code provides a C ABI, Windows-relative library loading, explicit
+validation and masks, Lanczos interpolation, range-Doppler solvers, local SAFE
+readers, overlap fitting, bounded phase unwrapping, stack orchestration and IO.
+It is a subset and is not distributed or endorsed as an official ISCE2 build.
+The original ISCE2 Fortran resampler, old framework wrappers, Stanford licensed
+components, SNAPHU, FFTW and the full ISCE2 application are not copied here.
+The separately pinned Apache ISCE3 ICU source is included as described below.
+See native/UPSTREAM.md and docs/SOURCE_AUDIT.md for provenance and differences.
+
+Developer reference sources:
+  third_party/isce2_reference/ contains twelve unchanged original files from
+  the same pinned ISCE2 commit, including its original license and notice.
+  PROVENANCE.json records exact Git blob IDs, SHA-256 hashes and byte counts.
+  Legacy-restricted orbit.h and geometry.h are excluded. The separately
+  authored tools/reference_orbit_api.h is a minimal private C interface for
+  compiling the original numerical files; it is not an ISCE2 framework ABI.
+  These sources are comparison material, not a full installed ISCE2 processor.
+
+Sentinel-1 metadata reference fixtures:
+  Contains modified Copernicus Sentinel data 2020.
+  Copernicus Sentinel data 2020 (precise orbit product generated 2021).
+  Source: isce-framework/s1-reader, commit
+  5a78c32608b493df32ae9c336d85af88b092aab5, tests/data.
+  The original test SAFE has empty measurement TIFFs and is metadata only.
+  third_party/s1_reader_metadata/ retains exact source bytes, repository
+  Apache license, original test-data description and hash provenance.
+  Sentinel data use and redistribution are subject to the Copernicus notice:
+  https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice
+
+NumPy, SciPy, tifffile, h5py, Python and packaging dependencies have their own
+licenses. Retain their original wheel/dist-info/license files when bundling.
+
+
+ISCE3 ICU source port:
+  Upstream https://github.com/isce-framework/isce3
+  Commit edc76bfdc03259b69c265997fe24d5f2250c516d
+  Copyright (c) 2008-2019 California Institute of Technology.
+  All rights reserved. United States Government sponsorship acknowledged.
+  Apache License, Version 2.0; see third_party/ISCE3_LICENSE.txt.
+  Native residue/tree/neutron/grass algorithms adapted to the package C ABI.
+  Exact originals, file provenance and modification notes: native/icu/.
+
+s1isp source packet decoder:
+  Upstream https://github.com/avalentino/s1isp
+  Commit b40ba344c5871e90034cef62387417458f714e2b
+  Copyright (c) 2022-2026 Antonio Valentino.
+  Apache License, Version 2.0; see third_party/S1ISP_LICENSE.txt.
+  Descriptor and lookup-table files retained, Cython entry point replaced by
+  the embedded C ABI, bounded bit reads added to the native Huffman decoder.
+  ESA-derived test packet/reference origin and hashes: third_party/S1ISP_PROVENANCE.json.
+
+bpack, bitstruct and the statically linked cross-compiler runtimes retain
+their own notices. Cross-built Windows notices are provided under
+prebuilt/windows-x86_64/toolchain-notices/ and in release wheel license metadata.
+
+pyerfa/ERFA runtime:
+  https://github.com/liberfa/pyerfa and https://github.com/liberfa/erfa
+  SOFA-derived astronomical coordinate/time transformations, supplied by the
+  separately pinned pyerfa wheel. Preserve its bundled BSD/ERFA/SOFA notices
+  and distribution metadata when assembling the private host runtime.

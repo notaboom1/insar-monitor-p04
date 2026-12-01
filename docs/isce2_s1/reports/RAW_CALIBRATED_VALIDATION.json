@@ -1,0 +1,521 @@
+{
+  "kind": "INDEPENDENT_SYNTHETIC_ENCODED_RAW_CALIBRATION_VERIFICATION",
+  "created_utc": "2026-11-30T19:33:55.523441+00:00",
+  "engine_fingerprint": {
+    "schema_version": "1.0",
+    "algorithm": "sha256-canonical-json-v1",
+    "files": {
+      "__init__.py": "232c0ea5d19212b2f992513506e003f7abd497b40977ddec687d0068bbbc36e0",
+      "__main__.py": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d",
+      "_native.py": "a0826cd45c6592dcf707644c46db4705e4ccd474b012b1f9aba19dce6a4c1d83",
+      "_vendor/__init__.py": "a7d06b97fe298bc20384ce0e72575f97c41e57eda10ffae808101f5ee1d88a35",
+      "_vendor/s1isp/__init__.py": "83b32265c21f43926cba5e05fdfb38f87894c5ac554a847f20c6cbccafe48c7a",
+      "_vendor/s1isp/_huffman.py": "9e90405181a036da789e149f4bb2ab2e2f86fbf72946629c048a1524072e37ac",
+      "_vendor/s1isp/constants.py": "8a2b425b6dcb0cdf326abea89bc58208d276273a6a3e57e9ae2a5bb0abbc85e6",
+      "_vendor/s1isp/descriptors.py": "d7615606f88c5c76c70950c2d8c9b4a6a86591c2b8ff9c846d5acfba95d74701",
+      "_vendor/s1isp/enums.py": "9ab42bae6989ca1a199439b56897e7a81b2e82b3cb3ede2fb6b8306351608c3c",
+      "_vendor/s1isp/luts.py": "eca820905d3a8987c65661f25f6c352d4dc75e5c5e61a5b59c336df2d8f42396",
+      "_vendor/s1isp/udf.py": "438ef3b43c5bbf145e686dbb6e35bc91f858dc60ef9f4b7da8fe6ceb1ca6ee8e",
+      "acceptance.py": "d12107798b63f02607fed05960f98811b28d3dd67dd8032b49adeafb3d38b39f",
+      "antenna.py": "a18ab0491a0aaca4881306cf11ef910429a5755ddb79858721cda3e99f31a852",
+      "atmosphere.py": "81452eb9344e4671770f2949dc3b70f0cc4164c7dd228e53b3d8bea6a7ea2e9a",
+      "attitude.py": "3b94d082316e25c7b0f13c2350d6ae5d130ea9517d78766d028fe704b092604a",
+      "cli.py": "d5fd4537b6cca5eb63aa607bfa044c83577dd90d4d2b9f1b393c5d4d423ee1b0",
+      "coregistration.py": "8b6bd0316cd83d6d28834a3272a507987ea23a036b8d651899791832b08652f7",
+      "errors.py": "e6d39c168b88b30db6a464371567253a833fe1d057c5c1b3120a6d35c9a2550c",
+      "esd.py": "6409123c954f63e0fd061cf22f8aab673584ab099a96ba019ee343fd78771e5f",
+      "export.py": "f711ac99dc3a4debc2d86c744e3833d1a393c4684df1e13c4ef1bb19529adaf5",
+      "filtering.py": "ca15599ee555476a85e9e5e2840b836245683d897c8202381a6e14e4add8b24e",
+      "focus.py": "8491e56f7768dbc53748fa3c8d507009f1b2880e904837497772c9b1f0681c94",
+      "geometry.py": "54f0d19d972e32a86b523f66f46e3cf0f682e60a27e7682b0e50ababe4c1bfea",
+      "icu.py": "15ea23a3992d2d1e578896d0e670d3552e259a4b17f0ea80aafc5a8f6af088f5",
+      "icu_tiled.py": "e52f6fd1a153480ce82d425f77f3ad062662c0da6fb579d411f950b6a77ffce6",
+      "isce2_compat.py": "9038361852bd812f57a31961bda07a8316a2cf11acf7abe2d3b3e1eccd0f31eb",
+      "models.py": "f1dcac6a10b12962ae7d37d59573580bf4af9f8455506d63b3fe4cf2a379a963",
+      "mosaic.py": "8692573500a1578a9b5a04698170ecb26da508363f3c607b8985bb7ea32749d0",
+      "orbit.py": "508f1d71ccdb34c45849d88f2d1ab2099cd2ea92a18b840eb9a7f420fe3fc929",
+      "phase.py": "ddb34083454b4ad2eff54e050ba1c1e8917c5fbaae7bac697daef1e91af927b3",
+      "pipeline.py": "8d467cd2d4f49e2d2eef7668158b43aa94f7e3e89f82c1479da641ccbad6764d",
+      "radiometry.py": "434a31f53cd909d671c43115dbae6ee8f6f9cf4b0bba8595120a00713c0eff29",
+      "raw.py": "fdb5b762635db67996a95cf258cee5ab92980247078fe379154b79de228d135a",
+      "raw_auxiliary.py": "6cccfa092f69dbf02a3a2947ac6027a63b0b2b535c62f52227fdba6f4780c2bd",
+      "raw_calibration.py": "e4580ed482d6b00041023aaa13d6a9c7dad09d084a76770449ba357bbcb51fd3",
+      "raw_models.py": "4a0bb4828e87b17c968a189d0a3595e446dbd411bc0a5e1ee59419ce4d244613",
+      "raw_preprocessing.py": "bd8438bc0fac2c458771173c848ca67abcff3ca870eb9196350756f94a5a188d",
+      "runtime.py": "15cd2c2fc7585379c8fe2debf1dc31a602716b291768646bb9f08707896a6fd7",
+      "safe.py": "6b49f933525aa56eaf13200ce0fb1519afd8d5aeabd549a5221313c03c1a7f4b",
+      "scene.py": "eea970616341480a0ef01caf70ee54de306be0b7da0db0aeccbf72f8ecccba54",
+      "selftest.py": "12e9efd81c267658a8d3ccb51e0f379d2efb7f75e24070559d39df01c1cdb27c",
+      "stack.py": "94f04ca0e250b38ad0e05a086c181cbd71a513a0588c41bd061399aac31e328b",
+      "temporal.py": "36462cf05ca1f4ead4c2106e35856c70f909e812af51e59e5931d3f95b3d826d",
+      "unwrap.py": "26d5ea78769270d39ac7ed108398469e2339609d6a7ca5680b6ad966dd99dbd5",
+      "visibility.py": "116388cd78981050bb2e1b80248973318a5cbd3b4737c038543a2c10e1e87fc9",
+      "lib/libisce2_s1_native.so": "a5f2ecbeffcca1171c903dbf1fe48c37b5572a0f5710d7d0ab5b55fb3edccc45"
+    },
+    "runtime": {
+      "python": "3.12.14",
+      "numpy": "2.3.5",
+      "scipy": "1.17.0",
+      "tifffile": "2026.5.15",
+      "h5py": "3.16.0",
+      "bpack": "1.3.1",
+      "bitstruct": "8.24.0",
+      "pyerfa": "2.0.1.5"
+    },
+    "platform": "linux",
+    "machine": "x86_64",
+    "frozen_container": null,
+    "sha256": "d498f11ef70b3fa11284402ba8ed15dfed4d33cb381285960a9b9f8646a60d7b"
+  },
+  "cases": [
+    {
+      "name": "explicit_relative_model",
+      "data_kind": "synthetic_physical_echoes_and_original_schema_synthetic_auxiliaries",
+      "chain": [
+        "real_packet_decoder",
+        "PCC_RF_replica_reconstruction",
+        "PG_drift_compensation",
+        "internal_delay_correction",
+        "range_compression",
+        "complex_antenna_backprojection",
+        "explicit_relative_radiometry"
+      ],
+      "target_relative_amplitude": 0.997740025894101,
+      "target_phase_error_rad": 0.0003352686995595095,
+      "instrument_gain_maximum_relative_error": 0.0001759718741468689,
+      "peak_flat_index": 4,
+      "antenna_applied": true,
+      "radiometry_applied": true,
+      "absolute_backscatter_units": false,
+      "radiometric_status": "relative_model_estimate",
+      "radiometry_valid_pixels": 3,
+      "target_rcs_m2": null,
+      "known_rcs_m2": null,
+      "target_relative_rcs_error": null,
+      "replica_count": 1,
+      "limits": {
+        "maximum_relative_amplitude_error": 0.015,
+        "maximum_phase_error_rad": 0.01,
+        "maximum_relative_rcs_error": 0.03
+      },
+      "passed": true,
+      "scientific_acceptance": false,
+      "real_raw_to_ipf_comparison": false,
+      "scope": "Encoded synthetic chain and operator consistency; does not certify absolute physical calibration or whole IPF parity",
+      "input_sha256": {
+        "SYNTHETIC-aux-cal.xml": "5ac81babad51aba945b8e8353a4b0013ea4fb56ca1f942e20bb6835df4466887",
+        "SYNTHETIC_attitude.npz": "11481e2a7c978463832da7989eeafb494c70b45993461ae0b7a9bc02bf5e5a37",
+        "SYNTHETIC_internal_calibration.dat": "836b1c559c8bb5663573a1b85230a6dcc1336770949f7ad67e348884ae324178",
+        "SYNTHETIC_physical_echo.dat": "86cb08c3240b0febb495ede0b132ef4c0d9f1d830fd4586e8d5e3691aa65c370",
+        "SYNTHETIC_steering.npz": "3b7d2abbcb71d21fc9397b039d4fd09aad80e0c88207acae79a0eccc15b2d96a",
+        "SYNTHETIC-aux-ins.xml": "bcc000d67d2bb70a0a5c869fdc9c05a75e41d94568f1ceaedc9e685766a12b2f",
+        "SYNTHETIC-aux-pp1.xml": "9849fb1989771650a3c146e5f5881ff9bea00776a43409c92eb6664ea5d3be5f"
+      },
+      "outputs_sha256": {
+        "rcs_gain_numerator.npy": {
+          "sha256": "73c4abc4387abe8855ecb44254870fe550f91f9b178fd268260f337fba1f21a7",
+          "bytes": 200
+        },
+        "psf_area_numerator.npy": {
+          "sha256": "a55abe03e89f94089fe0ec4c55d768dff1537d05fe7ac7ca1d6587de52cb43e7",
+          "bytes": 200
+        },
+        "rcs_valid.npy": {
+          "sha256": "a82a422cacbff7d2e218d990773a9edd86b10392ed90110947fdf1b2c794fd83",
+          "bytes": 137
+        },
+        "radiometry_valid.npy": {
+          "sha256": "a82a422cacbff7d2e218d990773a9edd86b10392ed90110947fdf1b2c794fd83",
+          "bytes": 137
+        },
+        "effective_area_m2.npy": {
+          "sha256": "9d96cf89e8b45c684130200ada6b90d0deb31e8db8102628b04ada7b8e5eda19",
+          "bytes": 200
+        },
+        "rcs.npy": {
+          "sha256": "6d9f46b574872df3fab47feb68b005e56326670addd8ba3ca07ddf85edca5fe2",
+          "bytes": 200
+        },
+        "gamma0.npy": {
+          "sha256": "1943cbd876dd7f3b1ea5a0daefd702fa9ec1994bf431ef5448568434ae2ffa71",
+          "bytes": 200
+        },
+        "sigma0.npy": {
+          "sha256": "2f88c6e9f8b3a5a04b3796d40b58c9bcd0d1c8e2dba88fbfbbbc38c65bc78503",
+          "bytes": 200
+        },
+        "beta0.npy": {
+          "sha256": "98f194573cce3a690c739ebe4278e72cdd9404780cde0563c2b105758d3cb19e",
+          "bytes": 200
+        },
+        "antenna_weight_moment.npy": {
+          "sha256": "73c4abc4387abe8855ecb44254870fe550f91f9b178fd268260f337fba1f21a7",
+          "bytes": 200
+        },
+        "antenna_normalization.npy": {
+          "sha256": "73c4abc4387abe8855ecb44254870fe550f91f9b178fd268260f337fba1f21a7",
+          "bytes": 200
+        },
+        "antenna_valid.npy": {
+          "sha256": "ddfc04833105abad2cef14e8d615371e99dc91605616b7c238066fcbd1750ea7",
+          "bytes": 137
+        },
+        "calibration_replica_index.npy": {
+          "sha256": "41b5c1875b3db4ec04b6f65eafc390ffaf6ca6689efc72f8b885069aa660dcb9",
+          "bytes": 260
+        },
+        "calibration_quality.npy": {
+          "sha256": "a5161f0d358ae307c99c9ad958f39c7971136b0aacb1f67ccc7541b1828b7d54",
+          "bytes": 194
+        },
+        "calibration_pulse_valid.npy": {
+          "sha256": "f3bc2c02e56a7b34d63da751702ee544748d8de8695c447663deaf3acc57564c",
+          "bytes": 161
+        },
+        "calibration_transmit_bias.npy": {
+          "sha256": "3322bb37994c6ed268786eb46f1e5dc4c681649ab9034c44a0fcd0c800ccb614",
+          "bytes": 392
+        },
+        "calibration_range_delay.npy": {
+          "sha256": "7675c055c901c18f6c612632f3e576081d9277e9aafbc938c1ac22328068a988",
+          "bytes": 392
+        },
+        "calibration_gain.npy": {
+          "sha256": "7d698f885e6e0d9e6e94d584c3d40282bc89d56eea1f10863474644da3dee973",
+          "bytes": 392
+        },
+        "receive_pri_count.npy": {
+          "sha256": "dc684ab90d8fabbc86e10d9b4fc06df2964498c7d2d12dcc9257c504800f0997",
+          "bytes": 260
+        },
+        "transmit_packet_index.npy": {
+          "sha256": "667608171b2cbdbcae2e99a58cbdca85b561d9d4743f3fd02d59780b1db45b74",
+          "bytes": 392
+        },
+        "orbit_velocities.npy": {
+          "sha256": "b86055451decdefddb11c9e54fc2d046b1d4c60e68e2599485434799a1d3df45",
+          "bytes": 344
+        },
+        "orbit_positions.npy": {
+          "sha256": "7e4dc4f916acc7a197a0c7b51b44df4723da73164f47f9955b2d4cf5d317aef0",
+          "bytes": 344
+        },
+        "orbit_times.npy": {
+          "sha256": "aa1b022ca74299362dc9d1f66cebbe9c424173a332f6565309c2bf2af4203824",
+          "bytes": 200
+        },
+        "pulse_replica_length.npy": {
+          "sha256": "ebd4a0ee75b593825948f08a4b379e48180765d466430a84d1e8445bb5d657a8",
+          "bytes": 260
+        },
+        "pulse_replica_energy.npy": {
+          "sha256": "fb34b5369a5957a9c1024629d72e88a632be3c376d87c75cb474277645a52106",
+          "bytes": 392
+        },
+        "pulse_range_carrier.npy": {
+          "sha256": "59eb6001619434e97fe91995c7825a1f451bff346cbdbd0050e0de116fde55f6",
+          "bytes": 392
+        },
+        "pulse_sample_rate.npy": {
+          "sha256": "f5c7dc2a24ceef053d5e87a2fb44a528ecf5864d79c843df77e85e11213cfe01",
+          "bytes": 392
+        },
+        "pulse_delay_start.npy": {
+          "sha256": "7e7fedfd285164f5f7e3759f047a7cf7079de5988d3851a0f65a767edc8ad219",
+          "bytes": 392
+        },
+        "pulse_transmit_time.npy": {
+          "sha256": "e9cab36ec0121fb614760c70271ccd4caee3bf323d1097e61f1e75d6f59392ce",
+          "bytes": 392
+        },
+        "geometry_valid.npy": {
+          "sha256": "a82a422cacbff7d2e218d990773a9edd86b10392ed90110947fdf1b2c794fd83",
+          "bytes": 137
+        },
+        "slant_range.npy": {
+          "sha256": "eac210f044768f63d6aba61777c0e14934e2f1f10cd3d3eaaaf79124c38fd61e",
+          "bytes": 200
+        },
+        "radar_time.npy": {
+          "sha256": "f2a12f2831cbd12836d6712ad2b730cbd7be38ae50dac1c9ba0818d161796ec4",
+          "bytes": 200
+        },
+        "incidenceAngle.npy": {
+          "sha256": "d11c0387a7d8c7d4f8ede0119b36f099bc195fb1faa6faaeb0613e2a109accf4",
+          "bytes": 200
+        },
+        "height.npy": {
+          "sha256": "4f8fe05f6953c4939ac4a3b69210b7f9a410b36b5b0de4d71a3e05a157b9caf5",
+          "bytes": 200
+        },
+        "ecef.npy": {
+          "sha256": "e943a49cc6ec1a36734e0e643bf8473df9b97808906c74c64379d5f7c0e7a29c",
+          "bytes": 344
+        },
+        "longitude.npy": {
+          "sha256": "e025a53bdb60fa09b9daf6b1adb70ac1637e29b4501b04848822eaba08e4c01c",
+          "bytes": 200
+        },
+        "latitude.npy": {
+          "sha256": "2a2d8958daf361d0b1fad3ea8a72255b129125051f71d47093d26a2a5e326e73",
+          "bytes": 200
+        },
+        "pulse_count.npy": {
+          "sha256": "4f1b4a41701948b83f5dfad3ce267ca6e8362268803d2a3b4b429bab4b6bd2e5",
+          "bytes": 164
+        },
+        "valid.npy": {
+          "sha256": "ddfc04833105abad2cef14e8d615371e99dc91605616b7c238066fcbd1750ea7",
+          "bytes": 137
+        },
+        "slc.npy": {
+          "sha256": "91888d7e2cad951a5dd26b502ccc68c7c20e07e2d99d94dda6cbf5fddf47d16c",
+          "bytes": 200
+        },
+        "range_valid.npy": {
+          "sha256": "42d1b45e5efa169c0d1fc1eb906b52b776a345ef942f641e5ce4a974c7fde6dd",
+          "bytes": 33920
+        },
+        "range_compressed.npy": {
+          "sha256": "24fb1295d7c993964c964af66676514e33f0c19a9ad34107e8d54a71d1b700c3",
+          "bytes": 270464
+        },
+        "calibration_replicas/replica_00000_valid.npy": {
+          "sha256": "45c7649ba3bf2057b517e587bfec5d433954848e1deadf707fad566ef3b5b749",
+          "bytes": 498
+        },
+        "calibration_replicas/replica_00000.npy": {
+          "sha256": "81c4a0821065a522e24353a5ee60f30698e7236b83a0c8f82af5d6b7fda50ac8",
+          "bytes": 3088
+        }
+      }
+    },
+    {
+      "name": "known_rcs_scale",
+      "data_kind": "synthetic_physical_echoes_and_original_schema_synthetic_auxiliaries",
+      "chain": [
+        "real_packet_decoder",
+        "PCC_RF_replica_reconstruction",
+        "PG_drift_compensation",
+        "internal_delay_correction",
+        "range_compression",
+        "complex_antenna_backprojection",
+        "independent_known_RCS_scale"
+      ],
+      "target_relative_amplitude": 0.997740025894101,
+      "target_phase_error_rad": 0.0003352686995595095,
+      "instrument_gain_maximum_relative_error": 0.0001759718741468689,
+      "peak_flat_index": 4,
+      "antenna_applied": true,
+      "radiometry_applied": true,
+      "absolute_backscatter_units": true,
+      "radiometric_status": "absolute_known_targets",
+      "radiometry_valid_pixels": 3,
+      "target_rcs_m2": 99.54851592711611,
+      "known_rcs_m2": 100.0,
+      "target_relative_rcs_error": 0.004514840728838898,
+      "replica_count": 1,
+      "limits": {
+        "maximum_relative_amplitude_error": 0.015,
+        "maximum_phase_error_rad": 0.01,
+        "maximum_relative_rcs_error": 0.03
+      },
+      "passed": true,
+      "scientific_acceptance": false,
+      "real_raw_to_ipf_comparison": false,
+      "scope": "Encoded synthetic chain and operator consistency; does not certify absolute physical calibration or whole IPF parity",
+      "input_sha256": {
+        "SYNTHETIC-aux-cal.xml": "5ac81babad51aba945b8e8353a4b0013ea4fb56ca1f942e20bb6835df4466887",
+        "SYNTHETIC_absolute_scale.npz": "4ebee8744e3ce8770ec6dd5c0b203653dc6e71c3f8e5980af8000a885a202479",
+        "SYNTHETIC_attitude.npz": "11481e2a7c978463832da7989eeafb494c70b45993461ae0b7a9bc02bf5e5a37",
+        "SYNTHETIC_internal_calibration.dat": "836b1c559c8bb5663573a1b85230a6dcc1336770949f7ad67e348884ae324178",
+        "SYNTHETIC_physical_echo.dat": "86cb08c3240b0febb495ede0b132ef4c0d9f1d830fd4586e8d5e3691aa65c370",
+        "SYNTHETIC_steering.npz": "3b7d2abbcb71d21fc9397b039d4fd09aad80e0c88207acae79a0eccc15b2d96a",
+        "SYNTHETIC-aux-ins.xml": "bcc000d67d2bb70a0a5c869fdc9c05a75e41d94568f1ceaedc9e685766a12b2f",
+        "SYNTHETIC-aux-pp1.xml": "9849fb1989771650a3c146e5f5881ff9bea00776a43409c92eb6664ea5d3be5f"
+      },
+      "outputs_sha256": {
+        "rcs_gain_numerator.npy": {
+          "sha256": "73c4abc4387abe8855ecb44254870fe550f91f9b178fd268260f337fba1f21a7",
+          "bytes": 200
+        },
+        "psf_area_numerator.npy": {
+          "sha256": "a55abe03e89f94089fe0ec4c55d768dff1537d05fe7ac7ca1d6587de52cb43e7",
+          "bytes": 200
+        },
+        "rcs_valid.npy": {
+          "sha256": "a82a422cacbff7d2e218d990773a9edd86b10392ed90110947fdf1b2c794fd83",
+          "bytes": 137
+        },
+        "radiometry_valid.npy": {
+          "sha256": "a82a422cacbff7d2e218d990773a9edd86b10392ed90110947fdf1b2c794fd83",
+          "bytes": 137
+        },
+        "effective_area_m2.npy": {
+          "sha256": "9d96cf89e8b45c684130200ada6b90d0deb31e8db8102628b04ada7b8e5eda19",
+          "bytes": 200
+        },
+        "rcs.npy": {
+          "sha256": "a06b63caaeccbba990a1b1d18012afc4c73cad6c254702a802ed8a43256aa7bc",
+          "bytes": 200
+        },
+        "gamma0.npy": {
+          "sha256": "2a2da3bb0c3b5f4678262023b95c034787fe74d1e83675cd26ca8b50892bbe2e",
+          "bytes": 200
+        },
+        "sigma0.npy": {
+          "sha256": "a3dd15d7974bd9cf72a8edf8be8a4956b4e7192bf0dc6034d00355b92ed2153f",
+          "bytes": 200
+        },
+        "beta0.npy": {
+          "sha256": "7295978e4c591d29af96aa4a55ece0b1bde907ea5ef0d4cb4d8ab0133067751d",
+          "bytes": 200
+        },
+        "antenna_weight_moment.npy": {
+          "sha256": "73c4abc4387abe8855ecb44254870fe550f91f9b178fd268260f337fba1f21a7",
+          "bytes": 200
+        },
+        "antenna_normalization.npy": {
+          "sha256": "73c4abc4387abe8855ecb44254870fe550f91f9b178fd268260f337fba1f21a7",
+          "bytes": 200
+        },
+        "antenna_valid.npy": {
+          "sha256": "ddfc04833105abad2cef14e8d615371e99dc91605616b7c238066fcbd1750ea7",
+          "bytes": 137
+        },
+        "calibration_replica_index.npy": {
+          "sha256": "41b5c1875b3db4ec04b6f65eafc390ffaf6ca6689efc72f8b885069aa660dcb9",
+          "bytes": 260
+        },
+        "calibration_quality.npy": {
+          "sha256": "a5161f0d358ae307c99c9ad958f39c7971136b0aacb1f67ccc7541b1828b7d54",
+          "bytes": 194
+        },
+        "calibration_pulse_valid.npy": {
+          "sha256": "f3bc2c02e56a7b34d63da751702ee544748d8de8695c447663deaf3acc57564c",
+          "bytes": 161
+        },
+        "calibration_transmit_bias.npy": {
+          "sha256": "3322bb37994c6ed268786eb46f1e5dc4c681649ab9034c44a0fcd0c800ccb614",
+          "bytes": 392
+        },
+        "calibration_range_delay.npy": {
+          "sha256": "7675c055c901c18f6c612632f3e576081d9277e9aafbc938c1ac22328068a988",
+          "bytes": 392
+        },
+        "calibration_gain.npy": {
+          "sha256": "7d698f885e6e0d9e6e94d584c3d40282bc89d56eea1f10863474644da3dee973",
+          "bytes": 392
+        },
+        "receive_pri_count.npy": {
+          "sha256": "dc684ab90d8fabbc86e10d9b4fc06df2964498c7d2d12dcc9257c504800f0997",
+          "bytes": 260
+        },
+        "transmit_packet_index.npy": {
+          "sha256": "667608171b2cbdbcae2e99a58cbdca85b561d9d4743f3fd02d59780b1db45b74",
+          "bytes": 392
+        },
+        "orbit_velocities.npy": {
+          "sha256": "b86055451decdefddb11c9e54fc2d046b1d4c60e68e2599485434799a1d3df45",
+          "bytes": 344
+        },
+        "orbit_positions.npy": {
+          "sha256": "7e4dc4f916acc7a197a0c7b51b44df4723da73164f47f9955b2d4cf5d317aef0",
+          "bytes": 344
+        },
+        "orbit_times.npy": {
+          "sha256": "aa1b022ca74299362dc9d1f66cebbe9c424173a332f6565309c2bf2af4203824",
+          "bytes": 200
+        },
+        "pulse_replica_length.npy": {
+          "sha256": "ebd4a0ee75b593825948f08a4b379e48180765d466430a84d1e8445bb5d657a8",
+          "bytes": 260
+        },
+        "pulse_replica_energy.npy": {
+          "sha256": "fb34b5369a5957a9c1024629d72e88a632be3c376d87c75cb474277645a52106",
+          "bytes": 392
+        },
+        "pulse_range_carrier.npy": {
+          "sha256": "59eb6001619434e97fe91995c7825a1f451bff346cbdbd0050e0de116fde55f6",
+          "bytes": 392
+        },
+        "pulse_sample_rate.npy": {
+          "sha256": "f5c7dc2a24ceef053d5e87a2fb44a528ecf5864d79c843df77e85e11213cfe01",
+          "bytes": 392
+        },
+        "pulse_delay_start.npy": {
+          "sha256": "7e7fedfd285164f5f7e3759f047a7cf7079de5988d3851a0f65a767edc8ad219",
+          "bytes": 392
+        },
+        "pulse_transmit_time.npy": {
+          "sha256": "e9cab36ec0121fb614760c70271ccd4caee3bf323d1097e61f1e75d6f59392ce",
+          "bytes": 392
+        },
+        "geometry_valid.npy": {
+          "sha256": "a82a422cacbff7d2e218d990773a9edd86b10392ed90110947fdf1b2c794fd83",
+          "bytes": 137
+        },
+        "slant_range.npy": {
+          "sha256": "eac210f044768f63d6aba61777c0e14934e2f1f10cd3d3eaaaf79124c38fd61e",
+          "bytes": 200
+        },
+        "radar_time.npy": {
+          "sha256": "f2a12f2831cbd12836d6712ad2b730cbd7be38ae50dac1c9ba0818d161796ec4",
+          "bytes": 200
+        },
+        "incidenceAngle.npy": {
+          "sha256": "d11c0387a7d8c7d4f8ede0119b36f099bc195fb1faa6faaeb0613e2a109accf4",
+          "bytes": 200
+        },
+        "height.npy": {
+          "sha256": "4f8fe05f6953c4939ac4a3b69210b7f9a410b36b5b0de4d71a3e05a157b9caf5",
+          "bytes": 200
+        },
+        "ecef.npy": {
+          "sha256": "e943a49cc6ec1a36734e0e643bf8473df9b97808906c74c64379d5f7c0e7a29c",
+          "bytes": 344
+        },
+        "longitude.npy": {
+          "sha256": "e025a53bdb60fa09b9daf6b1adb70ac1637e29b4501b04848822eaba08e4c01c",
+          "bytes": 200
+        },
+        "latitude.npy": {
+          "sha256": "2a2d8958daf361d0b1fad3ea8a72255b129125051f71d47093d26a2a5e326e73",
+          "bytes": 200
+        },
+        "pulse_count.npy": {
+          "sha256": "4f1b4a41701948b83f5dfad3ce267ca6e8362268803d2a3b4b429bab4b6bd2e5",
+          "bytes": 164
+        },
+        "valid.npy": {
+          "sha256": "ddfc04833105abad2cef14e8d615371e99dc91605616b7c238066fcbd1750ea7",
+          "bytes": 137
+        },
+        "slc.npy": {
+          "sha256": "91888d7e2cad951a5dd26b502ccc68c7c20e07e2d99d94dda6cbf5fddf47d16c",
+          "bytes": 200
+        },
+        "range_valid.npy": {
+          "sha256": "42d1b45e5efa169c0d1fc1eb906b52b776a345ef942f641e5ce4a974c7fde6dd",
+          "bytes": 33920
+        },
+        "range_compressed.npy": {
+          "sha256": "24fb1295d7c993964c964af66676514e33f0c19a9ad34107e8d54a71d1b700c3",
+          "bytes": 270464
+        },
+        "calibration_replicas/replica_00000_valid.npy": {
+          "sha256": "45c7649ba3bf2057b517e587bfec5d433954848e1deadf707fad566ef3b5b749",
+          "bytes": 498
+        },
+        "calibration_replicas/replica_00000.npy": {
+          "sha256": "81c4a0821065a522e24353a5ee60f30698e7236b83a0c8f82af5d6b7fda50ac8",
+          "bytes": 3088
+        }
+      }
+    }
+  ],
+  "passed": true,
+  "scientific_acceptance": false,
+  "real_raw_to_ipf_comparison": false,
+  "scope": "Synthetic independent forward echoes and declared known-RCS observations; not real-scene qualification"
+}

@@ -1,0 +1,18 @@
+{
+  "checks": {
+    "doppler_sinc": "passed",
+    "fft_runtime": "passed",
+    "hermite_orbit": "passed",
+    "tiff_hdf5_unicode_paths": "passed"
+  },
+  "native": {
+    "available": true,
+    "backend": "native",
+    "version": "isce2-s1-native/0.1.0;abi=1"
+  },
+  "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+  "scientific_acceptance": false,
+  "scope": "Installed runtime and analytic numerical identities",
+  "status": "passed",
+  "synthetic_only": true
+}

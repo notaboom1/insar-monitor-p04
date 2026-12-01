@@ -2266,3 +2266,20 @@ dependency failures and remaining native/time-scale blockers are detailed in `RE
 For base `b0451326f56f55b766a503870244790ea002cb5e`, corrected native ISCE2 reference-date formatting and MintPy loaded-stack output path. Strengthened quality-ledger holdout/type/not-applicable checks. These are software contract fixes; the full quality product remains unimplemented and `scientific_readiness=NOT_VALIDATED` is preserved.
 
 Fresh Linux/Python 3.12.14 validation: original 697 passed/7 skipped; patched 713 passed/7 skipped; focused 38 passed; the same focused tests on original source 19 failed/19 passed. Repository checks and isolated wheel import/CLI smoke passed, with 77 package files matching patched source. No native engine or physical/geodetic validation was executed. Detailed scope, remaining defects and next steps are in `docs/SCIENTIFIC_VALIDATION_AUDIT_20261129_UK.md`, `docs/CODEX_SCIENTIFIC_VALIDATION_NEXT_UK.txt` and `reports/scientific-audit-20261129/validation.json`.
+
+## Embedded ISCE2 S1 engine integration, 2026-12-01
+
+Added the supplied 0.4.0 source package, Windows DLL, native sources/notices,
+reference material and engine tests. Added single-swath and scene-stack host
+adapters plus an `embedded` dependency extra and wheel package-data rules. The
+full Windows host + engine regression run passed (1506 passed, 14 skipped,
+23 subtests); installed engine self-test passed 11 groups and the built host
+wheel contains the package, adapters and DLL. Detailed evidence and limits:
+`docs/isce2_s1/HOST_INTEGRATION_REPORT_UK.md`.
+
+The API run route remains HTTP 501; projects/jobs/SAR workers, UI run controls,
+embedded HDF5 consumption by SBAS/MintPy, a private Python runtime and the
+application installer are not implemented. Native rebuild was blocked because
+CMake is unavailable on this machine. No real SAFE-to-output or independent
+IPF/reference comparison was performed. Scientific readiness remains
+`NOT_VALIDATED` and no run is promoted by the unit/synthetic checks.

@@ -1,0 +1,18 @@
+cmake_minimum_required(VERSION 3.20)
+project(isce2_s1_native VERSION 0.3.0 LANGUAGES C CXX)
+add_library(isce2_s1_native SHARED native/isce2_s1_native.cpp native/orbitHermite.c)
+target_sources(isce2_s1_native PRIVATE native/raw/huffman.c native/raw/raw_bridge.c native/raw/backproject.cpp)
+include(native/icu/icu.cmake)
+target_compile_features(isce2_s1_native PRIVATE cxx_std_17)
+target_compile_definitions(isce2_s1_native PRIVATE ISCE2_S1_BUILD=1)
+set_target_properties(isce2_s1_native PROPERTIES C_VISIBILITY_PRESET hidden
+    CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN YES)
+if(MSVC)
+    target_compile_options(isce2_s1_native PRIVATE /W4 /fp:precise)
+    set_property(TARGET isce2_s1_native PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+else()
+    target_compile_options(isce2_s1_native PRIVATE -Wall -Wextra -Wpedantic -fno-fast-math)
+endif()
+install(TARGETS isce2_s1_native RUNTIME DESTINATION isce2_s1/lib
+    LIBRARY DESTINATION isce2_s1/lib ARCHIVE DESTINATION lib)
+install(FILES native/isce2_s1_native.h DESTINATION include)

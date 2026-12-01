@@ -1,0 +1,34 @@
+Processing /workspace/scratch/e882301529ab/_wheel_policy_check/isce2_s1-0.1.0-py3-none-linux_x86_64.whl
+Collecting numpy==2.3.5 (from -r /workspace/scratch/e882301529ab/isce2_s1_windows/requirements-windows.lock (line 4))
+  Using cached numpy-2.3.5-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (62 kB)
+Collecting scipy==1.17.0 (from -r /workspace/scratch/e882301529ab/isce2_s1_windows/requirements-windows.lock (line 5))
+  Using cached scipy-1.17.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (62 kB)
+Collecting tifffile==2026.11.26 (from -r /workspace/scratch/e882301529ab/isce2_s1_windows/requirements-windows.lock (line 6))
+  Using cached tifffile-2026.11.26-py3-none-any.whl.metadata (32 kB)
+Collecting h5py==3.16.0 (from -r /workspace/scratch/e882301529ab/isce2_s1_windows/requirements-windows.lock (line 7))
+  Using cached h5py-3.16.0-cp312-cp312-manylinux_2_28_x86_64.whl.metadata (3.0 kB)
+Using cached numpy-2.3.5-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (16.6 MB)
+Using cached scipy-1.17.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (35.0 MB)
+Using cached tifffile-2026.11.26-py3-none-any.whl (281 kB)
+Using cached h5py-3.16.0-cp312-cp312-manylinux_2_28_x86_64.whl (5.4 MB)
+Installing collected packages: numpy, tifffile, scipy, h5py, isce2-s1
+Successfully installed h5py-3.16.0 isce2-s1-0.1.0 numpy-2.3.5 scipy-1.17.0 tifffile-2026.11.26
+{"isce2_s1": "/workspace/scratch/e882301529ab/installed-isolated-6q91zra0/lib/python3.12/site-packages/isce2_s1/__init__.py", "numpy": "/workspace/scratch/e882301529ab/installed-isolated-6q91zra0/lib/python3.12/site-packages/numpy/__init__.py", "scipy": "/workspace/scratch/e882301529ab/installed-isolated-6q91zra0/lib/python3.12/site-packages/scipy/__init__.py", "tifffile": "/workspace/scratch/e882301529ab/installed-isolated-6q91zra0/lib/python3.12/site-packages/tifffile/__init__.py", "h5py": "/workspace/scratch/e882301529ab/installed-isolated-6q91zra0/lib/python3.12/site-packages/h5py/__init__.py"}
+{
+  "status": "passed",
+  "checks": {
+    "hermite_orbit": "passed",
+    "doppler_sinc": "passed",
+    "fft_runtime": "passed",
+    "tiff_hdf5_unicode_paths": "passed"
+  },
+  "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+  "native": {
+    "available": true,
+    "backend": "native",
+    "version": "isce2-s1-native/0.1.0;abi=1"
+  },
+  "synthetic_only": true,
+  "scientific_acceptance": false,
+  "scope": "Installed runtime and analytic numerical identities"
+}

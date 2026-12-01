@@ -1,0 +1,158 @@
+running egg_info
+writing src/isce2_s1.egg-info/PKG-INFO
+writing dependency_links to src/isce2_s1.egg-info/dependency_links.txt
+writing entry points to src/isce2_s1.egg-info/entry_points.txt
+writing requirements to src/isce2_s1.egg-info/requires.txt
+writing top-level names to src/isce2_s1.egg-info/top_level.txt
+reading manifest file 'src/isce2_s1.egg-info/SOURCES.txt'
+reading manifest template 'MANIFEST.in'
+adding license file 'LICENSE'
+adding license file 'NOTICE'
+adding license file 'third_party/ISCE2_LICENSE.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/LIBCXX-LICENSE.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/LIBCXXABI-LICENSE.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/LIBUNWIND-LICENSE.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/MINGW-COPYING.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/ZIG-LICENSE.txt'
+writing manifest file 'src/isce2_s1.egg-info/SOURCES.txt'
+running bdist_wheel
+running build
+running build_py
+running egg_info
+writing src/isce2_s1.egg-info/PKG-INFO
+writing dependency_links to src/isce2_s1.egg-info/dependency_links.txt
+writing entry points to src/isce2_s1.egg-info/entry_points.txt
+writing requirements to src/isce2_s1.egg-info/requires.txt
+writing top-level names to src/isce2_s1.egg-info/top_level.txt
+reading manifest file 'src/isce2_s1.egg-info/SOURCES.txt'
+reading manifest template 'MANIFEST.in'
+adding license file 'LICENSE'
+adding license file 'NOTICE'
+adding license file 'third_party/ISCE2_LICENSE.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/LIBCXX-LICENSE.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/LIBCXXABI-LICENSE.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/LIBUNWIND-LICENSE.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/MINGW-COPYING.txt'
+adding license file 'prebuilt/windows-x86_64/toolchain-notices/ZIG-LICENSE.txt'
+writing manifest file 'src/isce2_s1.egg-info/SOURCES.txt'
+running build_ext
+installing to build/bdist.linux-x86_64/wheel
+running install
+running install_lib
+creating build/bdist.linux-x86_64/wheel
+creating build/bdist.linux-x86_64/wheel/isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/pipeline.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/_native.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/orbit.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/selftest.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/esd.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/__init__.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/filtering.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/models.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/geometry.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+creating build/bdist.linux-x86_64/wheel/isce2_s1/lib
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/lib/isce2_s1_native.dll -> build/bdist.linux-x86_64/wheel/./isce2_s1/lib
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/export.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/unwrap.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/phase.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/errors.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/cli.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/__main__.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/stack.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/runtime.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/coregistration.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+copying build/lib.linux-x86_64-cpython-312/isce2_s1/safe.py -> build/bdist.linux-x86_64/wheel/./isce2_s1
+running install_egg_info
+Copying src/isce2_s1.egg-info to build/bdist.linux-x86_64/wheel/./isce2_s1-0.1.0-py3.12.egg-info
+running install_scripts
+creating build/bdist.linux-x86_64/wheel/isce2_s1-0.1.0.dist-info/WHEEL
+creating '/workspace/scratch/e882301529ab/isce2_s1_windows/dist/.tmp-kv__rf0v/isce2_s1-0.1.0-py3-none-win_amd64.whl' and adding 'build/bdist.linux-x86_64/wheel' to it
+adding 'isce2_s1/__init__.py'
+adding 'isce2_s1/__main__.py'
+adding 'isce2_s1/_native.py'
+adding 'isce2_s1/cli.py'
+adding 'isce2_s1/coregistration.py'
+adding 'isce2_s1/errors.py'
+adding 'isce2_s1/esd.py'
+adding 'isce2_s1/export.py'
+adding 'isce2_s1/filtering.py'
+adding 'isce2_s1/geometry.py'
+adding 'isce2_s1/models.py'
+adding 'isce2_s1/orbit.py'
+adding 'isce2_s1/phase.py'
+adding 'isce2_s1/pipeline.py'
+adding 'isce2_s1/runtime.py'
+adding 'isce2_s1/safe.py'
+adding 'isce2_s1/selftest.py'
+adding 'isce2_s1/stack.py'
+adding 'isce2_s1/unwrap.py'
+adding 'isce2_s1/lib/isce2_s1_native.dll'
+adding 'isce2_s1-0.1.0.dist-info/licenses/LICENSE'
+adding 'isce2_s1-0.1.0.dist-info/licenses/NOTICE'
+adding 'isce2_s1-0.1.0.dist-info/licenses/prebuilt/windows-x86_64/toolchain-notices/LIBCXX-LICENSE.txt'
+adding 'isce2_s1-0.1.0.dist-info/licenses/prebuilt/windows-x86_64/toolchain-notices/LIBCXXABI-LICENSE.txt'
+adding 'isce2_s1-0.1.0.dist-info/licenses/prebuilt/windows-x86_64/toolchain-notices/LIBUNWIND-LICENSE.txt'
+adding 'isce2_s1-0.1.0.dist-info/licenses/prebuilt/windows-x86_64/toolchain-notices/MINGW-COPYING.txt'
+adding 'isce2_s1-0.1.0.dist-info/licenses/prebuilt/windows-x86_64/toolchain-notices/ZIG-LICENSE.txt'
+adding 'isce2_s1-0.1.0.dist-info/licenses/third_party/ISCE2_LICENSE.txt'
+adding 'isce2_s1-0.1.0.dist-info/METADATA'
+adding 'isce2_s1-0.1.0.dist-info/WHEEL'
+adding 'isce2_s1-0.1.0.dist-info/entry_points.txt'
+adding 'isce2_s1-0.1.0.dist-info/top_level.txt'
+adding 'isce2_s1-0.1.0.dist-info/RECORD'
+removing build/bdist.linux-x86_64/wheel
+Successfully built isce2_s1-0.1.0-py3-none-win_amd64.whl
+* Getting build dependencies for wheel...
+warning: no files found matching '*.txt' under directory 'docs'
+warning: no files found matching '*.json' under directory 'docs'
+warning: no files found matching '*.md' under directory 'integration'
+warning: no files found matching '*.json' under directory 'integration'
+warning: no files found matching '*.txt' under directory 'integration'
+warning: no files found matching '*.py' under directory 'examples'
+warning: no files found matching '*.md' under directory 'examples'
+warning: no files found matching '*.txt' under directory 'examples'
+warning: no files found matching '*.xml' under directory 'tests'
+warning: no files found matching '*.json' under directory 'tests'
+warning: no files found matching '*.txt' under directory 'tests'
+warning: no files found matching '*.md' under directory 'third_party'
+no previously-included directories found matching 'build'
+no previously-included directories found matching 'dist'
+no previously-included directories found matching '.git'
+no previously-included directories found matching '.pytest_cache'
+warning: no previously-included files matching '*.pyc' found anywhere in distribution
+warning: no previously-included files matching '*.pyo' found anywhere in distribution
+warning: no previously-included files matching '__pycache__' found anywhere in distribution
+warning: no previously-included files matching '*.so' found anywhere in distribution
+warning: no previously-included files matching '*.dylib' found anywhere in distribution
+warning: no previously-included files matching '*.pyd' found anywhere in distribution
+warning: no previously-included files matching '*.lib' found anywhere in distribution
+warning: no previously-included files matching '*.pdb' found anywhere in distribution
+warning: no previously-included files matching '*.o' found anywhere in distribution
+warning: no previously-included files matching '*.obj' found anywhere in distribution
+* Building wheel...
+warning: no files found matching '*.txt' under directory 'docs'
+warning: no files found matching '*.json' under directory 'docs'
+warning: no files found matching '*.md' under directory 'integration'
+warning: no files found matching '*.json' under directory 'integration'
+warning: no files found matching '*.txt' under directory 'integration'
+warning: no files found matching '*.py' under directory 'examples'
+warning: no files found matching '*.md' under directory 'examples'
+warning: no files found matching '*.txt' under directory 'examples'
+warning: no files found matching '*.xml' under directory 'tests'
+warning: no files found matching '*.json' under directory 'tests'
+warning: no files found matching '*.txt' under directory 'tests'
+warning: no files found matching '*.md' under directory 'third_party'
+no previously-included directories found matching 'build'
+no previously-included directories found matching 'dist'
+no previously-included directories found matching '.git'
+no previously-included directories found matching '.pytest_cache'
+warning: no previously-included files matching '*.pyc' found anywhere in distribution
+warning: no previously-included files matching '*.pyo' found anywhere in distribution
+warning: no previously-included files matching '__pycache__' found anywhere in distribution
+warning: no previously-included files matching '*.so' found anywhere in distribution
+warning: no previously-included files matching '*.dylib' found anywhere in distribution
+warning: no previously-included files matching '*.pyd' found anywhere in distribution
+warning: no previously-included files matching '*.lib' found anywhere in distribution
+warning: no previously-included files matching '*.pdb' found anywhere in distribution
+warning: no previously-included files matching '*.o' found anywhere in distribution
+warning: no previously-included files matching '*.obj' found anywhere in distribution

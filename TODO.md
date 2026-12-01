@@ -1,5 +1,24 @@
 # Наступні задачі InSAR Monitor
 
+## Embedded engine integration, 2026-12-01
+
+- [x] Include the supplied ISCE2 S1 Embedded 0.4.0 source, Windows DLL,
+  single-swath/scene host adapters, upstream tests and release notices.
+- [x] Verify Windows runtime DLL loading, S1C/D synthetic RAW-to-focus cases,
+  host wheel contents, and the combined host/engine regression suite.
+- [ ] Implement the durable application run/job contract and register the
+  `isce2-s1` scene worker; expose status, progress and cancellation through API/UI.
+- [ ] Add direct admission and downstream SBAS/MintPy validation for the
+  engine's geographic `ifgramStack.h5` and `geometryRadar.h5` exports; StaMPS
+  remains a separate unsupported workflow until its bridge exists.
+- [ ] Build the private Windows runtime and actual application installer, then
+  verify it on a clean Windows environment. A module wheel is not that installer.
+- [ ] Run real SAFE/EOF/ellipsoidal DEM processing against predeclared,
+  independent references before changing scientific readiness from
+  `NOT_VALIDATED`; retain the S1C/D AUX, `azimuthTimeBias` and IPF parity gates.
+
+Evidence and exact blockers: `docs/isce2_s1/HOST_INTEGRATION_REPORT_UK.md`.
+
 ## Наступний інкремент після аудиту 2026-11-29
 
 На запит користувача реалізовано модулі offline geodetic validation core.

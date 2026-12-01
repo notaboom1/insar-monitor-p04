@@ -1,0 +1,20 @@
+{
+  "filename": "isce2_s1-0.1.0-py3-none-win_amd64.whl",
+  "sha256": "d4e4d6e6499f1408b739c687ab80c72292837bbb8ab526a22f7339241da43488",
+  "native_machine": "AMD64",
+  "wheel_metadata": "Wheel-Version: 1.0\nGenerator: setuptools (84.2.1)\nRoot-Is-Purelib: false\nTag: py3-none-win_amd64\n\n",
+  "source_files_identical": 19,
+  "dll_sha256": "3ab546f507ac7805b6259597b7c17e4177897d553aed609f5d03c58b6a70a866",
+  "license_files": [
+    "isce2_s1-0.1.0.dist-info/licenses/LICENSE",
+    "isce2_s1-0.1.0.dist-info/licenses/NOTICE",
+    "isce2_s1-0.1.0.dist-info/licenses/prebuilt/windows-x86_64/toolchain-notices/LIBCXX-LICENSE.txt",
+    "isce2_s1-0.1.0.dist-info/licenses/prebuilt/windows-x86_64/toolchain-notices/LIBCXXABI-LICENSE.txt",
+    "isce2_s1-0.1.0.dist-info/licenses/prebuilt/windows-x86_64/toolchain-notices/LIBUNWIND-LICENSE.txt",
+    "isce2_s1-0.1.0.dist-info/licenses/prebuilt/windows-x86_64/toolchain-notices/MINGW-COPYING.txt",
+    "isce2_s1-0.1.0.dist-info/licenses/prebuilt/windows-x86_64/toolchain-notices/ZIG-LICENSE.txt",
+    "isce2_s1-0.1.0.dist-info/licenses/third_party/ISCE2_LICENSE.txt"
+  ],
+  "windows_execution_tested": false,
+  "size_bytes": 185576
+}

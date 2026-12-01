@@ -1,0 +1,33 @@
+{
+  "filename": "isce2_s1-0.3.0.tar.gz",
+  "bytes": 3977753,
+  "sha256": "0c1633a0e7f67ede6fbfb934f0fecec62e9c30497ec466ecb3b8b44240e968a2",
+  "members": 314,
+  "required_source_and_fixture_members_present": [
+    ".gitattributes",
+    "CMakeLists.txt",
+    "native/raw/backproject.cpp",
+    "native/raw/huffman.c",
+    "tools/reference_orbit_api.h",
+    "tools/verify_upstream_subset.py",
+    "tools/verify_calibrated_raw.py",
+    "docs/ATTITUDE.md",
+    "docs/ANTENNA_RADIOMETRY.md",
+    "docs/INTERNAL_CALIBRATION.md",
+    "tests/test_raw_models.py",
+    "tests/test_attitude.py",
+    "tests/data/s1isp/000408-echo.dat",
+    "tests/data/s1isp/000408-echo.npz",
+    "packaging/host.spec",
+    "tools/build_windows.ps1",
+    "reports/VALIDATION_UK.md",
+    "third_party/isce2_reference/PROVENANCE.json",
+    "third_party/isce2_reference/components/isceobj/Util/Library/orbit/src/orbit.c",
+    "third_party/s1_reader_metadata/S1A_IW_SLC__1SDV_20200511T135117_20200511T135144_032518_03C421_7768.zip",
+    "third_party/s1_reader_metadata/S1A_OPER_AUX_POEORB_OPOD_20210318T120818_V20200510T225942_20200512T005942.EOF"
+  ],
+  "python_files_match": 45,
+  "pinned_reference_source_bytes_match": true,
+  "no_compiled_native_or_dependency_wheels": true,
+  "self_report_location": "Outer release ZIP reports directory; this report is not embedded in the sdist it hashes"
+}

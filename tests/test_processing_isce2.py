@@ -16,7 +16,8 @@ from insar_monitor.processing.isce2 import (
 
 
 def _fixture(tmp_path):
-    for name in ("slcs", "orbits", "aux", "work"):
+    # `aux` is a reserved DOS device name and cannot be a directory on Windows.
+    for name in ("slcs", "orbits", "aux-data", "work"):
         (tmp_path / name).mkdir()
     for date in ("20200101", "20200113"):
         safe = tmp_path / "slcs" / f"S1A_IW_SLC__1SDV_{date}T010000_{date}T010003_000001_000001_0001.SAFE"
@@ -25,7 +26,7 @@ def _fixture(tmp_path):
     (tmp_path / "dem.wgs84").write_bytes(b"dem")
     (tmp_path / "dem.wgs84.xml").write_text("<image/>")
     (tmp_path / "orbits" / "orbit.EOF").write_bytes(b"orbit")
-    (tmp_path / "aux" / "auxiliary.xml").write_text("aux")
+    (tmp_path / "aux-data" / "auxiliary.xml").write_text("aux")
     manifest = {
         "kind": "SAR_INPUT_PREPARATION_MANIFEST_NOT_PROCESSED",
         "status": "INPUTS_VERIFIED",
@@ -51,7 +52,7 @@ def test_builds_explicit_nesd_stack_command(tmp_path):
     manifest, root = _fixture(tmp_path)
     command = build_stack_command(
         manifest, slc_directory=root / "slcs", orbit_directory=root / "orbits",
-        aux_directory=root / "aux", dem_file=root / "dem.wgs84",
+        aux_directory=root / "aux-data", dem_file=root / "dem.wgs84",
         work_directory=root / "work", bbox=(51.8, 52.2, 4.6, 5.1),
         workflow="interferogram", connections=2,
     )
@@ -69,7 +70,7 @@ def test_selected_reference_matches_native_safe_date_keys(tmp_path, master):
     manifest["master_selection"]["master_acquisition_id"] = master
     command = build_stack_command(
         manifest, slc_directory=root / "slcs", orbit_directory=root / "orbits",
-        aux_directory=root / "aux", dem_file=root / "dem.wgs84",
+        aux_directory=root / "aux-data", dem_file=root / "dem.wgs84",
         work_directory=root / "work", bbox=(51, 52, 4, 5),
     )
     reference_key = command[command.index("-m") + 1]
@@ -87,7 +88,7 @@ def test_rejects_missing_assembled_safe_before_engine_launch(tmp_path):
     next((root / "slcs").glob("*.SAFE")).rename(root / "slcs" / "not-a-safe")
     with pytest.raises(ISCE2AdapterError, match="SAFE_COUNT_MISMATCH"):
         build_stack_command(manifest, slc_directory=root / "slcs", orbit_directory=root / "orbits",
-                            aux_directory=root / "aux", dem_file=root / "dem.wgs84",
+                            aux_directory=root / "aux-data", dem_file=root / "dem.wgs84",
                             work_directory=root / "work", bbox=(51, 52, 4, 5))
 
 
@@ -96,12 +97,12 @@ def test_rejects_engine_mismatch_and_unverified_workflow(tmp_path):
     manifest["engine"]["name"] = "MintPy"
     with pytest.raises(ISCE2AdapterError, match="ENGINE_IDENTITY_INVALID"):
         build_stack_command(manifest, slc_directory=root / "slcs", orbit_directory=root / "orbits",
-                            aux_directory=root / "aux", dem_file=root / "dem.wgs84",
+                            aux_directory=root / "aux-data", dem_file=root / "dem.wgs84",
                             work_directory=root / "work", bbox=(51, 52, 4, 5))
     manifest["engine"]["name"] = "ISCE2"
     with pytest.raises(ISCE2AdapterError, match="WORKFLOW_UNSUPPORTED"):
         build_stack_command(manifest, slc_directory=root / "slcs", orbit_directory=root / "orbits",
-                            aux_directory=root / "aux", dem_file=root / "dem.wgs84",
+                            aux_directory=root / "aux-data", dem_file=root / "dem.wgs84",
                             work_directory=root / "work", bbox=(51, 52, 4, 5), workflow="correlation")
 
 
@@ -111,7 +112,7 @@ def test_rejects_safe_dates_that_do_not_match_prepared_epochs(tmp_path):
     safe.rename(root / "slcs" / safe.name.replace("20200113", "20200201"))
     with pytest.raises(ISCE2AdapterError, match="SAFE_DATE_MISMATCH"):
         build_stack_command(manifest, slc_directory=root / "slcs", orbit_directory=root / "orbits",
-                            aux_directory=root / "aux", dem_file=root / "dem.wgs84",
+                            aux_directory=root / "aux-data", dem_file=root / "dem.wgs84",
                             work_directory=root / "work", bbox=(51, 52, 4, 5))
 
 
@@ -206,12 +207,12 @@ def test_execute_runs_generated_scripts_sequentially_and_records(tmp_path, monke
     monkeypatch.setattr("insar_monitor.processing.launch_contract.run_supervised", fake_supervised)
     from insar_monitor.processing.isce2 import prepare_stack_launch
     prepare_stack_launch(manifest, manifest_path=manifest_path, launch_receipt=receipt_path,
-        slc_directory=root / "slcs", orbit_directory=root / "orbits", aux_directory=root / "aux",
+        slc_directory=root / "slcs", orbit_directory=root / "orbits", aux_directory=root / "aux-data",
         dem_file=root / "dem.wgs84", work_directory=root / "work", bbox=(51, 52, 4, 5),
         workflow="interferogram", executable=sys.executable, runner=sys.executable)
     record = execute_stack(
         manifest, slc_directory=root / "slcs", orbit_directory=root / "orbits",
-        aux_directory=root / "aux", dem_file=root / "dem.wgs84",
+        aux_directory=root / "aux-data", dem_file=root / "dem.wgs84",
         work_directory=root / "work", bbox=(51, 52, 4, 5), workflow="interferogram",
         executable=sys.executable, runner=sys.executable,
         launch_receipt=receipt_path, manifest_path=manifest_path,
@@ -244,13 +245,13 @@ def test_launch_receipt_rejects_same_date_safe_replacement(tmp_path, monkeypatch
     monkeypatch.setattr("insar_monitor.processing.launch_contract.run_supervised", fake_probe)
     from insar_monitor.processing.isce2 import prepare_stack_launch
     prepare_stack_launch(manifest, manifest_path=manifest_path, launch_receipt=receipt_path,
-        slc_directory=root / "slcs", orbit_directory=root / "orbits", aux_directory=root / "aux",
+        slc_directory=root / "slcs", orbit_directory=root / "orbits", aux_directory=root / "aux-data",
         dem_file=root / "dem.wgs84", work_directory=root / "work", bbox=(51, 52, 4, 5),
         executable=sys.executable, runner=sys.executable)
     safe = next((root / "slcs").glob("*.SAFE"))
     (safe / "manifest.safe").write_text("same date, changed SAFE bytes")
     with pytest.raises(ISCE2AdapterError, match="LAUNCH_RECEIPT_INVALID.*assembled_SAFE_inputs"):
         execute_stack(manifest, slc_directory=root / "slcs", orbit_directory=root / "orbits",
-            aux_directory=root / "aux", dem_file=root / "dem.wgs84", work_directory=root / "work",
+            aux_directory=root / "aux-data", dem_file=root / "dem.wgs84", work_directory=root / "work",
             bbox=(51, 52, 4, 5), executable=sys.executable, runner=sys.executable,
             launch_receipt=receipt_path, manifest_path=manifest_path)

@@ -1,0 +1,5 @@
+Processing /workspace/scratch/e882301529ab/_wheel_policy_check/isce2_s1-0.1.0-py3-none-linux_x86_64.whl
+Installing collected packages: isce2-s1
+Successfully installed isce2-s1-0.1.0
+/workspace/scratch/e882301529ab/installed-venv-s6oht6yx/lib/python3.12/site-packages/isce2_s1/__init__.py
+{"status": "failed", "code": "SELF_TEST_FAILED", "message": "SELF_TEST_FAILED: No module named 'tifffile'"}
