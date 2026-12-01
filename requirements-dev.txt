@@ -3,4 +3,4 @@
 # Canonical dependencies and extras are declared in pyproject.toml.
 -c requirements-runtime.lock
 -c requirements-io.lock
--e .[test,geodesy,io,browser,diagnostics]
+-e .[test,geodesy,io,browser,diagnostics,embedded]
