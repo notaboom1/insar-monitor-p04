@@ -156,6 +156,70 @@ def _form_edge(a,b,geometry,output,config,*,cancelled=None):
 
 
 @managed_memmaps
+def _write_ps_amplitude_dispersion(epoch_sources, dates, output_directory, looks, *,
+                                   tile_rows=16, memory_limit_mb=1024, cancelled=None):
+    """Write real temporal SLC-amplitude dispersion on the looked radar grid."""
+    if len(dates) < 4 or len(set(dates)) != len(dates):
+        raise ProcessingError('PS_AMPLITUDE_EPOCHS','PS amplitude dispersion needs at least four unique epochs')
+    azimuth_looks, range_looks = looks
+    opened=[]
+    try:
+        shape=None
+        for date in dates:
+            check_cancelled(cancelled)
+            source=epoch_sources[date]
+            slc=np.load(source['slc'],mmap_mode='r',allow_pickle=False)
+            valid=np.load(source['valid'],mmap_mode='r',allow_pickle=False)
+            opened.extend((slc,valid))
+            if slc.ndim!=2 or valid.shape!=slc.shape or not np.iscomplexobj(slc) or valid.dtype.kind not in 'bu':
+                raise ProcessingError('PS_AMPLITUDE_INPUT','SLC amplitudes need aligned complex SLC and validity arrays')
+            if slc.shape[0]%azimuth_looks or slc.shape[1]%range_looks:
+                raise ProcessingError('PS_AMPLITUDE_GRID','SLC dimensions must be divisible by the selected multilook factors')
+            if shape is None: shape=slc.shape
+            elif slc.shape!=shape: raise ProcessingError('PS_AMPLITUDE_GRID','All coregistered epoch SLCs must share one radar grid')
+        out_shape=(shape[0]//azimuth_looks,shape[1]//range_looks)
+        if min(out_shape)<1: raise ProcessingError('PS_AMPLITUDE_GRID','Looked amplitude grid is empty')
+        root=Path(output_directory)
+        root.mkdir(parents=True,exist_ok=False)
+        dispersion=np.lib.format.open_memmap(root/'amplitude_dispersion.npy',mode='w+',dtype='<f4',shape=out_shape)
+        support=np.lib.format.open_memmap(root/'epoch_count.npy',mode='w+',dtype='<u2',shape=out_shape)
+        arrays={'amplitude_dispersion':dispersion,'epoch_count':support}
+        max_rows=max(1,(memory_limit_mb*1024**2)//max(1,len(dates)*shape[1]*16))
+        rows=max(1,min(tile_rows,max_rows))
+        for start in range(0,out_shape[0],rows):
+            check_cancelled(cancelled)
+            stop=min(out_shape[0],start+rows)
+            block_shape=(len(dates),stop-start,out_shape[1])
+            amplitude=np.full(block_shape,np.nan,dtype=np.float32)
+            r0,r1=start*azimuth_looks,stop*azimuth_looks
+            for index,date in enumerate(dates):
+                check_cancelled(cancelled)
+                source=epoch_sources[date]
+                slc=np.load(source['slc'],mmap_mode='r',allow_pickle=False)
+                valid=np.load(source['valid'],mmap_mode='r',allow_pickle=False)
+                values=np.asarray(slc[r0:r1],dtype=np.complex64).reshape(stop-start,azimuth_looks,out_shape[1],range_looks)
+                mask=np.asarray(valid[r0:r1],dtype=bool).reshape(stop-start,azimuth_looks,out_shape[1],range_looks)
+                count=mask.sum(axis=(1,3))
+                total=np.where(mask,np.abs(values),0.).sum(axis=(1,3),dtype=np.float64)
+                amplitude[index]=np.where(count>0,total/np.maximum(count,1),np.nan)
+                close_memmaps((slc,valid))
+            finite=np.isfinite(amplitude)
+            count=finite.sum(axis=0).astype(np.uint16)
+            mean=np.where(count>0,np.nansum(amplitude,axis=0)/np.maximum(count,1),np.nan)
+            residual=np.where(finite,amplitude-mean[None,:,:],0.)
+            variance=np.sum(residual*residual,axis=0,dtype=np.float64)/np.maximum(count,1)
+            values=np.sqrt(np.maximum(variance,0.))/mean
+            dispersion[start:stop]=np.where((count>=3)&np.isfinite(values)&(mean>0),values,np.nan)
+            support[start:stop]=count
+        dispersion.flush();support.flush()
+        paths={name:str(root/(name+'.npy')) for name in arrays}
+        close_memmaps(arrays)
+        return paths
+    finally:
+        close_memmaps(opened)
+
+
+@managed_memmaps
 def _look_reference_geometry(source,config,*,diagnostic_sources=None,cancelled=None):
     source=Path(source)
     target=source/'looked_geometry'
@@ -206,6 +270,7 @@ def _look_reference_geometry(source,config,*,diagnostic_sources=None,cancelled=N
 @managed_memmaps
 def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
                   pairs=None, connections=2, config=None, export_mintpy=False,
+                  export_ps_candidates=False,
                   atmospheric_files=None, qualification_policy=None, qualification_evidence=None,
                   progress=None, cancelled=None):
     """Process explicit local {safe, orbit?} acquisitions into a shared stack.
@@ -267,7 +332,7 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
         'scientific_readiness':'NOT_VALIDATED','scientific_acceptance':False,'config':asdict(config),
         'started_utc':datetime.now(timezone.utc).isoformat(),'engine_fingerprint':engine_identity,
         'qualification_request':qualification,'required_capabilities':capabilities,
-        'dem':dem_identity,'coregistered':{},'bursts':{},'exports':{},
+        'dem':dem_identity,'coregistered':{},'bursts':{},'exports':{},'ps_candidate_sources':{},
         'atmosphere':{'applied':atmospheric_files is not None,
                       'reference_model':'epoch delay differences relative to common master'},
         'terrain_visibility':{'applied':config.terrain_visibility,'unknown_is_excluded':config.terrain_visibility},
@@ -299,6 +364,8 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
                      for b in bursts),default=0)
         if export_mintpy:
             needed += looked*(16*len(edges)+64)
+        if export_ps_candidates:
+            needed += looked*6
         if shutil.disk_usage(root).free < needed+64*1024**2:
             raise ProcessingError('DISK_BUDGET','Insufficient disk for the requested shared stack and edges')
         emit({'stage':'common_reference'})
@@ -331,6 +398,15 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
         for rb in bursts:
             burst_record=[]
             geometry={key:str(reference_dirs[rb.index]/(key+'.npy')) for key in GEOMETRY_KEYS if key!='bperp'}
+            ps_amplitude=None
+            if export_ps_candidates:
+                emit({'stage':'ps_amplitude_dispersion','burst':rb.index})
+                source_by_date={date:epoch_sources[date][rb.index] for date in dates}
+                ps_amplitude=_write_ps_amplitude_dispersion(source_by_date,dates,
+                    root/'ps_candidates'/f'burst_{rb.index:04d}',config.looks,
+                    tile_rows=config.tile_rows,memory_limit_mb=config.memory_limit_mb,cancelled=deadline)
+                record['ps_candidate_sources'][str(rb.index)]={
+                    key:str(Path(value).relative_to(root)) for key,value in ps_amplitude.items()}
             product_paths=[]
             for first,second in edges:
                 emit({'stage':'stack_interferogram','burst':rb.index,'pair':[first,second]})

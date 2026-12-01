@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from fixtures import DEFAULT_TIME, make_safe, synthetic_orbit
+from insar_monitor.processing.ps import build_ps_stack_from_scene_export
 from isce2_s1.errors import ProcessingError
 from isce2_s1.export import inspect_mintpy_inputs
 from isce2_s1.filtering import goldstein_filter
@@ -17,6 +18,7 @@ from isce2_s1.mosaic import GeoGrid, MosaicConfig
 from isce2_s1.pipeline import PairConfig
 from isce2_s1.safe import read_safe
 from isce2_s1.scene import _filter_mosaic, _unwrap_mosaic, process_scene_pair, process_scene_stack
+from psinsar import read_stack
 
 
 def multi_scenes(tmp_path, phases=(0., .4), *, bursts=2, swaths=("IW1", "IW2", "IW3")):
@@ -225,6 +227,27 @@ def test_scene_stack_joint_ties_and_single_hdf5_with_geographic_attributes(tmp_p
     report = json.loads((tmp_path / "stack" / "acceptance.json").read_text())
     assert report["scientific_acceptance"] is False
     assert any(reason["code"] == "QUALIFICATION_POLICY_MISSING" for reason in report["reasons"])
+
+
+def test_four_epoch_scene_exports_a_validated_ps_stack_input_from_real_slcs(tmp_path):
+    safes, dem, grid = multi_scenes(tmp_path, phases=(0., .1, .2, .3), bursts=1, swaths=("IW1",))
+    dates = ["20240101", "20240113", "20240125", "20240206"]
+    reference = dates[1]
+    pairs = [(min(reference, date), max(reference, date)) for date in dates if date != reference]
+    result = process_scene_stack([{"safe": path} for path in safes], dem, tmp_path / "ps-scene",
+        grid=grid, swaths=("IW1",), reference_date=reference, pairs=pairs, config=config(),
+        mosaic_config=MosaicConfig(minimum_overlap_samples=24), export_mintpy=True,
+        export_ps_candidates=True)
+    assert result["status"] == "COMPLETED"
+    assert result["scientific_acceptance"] is False
+    assert {tuple(pair) for pair in result["pairs"]} == set(pairs)
+    prepared = build_ps_stack_from_scene_export(result["exports"], tmp_path / "ps-stack")
+    stack = read_stack(prepared["stack_path"])
+    assert prepared["status"] == "PREPARED"
+    assert stack.shape[1] == 4 and stack.shape[0] >= 3
+    assert stack.reference_epoch == 1
+    assert stack.metadata["scientific_status"] == "NOT_INDEPENDENTLY_VALIDATED"
+    np.testing.assert_allclose(stack.amplitude_dispersion, 0.0, atol=1e-6)
 
 
 def test_missing_requested_subswath_and_reverse_pair_rejected_before_processing(tmp_path):

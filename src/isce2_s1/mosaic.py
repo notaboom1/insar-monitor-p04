@@ -27,7 +27,7 @@ from .runtime import (Deadline, assert_inputs_unchanged, check_cancelled, close_
 
 _EXCLUSION_KEYS = ("shadowMask", "layoverMask", "visibilityUnknown")
 _OPTIONAL_KEYS = (*_EXCLUSION_KEYS, "visibilityReason", "localIncidenceAngle", "atmospheric_phase")
-_INPUT_KEYS = ("wrapped", "coherence", "valid", "bperp", *_OPTIONAL_KEYS)
+_INPUT_KEYS = ("wrapped", "coherence", "valid", "bperp", *_OPTIONAL_KEYS, "amplitude_dispersion")
 
 
 def _digest(value):
@@ -292,6 +292,10 @@ def sample_layer(layer, arrays, latitudes, longitudes, heights):
         if name in arrays:
             value, good = _bilinear(arrays[name], rows, cols, arrays["valid"])
             extras[name] = np.where(valid & good, value, np.nan)
+    if "amplitude_dispersion" in arrays:
+        value, good = _bilinear(arrays["amplitude_dispersion"], rows, cols,
+                                np.isfinite(arrays["amplitude_dispersion"]))
+        extras["amplitude_dispersion"] = np.where(geometric & good, value, np.nan)
     return {"wrapped": signal, "coherence": coherence, "valid": valid,
             "bperp": baseline, "terrain_excluded": enforced,
             "visibility_coverage": diagnostic_coverage, **excluded, **extras}
@@ -299,7 +303,7 @@ def sample_layer(layer, arrays, latitudes, longitudes, heights):
 
 def common_geometry(orbit, latitudes, longitudes, heights):
     xyz = llh_to_ecef(latitudes, longitudes, heights)
-    times, _, valid = geo2rdr(orbit, xyz)
+    times, slant_range, valid = geo2rdr(orbit, xyz)
     positions = np.full(xyz.shape, np.nan)
     positions[valid], velocities = orbit.interpolate(times[valid])
     side = np.zeros(valid.shape, bool)
@@ -317,6 +321,7 @@ def common_geometry(orbit, latitudes, longitudes, heights):
     azimuth = np.rad2deg(np.arctan2(-np.sum(look * east, axis=-1), np.sum(look * north, axis=-1)))
     valid &= np.isfinite(heights) & (dot > 0)
     return {"latitude": latitudes, "longitude": longitudes, "height": heights, "ecef": xyz,
+            "slantRangeDistance": np.where(valid, slant_range, np.nan),
             "incidenceAngle": np.where(valid, incidence, np.nan),
             "azimuthAngle": np.where(valid, azimuth, np.nan)}, valid
 
@@ -567,7 +572,9 @@ def mosaic_pair(layers, dem, grid, output_directory, *, config=None, calibration
     output = {}
     try:
         write_json(root / "manifest.json", record)
-        if shutil.disk_usage(root).free < grid.width * grid.height * 104 + 64 * 1024**2:
+        has_amplitude_dispersion = any("amplitude_dispersion" in layer.products for layer in layers)
+        output_bytes_per_pixel = 112 + (4 if has_amplitude_dispersion else 0)
+        if shutil.disk_usage(root).free < grid.width * grid.height * output_bytes_per_pixel + 64 * 1024**2:
             raise ProcessingError("MOSAIC_DISK_BUDGET", "Insufficient disk for common-grid products")
         record["inputs"] = input_fingerprints(paths, cancelled=deadline)
         if measurement is None:
@@ -595,9 +602,10 @@ def mosaic_pair(layers, dem, grid, output_directory, *, config=None, calibration
         specs = [("wrapped", "<c8"), ("coherence", "<f4"), ("valid", "|u1"), ("bperp", "<f4"),
                  ("source_count", "<u2"), ("phase_component", "<u4"), ("blend_resultant", "<f4"),
                  ("latitude", "<f8"), ("longitude", "<f8"), ("height", "<f4"),
-                 ("incidenceAngle", "<f4"), ("azimuthAngle", "<f4"), ("ecef", "<f8")]
+                 ("incidenceAngle", "<f4"), ("azimuthAngle", "<f4"),
+                 ("slantRangeDistance", "<f8"), ("ecef", "<f8")]
         exclusion_names = sorted({key for layer in layers for key in layer.products if key in _EXCLUSION_KEYS})
-        extra_names = sorted({key for layer in layers for key in layer.products if key in {"visibilityReason", "localIncidenceAngle", "atmospheric_phase"}})
+        extra_names = sorted({key for layer in layers for key in layer.products if key in {"visibilityReason", "localIncidenceAngle", "atmospheric_phase", "amplitude_dispersion"}})
         specs += [(key, "|u1") for key in exclusion_names]
         specs += [(key, "<u2" if key == "visibilityReason" else "<f4") for key in extra_names]
         for name, dtype in specs:

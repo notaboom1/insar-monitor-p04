@@ -279,7 +279,7 @@ def _write_geometry_file(path, geometry, attrs, *, cancelled=None):
         for name, values in geometry.items():
             check_cancelled(cancelled)
             units = "degree" if name in {"latitude", "longitude", "incidenceAngle", "azimuthAngle"} else "m"
-            if values.dtype.kind == "b" or name in {"visibilityUnknown", "visibilityReason"}:
+            if values.dtype.kind == "b" or name in {"visibilityUnknown", "visibilityReason", "amplitudeDispersion"}:
                 units = "1"
             dataset = file.create_dataset(name, shape=values.shape, dtype=values.dtype,
                 chunks=(min(values.shape[0],256),min(values.shape[1],256)),

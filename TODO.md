@@ -8,10 +8,13 @@
 - [x] Run the supplied suite on this Windows host: 302 passed, 6 skipped
   because CMake is unavailable. Build and inspect a host wheel containing all
   20 `psinsar` package entries and engine source digest.
-- [ ] Convert actual embedded ISCE2 scene products to the engine's prepared
-  PS stack only after phase/reference, signed DEM sensitivity, metric geometry
-  and real amplitude inputs are verified. Current scene products do not yet
-  satisfy that contract.
+- [x] Add the fail-closed geographic scene to `psinsar.stack/1` adapter:
+  explicit reference-star pairs, canonical phase sign, per-pixel signed DEM
+  sensitivity, local UTM coordinates, source point IDs and true temporal SLC
+  amplitude dispersion. Adapter validation is structural only.
+- [ ] Run the enabled four-or-more epoch PS export on a real prepared scene
+  and independently verify phase/baseline signs and candidate quality before
+  treating the resulting stack as production-ready.
 - [ ] Implement persisted PS runs, worker supervision, API/UI progress and
   cancellation; the processing route is still 501 and no job store exists.
 - [ ] Bundle a private runtime/worker into the actual Windows installer and

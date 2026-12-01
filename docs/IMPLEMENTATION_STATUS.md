@@ -13,12 +13,30 @@ contains all 20 `psinsar` entries, engine version 0.2.0, its source digest and
 the existing ISCE2 DLL. This verifies Python package contents, not an app
 runtime or installer.
 
-No upstream-to-PS stack adapter, durable processing job service, run API/UI,
-private runtime, or application installer was added in this increment. The
-scene export does not yet meet the engine's `psinsar.stack/1` input contract;
-real integrated PS processing, StaMPS numerical parity, Windows installer
-validation and independent geodetic acceptance remain open. Scientific status
-remains `NOT_VALIDATED`.
+The embedded scene adapter now optionally exports the actual looked temporal
+coefficient of variation of aligned complex-SLC amplitudes. For an explicit
+reference-star network, it verifies the geographic HDF5 bundle, converts the
+upstream `reference_times_conjugate_secondary` phase to the engine's
+`secondary_minus_reference` convention, computes spatial topographic phase
+derivatives from signed per-pixel baselines, actual wavelength, slant range and
+incidence, projects candidate coordinates to a local UTM CRS, and writes the
+engine's NPY `psinsar.stack/1` directory contract. Missing observations remain
+NaN; upstream masks and source raster point IDs are retained. This is a
+structural input adapter, not a PS processing run or scientific validation.
+The HDF5 geometry metadata declares the amplitude source method and complete
+epoch set; the adapter checks these declarations and units before admission.
+Windows mmap handles are closed before publication by atomic directory rename.
+
+The adapter's synthetic tests cover amplitude dispersion, reference-star
+admission, phase and derivative signs, masks, engine-reader validation, missing
+required observables and Windows file-handle behavior. Targeted Windows checks
+passed: adapter tests (3), HDF5 export tests (27), and geographic scene stack
+tests (2). The supplied engine suite remains 302 passed / 6 skipped because
+CMake is unavailable. A real four-or-more epoch scene has not yet been run
+through this bridge. Durable processing runs, worker supervision, API/UI,
+private runtime, application installer, StaMPS numerical parity, and
+independent geodetic acceptance remain open. Scientific status remains
+`NOT_VALIDATED`.
 
 ## Виконувані геодезичні модулі, 2026-11-29
 

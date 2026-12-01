@@ -298,8 +298,12 @@ def _export_scene(root, mosaics, dates, pairs, reference, reference_date, grid, 
     # These arrays describe the target DEM and reference orbit throughout the
     # grid, independently of the first edge's interferometric support.
     try:
-        for key in ("latitude", "longitude", "height", "incidenceAngle", "azimuthAngle"):
-            geometry[key] = np.load(mosaics[0]["paths"][key], mmap_mode="r", allow_pickle=False)
+        for key in ("latitude", "longitude", "height", "incidenceAngle", "azimuthAngle", "slantRangeDistance"):
+            if key in mosaics[0]["paths"]:
+                geometry[key] = np.load(mosaics[0]["paths"][key], mmap_mode="r", allow_pickle=False)
+        if "amplitude_dispersion" in mosaics[0]["paths"]:
+            geometry["amplitudeDispersion"] = np.load(
+                mosaics[0]["paths"]["amplitude_dispersion"], mmap_mode="r", allow_pickle=False)
         diagnostic_root = Path(root) / "geometry"
         diagnostic_root.mkdir()
         for key in ("shadowMask", "layoverMask", "visibilityUnknown", "visibilityReason"):
@@ -327,6 +331,9 @@ def _export_scene(root, mosaics, dates, pairs, reference, reference_date, grid, 
             "BPERP_REPRESENTATION": "geocoded_difference_of_epoch_baselines_relative_to_common_reference",
             "SPATIAL_PHASE_GAUGES": "measured_overlap_components", "SCIENTIFIC_READINESS": "NOT_VALIDATED",
             "VISIBILITY_GEOMETRY_POLICY": "conservative_union_over_requested_pairs; true_means_excluded"}
+        if "amplitudeDispersion" in geometry:
+            metadata.update(PS_AMPLITUDE_DISPERSION_SOURCE="temporal_cv_of_coregistered_complex_slc_amplitudes",
+                           PS_AMPLITUDE_DISPERSION_DATES=",".join(dates))
         return {key: str(path) for key, path in write_mintpy_inputs_streaming(
             Path(root) / "inputs", dates, pairs, [m["paths"] for m in mosaics], geometry,
             reference.bursts[0].wavelength, metadata=metadata, cancelled=cancelled).items()}
@@ -461,7 +468,7 @@ def process_scene_pair(reference_safe, secondary_safe, dem, output_directory, *,
 
 def process_scene_stack(acquisitions, dem, output_directory, *, grid, swaths=("IW1", "IW2", "IW3"),
                         reference_date=None, pairs=None, connections=2, config=None, mosaic_config=None,
-                        atmospheric_files=None, export_mintpy=False, qualification_policy=None,
+                        atmospheric_files=None, export_mintpy=False, export_ps_candidates=False, qualification_policy=None,
                         qualification_evidence=None, progress=None, cancelled=None):
     """Create a common-grid scene stack with joint epoch-by-layer phase ties."""
     config, mosaic_config, swaths, terrain, dem_path = _options(config, mosaic_config, grid, swaths, dem, export_mintpy)
@@ -498,6 +505,7 @@ def process_scene_stack(acquisitions, dem, output_directory, *, grid, swaths=("I
             result = process_stack(per_swath[name], terrain, directory, reference_date=reference_date,
                 pairs=edges, connections=connections, config=replace(config, swath=name, unwrap=False, filter_alpha=None),
                 atmospheric_files=atmospheric_files, export_mintpy=False,
+                export_ps_candidates=export_ps_candidates,
                 progress=_tagged_progress(progress, swath=name), cancelled=deadline)
             if result["status"] != "COMPLETED" or result["dates"] != dates or result["pairs"] != [list(e) for e in edges]:
                 raise ProcessingError("SCENE_CHILD_RESULT", "A subswath did not return the requested completed common-reference network")
@@ -506,7 +514,14 @@ def process_scene_stack(acquisitions, dem, output_directory, *, grid, swaths=("I
             for burst_index, products in result["bursts"].items():
                 for edge in products:
                     pair = tuple(edge["pair"])
-                    all_layers[pair].append(_layer(references[name], int(burst_index), edge["products"], directory,
+                    layer_products=edge["products"]
+                    if export_ps_candidates:
+                        candidate=result.get("ps_candidate_sources",{}).get(str(burst_index))
+                        if not isinstance(candidate,dict) or "amplitude_dispersion" not in candidate:
+                            raise ProcessingError("PS_AMPLITUDE_MISSING","The stack worker did not create real SLC amplitude-dispersion support")
+                        layer_products={**layer_products,"paths":{**layer_products["paths"],
+                            "amplitude_dispersion":candidate["amplitude_dispersion"]}}
+                    all_layers[pair].append(_layer(references[name], int(burst_index), layer_products, directory,
                         pair, reference_id, {"stack_manifest": str(directory / "manifest.json"),
                             "atmosphere": result.get("atmosphere"), "terrain_visibility": result.get("terrain_visibility"),
                             "terrain_visibility_applied": config.terrain_visibility}))
@@ -531,6 +546,8 @@ def process_scene_stack(acquisitions, dem, output_directory, *, grid, swaths=("I
         from .temporal import build_closure_products
         record["temporal_closure"] = build_closure_products(root / "temporal_closure", dates, edges,
             [m["paths"] for m in mosaics], tile_rows=config.tile_rows, cancelled=deadline)
+        if export_ps_candidates and not export_mintpy:
+            raise ProcessingError("PS_EXPORT_REQUIRES_GEOGRAPHIC_STACK","PS candidate support requires the validated geographic HDF5 export")
         if export_mintpy:
             record["exports"] = _export_scene(root, mosaics, dates, edges, references[swaths[0]],
                                                reference_date, grid, cancelled=deadline)

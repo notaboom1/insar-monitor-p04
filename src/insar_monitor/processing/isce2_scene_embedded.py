@@ -125,7 +125,7 @@ def _policy_identity(path, cache, cancelled):
 
 def prepare_scene_request(preparation_manifests, *, config: PairConfig, grid: GeoGrid,
                           expected_build_digest: str, mosaic_config=None,
-                          export_mintpy=False, atmospheric_files=None,
+                          export_mintpy=False, export_ps_candidates=False, pairs=None, atmospheric_files=None,
                           qualification_policy=None, cancelled=None):
     """Bind scene-specific controls to intact existing preparation identifiers.
 
@@ -142,9 +142,27 @@ def prepare_scene_request(preparation_manifests, *, config: PairConfig, grid: Ge
     mosaic_config.validate(grid)
     if export_mintpy and not config.unwrap:
         _reject("UNWRAPPING_REQUIRED", "Scene HDF5 export requires post-mosaic unwrapping")
+    if type(export_ps_candidates) is not bool:
+        _reject("PS_EXPORT_CONFIG", "export_ps_candidates must be a boolean")
+    if export_ps_candidates and not export_mintpy:
+        _reject("PS_EXPORT_CONFIG", "PS stack preparation requires the geographic HDF5 product")
     deadline = Deadline(cancelled, config.timeout_seconds)
     swaths, records, dates, reference_date, connections, terrain = _contracts(
         preparation_manifests, config, export_mintpy, expected_build_digest)
+    from isce2_s1.stack import _network
+    if export_ps_candidates:
+        if len(dates) < 4:
+            _reject("PS_STACK_TOO_SMALL", "PS processing requires at least four acquisition dates")
+        reference_star=[(min(reference_date,date),max(reference_date,date)) for date in dates if date!=reference_date]
+        if pairs is not None and [tuple(pair) for pair in pairs] != reference_star:
+            _reject("PS_NETWORK_NOT_REFERENCE_STAR", "The PS adapter requires exactly one measured interferogram from the explicit reference to every acquisition")
+        pairs=reference_star
+    elif pairs is not None:
+        try:
+            pairs=[tuple(pair) for pair in pairs]
+        except TypeError as exc:
+            raise EmbeddedAdapterError("SCENE_NETWORK", "pairs must be chronological date pairs") from exc
+    edges=_network(dates,pairs,connections)
     cache = {}
     body = {"schema_version": "1.0", "kind": "ISCE2_S1_SCENE_PREPARATION_REQUEST_NOT_PROCESSED",
         "status": "PARAMETERS_BOUND", "processing_executed": False,
@@ -156,7 +174,8 @@ def prepare_scene_request(preparation_manifests, *, config: PairConfig, grid: Ge
         "acquisition_dates": {name: records[name]["dates"] for name in swaths},
         "parameters": {"config": _json_value(asdict(config)), "grid": _json_value(asdict(grid)),
                        "mosaic_config": _json_value(asdict(mosaic_config)),
-                       "export_mintpy": export_mintpy, "connections": connections},
+                       "export_mintpy": export_mintpy, "export_ps_candidates":export_ps_candidates,
+                       "pairs":[list(pair) for pair in edges], "connections": connections},
         "terrain_contract_sha256": scene_preparation_digest(terrain),
         "atmosphere": _atmosphere_identity(atmospheric_files, dates, cache, deadline),
         "qualification_policy": _policy_identity(qualification_policy, cache, deadline)}
@@ -179,9 +198,11 @@ def _read_request(request):
         grid = GeoGrid(**parameters["grid"])
         mosaic = MosaicConfig(**parameters["mosaic_config"])
         exported = parameters["export_mintpy"]
+        ps_candidates = parameters["export_ps_candidates"]
+        pairs = [tuple(pair) for pair in parameters["pairs"]]
     except (KeyError, TypeError, ValueError) as exc:
         raise EmbeddedAdapterError("SCENE_CONFIG", "Scene request has unsupported processing parameters") from exc
-    return config, grid, mosaic, exported
+    return config, grid, mosaic, exported, ps_candidates, pairs
 
 
 def _root(value):
@@ -251,9 +272,10 @@ def execute_embedded_scene_stack(scene_request, *, preparation_manifests,
     The request itself carries config/grid/mosaic settings; no reinterpretation
     of existing single-swath preparations is required in the worker.
     """
-    config, grid, mosaic, exported = _read_request(scene_request)
+    config, grid, mosaic, exported, ps_candidates, pairs = _read_request(scene_request)
     expected = prepare_scene_request(preparation_manifests, config=config, grid=grid,
-        mosaic_config=mosaic, export_mintpy=exported, expected_build_digest=expected_build_digest,
+        mosaic_config=mosaic, export_mintpy=exported, export_ps_candidates=ps_candidates, pairs=pairs,
+        expected_build_digest=expected_build_digest,
         atmospheric_files=atmospheric_files, qualification_policy=qualification_policy, cancelled=cancelled)
     if expected != scene_request:
         _reject("SCENE_PARAMETERS_MISMATCH", "Scene controls, preparation identifiers, atmospheric bytes or qualification policy changed")
@@ -314,8 +336,9 @@ def execute_embedded_scene_stack(scene_request, *, preparation_manifests,
             qualifiers["qualification_evidence"] = qualification_evidence
         result = process_scene_stack(inputs, terrain, work, grid=grid, swaths=swaths,
             reference_date=scene_request["reference_date"], connections=scene_request["parameters"]["connections"],
-            config=config, mosaic_config=mosaic, atmospheric_files=atmospheric_files,
-            export_mintpy=exported, progress=progress, cancelled=deadline, **qualifiers)
+            pairs=pairs, config=config, mosaic_config=mosaic, atmospheric_files=atmospheric_files,
+            export_mintpy=exported, export_ps_candidates=ps_candidates,
+            progress=progress, cancelled=deadline, **qualifiers)
         if (not isinstance(result, dict) or result.get("kind") != "ISCE2_S1_GEOGRAPHIC_SCENE_STACK"
                 or result.get("status") != "COMPLETED" or type(result.get("scientific_acceptance")) is not bool
                 or result.get("reference_date") != scene_request["reference_date"]
@@ -323,6 +346,11 @@ def execute_embedded_scene_stack(scene_request, *, preparation_manifests,
             _reject("ENGINE_RESULT_INVALID", "Scene engine did not return the exact requested completed stack")
         if result["scientific_acceptance"] and qualification_evidence is None:
             _reject("ENGINE_ACCEPTANCE_UNEXPECTED", "Scientific acceptance requires explicit exact-run qualification evidence")
+        ps_stack_input=None
+        if ps_candidates:
+            from .ps import build_ps_stack_from_scene_export
+            ps_stack_input=build_ps_stack_from_scene_export(result.get("exports",{}),
+                work/"psinsar-input",cancelled=deadline,progress=progress)
         for item in cache.values():
             check_cancelled(deadline)
             path = Path(item["path"])
@@ -330,6 +358,7 @@ def execute_embedded_scene_stack(scene_request, *, preparation_manifests,
                 _reject("INPUT_CHANGED", "A prepared input changed while scene processing was running")
         record.update(status="COMPLETED", engine_manifest=result.get("manifest_path"),
             exports=result.get("exports", {}), embedded_result=result,
+            ps_stack_input=ps_stack_input,
             scientific_acceptance=result["scientific_acceptance"], scientific_readiness=result.get("scientific_readiness", "NOT_VALIDATED"))
         write_json(work / "embedded-scene-host-execution.json", record)
         return record
