@@ -1,0 +1,183 @@
+{
+  "schema_version": "insar-monitor-windows-build/1",
+  "status": "BUILT_NOT_WINDOWS_EXECUTED",
+  "created_utc": "2026-11-30T18:34:22.524679+00:00",
+  "elapsed_seconds": 219.17450764599926,
+  "build_host": "linux",
+  "product_version": "0.3.0",
+  "python_version": "3.14.10",
+  "zig_version": "0.15.2",
+  "nsis_version": "v3.11-1",
+  "python_archive": {
+    "path": "python-3.14.10-embed-amd64.zip",
+    "bytes": 12619664,
+    "sha256": "90905e64a840557d8c1bc4f5b74db3d7ee85e3ffb217611cac1c7813acea4159"
+  },
+  "portable": {
+    "path": "InSARMonitor-0.3.0-windows-x86_64-portable.zip",
+    "bytes": 99857628,
+    "sha256": "fe196e9a9da94899ca43428909e5a6b63cf628e79c5d253f697781ce9286c5ad"
+  },
+  "installer": {
+    "path": "InSARMonitor-0.3.0-windows-x86_64-Setup.exe",
+    "bytes": 61474945,
+    "sha256": "7fbada57437e14e9d4e57610e7434cdaa91d5a558e9ac35a21236e473195ba42"
+  },
+  "payload_manifest": {
+    "path": "payload-manifest.json",
+    "bytes": 3907406,
+    "sha256": "83de6e07fb9f75b96334aadae518c0cd93fade1d8391f686666a5f17614c41d7"
+  },
+  "source_snapshot": {
+    "path": "source-snapshot.json",
+    "bytes": 15654,
+    "sha256": "325f83b55dfbd60bd5150985faaf95ec22f4a758978f2f63b23bdd85b2a2fa98"
+  },
+  "source_unchanged_during_build": true,
+  "payload_file_count": 6485,
+  "payload_bytes": 308511692,
+  "dependency_versions": {
+    "annotated-doc": "0.0.7",
+    "annotated-types": "0.8.0",
+    "anyio": "4.16.0",
+    "certifi": "2026.11.20",
+    "click": "8.5.1",
+    "defusedxml": "0.7.1",
+    "fastapi": "0.128.2",
+    "flexcache": "0.3",
+    "flexparser": "0.4",
+    "h11": "0.16.0",
+    "h5netcdf": "1.8.3",
+    "h5py": "3.16.0",
+    "httpcore": "1.0.9",
+    "httpx": "0.28.1",
+    "idna": "3.20",
+    "lxml": "6.2.1",
+    "numpy": "2.3.5",
+    "packaging": "26.4",
+    "pandas": "3.1.2",
+    "pint": "0.26.2",
+    "platformdirs": "4.14.9",
+    "pydantic": "2.13.4",
+    "pydantic-core": "2.46.4",
+    "pyproj": "3.7.2",
+    "python-dateutil": "4.0.0",
+    "pytmd": "3.1.0",
+    "scipy": "1.17.0",
+    "shapely": "2.1.2",
+    "starlette": "0.50.0",
+    "tifffile": "2026.5.15",
+    "timescale": "0.1.3",
+    "typing-extensions": "4.16.0",
+    "typing-inspection": "0.4.5",
+    "tzdata": "2026.6",
+    "uvicorn": "0.48.0",
+    "xarray": "2026.9.0"
+  },
+  "target_dependency_metadata_validated": true,
+  "build_sources": [
+    {
+      "path": "scripts/build_native_desktop_windows.py",
+      "bytes": 27437,
+      "sha256": "6925b1f38b775b15dcfeb20341b24c5d2d0cb2b4f61400af2504b396f835b26e"
+    },
+    {
+      "path": "packaging/native_desktop/launcher.c",
+      "bytes": 8413,
+      "sha256": "9840c5e489b8f493875309ab6f6773c3725e7b21377afa8f917abd0ec33aeee6"
+    },
+    {
+      "path": "packaging/native_desktop/installer.nsi",
+      "bytes": 5655,
+      "sha256": "33f9a516c8a5cfbe53f222553e7254481d9bc27505a62618bdf88c436fc8730a"
+    },
+    {
+      "path": "packaging/native_desktop/README_UK.txt",
+      "bytes": 2927,
+      "sha256": "8ed2e4cf412d93db62c645ac8c205f66d6e1129f69bb9f9f3f8244f7a1e66736"
+    }
+  ],
+  "toolchain": {
+    "zig_executable": {
+      "path": "zig",
+      "bytes": 172295280,
+      "sha256": "2858dc89dbbfdd08cceda1b841e7fd0a793a1a67b49f150bc3d0d1de44ed7f51"
+    },
+    "nsis_executable": {
+      "path": "makensis",
+      "bytes": 787576,
+      "sha256": "b945886428f881b04a504e95a5e008188e8de59ecc25fc89636710fdd98bd1bc"
+    },
+    "nsis_download_provenance": {
+      "tool": "NSIS",
+      "version": "3.11-1",
+      "packages": [
+        {
+          "file": "nsis_3.11-1_amd64.deb",
+          "sha256": "e6eb6ffb70f0df09e95dedb2d2cf55ad3c2679f7c2ae357d0c00cc4c83178690",
+          "bytes": 568816,
+          "url": "https://deb.debian.org/debian/pool/main/n/nsis/nsis_3.11-1_amd64.deb"
+        },
+        {
+          "file": "nsis-common_3.11-1_all.deb",
+          "sha256": "103a3284c1a5356efa0aba90fdfc391c3cde8e7df8726377cef0f98471584047",
+          "bytes": 1168188,
+          "url": "https://deb.debian.org/debian/pool/main/n/nsis/nsis-common_3.11-1_all.deb"
+        }
+      ],
+      "packages_index_sha256": "be3d7d96a040eda0505c1808cccc67f183bbc05dff0842c50f88e6c396557412",
+      "inrelease_sha256": "bfacad4ca61899ce20d4a0d439f29339f66541561b67506364efb88e27dee870",
+      "index_and_package_sha256_verified": true,
+      "inrelease_signature_checked": false,
+      "signature_check_reason": "gpgv not installed; files retrieved over official Debian HTTPS"
+    }
+  },
+  "pe_binary_count": 273,
+  "static_unresolved_non_system_imports": [],
+  "launcher_unicode_api": "CreateProcessW, explicit private executable, no shell",
+  "launcher_argument_passthrough": true,
+  "launcher_disables_bytecode_cache": true,
+  "launcher_subsystem": "Windows GUI",
+  "private_import_paths": true,
+  "publisher_signature": "NOT_SIGNED",
+  "windows_execution_tested": false,
+  "windows_installer_tested": false,
+  "scientific_acceptance": false,
+  "scientific_readiness": "NOT_VALIDATED",
+  "commands": [
+    [
+      "/workspace/scratch/1208f3bfcb7c/windows-build-inputs/zig-x86_64-linux-0.15.2/zig",
+      "cc",
+      "-target",
+      "x86_64-windows-gnu",
+      "-O2",
+      "-municode",
+      "-Wl,--subsystem,windows",
+      "/workspace/scratch/1208f3bfcb7c/insar-monitor-p04/packaging/native_desktop/launcher.c",
+      "-o",
+      "/workspace/scratch/1208f3bfcb7c/insar-monitor-p04/work/native-desktop-windows-build-03/InSARMonitor-0.3.0-windows-x86_64/InSARMonitor.exe",
+      "-lshell32",
+      "-lole32",
+      "-luuid",
+      "-luser32"
+    ],
+    [
+      "/workspace/scratch/1208f3bfcb7c/windows-build-inputs/zig-x86_64-linux-0.15.2/zig",
+      "c++",
+      "-target",
+      "x86_64-windows-gnu",
+      "-O3",
+      "-std=c++17",
+      "-fno-fast-math",
+      "-shared",
+      "/workspace/scratch/1208f3bfcb7c/insar-monitor-p04/third_party/psinsar/native/pskernels.cpp",
+      "-o",
+      "/workspace/scratch/1208f3bfcb7c/insar-monitor-p04/work/native-desktop-windows-build-03/InSARMonitor-0.3.0-windows-x86_64/app/psinsar/_native/pskernels.dll"
+    ]
+  ],
+  "limitations": [
+    "PE headers/imports/exports and wheel metadata were inspected on Linux; no Windows execution occurred.",
+    "Static DLL presence does not prove runtime DLL search resolution or clean-machine startup.",
+    "Installer creation does not prove install, launch, jobs, cancellation or uninstall behavior on Windows."
+  ]
+}

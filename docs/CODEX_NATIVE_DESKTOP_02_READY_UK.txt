@@ -1,0 +1,211 @@
+ЗАВДАННЯ ДЛЯ CODEX: ВБУДУВАТИ ГОТОВИЙ NATIVE DESKTOP 0.2
+Дата комплекту: 2026-11-30
+Репозиторій: https://github.com/notaboom1/insar-monitor-p04
+Перевірений public base: b0451326f56f55b766a503870244790ea002cb5e
+
+МЕТА
+
+Користувач прямо замовив один Windows-застосунок з приватним runtime,
+Sentinel-1 SAFE/SLC підготовкою, SBAS, незалежним PS, поправками, великими
+стеками, GUI, локальною чергою і переглядом результатів. Реалізація вже є
+в цьому комплекті. Потрібно інтегрувати її, виконати приймання на Windows
+та повернути фактичні результати. Не починай повторне написання рушіїв.
+
+Native Desktop/SBAS має версію 0.2.0. Версія основного пакета insar-monitor
+залишається 0.3.0, тому назва Windows-дистрибутива використовує 0.3.0.
+Це різні рівні версії, не конфлікт.
+
+ВХІДНИЙ КОМПЛЕКТ
+
+Архів source містить source/ з повним snapshot, Git bundle,
+native-desktop-0.2.patch від указаного public base, DELIVERY_MANIFEST.json,
+цей prompt та свіжі validation reports. Bundle зберігає історію і
+попередню відновлену наукову/геодезичну реалізацію. Маніфест містить точні
+commit/tree IDs, хеші артефактів і межі проведених перевірок.
+
+Окремо надано справжній Windows portable ZIP і зібраний NSIS Setup.exe.
+Вони містять офіційний CPython 3.14.10 x86-64, 36 готових бібліотек,
+вбудовані isce2_s1 і psinsar, native DLL, UI та фактичний Fernandina crop.
+Для користувацького запуску не потрібно встановлювати Python, conda,
+MATLAB, WSL, Ubuntu, Docker, MintPy або повний ISCE2.
+
+ПОЧАТОК РОБОТИ
+
+1. Прочитай AGENTS.md, docs/NATIVE_DESKTOP_02_UK.md,
+   docs/NATIVE_SBAS_CORRECTIONS_UK.md та поточний DELIVERY_MANIFEST.json.
+   Старі 0.1/M0.2 reports збережені як історія. Вони не є доказом стану 0.2.
+2. Перевір git status і base поточного репозиторію. Збережи локальні зміни.
+   Працюй у новій гілці/worktree. Не роби reset --hard або force push.
+3. Бажаний шлях перенесення - git bundle verify, git bundle list-heads,
+   git fetch <bundle> <зазначена у bundle гілка>, потім звичайний merge
+   в ізольовану інтеграційну гілку. Якщо історії відрізняються, переглянь
+   diff і використай git apply --3way для binary patch або перенеси
+   конкретні файли. Не перетирай наявні нові зміни snapshot-копіюванням.
+4. Публічний GitHub міг змінитися після дати комплекту. Розв'яжи конфлікти
+   за реальним кодом і контрактами; зазначені SHA є доказом бази архіву,
+   а не вимогою відкотити користувацький репозиторій.
+
+РЕАЛІЗОВАНІ ТОЧКИ ІНТЕГРАЦІЇ
+
+- src/insar_monitor/processing/native_pipeline.py:
+  validate_native_job(specification), run_native_job(...).
+  schema_version = insar-native-job/1; kind = sbas, ps, safe_sbas, safe_ps.
+  progress callback і cancel callback, явні timeout/resource policies,
+  новий output directory, фінальний job.json або failure.json.
+- native_sbas.py, native_sbas_sparse.py: dense/SVD та sparse/LSMR,
+  connectivity/rank, визначений gauge, velocity GLS, cycle diagnostics,
+  фактичні formal uncertainty counts, контроль обумовленості.
+- native_sbas_io.py, native_sbas_isce.py, native_sbas_workflow.py:
+  потоковий full-grid import, 2D windows, byte budgets, без старих
+  256/512/2-million caps. Не повертай ці довільні caps.
+- native_sbas_corrections.py і native_sbas_corrections_cli.py:
+  supplied atmosphere/ionosphere/DEM/orbit/body-tide models,
+  builder manifest -> bound correction.h5, точний source hash,
+  дати/пари/сітка/sign/reference, duplicate-effect rejection,
+  повна correction covariance за оголошеної незалежності.
+- src/isce2_s1: локальний Sentinel-1 IW SLC SAFE processor,
+  orbit/DEM geometry, common-reference coregistration, overlap ESD,
+  IFG/filtering/conservative unwrap, SBAS/PS export.
+- src/psinsar: незалежне PS selection/network/unwrap/estimation ядро,
+  локальні canonical HDF5/NPZ/stack.json inputs, optional native kernel.
+- desktop.py, desktop_jobs.py, desktop_worker.py, desktop_web/:
+  authenticated loopback UI, single-owner durable queue, окремі workers,
+  progress/cancel/restart, actual file browser, product verification,
+  raster/point map і часовий ряд, local shutdown.
+- desktop_examples/fernandina: реальний атрибутований CC-BY crop.
+- packaging/native_desktop і scripts/build_native_desktop_windows.py:
+  приватний CPython, target wheels, native DLL, Unicode CreateProcessW
+  launcher, portable ZIP, NSIS installer, exact uninstall inventory,
+  PE dependency/ABI checks та source hashes.
+
+MINIMAL HOST API
+
+from insar_monitor.processing.native_pipeline import (
+    validate_native_job, run_native_job,
+)
+
+checked = validate_native_job(specification)
+result = run_native_job(
+    checked,
+    new_output_directory,
+    progress=host_progress,
+    cancel=host_cancelled,
+)
+
+Запускай цей виклик у worker-процесі. HTTP handlers/GUI thread не повинні
+виконувати важкі SAR обчислення. Result.products[].directory відносний
+до output. Показуй тільки завершені продукти з успішною перевіркою receipt.
+
+ВИКОНУВАНІ КОМАНДИ
+
+Для розробки використовуй окреме середовище Python 3.14.10:
+
+python -m pip install -r requirements-dev.txt
+python -m pip check
+python scripts/check_project.py --report work/project-check-desktop-02.json
+python -m pytest -q
+python -m insar_monitor.desktop
+
+Для прямого локального обчислення без GUI:
+
+python -m insar_monitor.processing.native_sbas_cli run-job job.json --output-dir NEW_OUTPUT --progress-json
+python -m insar_monitor.processing.native_sbas_cli build-correction manifest.json NEW_CORRECTION.h5
+
+Докладний job.json для кожного з 4 маршрутів є у
+docs/NATIVE_DESKTOP_02_UK.md. Для SAFE потрібні фактичні директорії SAFE,
+orbit/DEM і конфігурація кожного обраного burst. Шаблонні шляхи та
+reference coordinates не є придатними параметрами для довільної сцени.
+
+ПЕРЕВІРКИ НА ЧИСТІЙ WINDOWS X86-64
+
+Виділи звичайний користувацький Windows 10/11 x64 профіль без Python/WSL.
+Не встановлюй dev environment для перевірки користувацького Setup.
+
+1. Перевір SHA256 завантаженого installer/portable за build report.
+2. Виконай інсталяцію від звичайного користувача. Запусти InSARMonitor.exe
+   через створений shortcut. Перевір Unicode/spaces у шляху профілю.
+3. UI має відкритися локально. Обери bundled Fernandina example,
+   натисни запуск, дочекайся COMPLETED, відкрий карту, часовий ряд,
+   журнал і directory результату. Жодного прихованого завантаження
+   додаткових програм для цього прикладу не повинно бути.
+4. Перевір реальне скасування роботи, повторний запуск, аварійне
+   переривання parent/worker та відсутність помилкового COMPLETED.
+5. Зміни копію результату після завершення: viewer повинен відхилити
+   hash/receipt mismatch. Не змінюй оригінальні наукові входи.
+6. Виконай scripts/check_native_desktop_windows.py за його --help для
+   фактичного portable/install directory. Він використовує приватний
+   Python, виконує bundled example через HTTP/child worker і пише report.
+   Статус цього автоматичного тесту не підміняє ручний installer/launcher
+   GUI acceptance, якщо він запускав server через bundled python.exe.
+7. Для browser acceptance виконай
+   python scripts/browser_native_desktop_smoke.py --output NEW_BROWSER_REPORT
+   у dev/CI середовищі з установленим Playwright Chromium.
+8. Перевір штатне завершення, повторну інсталяцію та uninstall. User jobs
+   у LocalAppData мають залишитися. Запиши Windows build, commands,
+   screenshots, outputs, hashes і фактичні passed/failed/skipped.
+
+Windows-комплект тут реально крос-зібраний і перевірений статично.
+Windows execution та installer/launcher GUI acceptance у вихідному
+середовищі НЕ виконувалися. Не перетворюй NOT_RUN на PASS без запуску.
+Поточний installer не має publisher code signature.
+
+ЩО ВЖЕ ПЕРЕВІРЕНО
+
+Свіжі JSON/JUnit reports містяться у reports/native-desktop-20261130/.
+Повна prepared Fernandina сітка 36 epochs / 102 IFG / 450x600:
+reports/native-sbas-scale-20261130/full-grid-benchmark.json.
+Час run 178.760 s, peak RSS 225652736 bytes. Це один конкретний Linux run,
+не гарантія швидкості на кожному ПК. Frozen upstream MintPy comparison
+покриває 32x32 crop, а не всі пікселі повної сцени.
+Реальний ERA5 correction crop і незалежна арифметика включені в тести.
+
+НАУКОВИЙ КОНТРАКТ
+
+COMPLETED та INTEGRITY_VERIFIED не є scientific PASS. Native Desktop
+зберігає scientific_readiness=NOT_VALIDATED, scientific_acceptance=false.
+Підключення quality/controls/reference/geodesy має використовувати
+фактичні спостереження та передбачений контракт приймання.
+
+Не генеруй production radar scenes, PS, coherence, displacements або
+вигадані GNSS measurements. Synthetic fixtures припустимі тільки у tests.
+LOS не є вертикаллю. Зберігай sign/unit/date/reference/covariance scope.
+Фізична стабільність reference не доводиться математичним нулем gauge.
+
+За unknown або estimated-from-observations correction uncertainty
+formal std/C та inferential chi-square приховані, nominal DOF позначені.
+Не показуй ці NaN як нуль, не присвоюй їм підтверджену точність.
+Відомі independent external variances додаються повною covariance,
+включно з off-diagonal terms спільних епох/reference.
+
+ФАКТИЧНІ ПЕРЕДУМОВИ, ЯКІ НЕ МОЖНА ЗАМОВЧУВАТИ
+
+- SAFE route споживає розпаковані локальні IW Level-1 SLC SAFE,
+  не фокусує Level-0 telemetry. Same-date slices не є новими епохами.
+- Поточний processor має per-burst products, pairwise overlap ESD і
+  conservative quality-guided unwrap. Full topsStack NESD, cross-swath
+  mosaic, SNAPHU/ICU та повна MintPy/StaMPS parity не встановлені.
+- Поправки потребують реальних inputs. Ionosphere потребує subbands;
+  body tides - Sun/Moon ECEF, точний UTC та UT1/TT offsets. Автоматичний
+  download weather/ephemerides або нульова відсутня поправка не імітуються.
+- Full-scene prepared-IFG benchmark не є real SAFE end-to-end validation.
+  Для такого приймання потрібні незалежний processor comparison,
+  документовані reference і GNSS/leveling controls.
+- Будь-яке розширення режимів має завершуватися відповідними вимірюваннями
+  й acceptance evidence, не зміною IMPLEMENTED або science flags.
+
+АРХІТЕКТУРА І ПОХОДЖЕННЯ
+
+local_desktop явно авторизовано користувачем. Файлова локальна черга
+не видається за PostgreSQL/Celery серверний профіль. Історичні серверні
+API та маршрути не потрібно ламати заради desktop.
+Збережи third_party/ licenses, notices, SOURCE_ORIGIN.json, source hashes
+і CC-BY attribution bundled/регресійних даних. Не називай незалежне PS
+ядро повним переписаним StaMPS або цей компонент повним ISCE2.
+
+ФІНАЛЬНИЙ РЕЗУЛЬТАТ ВІД CODEX
+
+Поверни інтеграційну гілку/diff, фактичний installer/portable, точні
+SHA256, список змін, команди/результати tests, clean-Windows evidence,
+окремі installer/browser/science statuses та лише конкретні невирішені
+дефекти. Не обмежуйся новим планом робіт і не проси повторного дозволу
+на вже замовлену локальну інтеграцію та перевірки.

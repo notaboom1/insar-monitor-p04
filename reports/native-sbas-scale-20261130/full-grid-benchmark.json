@@ -1,0 +1,95 @@
+{
+  "schema_version": "insar-native-sbas-full-grid-benchmark/1",
+  "status": "NUMERICAL_REFERENCE_MATCH",
+  "input": {
+    "path": "/workspace/scratch/1208f3bfcb7c/insar-monitor-p04/work/native-sbas-full-grid-io/fernandina-full.h5",
+    "format": "native",
+    "sha256": "2bb4e9a7c3005585b6dcdc9297d7fbb4979c12ca3ffcfe7c50eee439c4d9328a",
+    "bytes": 318471504
+  },
+  "product": {
+    "path": "native_sbas.h5",
+    "sha256": "4e8cb9683c8f1bcf9066b8e3b1b8ddb94045bf89171ad685f3d1bf771c2b7612",
+    "bytes": 108722698
+  },
+  "run_json_sha256": "8ff639b2d4d286fe2308a244f537e44ef00f2eb1a7defb67786591b79e5db7ba",
+  "input_shape": [
+    102,
+    450,
+    600
+  ],
+  "output_shape": {
+    "epochs": 36,
+    "ifgrams": 102,
+    "height": 450,
+    "width": 600
+  },
+  "elapsed_run_seconds": 178.76005963199987,
+  "elapsed_total_seconds": 179.0451789359995,
+  "peak_rss_bytes": 225652736,
+  "rss_measurement": "resource.getrusage(RUSAGE_SELF).ru_maxrss",
+  "pixel_counts": {
+    "NO_DATA": 41674,
+    "SOLVED": 178894,
+    "REFERENCE_ANCHOR": 1,
+    "DISCONNECTED": 49431,
+    "ILL_CONDITIONED": 0
+  },
+  "resources": {
+    "tile_shape": [
+      8,
+      128
+    ],
+    "tile_buffer_estimate_bytes": 12845056,
+    "logical_output_estimate_bytes": 208408576,
+    "solver_condition_kinds": [
+      "DENSE_SVD"
+    ]
+  },
+  "integrity_verification": "INTEGRITY_VERIFIED",
+  "software": {
+    "python": "3.12.14",
+    "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "h5py": "3.16.0"
+  },
+  "benchmark_platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+  "comparison": {
+    "scope": "only the corresponding frozen 32x32 crop has an upstream numerical oracle",
+    "source_crop_y0_y1_x0_x1": [
+      172,
+      204,
+      79,
+      111
+    ],
+    "reference_pixel_yx": [
+      188,
+      95
+    ],
+    "compared_pixels": 1024,
+    "all_compared_pixels_solved": true,
+    "retained_masks_identical": true,
+    "retained_counts_identical": true,
+    "all_compared_values_finite": true,
+    "timeseries_allclose": true,
+    "maximum_absolute_difference_m": 4.378796023690734e-10,
+    "absolute_tolerance_m": 1e-07,
+    "relative_tolerance": 1e-06,
+    "fixture_manifest_sha256": "07114de822d6b62227b3865a2b593802b7ef5987d8199af86272e31d0bcb9b30",
+    "upstream_commit": "054c6010b5e40e98fe16e283121fdd1ae4bc1732",
+    "upstream_source_sha256": "1f4337ca4a67b85324a070d4f8ff7238100656c8ac2392ce9b4e2f2a2b31ada6"
+  },
+  "scientific_readiness": "NOT_VALIDATED",
+  "scientific_acceptance": false,
+  "physical_accuracy_established": false,
+  "raw_slc_processing_executed": false,
+  "mintpy_imported": false,
+  "network_access_requested": false,
+  "limitations": [
+    "The full raster was processed; frozen upstream equality covers only its 32x32 regression crop.",
+    "Residual-IID uncertainty is conditional on the supplied observations and model.",
+    "Peak RSS is an observed process measurement, not a portable memory guarantee.",
+    "Linux execution does not validate a Windows installer or the complete acquisition pipeline."
+  ]
+}

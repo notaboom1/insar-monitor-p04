@@ -1,0 +1,29 @@
+{
+  "status": "REAL_DATA_NUMERICAL_REGRESSION_PASSED",
+  "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+  "execution": "bundled_executable",
+  "executable": "work/native-sbas-bundle-linux-final/dist/insar-native-sbas/insar-native-sbas",
+  "executable_sha256": "fe0c34862f5e11c24a8a5e61391be18fe56f53c12e8c6c109304f6cfc969d1bb",
+  "user_python_environment_removed_for_bundle": true,
+  "elapsed_seconds": 5.791109865999715,
+  "maximum_absolute_difference_m": 4.378796023690734e-10,
+  "compared_pixels": 1024,
+  "native_pixel_counts": {
+    "DISCONNECTED": 0,
+    "ILL_CONDITIONED": 0,
+    "NO_DATA": 0,
+    "REFERENCE_ANCHOR": 1,
+    "SOLVED": 1023
+  },
+  "absolute_tolerance_m": 1e-07,
+  "relative_tolerance": 1e-06,
+  "input_sha256": "41faf356e2dd741f4d200b1df733679416606934e31c4f288dbbc590dd62763a",
+  "expected_sha256": "99537dfdc22460abbb37b0fd4e65724133c16dbbb07c2de64e40997b101397db",
+  "scientific_readiness": "NOT_VALIDATED",
+  "scientific_acceptance": false,
+  "clean_machine_acceptance": false,
+  "limitations": [
+    "Same prepared real observations and pinned upstream numerical kernel, not independent ground truth.",
+    "Host execution is not a clean Windows installation acceptance."
+  ]
+}

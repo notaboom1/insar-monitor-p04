@@ -1,0 +1,105 @@
+144 INFO: PyInstaller: 6.22.3, contrib hooks: 2026.10
+145 INFO: Python: 3.12.14
+147 INFO: Platform: Linux-6.18.57-x86_64-with-glibc2.41
+147 INFO: Python environment: /workspace/scratch/1208f3bfcb7c/sbas-venv
+148 INFO: wrote /workspace/scratch/1208f3bfcb7c/insar-monitor-p04/work/native-sbas-bundle-linux-final/insar-native-sbas.spec
+153 INFO: Module search paths (PYTHONPATH):
+['/workspace/scratch/1208f3bfcb7c/insar-monitor-p04',
+ '/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python312.zip',
+ '/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12',
+ '/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/lib-dynload',
+ '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages',
+ '/workspace/scratch/1208f3bfcb7c/insar-monitor-p04/src',
+ '/workspace/scratch/1208f3bfcb7c/insar-monitor-p04/scripts',
+ '/workspace/scratch/1208f3bfcb7c/insar-monitor-p04/src']
+621 INFO: Appending 'datas' from .spec
+623 INFO: checking Analysis
+623 INFO: Building Analysis because Analysis-00.toc is non existent
+623 INFO: Looking for Python shared library...
+637 INFO: Using Python shared library: /opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/libpython3.12.so.1.0
+637 INFO: Running Analysis Analysis-00.toc
+637 INFO: Target bytecode optimization level: 0
+637 INFO: Initializing module dependency graph...
+638 INFO: Initializing module graph hook caches...
+655 INFO: Analyzing modules for base_library.zip ...
+2794 INFO: Processing standard module hook 'hook-encodings.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks'
+3524 INFO: Processing standard module hook 'hook-math.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks'
+4006 INFO: Processing standard module hook 'hook-heapq.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks'
+5086 INFO: Processing standard module hook 'hook-pickle.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks'
+6729 INFO: Caching module dependency graph...
+6773 INFO: Analyzing /workspace/scratch/1208f3bfcb7c/insar-monitor-p04/scripts/native_sbas_worker.py
+6858 INFO: Processing standard module hook 'hook-platform.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks'
+6878 INFO: Processing standard module hook 'hook-numpy.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks'
+7565 INFO: Processing standard module hook 'hook-difflib.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks'
+7799 INFO: Processing standard module hook 'hook-multiprocessing.util.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks'
+7964 INFO: Processing standard module hook 'hook-xml.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks'
+8202 INFO: Processing standard module hook 'hook-_ctypes.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks'
+8939 INFO: Processing standard module hook 'hook-sysconfig.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks'
+10057 INFO: Processing standard module hook 'hook-webbrowser.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks'
+10640 INFO: Processing pre-safe-import-module hook 'hook-typing_extensions.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks/pre_safe_import_module'
+10642 INFO: SetuptoolsInfo: initializing cached setuptools info...
+11422 INFO: Processing standard module hook 'hook-charset_normalizer.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/_pyinstaller_hooks_contrib/stdhooks'
+11990 INFO: Processing standard module hook 'hook-certifi.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/_pyinstaller_hooks_contrib/stdhooks'
+12074 INFO: Processing standard module hook 'hook-anyio.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/_pyinstaller_hooks_contrib/stdhooks'
+13180 INFO: Processing standard module hook 'hook-pygments.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks'
+14145 INFO: Processing standard module hook 'hook-pydantic.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/_pyinstaller_hooks_contrib/stdhooks'
+14707 INFO: Processing standard module hook 'hook-zoneinfo.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/_pyinstaller_hooks_contrib/stdhooks'
+15460 INFO: Processing standard module hook 'hook-xml.etree.cElementTree.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks'
+15541 INFO: Processing standard module hook 'hook-xml.dom.domreg.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks'
+16803 INFO: Processing pre-find-module-path hook 'hook-tkinter.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks/pre_find_module_path'
+16805 INFO: TclTkInfo: initializing cached Tcl/Tk info...
+17025 INFO: Processing standard module hook 'hook-_tkinter.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks'
+17179 INFO: Processing standard module hook 'hook-h5py.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/_pyinstaller_hooks_contrib/stdhooks'
+17818 INFO: Processing module hooks (post-graph stage)...
+17924 INFO: Processing pre-safe-import-module hook 'hook-packaging.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks/pre_safe_import_module'
+18106 INFO: Processing pre-safe-import-module hook 'hook-tomli.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks/pre_safe_import_module'
+18107 INFO: Setuptools: 'tomli' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.tomli'!
+18111 INFO: Processing standard module hook 'hook-setuptools.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks'
+18123 INFO: Processing pre-safe-import-module hook 'hook-distutils.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks/pre_safe_import_module'
+18148 INFO: Processing pre-safe-import-module hook 'hook-jaraco.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks/pre_safe_import_module'
+18149 INFO: Setuptools: 'jaraco' appears to be a full setuptools-vendored copy - creating alias to 'setuptools._vendor.jaraco'!
+18162 INFO: Processing pre-safe-import-module hook 'hook-more_itertools.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks/pre_safe_import_module'
+18163 INFO: Setuptools: 'more_itertools' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.more_itertools'!
+18284 INFO: Processing standard module hook 'hook-_osx_support.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks'
+18518 INFO: Processing standard module hook 'hook-setuptools._vendor.jaraco.text.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks'
+18520 INFO: Processing pre-safe-import-module hook 'hook-importlib_resources.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks/pre_safe_import_module'
+18556 INFO: Processing pre-safe-import-module hook 'hook-backports.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks/pre_safe_import_module'
+18557 INFO: Setuptools: 'backports' appears to be a full setuptools-vendored copy - creating alias to 'setuptools._vendor.backports'!
+19454 INFO: Processing pre-safe-import-module hook 'hook-wheel.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks/pre_safe_import_module'
+19455 INFO: Setuptools: 'wheel' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.wheel'!
+19554 INFO: Processing standard module hook 'hook-_tkinter.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks'
+21383 INFO: Performing binary vs. data reclassification (211 entries)
+21393 INFO: Looking for ctypes DLLs
+21468 INFO: Analyzing run-time hooks ...
+21473 INFO: Including run-time hook 'pyi_rth_inspect.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks/rthooks'
+21475 INFO: Including run-time hook 'pyi_rth__tkinter.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks/rthooks'
+21476 INFO: Including run-time hook 'pyi_rth_pkgutil.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks/rthooks'
+21478 INFO: Including run-time hook 'pyi_rth_multiprocessing.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks/rthooks'
+21480 INFO: Including run-time hook 'pyi_rth_setuptools.py' from '/workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/hooks/rthooks'
+21496 INFO: Creating base_library.zip...
+21513 INFO: Looking for dynamic libraries
+21986 WARNING: Library not found: could not resolve 'libtcl9.0.so', dependency of '/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/lib-dynload/_tkinter.cpython-312-x86_64-linux-gnu.so'.
+21986 WARNING: Library not found: could not resolve 'libtcl9tk9.0.so', dependency of '/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/lib-dynload/_tkinter.cpython-312-x86_64-linux-gnu.so'.
+22007 INFO: Warnings written to /workspace/scratch/1208f3bfcb7c/insar-monitor-p04/work/native-sbas-bundle-linux-final/build/insar-native-sbas/warn-insar-native-sbas.txt
+22060 INFO: Graph cross-reference written to /workspace/scratch/1208f3bfcb7c/insar-monitor-p04/work/native-sbas-bundle-linux-final/build/insar-native-sbas/xref-insar-native-sbas.html
+22088 INFO: checking PYZ
+22088 INFO: Building PYZ because PYZ-00.toc is non existent
+22088 INFO: Building PYZ (ZlibArchive) /workspace/scratch/1208f3bfcb7c/insar-monitor-p04/work/native-sbas-bundle-linux-final/build/insar-native-sbas/PYZ-00.pyz
+23200 INFO: Building PYZ (ZlibArchive) /workspace/scratch/1208f3bfcb7c/insar-monitor-p04/work/native-sbas-bundle-linux-final/build/insar-native-sbas/PYZ-00.pyz completed successfully.
+23224 INFO: checking PKG
+23225 INFO: Building PKG because PKG-00.toc is non existent
+23225 INFO: Building PKG (CArchive) insar-native-sbas.pkg
+23259 INFO: Building PKG (CArchive) insar-native-sbas.pkg completed successfully.
+23259 INFO: Bootloader /workspace/scratch/1208f3bfcb7c/sbas-venv/lib/python3.12/site-packages/PyInstaller/bootloader/Linux-64bit-intel/run
+23259 INFO: checking EXE
+23260 INFO: Building EXE because EXE-00.toc is non existent
+23260 INFO: Building EXE from EXE-00.toc
+23260 INFO: Copying bootloader EXE to /workspace/scratch/1208f3bfcb7c/insar-monitor-p04/work/native-sbas-bundle-linux-final/build/insar-native-sbas/insar-native-sbas
+23260 INFO: Appending PKG archive to custom ELF section in EXE
+23328 INFO: Building EXE from EXE-00.toc completed successfully.
+23330 INFO: checking COLLECT
+23330 INFO: Building COLLECT because COLLECT-00.toc is non existent
+23330 INFO: Building COLLECT COLLECT-00.toc
+23551 INFO: Building COLLECT COLLECT-00.toc completed successfully.
+23554 INFO: Build complete! The results are available in: /workspace/scratch/1208f3bfcb7c/insar-monitor-p04/work/native-sbas-bundle-linux-final/dist
+insar-native-sbas 0.1.0

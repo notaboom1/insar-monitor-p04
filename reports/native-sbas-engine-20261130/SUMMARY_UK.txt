@@ -1,0 +1,36 @@
+NATIVE SBAS 0.1.0: ФАКТИЧНІ РЕЗУЛЬТАТИ ПЕРЕВІРКИ
+Дата: 2026-11-30
+
+Реалізований scope: prepared unwrapped interferograms -> relative LOS time series,
+velocity, uncertainty і diagnostics, без виклику MintPy/ISCE/MATLAB/WSL.
+
+Повний pytest: 1197 passed, 8 skipped, 0 failed, 1 upstream deprecation warning.
+Native component: 188 tests, без skipped. Повний suite: 25.11 s.
+Repository check і pip check: PASSED.
+Wheel зібрано; усі 6 native modules імпортовано з окремо встановленого wheel.
+
+Реальний Fernandina crop: 36 дат, 102 IFGs, 32x32 pixels.
+Числове порівняння з pinned MintPy displacement kernel:
+1024 порівняних pixels; 0 mismatches;
+max absolute difference = 4.378796023690734e-10 m;
+predeclared atol = 1e-7 m, rtol = 1e-6.
+Це узгодженість алгоритмів на тих самих даних, не точність земного зміщення.
+
+Linux standalone onedir bundle зібрано через PyInstaller 6.22.3.
+Реальний run, verify, CSV export і HDF5 export через bundled executable пройшли.
+У child environment прибрано developer Python variables; перевірено Unicode/spaces.
+Час чотирьох команд: 5.79 s. Це не benchmark повної SAR сцени.
+1023 SOLVED, 1 REFERENCE_ANCHOR, 0 rejected pixels.
+
+Windows executable у цій сесії не запускався. Додано target-OS build script,
+Windows/Linux CI, збереження artifacts та regression для actual .exe.
+Clean-Windows install і GUI/jobs integration ще потрібні.
+
+scientific_readiness = NOT_VALIDATED
+scientific_acceptance = false
+windows_release_validated = false
+
+Повні дані, команди, версии, skips і scope: validation.json та сусідні reports.
+Контракт: docs/NATIVE_SBAS_CONTRACT_UK.md.
+Вбудовування: docs/NATIVE_SBAS_INTEGRATION_UK.md.
+Задача для Codex: docs/CODEX_NATIVE_SBAS_READY_UK.txt.

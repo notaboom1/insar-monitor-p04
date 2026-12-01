@@ -1,0 +1,87 @@
+name: Native desktop on Windows
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/insar_monitor/desktop*'
+      - 'src/insar_monitor/desktop_*/**'
+      - 'src/insar_monitor/processing/native_*'
+      - 'src/isce2_s1/**'
+      - 'src/psinsar/**'
+      - 'third_party/**'
+      - 'tests/test_native_desktop.py'
+      - 'tests/test_embedded_*'
+      - 'tests/test_native_sbas*'
+      - 'tests/data/native_sbas*/**'
+      - 'scripts/*native_desktop*'
+      - 'packaging/native_desktop/**'
+      - 'pyproject.toml'
+      - '.github/workflows/native-desktop.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  windows-source:
+    name: Actual Windows source, native libraries and browser worker
+    runs-on: windows-latest
+    timeout-minutes: 35
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.0.0
+        with:
+          python-version: '3.14.10'
+      - name: Build the real PS native kernel for Windows
+        shell: pwsh
+        run: |
+          cmake -S third_party/psinsar/native -B work/ps-native -A x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build work/ps-native --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force src/psinsar/_native | Out-Null
+          Copy-Item work/ps-native/Release/pskernels.dll src/psinsar/_native/pskernels.dll
+      - name: Install desktop and test dependencies
+        run: python -m pip install ".[desktop,test,browser]" build
+      - name: Require both actual Windows native libraries
+        run: python -c "from isce2_s1._native import backend_info; from psinsar.native import native_status; a=backend_info(); b=native_status(); print(a,b); assert a['available'] and b['available']"
+      - name: Test desktop process boundary and numerical components
+        run: >-
+          python -m pytest -q --junitxml=work/windows-tests.xml
+          tests/test_native_desktop.py
+          tests/test_native_sbas_corrections.py
+          tests/test_native_sbas_corrections_cli.py
+          tests/test_native_sbas_v02_integration.py
+          tests/test_native_sbas_sparse.py
+          tests/test_native_sbas_acceptance.py
+          tests/test_embedded_ps_native.py
+          tests/test_embedded_s1_native_geometry.py
+      - name: Install browser used by the actual local UI test
+        run: python -m playwright install chromium
+      - name: Run real Fernandina through browser and actual child worker
+        run: python scripts/browser_native_desktop_smoke.py --output work/windows-browser-smoke
+      - name: Build the distributable Python wheel on Windows
+        run: python -m build --wheel --outdir work/windows-wheel
+      - name: Retain observed Windows evidence
+        if: always()
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: native-desktop-windows-source-${{ github.sha }}
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            work/windows-tests.xml
+            work/windows-browser-smoke/
+            work/windows-wheel/
+
+# This workflow tests source/wheel execution on Windows. It does not silently
+# equate that with NSIS or portable release acceptance. On a Windows test host:
+# python scripts/check_native_desktop_windows.py --bundle-dir <extracted-payload>
+#   --output-dir <new-evidence-directory>
+# The script uses the bundle's own interpreter/native DLLs, the actual launcher
+# when its manifest declares argument passthrough, and the pinned real fixture.
+# No workflow accepts an arbitrary URL and executes unverified downloaded code.

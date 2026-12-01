@@ -1,0 +1,353 @@
+"""Actual integrated computations on explicitly synthetic inputs only."""
+from copy import deepcopy
+import hashlib
+import json
+from pathlib import Path
+
+import h5py
+import numpy as np
+import pytest
+
+from insar_monitor.processing.native_pipeline import (
+    NativePipelineError, _Job, _load_ps, _safe_ps_stack,
+    run_native_job, validate_native_job,
+)
+from insar_monitor.processing.native_sbas_io import create_native_stack
+from insar_monitor.processing.native_sbas_workflow import read_native_sbas_pixel
+from psinsar.io import read_result, write_stack
+from psinsar.model import Stack
+from psinsar.pipeline import PipelineConfig
+from vendor_helpers.isce_synthetic import DEFAULT_TIME, make_safe
+
+
+def _sbas_input(tmp_path):
+    path = tmp_path / "synthetic prepared input.h5"
+    pairs = np.array([[0, 1], [1, 2], [0, 2]])
+    displacement = np.zeros((3, 2, 3))
+    displacement[:, :, 1:] = np.array([.001, .002, .003])[:, None, None]
+    create_native_stack(path, ["2024-01-01", "2024-01-13", "2024-01-25"], pairs,
+        displacement, np.ones(displacement.shape, bool), time_basis="UTC_DATE",
+        components=np.ones(displacement.shape, np.uint8), metadata={"test_only": True})
+    return {"schema_version": "insar-native-job/1", "kind": "sbas", "input": str(path),
+            "parameters": {"reference_pixel": [0, 0], "reference_epoch": 0, "uncertainty_mode": "none"}}
+
+
+def _ps_config(reference=0, observations=8):
+    return {"reference_point_id": reference, "selection": {"min_observations": observations,
+        "dem_error_max_m": 0, "null_samples": 256},
+        "estimation": {"estimate_dem": False, "min_observations": observations}}
+
+
+def _ps_input(tmp_path, suffix=".h5"):
+    y, x = np.indices((4, 4))
+    xy = np.column_stack((x.ravel(), y.ravel())) * 20.
+    dates = np.datetime64("2024-01-01") + np.arange(20) * np.timedelta64(12, "D")
+    years = (dates - dates[0]).astype(float) / 365.25
+    velocity = .4 * x.ravel() - .2 * y.ravel()  # mm/year, independent exact truth
+    phase = velocity[:, None] * years[None, :] * (4 * np.pi / .056 / 1000)
+    stack = Stack(phase, xy, dates, np.zeros_like(phase), .056, 0,
+        "secondary_minus_reference", amplitude=np.full_like(phase, 100.), metadata={"test_only": True})
+    path = tmp_path / ("synthetic PS" + suffix)
+    if suffix == ".json":
+        directory = tmp_path / "canonical PS arrays"
+        directory.mkdir()
+        path = directory / "stack.json"
+        arrays = {"phase_rad": phase, "xy_m": xy, "dates": dates.astype("S10"),
+            "topo_phase_per_m": np.zeros_like(phase), "amplitude": stack.amplitude}
+        for name, array in arrays.items():
+            np.save(directory / (name + ".npy"), array, allow_pickle=False)
+        path.write_text(json.dumps({"schema": "psinsar.stack/1", "wavelength_m": .056,
+            "reference_epoch": 0, "phase_convention": "secondary_minus_reference", "metadata": {"test_only": True},
+            "arrays": {name: name + ".npy" for name in arrays}}), encoding="utf-8")
+    else:
+        write_stack(path, stack)
+    return {"schema_version": "insar-native-job/1", "kind": "ps", "input": str(path), "parameters": _ps_config()}, velocity
+
+
+def _safe_input(tmp_path, epochs=3, bursts=2, *, method="sbas"):
+    # These TIFF/XML files are genuine numerical test fixtures, never provider
+    # observations. A deterministic carrier matches the fixture annotation.
+    lines, samples = 48, 60
+    row, col = np.indices((lines, samples))
+    wavelength = 299792458.0 / 5.405e9
+    speed = 7078137. * 2 * np.pi / 6000
+    ks = 2 * speed * np.deg2rad(.979) / wavelength
+    kt = ks / (1 - ks / -2300.)
+    carrier = np.pi * kt * ((row - lines // 2) * .002)**2
+    acquisitions = []
+    for epoch in range(epochs):
+        data = np.stack([np.exp(1j * (carrier + .04*(row + b*(lines-8)) + .06*col
+                            - .0003 * epoch * col)) for b in range(bursts)]).astype(np.complex64)
+        path = make_safe(tmp_path / f"synthetic_{epoch}.SAFE", data=data,
+                         start_time=DEFAULT_TIME + epoch * 12 * 86400)
+        acquisitions.append({"safe": str(path)})
+    dem = tmp_path / "synthetic ellipsoid DEM.npz"
+    np.savez(dem, latitudes=np.linspace(-10., 10., 80), longitudes=np.linspace(-10., 10., 80),
+             heights=np.zeros((80, 80)), height_reference="ELLIPSOIDAL_H")
+    settings = {}
+    for burst in range(bursts):
+        if method == "sbas":
+            settings[str(burst)] = {"parameters": {"reference_pixel": [12, 15], "reference_epoch": 0,
+                                                   "uncertainty_mode": "none"}}
+        else:
+            settings[str(burst)] = {"parameters": _ps_config(24 * samples + 30, 4),
+                "points": {"window": [16, 33, 18, 43], "stride": [4, 6]}}
+    return {"schema_version": "insar-native-job/1", "kind": "safe_" + method,
+        "acquisitions": acquisitions, "dem": str(dem), "reference_date": "20240101",
+        "pair_config": {"coregistration": "geometry", "looks": [2, 2], "tile_rows": 16,
+                        "unwrap": method == "sbas", "backend": "python"}, "bursts": settings}
+
+
+def test_prepared_sbas_job_runs_actual_solver_and_preserves_source(tmp_path):
+    spec = _sbas_input(tmp_path)
+    source = Path(spec["input"])
+    before = hashlib.sha256(source.read_bytes()).hexdigest()
+    events = []
+    result = run_native_job(spec, tmp_path / "output space", progress=events.append)
+    assert result["state"] == "COMPLETED" and result["scientific_acceptance"] is False
+    assert result["products"][0]["directory"] == "sbas"
+    pixel = read_native_sbas_pixel(tmp_path / "output space" / "sbas", 1, 2)
+    np.testing.assert_allclose(pixel["timeseries_m"], [0, .001, .003], atol=1e-15)
+    assert hashlib.sha256(source.read_bytes()).hexdigest() == before
+    assert any(event.get("component") == "sbas" for event in events)
+    assert json.loads((tmp_path / "output space" / "job.json").read_text(encoding="utf-8"))["state"] == "COMPLETED"
+
+
+@pytest.mark.parametrize("suffix", [".h5", ".npz", ".json"])
+def test_prepared_ps_job_runs_selection_unwrap_and_known_velocity(tmp_path, suffix):
+    spec, velocity = _ps_input(tmp_path, suffix)
+    result = run_native_job(spec, tmp_path / "output")
+    assert result["products"][0]["kind"] == "ps"
+    product = read_result(tmp_path / "output" / "ps" / "result.h5")
+    ids = product.arrays["point_ids"]
+    assert len(ids) == 16
+    np.testing.assert_allclose(product.arrays["velocity_mm_year"], velocity[ids], atol=1e-8)
+    assert result["scientific_readiness"] == "NOT_VALIDATED"
+    assert result["products"][0]["stamps_parity"] == "NOT_ESTABLISHED"
+
+
+def test_actual_safe_stack_exports_every_burst_into_sbas(tmp_path):
+    spec = _safe_input(tmp_path)
+    result = run_native_job(spec, tmp_path / "output")
+    assert {entry["burst"] for entry in result["products"]} == {0, 1}
+    wavelength = 299792458.0 / 5.405e9
+    for entry in result["products"]:
+        directory = tmp_path / "output" / entry["directory"]
+        # Looked column 20 is centred on full-resolution col 40.5; reference
+        # looked col15 is centred on30.5. ISCE ref*conj(sec) phase is positive,
+        # so the independent positive-towards LOS expectation is negative.
+        pixel = read_native_sbas_pixel(directory, 12, 20)
+        expected = -wavelength/(4*np.pi) * .0003 * 10 * np.arange(3)
+        np.testing.assert_allclose(pixel["timeseries_m"], expected, atol=3e-7)
+        assert (directory / "run.json").is_file()
+    assert (tmp_path / "output" / "safe_stack" / "bursts" / "burst_0001" / "inputs" / "geometryRadar.h5").is_file()
+
+
+def test_actual_safe_common_grid_to_ps_has_signed_displacement_and_metric_coordinates(tmp_path):
+    spec = _safe_input(tmp_path, epochs=5, bursts=1, method="ps")
+    result = run_native_job(spec, tmp_path / "output")
+    entry = result["products"][0]
+    prepared = tmp_path / "output" / entry["prepared_stack"]
+    stack, _ = _load_ps(prepared, PipelineConfig.from_dict(spec["bursts"]["0"]["parameters"]), _Job(60, None, None))
+    assert stack.phase_convention == "secondary_minus_reference"
+    assert stack.metadata["enu_origin_lat_lon_ellipsoidal_height"]
+    anchor = np.flatnonzero(stack.point_ids == 24*60+30)[0]
+    np.testing.assert_allclose(stack.xy_m[anchor], 0, atol=1e-10)
+    assert np.max(np.linalg.norm(stack.xy_m, axis=1)) > 100  # metres, not degrees/pixel indices
+    product = read_result(tmp_path / "output" / entry["directory"] / "result.h5")
+    columns = product.arrays["point_ids"] % 60
+    expected = -.0003 * (columns-30) * 365.25/12 * (299792458./5.405e9)*1000/(4*np.pi)
+    np.testing.assert_allclose(product.arrays["velocity_mm_year"], expected, atol=.003)
+
+
+def test_three_dimensional_right_looking_baseline_height_derivative():
+    # Independent geometry, no adapter formula reused for the derivative.
+    theta, distance = np.deg2rad(38.), 850000.
+    master = np.array([0., 0., distance*np.cos(theta)])
+    target = np.array([distance*np.sin(theta), 0., 0.])
+    baseline = np.array([80., 7., -35.])
+    secondary = master + baseline
+    velocity = np.array([0., 7500., 0.])
+    outward = (target-master) / distance
+    # Cross-track projection is exact to first order in baseline/range;
+    # along-track baseline is removed for this radial-height sensitivity.
+    cross_track = baseline - np.dot(baseline, velocity)*velocity/np.dot(velocity, velocity)
+    bperp = np.dot(np.cross(outward, cross_track), velocity/np.linalg.norm(velocity))
+    def range_difference(height):
+        x = np.sqrt(distance**2 - (height-master[2])**2)
+        point = np.array([x, 0., height])
+        return np.linalg.norm(secondary-point) - np.linalg.norm(master-point)
+    derivative = (range_difference(.1) - range_difference(-.1))/.2
+    assert derivative == pytest.approx(bperp/(distance*np.sin(theta)), rel=2e-4, abs=2e-9)
+    wavelength = .056
+    phase_derivative = -4*np.pi/wavelength*derivative
+    assert np.sign(phase_derivative) == np.sign(-bperp)
+
+
+def test_safe_ps_adapter_removes_nonzero_geometry_once_and_preserves_signed_baseline(tmp_path):
+    # An explicit synthetic common-grid exchange fixture isolates the phase
+    # bridge from the SAR engine. Geometry phases deliberately exceed pi and
+    # baselines change sign. The reference epoch is in the middle of the list.
+    root = tmp_path / "synthetic common grid"
+    reference = root / "reference" / "burst_0000"
+    reference.mkdir(parents=True)
+    dates = ["20240101", "20240113", "20240125", "20240206"]
+    manifest = {"dates": dates, "reference_date": dates[1], "coregistered": {}}
+    row, col = np.indices((3, 3))
+    ref_phase = .2 * row + .3 * col
+    wavelength = .056
+    k = 4*np.pi/wavelength
+    ref_slc = np.exp(1j*ref_phase)
+    geography = {"latitude": 50 + row*.0001, "longitude": 30 + col*.0001,
+                 "height": np.full((3, 3), 100.), "incidenceAngle": np.full((3, 3), 38.)}
+    for name, value in {**geography, "slc": ref_slc, "valid": np.ones((3, 3), np.uint8),
+                        "geometric_phase": np.zeros((3, 3)), "bperp": np.zeros((3, 3))}.items():
+        np.save(reference / (name + ".npy"), value)
+    offsets = np.array([-.001, 0, .002, -.003])
+    baselines = np.array([-15., 0., 23., -8.])
+    expected_phase = np.empty((9, 4))
+    for index, epoch in enumerate(dates):
+        displacement = offsets[index] * (1 + .2*row + .1*col)
+        expected_phase[:, index] = k*displacement.ravel()
+        if index == 1:
+            continue
+        parent = root / "coregistered" / epoch
+        full = parent / "full"
+        full.mkdir(parents=True)
+        flatten = (index-1)*(3.4 + .5*row + .2*col)
+        arrays = {"secondary": np.exp(1j*(ref_phase - flatten + k*displacement)),
+            "geometric_phase": flatten, "bperp": np.full((3, 3), baselines[index]),
+            "valid": np.ones((3, 3), np.uint8)}
+        if index == 3:
+            arrays["bperp"][2, 2] = np.nan  # actual absent geometry excludes this point
+        artifact_records = {}
+        for name, value in arrays.items():
+            path = full / (name + ".npy")
+            np.save(path, value)
+            artifact_records[path.relative_to(parent).as_posix()] = {
+                "bytes": path.stat().st_size, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+        receipt = {"status": "COMPLETED", "bursts": [{"reference_burst": 0, "full_directory": "full",
+            "full_shape": [3, 3], "wavelength": wavelength, "starting_range": 850000., "range_pixel_spacing": 20.}],
+            "artifacts": artifact_records}
+        (parent / "manifest.json").write_text(json.dumps(receipt))
+        manifest["coregistered"][epoch] = {"manifest": str((parent / "manifest.json").relative_to(root))}
+    settings = {"parameters": _ps_config(4, 4), "points": {"window": None, "stride": [1, 1]}}
+    stack, _ = _safe_ps_stack(root, manifest, 0, settings, _Job(60, None, None))
+    np.testing.assert_array_equal(stack.point_ids, np.arange(8))
+    np.testing.assert_allclose(stack.phase_rad, expected_phase[:8], atol=2e-15)
+    distance = 850000 + (stack.point_ids % 3)*20
+    expected_g = -4*np.pi*baselines[None, :]/(wavelength*distance[:, None]*np.sin(np.deg2rad(38.)))
+    np.testing.assert_allclose(stack.topo_phase_per_m, expected_g, rtol=1e-14)
+    assert stack.reference_epoch == 1
+    assert stack.metadata["excluded_points_missing_common_geometry"] == 1
+    assert stack.metadata["phase_formula"] == "wrap(angle(secondary * conj(reference)) + geometric_phase)"
+    tampered = root / "coregistered" / dates[0] / "full" / "bperp.npy"
+    np.save(tampered, np.full((3, 3), 999.))
+    with pytest.raises(NativePipelineError, match="SAFE_STACK_INVALID"):
+        _safe_ps_stack(root, manifest, 0, settings, _Job(60, None, None))
+
+
+@pytest.mark.parametrize("change", [
+    {"schema_version": "wrong"}, {"kind": "fake"}, {"extra": True},
+    {"timeout_seconds": False}, {"timeout_seconds": float("nan")}, {"input": "relative.h5"},
+])
+def test_job_validation_rejects_malformed_requests_without_output(tmp_path, change):
+    spec = _sbas_input(tmp_path)
+    spec.update(change)
+    with pytest.raises((NativePipelineError, ValueError)):
+        run_native_job(spec, tmp_path / "output")
+    assert not (tmp_path / "output").exists()
+
+
+def test_existing_output_and_input_overlap_are_rejected(tmp_path):
+    spec = _sbas_input(tmp_path)
+    with pytest.raises(ValueError):
+        run_native_job(spec, spec["input"])
+    target = tmp_path / "existing"
+    target.mkdir()
+    with pytest.raises(NativePipelineError, match="OUTPUT_NOT_NEW"):
+        run_native_job(spec, target)
+    assert list(target.iterdir()) == []
+
+
+def test_cancellation_before_and_during_processing_never_publishes_completion(tmp_path):
+    spec = _sbas_input(tmp_path)
+    with pytest.raises(NativePipelineError, match="CANCELLED"):
+        run_native_job(spec, tmp_path / "before", cancel=lambda: True)
+    assert not (tmp_path / "before").exists()
+    cancelled = [False]
+    def progress(event):
+        cancelled[0] = True
+    with pytest.raises(NativePipelineError, match="CANCELLED"):
+        run_native_job(spec, tmp_path / "during", progress=progress, cancel=lambda: cancelled[0])
+    assert not (tmp_path / "during" / "job.json").exists()
+    failure = json.loads((tmp_path / "during" / "failure.json").read_text(encoding="utf-8"))
+    assert failure["state"] == "CANCELLED" and failure["scientific_acceptance"] is False
+
+
+def test_deadline_is_enforced_inside_numerical_stage(tmp_path, monkeypatch):
+    spec = _sbas_input(tmp_path)
+    ticks = [0.]
+    monkeypatch.setattr("insar_monitor.processing.native_pipeline.time.monotonic", lambda: ticks[0])
+    def progress(event):
+        ticks[0] = 4000.
+    with pytest.raises(NativePipelineError, match="DEADLINE_EXCEEDED"):
+        run_native_job(spec, tmp_path / "output", progress=progress)
+    assert not (tmp_path / "output" / "job.json").exists()
+
+
+def test_ps_external_hdf5_and_unbound_control_ids_are_rejected(tmp_path):
+    spec, _ = _ps_input(tmp_path)
+    external = tmp_path / "outside.h5"
+    with h5py.File(external, "w") as handle:
+        handle.create_dataset("phase", data=np.zeros((16, 20)))
+    with h5py.File(spec["input"], "r+") as handle:
+        del handle["phase_rad"]
+        handle["phase_rad"] = h5py.ExternalLink(str(external), "phase")
+    with pytest.raises(NativePipelineError, match="PS_INPUT_UNSAFE"):
+        run_native_job(spec, tmp_path / "unsafe")
+    spec, _ = _ps_input(tmp_path)
+    spec["stable_control_ids"] = [999]
+    with pytest.raises(NativePipelineError, match="CONTROL_IDS_INVALID"):
+        run_native_job(spec, tmp_path / "bad-controls")
+
+
+def test_ps_memory_guard_runs_before_large_array_read(tmp_path):
+    path = tmp_path / "huge sparse allocation.h5"
+    with h5py.File(path, "w") as handle:
+        handle.attrs["manifest_json"] = json.dumps({"schema": "psinsar.stack/1", "wavelength_m": .056,
+            "reference_epoch": 0, "phase_convention": "secondary_minus_reference"})
+        for name, shape, dtype in (("phase_rad", (100000, 100), "f8"), ("xy_m", (100000, 2), "f8"),
+                                   ("dates", (100,), "S10"), ("topo_phase_per_m", (100,), "f8")):
+            handle.create_dataset(name, shape=shape, dtype=dtype, chunks=True)
+    spec = {"schema_version": "insar-native-job/1", "kind": "ps", "input": str(path),
+            "parameters": {"max_working_memory_mb": 1}}
+    with pytest.raises(NativePipelineError, match="PS_MEMORY_LIMIT"):
+        run_native_job(spec, tmp_path / "output")
+
+
+def test_ps_manifest_cannot_escape_or_truncate_timestamp_to_date(tmp_path):
+    spec, _ = _ps_input(tmp_path, ".json")
+    path = Path(spec["input"])
+    original = json.loads(path.read_text(encoding="utf-8"))
+    changed = deepcopy(original)
+    changed["arrays"]["phase_rad"] = "../outside.npy"
+    np.save(path.parent.parent / "outside.npy", np.zeros((16, 20)))
+    path.write_text(json.dumps(changed))
+    with pytest.raises(NativePipelineError, match="ARTIFACT_PATH_INVALID"):
+        run_native_job(spec, tmp_path / "escape")
+    path.write_text(json.dumps(original))
+    np.save(path.parent / "dates.npy", np.array([f"2024-01-{day:02d}T12:00:00" for day in range(1, 21)]))
+    with pytest.raises(NativePipelineError, match="DATE_INVALID"):
+        run_native_job(spec, tmp_path / "timestamps")
+
+
+def test_safe_jobs_require_complete_explicit_burst_reference_contract(tmp_path):
+    spec = _safe_input(tmp_path, method="sbas")
+    spec["pair_config"]["selected_bursts"] = [0]
+    with pytest.raises(NativePipelineError, match="BURSTS_INVALID"):
+        validate_native_job(spec)
+    spec["pair_config"]["selected_bursts"] = [0, 1]
+    spec["pair_config"]["unwrap"] = False
+    with pytest.raises(NativePipelineError, match="UNWRAPPING_REQUIRED"):
+        validate_native_job(spec)

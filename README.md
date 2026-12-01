@@ -1,5 +1,8 @@
 # InSAR Monitor - готовий source tree для Codex
 
+**Поточний аудит P04 (2026-12-01):** до актуального source додано Native SBAS 0.1.0 і локальний Native Desktop 0.2.0 як окремий profile. Сумісні поточні ISCE2 0.4.0, PS engine 0.2.0 та геодезичне ядро збережені. Деталі, статус D01–D28/G01–G06 і критерії завершення: [єдиний план](docs/PROJECT_COMPLETION_PLAN_UK.md).
+
+
 **Оновлення 2026-11-29:** реалізовано offline geodetic validation core:
 `controls.py`, `geodesy/datum.py`, `geodesy/collocation.py`,
 `geodesy/reference_validation.py`, `quality.py` та CLI `validate-science`.
@@ -15,16 +18,11 @@
 
 Windows quick start: [START_WINDOWS_UK.md](START_WINDOWS_UK.md).
 
-**База: M0.2 / application version 0.3.0.** Цей пакет додає контекст для передачі,
-структуру погоджених TODO-модулів і перевірки цілісності проєкту, а не новий InSAR engine.
-Погоджена архітектура і наявні runtime modules збережені.
+**Актуальна база:** P04 / application version 0.3.0. Погоджена архітектура та попередні API, workers, ISCE2, PS і geodetic modules збережені. Додані окремий Native SBAS рушій і локальний desktop profile.
 
-Призначення продукту: автоматизований Sentinel-1 InSAR-моніторинг із коректними LOS,
-геодезичною reference, East/Up за придатних ASC/DESC та явною невизначеністю.
-**Реалізовані metadata/acquisition primitives, bounded multi-burst IO, підготовка SAR inputs,
-CLI-адаптери ISCE2 та SBAS/MintPy.** Адаптери ще потребують перевірки з реальними
-процесорами; наявність їхнього коду й структурних output checks не означає
-готового науково валідованого PS/SBAS processing. `scientific_readiness=NOT_VALIDATED`.
+Native SBAS 0.1.0 обробляє підготовлені розгорнуті IFG у власному перевіреному HDF5-контракті або сумісному ifgramStack.h5; це не повна реалізація MintPy. safe_sbas та safe_ps використовують чинний P04 ISCE2 для локальних SAFE/DEM/orbit inputs і явної конфігурації кожного burst. Native Desktop надає локальну чергу, карту, pixel/time-series перегляд і експорт. Server /v1/processing/runs запускає PS jobs через локальний SQLite worker; це не production PG/Celery.
+
+Наявність рушіїв, синтетичні/інтеграційні тести й збіг із upstream чисельним kernel не є незалежною фізичною валідацією. До проходження геодезичного holdout gate scientific_readiness=NOT_VALIDATED.
 
 ## Почати звідси
 
@@ -33,6 +31,7 @@ CLI-адаптери ISCE2 та SBAS/MintPy.** Адаптери ще потре�
 - CODEX_START_PROMPT.txt: перший prompt, без перепроєктування системи.
 - docs/CODEX_HANDOFF_UK.md: передача в локальний Codex CLI.
 - docs/IMPLEMENTATION_STATUS.md: що реально реалізовано і що є TODO.
+- docs/PROJECT_COMPLETION_PLAN_UK.md: актуальний аудит, D/G статуси та залежності робіт.
 - FILES.md, PROJECT_TREE.txt, HANDOFF_MANIFEST.json: кожен файл, його роль та статус.
 - docs/ARCHITECTURE_APPROVED_UK.md: незмінний повний погоджений дизайн.
 - docs/HANDOFF_VALIDATION_UK.md: нові фактичні перевірки цього пакета.
@@ -103,7 +102,8 @@ python -m uvicorn insar_monitor.api:app --host 127.0.0.1 --port 8000
 Відкрити `http://127.0.0.1:8000/ui/`, API schema `http://127.0.0.1:8000/docs`.
 Форма підтримує bbox/GeoJSON, UTC dates, polarization та ASC/DESC/BOTH;
 результат - metadata/stack table. Це не повноцінний map frontend.
-Папка frontend/ містить лише чіткі TODO для погодженого React/Next.js.
+Окремий локальний Native Desktop має map/pixel/time-series перегляд обчислених Native SBAS і PS products.
+Папка frontend/ лишається scaffold для погодженого React/Next.js production client.
 
 Наявні endpoints:
 
@@ -113,15 +113,14 @@ python -m uvicorn insar_monitor.api:app --host 127.0.0.1 --port 8000
 | POST /v1/catalogue/search | SLC або BURST metadata |
 | POST /v1/subsets/prepare | Перевірений metadata-only subset plan |
 | POST /v1/plans/bursts | Legacy burst layout plan |
-| POST /v1/processing/runs | HTTP 501, processing ще не реалізовано |
+| POST /v1/processing/runs | HTTP 202, asynchronous PS run із підготовленого stack через local SQLite worker |
 | GET /ui/ | Пакований static metadata client |
 
-**Embedded engine source 0.4.0 is now included** under `src/isce2_s1/`, with
-the Windows native DLL and host input-admission/scene-stack adapters. This is
-not yet a user-facing processing feature: `/v1/processing/runs` remains 501,
-the static UI has no run controls, and the job/project/worker service is still
-unimplemented. See [`docs/isce2_s1/HOST_INTEGRATION_REPORT_UK.md`](docs/isce2_s1/HOST_INTEGRATION_REPORT_UK.md)
-for Windows test evidence, packaging results and remaining release gates.
+P04 містить ISCE2 0.4.0, PS engine 0.2.0 та Native SBAS 0.1.0. safe_sbas/safe_ps є локальними pipeline routes через ці чинні engines; окремий Native Desktop process запускається insar-monitor-desktop. Це однокористувацький local profile, не багатокористувацька production-служба.
+
+Встановіть desktop extra командою python -m pip install ".[desktop]", потім запускайте insar-monitor-desktop. CLI підготовленого SBAS: insar-native-sbas --help. pyTMD tides backend встановлюється окремо через .[tides].
+
+Windows installer build є, але Windows GUI/installer acceptance для цього source не виконані. Докази та відкриті release gates: docs/NATIVE_DESKTOP_02_UK.md, docs/NATIVE_SBAS_INTEGRATION_UK.md та docs/PROJECT_COMPLETION_PLAN_UK.md.
 
 ## CLI: metadata, subset та відтворення
 
@@ -276,7 +275,7 @@ Live pytest opt-in: `INSAR_LIVE_TEST=1`; запускати тільки для 
 `work/browser-smoke-<UTC timestamp>/`; `--output-dir` задає власний шлях, а
 `--browser-executable` дозволяє використати вже встановлений Chrome/Chromium.
 
-## Що ще не реалізовано
+## Поточні межі та відкриті роботи
 
 ### Локальне повторне використання multi-burst SAFE
 
@@ -324,10 +323,8 @@ strong-ETag range-resume та спільні deadline/request/body budgets. `--o
 Облік transfer означає прочитані raw response-body bytes, без headers/TLS та
 непрочитаного socket-prefetch; блок, який перетнув ліміт, враховується й відхиляється.
 
-Multi-burst assembly, precise orbit/DEM prep, ISCE2/StaMPS/MintPy integrations, PS/SBAS/AUTO,
-production PostgreSQL/PostGIS/queue/storage/workers, external datum/control integration,
-ASC/DESC harmonization, calibrated product QA, results map/exports/hotspots і forecasting.
-Їхні файли містять TODO і `IMPLEMENTED = False` (або comments/empty TS export), не mock logic.
+Повний автоматизований цикл від AOI/catalogue до завантаження ASF/CDSE, точних orbit/DEM inputs і запуску обробки ще не поєднаний одним job contract. safe_sbas/safe_ps приймають локальні SAFE та працюють лише в заявленій per-burst геометрії; довільний cross-swath/multi-burst merge, real-data ESD acceptance і StaMPS parity не підтверджені.
+Також відкриті незалежна science acceptance з controls/holdout, phase-centre tie, production PostgreSQL/PostGIS/object storage, ширший production map/export profile та AUTO/forecasting. Відсутність даних або зовнішнього контролю має лишати результат NOT_VALIDATED, а не формувати штучне підтвердження.
 
 ## Збірка й історичні докази
 

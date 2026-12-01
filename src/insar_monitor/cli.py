@@ -274,6 +274,21 @@ def main() -> None:
                             help='SHA-256 of the pinned MintPy runtime image/build; must match INSAR_ENGINE_BUILD_DIGEST')
     mintpy_run.add_argument('--prepare-only', action='store_true',
                             help='Create the MintPy template and launch receipt; do not run processing')
+    native_run = sub.add_parser('run-native-sbas', help='Invert prepared unwrapped IFGs with the Native SBAS engine')
+    native_run.add_argument('stack', type=Path)
+    native_run.add_argument('--input-format', choices=('native', 'mintpy'), default='native')
+    native_run.add_argument('--parameters', type=Path, required=True)
+    native_run.add_argument('--output-dir', type=Path, required=True)
+    native_verify = sub.add_parser('verify-native-sbas', help='Verify a completed Native SBAS product and its integrity receipt')
+    native_verify.add_argument('run_dir', type=Path)
+    for command, help_text in (
+            ('export-native-sbas-csv', 'Export Native SBAS trajectories with units and quality fields'),
+            ('export-native-sbas-mintpy', 'Export UTC_DATE results in the documented MintPy HDF5 data profile')):
+        native_export = sub.add_parser(command, help=help_text)
+        native_export.add_argument('run_dir', type=Path)
+        native_export.add_argument('--include-reference', action='store_true')
+        native_export.add_argument('--output' if command.endswith('csv') else '--output-dir',
+                                   type=Path, required=True)
     quality_run = sub.add_parser('validate-science', help='Offline independent relative LOS comparison with verified evidence and explicit acceptance policy')
     quality_run.add_argument('manifest', type=Path)
     quality_run.add_argument('--output', type=Path, required=True)
@@ -328,6 +343,26 @@ def main() -> None:
             protect_output(args.output, inputs, new_file=True)
         settings=load_settings(args.config)
         configure_logging(settings.log_level)
+        if args.command == 'run-native-sbas':
+            from .processing.native_sbas_workflow import load_native_sbas_config, run_native_sbas
+            result = run_native_sbas(args.stack, args.output_dir,
+                config=load_native_sbas_config(args.parameters), input_format=args.input_format)
+            print(json.dumps(result, indent=2, ensure_ascii=True, allow_nan=False))
+            return
+        elif args.command == 'verify-native-sbas':
+            from .processing.native_sbas_workflow import verify_native_sbas_output
+            print(json.dumps(verify_native_sbas_output(args.run_dir), indent=2, ensure_ascii=True, allow_nan=False))
+            return
+        elif args.command == 'export-native-sbas-csv':
+            from .processing.native_sbas_export import export_native_sbas_csv
+            result = export_native_sbas_csv(args.run_dir, args.output, include_reference=args.include_reference)
+            print(json.dumps(result, indent=2, ensure_ascii=True, allow_nan=False))
+            return
+        elif args.command == 'export-native-sbas-mintpy':
+            from .processing.native_sbas_export import export_native_sbas_mintpy
+            result = export_native_sbas_mintpy(args.run_dir, args.output_dir, include_reference=args.include_reference)
+            print(json.dumps(result, indent=2, ensure_ascii=True, allow_nan=False))
+            return
         if args.command == 'validate-science':
             from .quality import load_and_assess_quality, quality_manifest_input_paths
             result = load_and_assess_quality(args.manifest)

@@ -1,0 +1,78 @@
+{
+  "schema_version": "insar-monitor-windows-artifact-verification/1",
+  "status": "STATIC_PACKAGE_AND_ARCHIVE_VERIFIED_NOT_WINDOWS_EXECUTED",
+  "created_utc": "2026-11-30T18:36:00.586508+00:00",
+  "portable": {
+    "path": "InSARMonitor-0.3.0-windows-x86_64-portable.zip",
+    "bytes": 99857628,
+    "sha256": "fe196e9a9da94899ca43428909e5a6b63cf628e79c5d253f697781ce9286c5ad"
+  },
+  "installer": {
+    "path": "InSARMonitor-0.3.0-windows-x86_64-Setup.exe",
+    "bytes": 61474945,
+    "sha256": "7fbada57437e14e9d4e57610e7434cdaa91d5a558e9ac35a21236e473195ba42"
+  },
+  "portable_archive_verification": {
+    "method": "Read every ZIP member, verify its uncompressed bytes and SHA256 against the payload manifest; require exact entry set plus the manifest itself.",
+    "verified_files": 6485,
+    "duplicate_entries": 0,
+    "unlisted_entries": 0,
+    "all_hashes_and_sizes_match": true
+  },
+  "source_snapshot_matches_current_files": true,
+  "full_bundled_frozen_fixture_manifest_matches": true,
+  "bundled_frozen_reference_sha256": "99537dfdc22460abbb37b0fd4e65724133c16dbbb07c2de64e40997b101397db",
+  "installer_pe": {
+    "machine": "I386",
+    "format": "PE32",
+    "subsystem": 2,
+    "is_dll": false,
+    "imports": [
+      "ADVAPI32.dll",
+      "COMCTL32.dll",
+      "GDI32.dll",
+      "KERNEL32.dll",
+      "SHELL32.dll",
+      "USER32.dll",
+      "ole32.dll"
+    ],
+    "delay_imports": [],
+    "exports": []
+  },
+  "launcher_pe": {
+    "path": "InSARMonitor.exe",
+    "bytes": 240128,
+    "sha256": "6c0d9f34d20e5e3564e1fdd74577afd2336fabc44c274be03dfd556babd3e913",
+    "machine": "AMD64",
+    "format": "PE32+",
+    "subsystem": 2,
+    "is_dll": false,
+    "imports": [
+      "KERNEL32.dll",
+      "SHELL32.dll",
+      "USER32.dll",
+      "api-ms-win-crt-environment-l1-1-0.dll",
+      "api-ms-win-crt-heap-l1-1-0.dll",
+      "api-ms-win-crt-math-l1-1-0.dll",
+      "api-ms-win-crt-private-l1-1-0.dll",
+      "api-ms-win-crt-runtime-l1-1-0.dll",
+      "api-ms-win-crt-stdio-l1-1-0.dll",
+      "api-ms-win-crt-string-l1-1-0.dll",
+      "ole32.dll"
+    ],
+    "delay_imports": [],
+    "exports": []
+  },
+  "payload_pe_binaries": 273,
+  "non_amd64_payload_binaries": 0,
+  "static_unresolved_non_system_imports": [],
+  "windows_execution_tested": false,
+  "windows_installer_tested": false,
+  "scientific_acceptance": false,
+  "scientific_readiness": "NOT_VALIDATED",
+  "limits": [
+    "ZIP integrity and static PE inspection do not execute the native launcher, wheels or installer.",
+    "The NSIS wrapper uses its normal 32-bit Unicode stub and explicitly requires a 64-bit Windows 10+ host; its application payload is AMD64.",
+    "Whole-file SHA256 establishes byte identity, not publisher authenticity or a scientific acceptance decision."
+  ]
+}

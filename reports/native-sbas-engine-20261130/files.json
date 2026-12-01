@@ -1,0 +1,283 @@
+{
+  "schema_version": 1,
+  "base_commit": "8f8a8815362c02bc1a9edd06327551ebc12cdf3e",
+  "scope": "Native SBAS increment source and retained validation evidence",
+  "self_excluded": "reports/native-sbas-engine-20261130/files.json",
+  "files": [
+    {
+      "path": ".github/workflows/native-sbas.yml",
+      "bytes": 2338,
+      "sha256": "65ef93d34c98d663b7b4055cbc699bab22f8bc6c94ad700b87d55e8074e6e10d"
+    },
+    {
+      "path": ".gitignore",
+      "bytes": 556,
+      "sha256": "c6def4b85ea3ef60ccb93b3cfc66fd4eebc8455c18744b14ba1aa9677867f8ef"
+    },
+    {
+      "path": "AGENTS.md",
+      "bytes": 8913,
+      "sha256": "e3b8b5ad537aa8ddeba72ccf5a365d3f9700ebd5f6ecd566f94e0db41f5536ae"
+    },
+    {
+      "path": "FILES.md",
+      "bytes": 36164,
+      "sha256": "db5e11c294fb1ee7a7987e9dd34873fa1ff802d888e28e034f1248b0311012fe"
+    },
+    {
+      "path": "HANDOFF_MANIFEST.json",
+      "bytes": 50899,
+      "sha256": "b67c96d490cdbb6c3a8bff6b6e6b975d1412635a52d3aa7e08c2e0417c3ddd52"
+    },
+    {
+      "path": "PROJECT_TREE.txt",
+      "bytes": 8343,
+      "sha256": "aaf54d2f520904c380ceb4a3e9fdd184a62c0747d374edbeb2318f2c25e45c24"
+    },
+    {
+      "path": "README.md",
+      "bytes": 25062,
+      "sha256": "2a7a0da1fb22911e989f3809fa692a5a8bc8364ccfaef60f63dc3aca02c9ba5c"
+    },
+    {
+      "path": "TODO.md",
+      "bytes": 182526,
+      "sha256": "9c0569870dfc6886f92f59fb086e0d35a3b39dcdd7557f58ca6de1067e50aa69"
+    },
+    {
+      "path": "dist/insar_monitor-0.3.0-py3-none-any.whl",
+      "bytes": 272125,
+      "sha256": "4413d688d7c1bbd57f00b8bd792891e5e4522986dfc826f5ee9aa100486a1845"
+    },
+    {
+      "path": "docs/CODEX_NATIVE_SBAS_READY_UK.txt",
+      "bytes": 6174,
+      "sha256": "e835e0016f90a11d1ff502bae951a8448f09692ada033fee4fd647cb67326fee"
+    },
+    {
+      "path": "docs/IMPLEMENTATION_STATUS.md",
+      "bytes": 179205,
+      "sha256": "5031d26b64748fa783252aa60ca1605dc3e6040423e0c00889ce8239d9c88b5c"
+    },
+    {
+      "path": "docs/NATIVE_SBAS_CONTRACT_UK.md",
+      "bytes": 24168,
+      "sha256": "8547e69e3729ada1e65fa663a20c05173a747b3c1bd33046cd106b874d3ea788"
+    },
+    {
+      "path": "docs/NATIVE_SBAS_INTEGRATION_UK.md",
+      "bytes": 13788,
+      "sha256": "2bb949c248d0adf3c4e5a2b57bb869a2dc097992995dbfe82931f8cecf8cdca7"
+    },
+    {
+      "path": "pyproject.toml",
+      "bytes": 1236,
+      "sha256": "0c14ad980931bf2127b686a87d1b6333ec804ad282dfa667a57d86bebb21f148"
+    },
+    {
+      "path": "reports/native-sbas-engine-20261130/SUMMARY_UK.txt",
+      "bytes": 2102,
+      "sha256": "87e5a62977df5a89430eaa446d740729b2c5aa8fc725024831fd149a10501111"
+    },
+    {
+      "path": "reports/native-sbas-engine-20261130/linux-bundle-build.txt",
+      "bytes": 12079,
+      "sha256": "528c5cbcfaae99ed7e9e47d2bef4fcfb426f16f8e20be6de2830d61c385cac89"
+    },
+    {
+      "path": "reports/native-sbas-engine-20261130/linux-bundle-manifest.json",
+      "bytes": 50089,
+      "sha256": "43d5539c38c65aa5dfbb00bc048968a6fc858106da22e021a196dc8f8473e2cc"
+    },
+    {
+      "path": "reports/native-sbas-engine-20261130/linux-bundled-regression.json",
+      "bytes": 1210,
+      "sha256": "bb160f9f20d8d38e02c9bcf91639ddf18404d6b56dd44387879c5c456f287f4f"
+    },
+    {
+      "path": "reports/native-sbas-engine-20261130/project-check.json",
+      "bytes": 4932,
+      "sha256": "764f3b708ebaae22de88ccea2bbfa4149169244e1f4ed99b701c6fd9268c5428"
+    },
+    {
+      "path": "reports/native-sbas-engine-20261130/pytest.txt",
+      "bytes": 1932,
+      "sha256": "5d03f402935eb31cc92782cf31249072e8897abfdafb43514022f4a0db9b77b9"
+    },
+    {
+      "path": "reports/native-sbas-engine-20261130/pytest.xml",
+      "bytes": 160899,
+      "sha256": "089835c11d216cb8990b7a5e522283ec9a2fc46aa419886987ca539a10722d80"
+    },
+    {
+      "path": "reports/native-sbas-engine-20261130/real-workflow-run.json",
+      "bytes": 4159,
+      "sha256": "40a727c1f6e3c5f55bd1723cd096b6094517baa4485934f2e21a3db161fbde00"
+    },
+    {
+      "path": "reports/native-sbas-engine-20261130/validation.json",
+      "bytes": 6167,
+      "sha256": "61fb2db518a1f0a581d130070dc32c2c42d451f0d9dde64b9ca837ba0948253b"
+    },
+    {
+      "path": "reports/native-sbas-engine-20261130/wheel-build.txt",
+      "bytes": 682,
+      "sha256": "b2803d1d07b92af8f5835abb4e020d0a7b5bce3dde0ee353ad980c7c69189cfd"
+    },
+    {
+      "path": "reports/native-sbas-engine-20261130/wheel-import.json",
+      "bytes": 553,
+      "sha256": "ff253d945549cec00b47e4b1b8a40ea86aba26263bed3dbaa6a8ae34d130327f"
+    },
+    {
+      "path": "requirements-dev.txt",
+      "bytes": 319,
+      "sha256": "0806953df960514981a3527a2e351da880b249922afcfe8cf7cb0477cf26f927"
+    },
+    {
+      "path": "scripts/benchmark_native_sbas.py",
+      "bytes": 15623,
+      "sha256": "fa186eb0c7ab6930149f5ff7d719706c4e807e0a8d4c290e8f882d33544c6e9d"
+    },
+    {
+      "path": "scripts/build_native_sbas_bundle.py",
+      "bytes": 2642,
+      "sha256": "1f14f5c2f1ca0bbe49ef8312140df9858dba6624d5138e6e6fad2d82e645f561"
+    },
+    {
+      "path": "scripts/check_native_sbas_regression.py",
+      "bytes": 5651,
+      "sha256": "14d02c4cbbff622944bf5b89db33c7d931b4ab693af9da7480c65d9b10ff095f"
+    },
+    {
+      "path": "scripts/check_project.py",
+      "bytes": 9719,
+      "sha256": "5606c14d49ec9e47cdac0f0370b918de3b438f931c0d4282f2dd54ebd0224046"
+    },
+    {
+      "path": "scripts/import_isce_sbas_stack.py",
+      "bytes": 202,
+      "sha256": "72c29adba1e2ed4ac03fcde6051d2399e1947f224df95c8debe0eab492c3e95c"
+    },
+    {
+      "path": "scripts/native_sbas_worker.py",
+      "bytes": 187,
+      "sha256": "ddef115da96d63e1c6d214159442086131ec5555f481436b004f7577b0b2d013"
+    },
+    {
+      "path": "src/insar_monitor/cli.py",
+      "bytes": 41029,
+      "sha256": "454f18d6e404bdcee4c2be3c166ee6ae990d7c7e2d92b386f75d78af9cd392d8"
+    },
+    {
+      "path": "src/insar_monitor/processing/native_sbas.py",
+      "bytes": 18668,
+      "sha256": "87286870ca0fda9acdf8edaaae5986fbd2ea89c9f1033a845806a9da034cfb85"
+    },
+    {
+      "path": "src/insar_monitor/processing/native_sbas_cli.py",
+      "bytes": 4121,
+      "sha256": "d3c0047dee672776eab8c765920785b6351fe8d556a6677f5e0a143dc1d83e26"
+    },
+    {
+      "path": "src/insar_monitor/processing/native_sbas_export.py",
+      "bytes": 20636,
+      "sha256": "a27885cf4ac29fbe77e6ab3f4ab18650f518f1cbc7c05b006546843e8691d0b4"
+    },
+    {
+      "path": "src/insar_monitor/processing/native_sbas_io.py",
+      "bytes": 34718,
+      "sha256": "27582f92971e9d382b7261accdb033ab12c59f5ea0a1d5c7eb82a04cb90d36ac"
+    },
+    {
+      "path": "src/insar_monitor/processing/native_sbas_isce.py",
+      "bytes": 19194,
+      "sha256": "5229d6076d96fb3e4bcbd6436bc14f526a7c7430f6910ab36a296271c9435696"
+    },
+    {
+      "path": "src/insar_monitor/processing/native_sbas_workflow.py",
+      "bytes": 35421,
+      "sha256": "d1ec633467d2ad8523de1af19cede3dd0a019c8e199f0ee1d72aba01da04d5ed"
+    },
+    {
+      "path": "tests/data/native_sbas_fernandina/ATTRIBUTION.md",
+      "bytes": 3433,
+      "sha256": "c8eb698642e845685b7ed79c236a6eb84dcf2449796fc076495658a84200a884"
+    },
+    {
+      "path": "tests/data/native_sbas_fernandina/comparison.json",
+      "bytes": 260929,
+      "sha256": "c1d95650dbc9479552f5fe7ab5dc53202d8d3f849a372c7bcb49c9aa4eb0aa6e"
+    },
+    {
+      "path": "tests/data/native_sbas_fernandina/crop.h5",
+      "bytes": 2623072,
+      "sha256": "41faf356e2dd741f4d200b1df733679416606934e31c4f288dbbc590dd62763a"
+    },
+    {
+      "path": "tests/data/native_sbas_fernandina/download.json",
+      "bytes": 726,
+      "sha256": "536dc4902642f232c82279f7bad483c7df457f2b9f4ef5f31ea3572403c7a877"
+    },
+    {
+      "path": "tests/data/native_sbas_fernandina/expected.npz",
+      "bytes": 135969,
+      "sha256": "99537dfdc22460abbb37b0fd4e65724133c16dbbb07c2de64e40997b101397db"
+    },
+    {
+      "path": "tests/data/native_sbas_fernandina/fernandina-crop-32.sources.json",
+      "bytes": 120927,
+      "sha256": "5fb6090abb49d90189df2ed677f325796e555b22b0c48b2a917a0a03193cb2cc"
+    },
+    {
+      "path": "tests/data/native_sbas_fernandina/manifest.json",
+      "bytes": 1963,
+      "sha256": "07114de822d6b62227b3865a2b593802b7ef5987d8199af86272e31d0bcb9b30"
+    },
+    {
+      "path": "tests/data/native_sbas_fernandina/selection-plan.json",
+      "bytes": 488,
+      "sha256": "5114b6b1efab666a0494978ccf604df2a9e4fd4411719daac184ff2ea02a6594"
+    },
+    {
+      "path": "tests/data/native_sbas_fernandina/selection.json",
+      "bytes": 566,
+      "sha256": "37cf75bbd542bbad0817ed2c146702439492f80efdc4b2bc0639eb5a84132878"
+    },
+    {
+      "path": "tests/test_handoff.py",
+      "bytes": 5688,
+      "sha256": "226ac45b4853d0f4ce0fa126fa112df3d1177c7cc366da00ca4ae0eb8c2593fd"
+    },
+    {
+      "path": "tests/test_native_sbas.py",
+      "bytes": 12659,
+      "sha256": "de783f8be53e137eb6c8109d4288a841e0ea5068f6698eb1a1b2738f628d1161"
+    },
+    {
+      "path": "tests/test_native_sbas_acceptance.py",
+      "bytes": 22127,
+      "sha256": "084a5003263b66622353c63ba721ae561c8a2133fc53d850320e933da8495c91"
+    },
+    {
+      "path": "tests/test_native_sbas_cli.py",
+      "bytes": 4184,
+      "sha256": "c4758fb8226a34db25afb82ecd78d562a689756e59dbba34b927eb17e8fb012a"
+    },
+    {
+      "path": "tests/test_native_sbas_export.py",
+      "bytes": 12507,
+      "sha256": "b06d806d06bc7bd37ad05f0d074df91586afc326bb463a3b9d0bf8a243923d15"
+    },
+    {
+      "path": "tests/test_native_sbas_io.py",
+      "bytes": 21419,
+      "sha256": "37862a9536cf8a31d8c878e41dd4b69b1a8226a40aa369052e6d7aceb1a8586e"
+    },
+    {
+      "path": "tests/test_native_sbas_workflow.py",
+      "bytes": 11097,
+      "sha256": "4fa50f5825d9db01951631c44816307217378d8e72ab30609478dfa08980952d"
+    }
+  ]
+}

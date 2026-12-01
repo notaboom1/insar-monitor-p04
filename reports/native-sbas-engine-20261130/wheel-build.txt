@@ -1,0 +1,9 @@
+Processing /workspace/scratch/1208f3bfcb7c/insar-monitor-p04
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Building wheels for collected packages: insar-monitor
+  Building wheel for insar-monitor (pyproject.toml): started
+  Building wheel for insar-monitor (pyproject.toml): finished with status 'done'
+  Created wheel for insar-monitor: filename=insar_monitor-0.3.0-py3-none-any.whl size=272125 sha256=4413d688d7c1bbd57f00b8bd792891e5e4522986dfc826f5ee9aa100486a1845
+  Stored in directory: /home/agent/.cache/pip/wheels/7e/79/88/ca627df49f0505e22d1a310106b8f98dde95c615d2ffb59a9d
+Successfully built insar-monitor

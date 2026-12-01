@@ -1,0 +1,188 @@
+{
+  "schema_version": "insar-native-desktop-validation/1",
+  "created_utc": "2026-11-30T18:32:50.151444+00:00",
+  "profile": "local_desktop",
+  "desktop_increment": "0.2.0",
+  "application_version": "0.3.0",
+  "status": "LOCAL_TESTS_PASSED_RELEASE_ACCEPTANCE_PENDING",
+  "public_base_commit": "b0451326f56f55b766a503870244790ea002cb5e",
+  "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+  "python": "3.14.10",
+  "dependencies": {
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "h5py": "3.16.0",
+    "fastapi": "0.128.2",
+    "pydantic": "2.13.4",
+    "uvicorn": "0.48.0",
+    "tifffile": "2026.5.15",
+    "defusedxml": "0.7.1",
+    "pyTMD": "3.1.0",
+    "pytest": "9.0.2"
+  },
+  "pytest": {
+    "command": "python -m pytest -q --junitxml=reports/native-desktop-20261130/pytest-final.xml",
+    "passed": 1656,
+    "subtests_passed": 8,
+    "skipped": 7,
+    "errors": 0,
+    "failed": 0,
+    "warning_count": 1,
+    "elapsed_seconds": 42.21,
+    "junit_attributes": {
+      "name": "pytest",
+      "errors": "0",
+      "failures": "0",
+      "skipped": "7",
+      "tests": "1671",
+      "time": "42.196",
+      "timestamp": "2026-11-30T20:30:52.365861+02:00",
+      "hostname": "def65cf1adde"
+    },
+    "skipped_tests": [
+      {
+        "test": "tests.test_live_catalogue.test_asf_public_burst_schema_live",
+        "reason": "Live ASF integration not requested"
+      },
+      {
+        "test": "tests.test_live_catalogue.test_asf_public_slc_search_and_grouping_live",
+        "reason": "Live ASF integration not requested"
+      },
+      {
+        "test": "tests.test_processing_sbas_mintpy.test_windows_python_path_requires_exe",
+        "reason": "Windows .exe path contract"
+      },
+      {
+        "test": "tests.test_review_2a.test_windows_case_alias",
+        "reason": "Windows case semantics only"
+      },
+      {
+        "test": "tests.test_windows_launcher.test_missing_python_fails_with_actionable_message",
+        "reason": "Native Windows launcher contract"
+      },
+      {
+        "test": "tests.test_windows_launcher.test_occupied_port_does_not_start_or_reuse_other_service",
+        "reason": "Native Windows launcher contract"
+      },
+      {
+        "test": "tests.test_windows_launcher.test_invalid_port_is_rejected_before_startup",
+        "reason": "Native Windows launcher contract"
+      }
+    ],
+    "warning": "Starlette TestClient references deprecated AnyIO BlockingPortal alias; application tests passed."
+  },
+  "focused_evidence": {
+    "desktop_tests": 12,
+    "v02_correction_large_network_tests": 7,
+    "embedded_isce_ps_tests_passed": 320,
+    "embedded_subtests_passed": 8,
+    "actual_process_cases": [
+      "HTTP -> child SBAS -> product viewer",
+      "HTTP -> child PS -> point viewer",
+      "Cancellation during INVERTING",
+      "Real parent process killed while solver active; orphan cancellation and lease recovery",
+      "Receipt and HDF5 tampering rejection"
+    ],
+    "pipeline_routes": [
+      "sbas",
+      "ps",
+      "safe_sbas",
+      "safe_ps"
+    ],
+    "safe_route_test_scope": "Analytic geometry and explicitly test-only SLC fixtures; real SAFE processor parity not established"
+  },
+  "native_linux": {
+    "isce2_s1": {
+      "available": true,
+      "backend": "native",
+      "version": "isce2-s1-native/0.1.0;abi=1"
+    },
+    "psinsar": {
+      "mode": "auto",
+      "available": false,
+      "abi_version": 1,
+      "path": null,
+      "load_error": "native library not bundled"
+    }
+  },
+  "javascript": {
+    "command": "node --check src/insar_monitor/desktop_web/app.js",
+    "status": "PASSED",
+    "visual_validation": false
+  },
+  "project_check": "project-check-final.json",
+  "dependency_consistency": {
+    "command": "uv pip check --python /workspace/scratch/1208f3bfcb7c/desktop-venv/bin/python",
+    "status": "PASSED",
+    "packages_checked": 53
+  },
+  "full_grid_benchmark": {
+    "report": "../native-sbas-scale-20261130/full-grid-benchmark.json",
+    "prepared_ifgram_shape": [
+      102,
+      450,
+      600
+    ],
+    "epochs": 36,
+    "run_seconds": 178.76005963199987,
+    "peak_rss_bytes": 225652736,
+    "numerical_comparison_scope": "32x32 frozen official MintPy crop only",
+    "maximum_absolute_difference_m": 4.378796023690734e-10,
+    "benchmark_python": "3.12.14",
+    "note": "Recorded before the final diagnostic-scope/overflow guards. Final 3.14.10 full test suite replays the real crop and ERA5 workflow."
+  },
+  "windows_build": {
+    "status": "BUILT_NOT_WINDOWS_EXECUTED",
+    "report": "../native-desktop-windows-20261130/build-report.json",
+    "portable": {
+      "path": "InSARMonitor-0.3.0-windows-x86_64-portable.zip",
+      "bytes": 99857628,
+      "sha256": "fe196e9a9da94899ca43428909e5a6b63cf628e79c5d253f697781ce9286c5ad"
+    },
+    "installer": {
+      "path": "InSARMonitor-0.3.0-windows-x86_64-Setup.exe",
+      "bytes": 61474945,
+      "sha256": "7fbada57437e14e9d4e57610e7434cdaa91d5a558e9ac35a21236e473195ba42"
+    },
+    "private_python_version": "3.14.10",
+    "payload_files": 6485,
+    "payload_bytes": 308511692,
+    "pe_binaries": 273,
+    "static_unresolved_non_system_imports": [],
+    "source_unchanged_during_build": true,
+    "windows_execution": "NOT_RUN",
+    "installer_execution": "NOT_RUN",
+    "publisher_signature": "NOT_SIGNED"
+  },
+  "browser_acceptance": {
+    "status": "BLOCKED_NOT_EXECUTED",
+    "observations": [
+      "Local Chromium launch was rejected by host socket policy.",
+      "Connected Browser plugin required originating extension context.",
+      "Cloud browser could not reach local server; browser security denial ended browser attempts."
+    ],
+    "remaining_test": "scripts/browser_native_desktop_smoke.py in an authorized Windows/CI browser environment"
+  },
+  "scientific_readiness": "NOT_VALIDATED",
+  "scientific_acceptance": false,
+  "physical_accuracy_established": false,
+  "accepted_runtime_inputs": "Actual local observations, orbit/DEM/geometries and explicit corrections only; no synthetic production fallback",
+  "remaining_acceptance": [
+    "Actual clean Windows install, private-runtime launch, jobs, cancellation and uninstall",
+    "Actual browser screenshots/interaction acceptance",
+    "Real Sentinel-1 SAFE end-to-end comparison against independent processor",
+    "Independent GNSS/leveling controls, reference stability and calibrated product uncertainty"
+  ],
+  "limitations": [
+    "Per-burst Sentinel-1 products, pairwise overlap ESD and conservative quality-guided unwrap; full topsStack NESD/cross-swath mosaic/SNAPHU parity not established.",
+    "Correction models require supplied physical inputs and time/geometry provenance; missing corrections are not invented.",
+    "Byte/work budgets bound chosen allocations, not the entire OS resident set.",
+    "Frozen numerical agreement is not a field accuracy or scientific acceptance claim."
+  ],
+  "windows_acceptance_script": {
+    "path": "scripts/check_native_desktop_windows.py",
+    "local_guard_observation": "NOT_RUN/ACTUAL_WINDOWS_REQUIRED, exit2",
+    "ci_workflow": ".github/workflows/native-desktop.yml",
+    "ci_executed_in_this_session": false
+  }
+}

@@ -1,0 +1,27 @@
+MakeNSIS v3.11-1 - Copyright 1999-2025 Contributors
+See the file COPYING for license details.
+Credits can be found in the Users Manual.
+
+Command line defined: "PAYLOAD=/workspace/scratch/1208f3bfcb7c/insar-monitor-p04/work/native-desktop-windows-build-03/InSARMonitor-0.3.0-windows-x86_64"
+Command line defined: "OUTPUT=/workspace/scratch/1208f3bfcb7c/insar-monitor-p04/work/native-desktop-windows-build-03/InSARMonitor-0.3.0-windows-x86_64-Setup.exe"
+Command line defined: "VERSION=0.3.0"
+Command line defined: "UNINSTALL_INCLUDE=/workspace/scratch/1208f3bfcb7c/insar-monitor-p04/work/native-desktop-windows-build-03/uninstall-files.nsh"
+Processing script file: "/workspace/scratch/1208f3bfcb7c/insar-monitor-p04/packaging/native_desktop/installer.nsi" (UTF8)
+
+Processed 1 file, writing output (x86-unicode):
+
+Output: "/workspace/scratch/1208f3bfcb7c/insar-monitor-p04/work/native-desktop-windows-build-03/InSARMonitor-0.3.0-windows-x86_64-Setup.exe"
+Install: 3 pages (192 bytes), 1 section (4120 bytes), 7577 instructions (212156 bytes), 5216 strings (218744 bytes), 1 language table (278 bytes).
+Uninstall: 2 pages (192 bytes), 1 section (4120 bytes), 20135 instructions (563780 bytes), 7199 strings (880262 bytes), 1 language table (250 bytes).
+Datablock optimizer saved 1052 KiB (~0.3%).
+
+Using lzma (compress whole) compression.
+
+EXE header size:              115712 / 102400 bytes
+Install code:                          (433906 bytes)
+Install data:                          (307556228 bytes)
+Uninstall code+data:                   (1460920 bytes)
+Compressed data:            61359229 / 309451054 bytes
+CRC (0x44C913D3):                  4 / 4 bytes
+
+Total size:                 61474945 / 309553458 bytes (19.8%)

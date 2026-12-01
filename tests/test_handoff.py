@@ -68,7 +68,7 @@ def test_ui_and_processing_boundary_unchanged():
         assert client.get('/ui/').status_code == 200
         assert client.get('/ui/app.js').status_code == 200
         assert client.get('/ui/style.css').status_code == 200
-        assert client.post('/v1/processing/runs', json={}).status_code == 501
+        assert client.post('/v1/processing/runs', json={}).status_code == 422  # route is active; missing stack_path is a schema error
         assert client.get('/v1/projects').status_code == 404  # Not fake registered infrastructure.
 
 

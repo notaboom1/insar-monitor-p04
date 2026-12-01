@@ -1,0 +1,95 @@
+ЦІЛЬ КОРИСТУВАЧА
+
+Одна native Windows x64 програма InSAR Monitor: завантажити один інсталятор,
+встановити і працювати. Користувач не повинен окремо встановлювати Python,
+Conda, MATLAB, WSL, Ubuntu або Docker. Внутрішні runtime/DLL постачає програма.
+Це підтверджене уточнення вимоги від 2026-11-29. Новий target не змінює наукові
+критерії і не дозволяє позначати незавершені модулі як готові.
+
+ВХІДНИЙ СТАН
+
+Публічна база попередніх змін: b0451326f56f55b766a503870244790ea002cb5e.
+Попередній готовий geodetic increment: e47e70b15805dea66c48030214dde2e1c9c56e5c.
+Цей пакет додає selected-Python MintPy launcher та import inspector.
+Це source patch, а не Windows installer або набір уже зібраних SAR engines.
+
+У package README вибери рівно один patch відповідно до своєї бази.
+Спершу git status і git apply --check. При відмінній базі не перезаписуй
+новіший код ready_files без порівняння; інтегруй зміни зі збереженням контрактів.
+
+ПРОЧИТАТИ
+
+AGENTS.md; docs/WINDOWS_NATIVE_RUNTIME_UK.md; актуальний TODO.md;
+docs/IMPLEMENTATION_STATUS.md; reports/native-mintpy-launch-20261129/validation.json.
+Linux/container-only припущення попередньої архітектури тепер потребують
+окремого Windows deployment profile згідно з вимогою користувача.
+Не підмінюй існуючий ISCE2 -> StaMPS/MintPy chain іншими engines мовчки.
+
+ЩО ВЖЕ ЗРОБЛЕНО
+
+1. processing/mintpy.py: optional python_executable, strict absolute native path,
+   '-I -u -m mintpy.cli.smallbaselineApp', shell=False, збережений legacy mode.
+2. processing/mintpy_runtime.py: bounded child process import inspection,
+   core та isce-sbas scopes, фактичний child platform, machine/bits, versions.
+3. CLI inspect-mintpy-runtime та run-mintpy-sbas --python-executable.
+4. Негативні й реальні subprocess tests лише з явно тестовими fixtures.
+
+IMPORTS_OBSERVED означає тільки імпорти. Probe не є run-admission token.
+Windows distribution, реальні MintPy calculations, ISCE2 processing та PS
+цим кодом не прийняті. Scientific readiness залишається NOT_VALIDATED.
+Python '-I' не гарантує незалежний від системи пошук DLL: clean-machine gate відкритий.
+
+НАСТУПНИЙ КОНКРЕТНИЙ ІНКРЕМЕНТ: NATIVE MINTPY НА WINDOWS
+
+Працюй на справжньому Windows runner. Якщо його немає, підготуй відтворюваний
+build job і зафіксуй NOT_RUN; не перейменовуй Linux wheel на Windows build.
+
+Зафіксуй upstream MintPy commit/release і повний dependency inventory для x64.
+Reference snapshot аналізу: b9bc62148e0f9b592bd3344f36ab524638164590; це ще не
+production pin. Розділяй core, ISCE input preparation та optional correction
+dependencies. Для compiled extensions перевір фактичний import на Windows.
+
+Збери isolated native runtime в окремому staging; Python усередині нього є
+частиною майбутньої програми. Build-time Conda/compiler дозволені, але вони не
+мають ставати окремими інструкціями встановлення для кінцевого користувача.
+Не додавай важкі SAR dependencies до FastAPI environment.
+
+Запусти inspect-mintpy-runtime з absolute bundled python.exe, profile=isce-sbas,
+target=windows-x86_64, новим output path. Збережи весь report та exit status.
+Для першого sequential execution profile явно зафіксуй compute cluster=none;
+це execution policy, не заміна наукової методики. Не вимикай мовчки corrections.
+
+Поточний processor=isce вимагає реальних ISCE metadata modules. Відсутність
+модулів не обходити forged .rsc, synthetic HDF5 або switch processor=snap.
+Якщо потрібен власний input bridge, це окремий bounded increment з contracts
+і порівнянням фактичних geometry/units/sign/dates/reference/masks.
+Upstream prep_isce може писати .rsc біля inputs: staging має зберігати originals.
+
+Після imports виконай один явний малий реальний acceptance case на локальних
+input data. Нове authenticated SAR завантаження не є частиною цього завдання.
+Порівняй Windows output з зафіксованим upstream reference за попередньо заданими
+критеріями. Перевір datasets і їх зміст, не тільки HDF5 filename/size/exit0.
+
+Після цього перенеси runtime в інший шлях із пробілами/Unicode та запусти його
+без активованої Conda і без Python/engine entries у системному PATH. Перевір
+DLL resolution, versions, hashes, скасування та збереження inputs.
+Не називай import-only smoke test clean-Windows product acceptance.
+
+ПОДАЛЬШІ ІНКРЕМЕНТИ
+
+- ISCE2: native build required Sentinel-1 kernels/dependencies; topsStack runner
+  без bash; реальний phase/geometry/ESD/unwrap acceptance. Metadata imports
+  не підтверджують готовність compiled processing kernels.
+- StaMPS: merged SLC bridge та classic PS. Обрати й перевірити native port
+  потрібних MATLAB/C++ components або deployable compiled route. Однієї
+  PS candidate selection чи лінійного тренду недостатньо для повного PS engine.
+- Завершити jobs/projects/artifacts, processing API/UI і export.
+- Побудувати один installer з усіма runtime/DLL, notices та reproducible manifest.
+- Реальний clean-Windows installation/end-to-end test та окреме scientific acceptance.
+
+ЗВІТ ПРО КОЖЕН ІНКРЕМЕНТ
+
+Виконано / фактичні перевірки / blockers / наступний scope. Наведи OS,
+interpreter/dependency identities, точні команди, вихідні коди, artifacts/hashes,
+непройдені або не виконані gates. Історичні reports не переписувати.
+Відсутні дані чи native processor не замінювати synthetic production output.

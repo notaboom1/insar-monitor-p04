@@ -1,0 +1,143 @@
+{
+  "schema_version": "native-sbas-handoff-validation/1",
+  "date": "2026-11-30",
+  "engine": {
+    "id": "insar-native-sbas",
+    "version": "0.1.0"
+  },
+  "code_commit": "8c2f222105d0860a25941248980734f59fd36c4d",
+  "public_base_commit": "b0451326f56f55b766a503870244790ea002cb5e",
+  "restored_previous_handoff_commit": "8f8a8815362c02bc1a9edd06327551ebc12cdf3e",
+  "restored_previous_handoff_tree": "a8352ceca08e3be3829645c02bcfc66e99487f9b",
+  "environment": {
+    "python": "3.12.14",
+    "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+    "versions": {
+      "numpy": "2.3.5",
+      "scipy": "1.17.0",
+      "h5py": "3.16.0",
+      "defusedxml": "0.7.1",
+      "pyinstaller": "6.22.3",
+      "pyinstaller-hooks-contrib": "2026.10",
+      "setuptools": "84.2.1",
+      "pytest": "9.0.2"
+    },
+    "mintpy_installed": false,
+    "isce_installed": false,
+    "blas_threads_for_regression": 1
+  },
+  "pytest": {
+    "passed": 1197,
+    "skipped": 8,
+    "failed": 0,
+    "warnings": 1,
+    "elapsed_seconds": 25.11,
+    "skips": [
+      {
+        "test": ".tests.test_safe_manifest_paths",
+        "reason": "collection skipped",
+        "detail": "('/workspace/scratch/1208f3bfcb7c/insar-monitor-p04/tests/test_safe_manifest_paths.py', 3, \"Skipped: could not import 'lxml': No module named 'lxml'\")"
+      },
+      {
+        "test": "tests.test_live_catalogue.test_asf_public_burst_schema_live",
+        "reason": "Live ASF integration not requested",
+        "detail": "/workspace/scratch/1208f3bfcb7c/insar-monitor-p04/tests/test_live_catalogue.py:7: Live ASF integration not requested"
+      },
+      {
+        "test": "tests.test_live_catalogue.test_asf_public_slc_search_and_grouping_live",
+        "reason": "Live ASF integration not requested",
+        "detail": "/workspace/scratch/1208f3bfcb7c/insar-monitor-p04/tests/test_live_catalogue.py:16: Live ASF integration not requested"
+      },
+      {
+        "test": "tests.test_processing_sbas_mintpy.test_windows_python_path_requires_exe",
+        "reason": "Windows .exe path contract",
+        "detail": "/workspace/scratch/1208f3bfcb7c/insar-monitor-p04/tests/test_processing_sbas_mintpy.py:203: Windows .exe path contract"
+      },
+      {
+        "test": "tests.test_review_2a.test_windows_case_alias",
+        "reason": "Windows case semantics only",
+        "detail": "/workspace/scratch/1208f3bfcb7c/insar-monitor-p04/tests/test_review_2a.py:206: Windows case semantics only"
+      },
+      {
+        "test": "tests.test_windows_launcher.test_missing_python_fails_with_actionable_message",
+        "reason": "Native Windows launcher contract",
+        "detail": "/workspace/scratch/1208f3bfcb7c/insar-monitor-p04/tests/test_windows_launcher.py:18: Native Windows launcher contract"
+      },
+      {
+        "test": "tests.test_windows_launcher.test_occupied_port_does_not_start_or_reuse_other_service",
+        "reason": "Native Windows launcher contract",
+        "detail": "/workspace/scratch/1208f3bfcb7c/insar-monitor-p04/tests/test_windows_launcher.py:24: Native Windows launcher contract"
+      },
+      {
+        "test": "tests.test_windows_launcher.test_invalid_port_is_rejected_before_startup",
+        "reason": "Native Windows launcher contract",
+        "detail": "/workspace/scratch/1208f3bfcb7c/insar-monitor-p04/tests/test_windows_launcher.py:34: Native Windows launcher contract"
+      }
+    ],
+    "command": "OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python -m pytest -q --junitxml=work/native-sbas-final-pytest.xml",
+    "native_component_passed": 188,
+    "native_component_skipped": 0
+  },
+  "repository_check": {
+    "status": "PASSED",
+    "python_files_compiled": 227,
+    "imported_modules": 81
+  },
+  "pip_check": {
+    "status": "PASSED",
+    "output": "No broken requirements found."
+  },
+  "wheel": {
+    "path": "dist/insar_monitor-0.3.0-py3-none-any.whl",
+    "bytes": 272125,
+    "sha256": "4413d688d7c1bbd57f00b8bd792891e5e4522986dfc826f5ee9aa100486a1845",
+    "build": "PASSED",
+    "installed_module_imports": "PASSED",
+    "native_modules": 6
+  },
+  "real_data": {
+    "dataset_doi": "10.5281/zenodo.5498198",
+    "license": "CC-BY-4.0",
+    "epochs": 36,
+    "ifgrams": 102,
+    "crop_shape": [
+      32,
+      32
+    ],
+    "compared_pixels": 1024,
+    "mismatched_pixels": 0,
+    "maximum_absolute_difference_m": 4.378796023690734e-10,
+    "root_mean_square_difference_m": 3.912392762626125e-11,
+    "absolute_tolerance_m": 1e-07,
+    "relative_tolerance": 1e-06,
+    "comparison_scope": "pinned upstream displacement least-squares kernel on identical normalized measurements and masks",
+    "upstream_commit": "054c6010b5e40e98fe16e283121fdd1ae4bc1732",
+    "upstream_source_sha256": "1f4337ca4a67b85324a070d4f8ff7238100656c8ac2392ce9b4e2f2a2b31ada6",
+    "full_mintpy_run": false,
+    "independent_physical_truth": false,
+    "fixture_directory": "tests/data/native_sbas_fernandina"
+  },
+  "bundled_execution": {
+    "platform": "Linux",
+    "status": "REAL_DATA_NUMERICAL_REGRESSION_PASSED",
+    "executable_sha256": "fe0c34862f5e11c24a8a5e61391be18fe56f53c12e8c6c109304f6cfc969d1bb",
+    "elapsed_seconds_all_four_commands": 5.791109865999715,
+    "run_verify_csv_hdf5_commands_passed": true,
+    "unicode_and_spaces_input_path": true,
+    "user_python_environment_removed": true,
+    "windows_executed": false,
+    "clean_machine_acceptance": false
+  },
+  "scientific_readiness": "NOT_VALIDATED",
+  "scientific_acceptance": false,
+  "windows_release_validated": false,
+  "limits": [
+    "Prepared unwrapped IFGs; raw SLC/TOPS/unwrapping and classic PS are outside this component.",
+    "No atmosphere/ionosphere/DEM/tides/orbit-ramp correction is applied.",
+    "Reference stability and integer-cycle correctness are not established by numerical agreement.",
+    "Formal uncertainty excludes unspecified systematic and cross-pixel components.",
+    "Prepared ISCE crop import is bounded to 2 million IFG-pixel values; full-scene performance is not benchmarked.",
+    "Windows CI/build recipe is included but has not been executed in this Linux session."
+  ],
+  "files_manifest": "reports/native-sbas-engine-20261130/files.json"
+}

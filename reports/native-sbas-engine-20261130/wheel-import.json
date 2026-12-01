@@ -1,0 +1,13 @@
+{
+  "status": "INSTALLED_WHEEL_IMPORTS_VERIFIED",
+  "engine": "insar-native-sbas",
+  "version": "0.1.0",
+  "modules": {
+    "native_sbas": "insar_monitor/processing/native_sbas.py",
+    "native_sbas_io": "insar_monitor/processing/native_sbas_io.py",
+    "native_sbas_workflow": "insar_monitor/processing/native_sbas_workflow.py",
+    "native_sbas_isce": "insar_monitor/processing/native_sbas_isce.py",
+    "native_sbas_export": "insar_monitor/processing/native_sbas_export.py",
+    "native_sbas_cli": "insar_monitor/processing/native_sbas_cli.py"
+  }
+}

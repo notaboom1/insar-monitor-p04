@@ -1,0 +1,16 @@
+{
+  "schema": "native-desktop-windows-acceptance/1",
+  "started_utc": "2026-11-30T18:32:55.033469+00:00",
+  "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+  "windows_execution_observed": false,
+  "status": "NOT_RUN",
+  "scientific_acceptance": false,
+  "scientific_readiness": "NOT_VALIDATED",
+  "installer_install_uninstall_tested": false,
+  "default_browser_gui_manual_tested": false,
+  "clean_machine_image_verified": false,
+  "native_launcher_automated_execution": false,
+  "scope": "actual private runtime, real numerical job, loopback HTTP and child worker; no physical validation",
+  "reason_code": "ACTUAL_WINDOWS_REQUIRED",
+  "finished_utc": "2026-11-30T18:32:55.035177+00:00"
+}

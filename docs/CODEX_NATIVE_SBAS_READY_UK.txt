@@ -1,0 +1,91 @@
+ІСТОРИЧНА ВЕРСІЯ 0.1. Поточний інкремент 0.2 описано в NATIVE_DESKTOP_02_UK.md та CODEX_NATIVE_DESKTOP_02_READY_UK.txt. Старі 256/512/2M caps і непідключений UI нижче стосуються лише 0.1.
+
+ЗАВДАННЯ ДЛЯ CODEX: ВБУДУВАТИ ГОТОВИЙ NATIVE SBAS COMPONENT
+Дата: 2026-11-30. Engine: insar-native-sbas 0.1.0.
+
+Мета користувача: одна Windows-програма, яка містить потрібні runtime і не
+вимагає від кінцевого користувача Python, Conda, MATLAB, WSL або Docker.
+Власний SBAS component уже реалізовано. Потрібні integration і Windows release,
+а не написання inversion заново. Його scope: prepared unwrapped interferograms.
+
+ПРОЧИТАЙ
+
+1. AGENTS.md, датовану секцію Authorized native SBAS increment.
+2. docs/NATIVE_SBAS_CONTRACT_UK.md і docs/NATIVE_SBAS_INTEGRATION_UK.md.
+3. reports/native-sbas-engine-20261130/validation.json.
+4. tests/data/native_sbas_fernandina/ATTRIBUTION.md і manifest.json.
+
+ПОХОДЖЕННЯ SOURCE
+
+Public repository base:
+b0451326f56f55b766a503870244790ea002cb5e.
+Попередній source handoff від 2026-11-29 має tree:
+a8352ceca08e3be3829645c02bcfc66e99487f9b.
+Його вміст відновлено локально в commit:
+8f8a8815362c02bc1a9edd06327551ebc12cdf3e.
+
+У delivery ZIP є source tree, окремі cumulative/incremental patches та hashes.
+Вибери тільки один patch відповідно до фактичної бази. Спершу git status і
+git apply --check. Якщо repository вже змінився, перенеси зміни з review у
+новій гілці/worktree. Не перезаписуй новіші зміни користувача старим snapshot.
+Не застосовуй cumulative та incremental patch одночасно.
+
+ВИКОНАЙ
+
+1. Встанови development dependencies у build environment.
+   python -m pip install -r requirements-dev.txt
+   python -m pytest -q
+   python scripts/check_project.py --report work/native-sbas-project-check.json
+
+2. Відтвори real-data regression без мережі.
+   python scripts/check_native_sbas_regression.py --output-dir work/native-sbas-replay-01
+   Має бути 1023 SOLVED та 1 REFERENCE_ANCHOR; усі 36x32x32 time-series values
+   порівнюються з pinned upstream arrays у заявлених числових допусках.
+   Це не acceptance фізичної точності і не повний запуск MintPy.
+
+3. На Windows виконай доданий CI або target-OS build:
+   python -m pip install ".[native-sbas,test]" pyinstaller==6.22.3
+   python scripts/build_native_sbas_bundle.py --output-dir work/native-sbas-build
+   python scripts/check_native_sbas_regression.py --executable work/native-sbas-build/dist/insar-native-sbas/insar-native-sbas.exe --output-dir work/native-sbas-exe-check
+   Збережи всю onedir директорію, bundle-manifest.json і regression.json.
+   Перевір portable bundle на чистій Windows без developer runtime.
+
+4. Додай явний engine selection native_sbas у чинний worker/job design.
+   У worker викликай run_native_sbas або bundled executable argument list.
+   Передавай immutable input, явний reference/config і нову output directory.
+   Підключи progress, cancel, return codes та failure reason до job states.
+   Важкі computations не запускати всередині FastAPI request handler.
+   Existing MintPy adapter збережи окремим option; не змінюй engine attribution.
+
+5. До GUI підключи status mask, time series, velocity і uncertainty через
+   verified native product. Одиниці m/m/year; LOS до супутника позитивний.
+   Reference anchor має нуль за визначенням, не доведену нерухомість.
+   NO_DATA/DISCONNECTED/ILL_CONDITIONED не перетворювати на нуль.
+   У JSON API NaN передавати як явну відсутність значення, не вигадувати дані.
+
+6. До installer включи component та його dependencies. Кінцевому користувачу
+   не пропонувати pip/Conda/WSL. До release перевір clean-machine install/run,
+   Unicode/spaces, disk/memory failures, cancel, повторний запуск і uninstall.
+
+ПРАВИЛА НАУКОВОЇ ІНТЕГРАЦІЇ
+
+- Не змінюй NOT_VALIDATED на PASS після numerical regression або receipt check.
+- Не перетворюй LOS на vertical без відповідної geometry/inversion.
+- Provided covariance має domain referenced_ifg і binding до того самого
+  reference pixel. Не переносити її між reference без потрібної joint model.
+- Формальна covariance/variance не містить невідомих atmosphere/reference/
+  orbital/unwrap systematics. Coherence не перетворюється на variance мовчки.
+- UTC_DATE не є точним SAR acquisition instant для GNSS collocation.
+- Cross-pixel covariance не надана цим engine. Для quality.py потрібні чесні
+  matched controls, physical ties та covariance scope, не тільки std rasters.
+- Prepared ISCE importer bounded; raw Sentinel-1 preprocessing і classic PS
+  engine не реалізовані цим increment. Не показуй їх як доступні features.
+- Збережи attribution реального Fernandina fixture й усі первинні hashes.
+
+КРИТЕРІЇ ЗАВЕРШЕННЯ INTEGRATION
+
+Actual Windows executable виконує реальний regression; clean-machine run
+не потребує додаткових середовищ; GUI запускає справжній native calculation,
+показує збережені results і failure/cancel коректно; provenance/units/reference
+збережені; historical evidence не переписане. Scientific acceptance лишається
+окремим явно обмеженим завданням із незалежними даними.

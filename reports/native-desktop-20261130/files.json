@@ -1,0 +1,779 @@
+{
+  "schema_version": "insar-native-desktop-files/1",
+  "scope": "Current increment from Native SBAS 0.1 to integrated Native Desktop 0.2; excludes this report directory to avoid self-hashes",
+  "baseline_commit": "c56f31859cfa009602a0a90a4fc6b7556704ca1b",
+  "source_head_before_validation_commit": "9b55b19abbf58b8338abe40ac4a75cbfd7016b5f",
+  "files": [
+    {
+      "path": ".gitattributes",
+      "bytes": 452,
+      "sha256": "7677560ca238b6f1ec314f3f2d1495291fb3b4af20303517e3da74c60a5bf339"
+    },
+    {
+      "path": ".github/workflows/native-desktop.yml",
+      "bytes": 3707,
+      "sha256": "98de75243ffb9cfaf4e623385a1ee6545b7f0ab656eb47d76b51eaabeba992ad"
+    },
+    {
+      "path": ".gitignore",
+      "bytes": 632,
+      "sha256": "338514e296bdfa2831fafac5bccce43febc856885fb312294c3afe296879a38e"
+    },
+    {
+      "path": "AGENTS.md",
+      "bytes": 10202,
+      "sha256": "71bbe6d9be6ea09b667f6933de42e27e8f86d50923e56c8fbe7b4cef966c5ed0"
+    },
+    {
+      "path": "FILES.md",
+      "bytes": 36971,
+      "sha256": "1f61ca67f0388543fcfc9d5276457ddbc09503c2798b1343220f9946bea97e08"
+    },
+    {
+      "path": "PROJECT_TREE.txt",
+      "bytes": 8758,
+      "sha256": "048e263632dcfad4ef0e68fad3bccf978c9d25fb81770a483e0513b9226b7932"
+    },
+    {
+      "path": "README.md",
+      "bytes": 26354,
+      "sha256": "523bda1c6661b0ec2079858d192fca9430148a80e6ce5c182fd783775d1b9b8d"
+    },
+    {
+      "path": "TODO.md",
+      "bytes": 183936,
+      "sha256": "895a08dce311968883460bb03cb54fec9bfce38b8f4b2b7657c054c849c64ca6"
+    },
+    {
+      "path": "docs/CODEX_NATIVE_DESKTOP_02_READY_UK.txt",
+      "bytes": 14693,
+      "sha256": "5f1355eef2dd5396074d93f756d6eac97a2ba37350585bff37c85933afd7441a"
+    },
+    {
+      "path": "docs/CODEX_NATIVE_SBAS_READY_UK.txt",
+      "bytes": 6443,
+      "sha256": "e90f91e66951722ffdff6bb94f47d4a127b086a4ecd29a6d335f9c4dca1bf03f"
+    },
+    {
+      "path": "docs/IMPLEMENTATION_STATUS.md",
+      "bytes": 180752,
+      "sha256": "2ea22fb0f847fc26a4bd6ccfe2e09d47fb6b73a8b7c9c74eb40f29471a0ef03f"
+    },
+    {
+      "path": "docs/NATIVE_DESKTOP_02_UK.md",
+      "bytes": 23370,
+      "sha256": "ade77fe2ba7e61ca15627dda3c2f36cf2e9f94594764749c41746d7519a9f0bf"
+    },
+    {
+      "path": "docs/NATIVE_DESKTOP_WINDOWS_BUILD_UK.md",
+      "bytes": 14919,
+      "sha256": "9604d75543ee93e4fc0a3fabf879522cca9f62d277f7f1ed1639fc067a04ea71"
+    },
+    {
+      "path": "docs/NATIVE_SBAS_CONTRACT_UK.md",
+      "bytes": 24437,
+      "sha256": "7424fe95c1609cfa61dc0c417d5aab045f7a3a63fe6eeae22e25186a4ed89b0e"
+    },
+    {
+      "path": "docs/NATIVE_SBAS_CORRECTIONS_UK.md",
+      "bytes": 21234,
+      "sha256": "12877974d813db7b3650dd6fd0b70184380ac8ae7f1d0029a3b3025692d9f844"
+    },
+    {
+      "path": "docs/NATIVE_SBAS_INTEGRATION_UK.md",
+      "bytes": 14057,
+      "sha256": "bfabd1e73120a9f0b8fe5a8fd262a39da530fce9526603f61f5067562bfc3721"
+    },
+    {
+      "path": "packaging/native_desktop/README_UK.txt",
+      "bytes": 2927,
+      "sha256": "8ed2e4cf412d93db62c645ac8c205f66d6e1129f69bb9f9f3f8244f7a1e66736"
+    },
+    {
+      "path": "packaging/native_desktop/installer.nsi",
+      "bytes": 5655,
+      "sha256": "33f9a516c8a5cfbe53f222553e7254481d9bc27505a62618bdf88c436fc8730a"
+    },
+    {
+      "path": "packaging/native_desktop/launcher.c",
+      "bytes": 8413,
+      "sha256": "9840c5e489b8f493875309ab6f6773c3725e7b21377afa8f917abd0ec33aeee6"
+    },
+    {
+      "path": "pyproject.toml",
+      "bytes": 1635,
+      "sha256": "5fe1bca492c0500cb9960ab8f060d2ab7eb6dd1fb91675e736299dd67b344c76"
+    },
+    {
+      "path": "reports/native-desktop-windows-20261130/artifact-verification.json",
+      "bytes": 2761,
+      "sha256": "42117aea51856b7b89beef9fc8a55dceba7f4c987e87120f8cc81f2312939f38"
+    },
+    {
+      "path": "reports/native-desktop-windows-20261130/build-report.json",
+      "bytes": 6349,
+      "sha256": "1a9f91c87a4e1dd53fdede3a8efe5e85b819e0662f338227d90d9f312166ebef"
+    },
+    {
+      "path": "reports/native-desktop-windows-20261130/logs/installer-build.txt",
+      "bytes": 1720,
+      "sha256": "56863425c1c14270a5c846e0a8184f5c793a5a6df33d3ba1bea40b2ffca1a837"
+    },
+    {
+      "path": "reports/native-desktop-windows-20261130/logs/launcher-build.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "reports/native-desktop-windows-20261130/logs/nsis-version.txt",
+      "bytes": 7,
+      "sha256": "297580e197d94d290e9141245a63bf0ba0fdb1d408dbcfc14fe6a6a9256ff0d0"
+    },
+    {
+      "path": "reports/native-desktop-windows-20261130/logs/ps-native-build.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "reports/native-desktop-windows-20261130/logs/zig-version.txt",
+      "bytes": 7,
+      "sha256": "355a2e14f6a7f2cb387d9d3b75a3550980d020ee1d005b139b62290c1645068a"
+    },
+    {
+      "path": "reports/native-desktop-windows-20261130/nsis-download-provenance.json",
+      "bytes": 925,
+      "sha256": "a1850654bda1f4f2a9dd3504b09c8ebd764c0b3550a3b7c27451523a0fd3e9f5"
+    },
+    {
+      "path": "reports/native-desktop-windows-20261130/payload-manifest.json",
+      "bytes": 3907406,
+      "sha256": "83de6e07fb9f75b96334aadae518c0cd93fade1d8391f686666a5f17614c41d7"
+    },
+    {
+      "path": "reports/native-desktop-windows-20261130/requirements-windows-cp314.lock",
+      "bytes": 3599,
+      "sha256": "53c0c4bd1f57c0f2e606ed066ea64fbfa32c2ebe773d6c546af02b8bd396f6c0"
+    },
+    {
+      "path": "reports/native-desktop-windows-20261130/source-snapshot.json",
+      "bytes": 15654,
+      "sha256": "325f83b55dfbd60bd5150985faaf95ec22f4a758978f2f63b23bdd85b2a2fa98"
+    },
+    {
+      "path": "reports/native-sbas-scale-20261130/full-grid-benchmark.json",
+      "bytes": 3073,
+      "sha256": "f3c61614906d4791de4d794833a885863e03263b9711fd45909bbaebf2d23697"
+    },
+    {
+      "path": "requirements-dev.txt",
+      "bytes": 312,
+      "sha256": "14bed702f9b57f5934e12f424824473b057741b70393cb1aa127f69ee7ff880c"
+    },
+    {
+      "path": "scripts/benchmark_native_sbas_full_grid.py",
+      "bytes": 7857,
+      "sha256": "971cc1d43c5b8dc3d7427ca60c20cd6b5dac421508bdddd67b37ba4085f18337"
+    },
+    {
+      "path": "scripts/browser_native_desktop_smoke.py",
+      "bytes": 6277,
+      "sha256": "44f776aeec2d223b179275a2070cfd5c896b84bc9de5801a905b7e9a1ca4a749"
+    },
+    {
+      "path": "scripts/build_native_desktop_windows.py",
+      "bytes": 27437,
+      "sha256": "6925b1f38b775b15dcfeb20341b24c5d2d0cb2b4f61400af2504b396f835b26e"
+    },
+    {
+      "path": "scripts/check_native_desktop_windows.py",
+      "bytes": 19698,
+      "sha256": "b619cc21072d9a8c633157ad51ec574c0a93a9000fcf2e9485c3f4fbf9d45d5d"
+    },
+    {
+      "path": "scripts/check_project.py",
+      "bytes": 11021,
+      "sha256": "129fd7efc2bae2b22aa41da032d1ff54b52b0f77b68e0462e12ca71db96e24fc"
+    },
+    {
+      "path": "src/insar_monitor/desktop.py",
+      "bytes": 26193,
+      "sha256": "6f31b777294a451b9f66ad402cd8af51f901c9c2cdedb18db83dcafd7557bf2e"
+    },
+    {
+      "path": "src/insar_monitor/desktop_examples/fernandina/ATTRIBUTION.md",
+      "bytes": 3433,
+      "sha256": "c8eb698642e845685b7ed79c236a6eb84dcf2449796fc076495658a84200a884"
+    },
+    {
+      "path": "src/insar_monitor/desktop_examples/fernandina/README.txt",
+      "bytes": 572,
+      "sha256": "4eee1e3bbdf48f58abd9f61523bd016ac2224a4d287e7488c1e04062c2755201"
+    },
+    {
+      "path": "src/insar_monitor/desktop_examples/fernandina/comparison.json",
+      "bytes": 260929,
+      "sha256": "c1d95650dbc9479552f5fe7ab5dc53202d8d3f849a372c7bcb49c9aa4eb0aa6e"
+    },
+    {
+      "path": "src/insar_monitor/desktop_examples/fernandina/crop.h5",
+      "bytes": 2623072,
+      "sha256": "41faf356e2dd741f4d200b1df733679416606934e31c4f288dbbc590dd62763a"
+    },
+    {
+      "path": "src/insar_monitor/desktop_examples/fernandina/download.json",
+      "bytes": 726,
+      "sha256": "536dc4902642f232c82279f7bad483c7df457f2b9f4ef5f31ea3572403c7a877"
+    },
+    {
+      "path": "src/insar_monitor/desktop_examples/fernandina/expected.npz",
+      "bytes": 135969,
+      "sha256": "99537dfdc22460abbb37b0fd4e65724133c16dbbb07c2de64e40997b101397db"
+    },
+    {
+      "path": "src/insar_monitor/desktop_examples/fernandina/fernandina-crop-32.sources.json",
+      "bytes": 120927,
+      "sha256": "5fb6090abb49d90189df2ed677f325796e555b22b0c48b2a917a0a03193cb2cc"
+    },
+    {
+      "path": "src/insar_monitor/desktop_examples/fernandina/manifest.json",
+      "bytes": 1963,
+      "sha256": "07114de822d6b62227b3865a2b593802b7ef5987d8199af86272e31d0bcb9b30"
+    },
+    {
+      "path": "src/insar_monitor/desktop_examples/fernandina/selection-plan.json",
+      "bytes": 488,
+      "sha256": "5114b6b1efab666a0494978ccf604df2a9e4fd4411719daac184ff2ea02a6594"
+    },
+    {
+      "path": "src/insar_monitor/desktop_examples/fernandina/selection.json",
+      "bytes": 566,
+      "sha256": "37cf75bbd542bbad0817ed2c146702439492f80efdc4b2bc0639eb5a84132878"
+    },
+    {
+      "path": "src/insar_monitor/desktop_jobs.py",
+      "bytes": 26824,
+      "sha256": "59e1237c74c71e228690759ae7469e24dcd0f4497f983b59020f031741979a84"
+    },
+    {
+      "path": "src/insar_monitor/desktop_web/app.js",
+      "bytes": 17275,
+      "sha256": "9b295745660834cde0bd2e9257595ca73a135ea2fc6b30707cadf815520bc625"
+    },
+    {
+      "path": "src/insar_monitor/desktop_web/index.html",
+      "bytes": 9639,
+      "sha256": "2f9e8cb128a8993e7ab3d8d975a170847a5930e9353e5e063b8c0f4c13912016"
+    },
+    {
+      "path": "src/insar_monitor/desktop_web/style.css",
+      "bytes": 7321,
+      "sha256": "045355606f2f86a9206f307b0b03f236b1934d946c42ee49f41d88871cdb7ef9"
+    },
+    {
+      "path": "src/insar_monitor/desktop_worker.py",
+      "bytes": 4649,
+      "sha256": "f793ece833f70c809c121664f037a3bee4b7e3d6e47595e27cb499b43d95d6e3"
+    },
+    {
+      "path": "src/insar_monitor/processing/native_pipeline.py",
+      "bytes": 39563,
+      "sha256": "b98b0244e268407bffc0cdf9a74cc8c7b91c4a4189f3a3a544dbb038d0904e8a"
+    },
+    {
+      "path": "src/insar_monitor/processing/native_sbas.py",
+      "bytes": 21015,
+      "sha256": "70486e92760f18de9ff86f51b5cc2146abe8349f927df31f570fcf35bd8b079a"
+    },
+    {
+      "path": "src/insar_monitor/processing/native_sbas_cli.py",
+      "bytes": 5217,
+      "sha256": "08b32a94678d75fe432b39c298f679b552b229a86866f5b7a40c568be7f8da11"
+    },
+    {
+      "path": "src/insar_monitor/processing/native_sbas_corrections.py",
+      "bytes": 54279,
+      "sha256": "13dfac40767b91a21225b08c6ba3a0c0954a83a9c1a8ae58984002eb7365adee"
+    },
+    {
+      "path": "src/insar_monitor/processing/native_sbas_corrections_cli.py",
+      "bytes": 22844,
+      "sha256": "54984ce8afed27b6a669ae75929443bcb5678aded766d8133db0427b1a07a32c"
+    },
+    {
+      "path": "src/insar_monitor/processing/native_sbas_io.py",
+      "bytes": 52598,
+      "sha256": "913d6e16df4dd489a05f648aac2cadc08ff739ad6eac9c6005134093606a10d3"
+    },
+    {
+      "path": "src/insar_monitor/processing/native_sbas_isce.py",
+      "bytes": 27050,
+      "sha256": "160ce1d0f522686126c2b240cc34182dcb680ec77bdc9ef7ece6a449744564cc"
+    },
+    {
+      "path": "src/insar_monitor/processing/native_sbas_sparse.py",
+      "bytes": 31064,
+      "sha256": "eaa9e040ef83393c7617247efc8d7a4cabdde9ca89979fb6925102668811f052"
+    },
+    {
+      "path": "src/insar_monitor/processing/native_sbas_workflow.py",
+      "bytes": 46485,
+      "sha256": "bcfcabd5c72849de2b962cbccfe670c64d7ca02403503710e1193871dc8f9eb8"
+    },
+    {
+      "path": "src/isce2_s1/__init__.py",
+      "bytes": 1177,
+      "sha256": "f9305f240344fc76577ed20ab38765cc3a85d033d6cab3c818a4f09a1e9eec14"
+    },
+    {
+      "path": "src/isce2_s1/__main__.py",
+      "bytes": 48,
+      "sha256": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d"
+    },
+    {
+      "path": "src/isce2_s1/_native.py",
+      "bytes": 8255,
+      "sha256": "a0826cd45c6592dcf707644c46db4705e4ccd474b012b1f9aba19dce6a4c1d83"
+    },
+    {
+      "path": "src/isce2_s1/cli.py",
+      "bytes": 5772,
+      "sha256": "eed58778d42a1cd43905eded85410f8af7d1b4a5183dd96d040e486b139daca7"
+    },
+    {
+      "path": "src/isce2_s1/coregistration.py",
+      "bytes": 13405,
+      "sha256": "a8cc4f0bcee9128ce2365af7eadacfbde6b55a3540efc7b3c17c9c6d1f5ca45d"
+    },
+    {
+      "path": "src/isce2_s1/errors.py",
+      "bytes": 391,
+      "sha256": "e6d39c168b88b30db6a464371567253a833fe1d057c5c1b3120a6d35c9a2550c"
+    },
+    {
+      "path": "src/isce2_s1/esd.py",
+      "bytes": 16611,
+      "sha256": "6409123c954f63e0fd061cf22f8aab673584ab099a96ba019ee343fd78771e5f"
+    },
+    {
+      "path": "src/isce2_s1/export.py",
+      "bytes": 46371,
+      "sha256": "cd5bca9e81c032ab98448f193ad35c972fabdb3f6493bbd634237e649167b79f"
+    },
+    {
+      "path": "src/isce2_s1/filtering.py",
+      "bytes": 6440,
+      "sha256": "ca15599ee555476a85e9e5e2840b836245683d897c8202381a6e14e4add8b24e"
+    },
+    {
+      "path": "src/isce2_s1/geometry.py",
+      "bytes": 21089,
+      "sha256": "54f0d19d972e32a86b523f66f46e3cf0f682e60a27e7682b0e50ababe4c1bfea"
+    },
+    {
+      "path": "src/isce2_s1/lib/isce2_s1_native.dll",
+      "bytes": 172032,
+      "sha256": "3ab546f507ac7805b6259597b7c17e4177897d553aed609f5d03c58b6a70a866"
+    },
+    {
+      "path": "src/isce2_s1/lib/libisce2_s1_native.so",
+      "bytes": 19744,
+      "sha256": "4a159c349ded3626e2c5afdf2e3b762511175bf0f163e8d08c2ff1dad6f810f1"
+    },
+    {
+      "path": "src/isce2_s1/models.py",
+      "bytes": 2413,
+      "sha256": "f1dcac6a10b12962ae7d37d59573580bf4af9f8455506d63b3fe4cf2a379a963"
+    },
+    {
+      "path": "src/isce2_s1/orbit.py",
+      "bytes": 3624,
+      "sha256": "508f1d71ccdb34c45849d88f2d1ab2099cd2ea92a18b840eb9a7f420fe3fc929"
+    },
+    {
+      "path": "src/isce2_s1/phase.py",
+      "bytes": 6218,
+      "sha256": "a228be136c6d03261a195b0ac458a5824a0ebc1384c938f33dab6e3b7f106a8b"
+    },
+    {
+      "path": "src/isce2_s1/pipeline.py",
+      "bytes": 22430,
+      "sha256": "16df8138af25782f7732aa4e46050877abe62d5572fc4d3235a3f006571275f8"
+    },
+    {
+      "path": "src/isce2_s1/runtime.py",
+      "bytes": 4829,
+      "sha256": "56aefe126cc09f2bfa6ece8a3aee5614a5f39c4c4c7e1588419060c455208fc8"
+    },
+    {
+      "path": "src/isce2_s1/safe.py",
+      "bytes": 26410,
+      "sha256": "6b49f933525aa56eaf13200ce0fb1519afd8d5aeabd549a5221313c03c1a7f4b"
+    },
+    {
+      "path": "src/isce2_s1/selftest.py",
+      "bytes": 2524,
+      "sha256": "901240ee6dc53ebb6a7b39bec7201bdf9d2058e645ba413c9b2996adea49bb41"
+    },
+    {
+      "path": "src/isce2_s1/stack.py",
+      "bytes": 17970,
+      "sha256": "a8f44220656b0062b32eefa4e9111d519c068ef0619d45656e70321be9b8bbee"
+    },
+    {
+      "path": "src/isce2_s1/unwrap.py",
+      "bytes": 5561,
+      "sha256": "89f166ccd412924b9659c9621dda7ad5a4028e07ec7881b1de1f1010b3156472"
+    },
+    {
+      "path": "src/psinsar/__init__.py",
+      "bytes": 818,
+      "sha256": "cd2af1083efd7ef549cda935417717e67348b690c51584dae4faef2edaa8f63d"
+    },
+    {
+      "path": "src/psinsar/__main__.py",
+      "bytes": 48,
+      "sha256": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d"
+    },
+    {
+      "path": "src/psinsar/cli.py",
+      "bytes": 9317,
+      "sha256": "0b511e25403f6e3d18801ff01cdcc495c491df743b5a9273ede30719b43b1367"
+    },
+    {
+      "path": "src/psinsar/estimation.py",
+      "bytes": 14760,
+      "sha256": "55c384e345cc2a2a3ed2d4a3c82c662eb978112e2809e757c5c7c8e75148a387"
+    },
+    {
+      "path": "src/psinsar/io.py",
+      "bytes": 11731,
+      "sha256": "98e5ea86f5c1e1ce94f25d29e1bdcbaa38a29827c9bc980a8abca640aa84d702"
+    },
+    {
+      "path": "src/psinsar/model.py",
+      "bytes": 12372,
+      "sha256": "0a265513669cd3b67adc0f1d1e941d28dae4d29c01435d9cad0e500d7626aded"
+    },
+    {
+      "path": "src/psinsar/native.py",
+      "bytes": 6581,
+      "sha256": "dbec934f4d081bb3954eca0791b3d324ad8737e746e520d23c06596dfbb22528"
+    },
+    {
+      "path": "src/psinsar/network.py",
+      "bytes": 21564,
+      "sha256": "964c3922685a7e6167c1970440df9a23be9323120ca5f676f95f56105d6d720b"
+    },
+    {
+      "path": "src/psinsar/pipeline.py",
+      "bytes": 25323,
+      "sha256": "8f51f12d651a5bda59eb2153d972330cddc789167d2f25151d458ed8e969e104"
+    },
+    {
+      "path": "src/psinsar/selection.py",
+      "bytes": 28220,
+      "sha256": "6660f2bdfb1d7dbd0ecabaf98c08f4d224c9067ff75fc1986b8e74d746419569"
+    },
+    {
+      "path": "src/psinsar/source.sha256",
+      "bytes": 65,
+      "sha256": "0a2d53e730b2b870b96e4794ff1a5eb6611c55c8bee6a4c73a87ef6399816da7"
+    },
+    {
+      "path": "src/psinsar/stamps.py",
+      "bytes": 21757,
+      "sha256": "9a221e18dd8d6fad91fc663174942fc8065994e94a7d44a14945b15b3165af4b"
+    },
+    {
+      "path": "src/psinsar/validation.py",
+      "bytes": 22245,
+      "sha256": "d85d9c1d7980815fe2437e36a4eb4096bc40460ef437251fd952e901b749a9a4"
+    },
+    {
+      "path": "tests/data/native_sbas_corrections/ATTRIBUTION.md",
+      "bytes": 1158,
+      "sha256": "afa61338feccea37126e3095ddea46f461585abde7a93e07ae67e155f6b41b6f"
+    },
+    {
+      "path": "tests/data/native_sbas_corrections/era5_crop.h5",
+      "bytes": 111053,
+      "sha256": "1aba567f21b4c1060a8b2e45f05b93cda43fc5d00de963825c335f6f2e330db3"
+    },
+    {
+      "path": "tests/data/native_sbas_corrections/manifest.json",
+      "bytes": 1335,
+      "sha256": "3ec33d8cd92ecf21ba4125caabc59d99737cb9feb58ea3ca64d240be0d8f4d6a"
+    },
+    {
+      "path": "tests/test_embedded_ps_cli.py",
+      "bytes": 4891,
+      "sha256": "017cd8204b914be3cbc8f67d824057a4e6455e19093ae9ab9d26ebad2aae7a92"
+    },
+    {
+      "path": "tests/test_embedded_ps_estimation.py",
+      "bytes": 13715,
+      "sha256": "18bfd3135281a5b2ee8c06d2b373cea525b39735a85336c987c7fc5202fe6ce3"
+    },
+    {
+      "path": "tests/test_embedded_ps_native.py",
+      "bytes": 4841,
+      "sha256": "fd1660c0bbb48f13518a7f17de3f111eae03afd19492d9997e910669ab7db49d"
+    },
+    {
+      "path": "tests/test_embedded_ps_network.py",
+      "bytes": 7402,
+      "sha256": "ac6723945c5cf53d6f84816bbf1091b93e576a648526020109dd57158d63d960"
+    },
+    {
+      "path": "tests/test_embedded_ps_pipeline.py",
+      "bytes": 16630,
+      "sha256": "d43f4c6832744bc03c8b55ac781a2c064278b6acf967254deaf05ce8f3538845"
+    },
+    {
+      "path": "tests/test_embedded_ps_selection.py",
+      "bytes": 7255,
+      "sha256": "a19fb98cce0acbaf665466c7de473f1739a6ea09cba4020fec672b905f19088b"
+    },
+    {
+      "path": "tests/test_embedded_ps_stamps.py",
+      "bytes": 11931,
+      "sha256": "41c6a72f04b4492bc84e2d36820bf343b0f793d4bf496276746ab7a67e8214e0"
+    },
+    {
+      "path": "tests/test_embedded_ps_validation.py",
+      "bytes": 6953,
+      "sha256": "f69a38dca6895629352a37bf3739f6e856889ae924d690937c9b9c02c4c7518b"
+    },
+    {
+      "path": "tests/test_embedded_s1_end_to_end.py",
+      "bytes": 7319,
+      "sha256": "67889d0ad58a8bca085473340aaf2a1a57abb8e9026d78f150803ad75e629c9a"
+    },
+    {
+      "path": "tests/test_embedded_s1_esd.py",
+      "bytes": 9315,
+      "sha256": "db9059ca74ab4cedb93cc8a21729b3f4ba25ab43eb96f8ff546850ba8af44891"
+    },
+    {
+      "path": "tests/test_embedded_s1_export.py",
+      "bytes": 17346,
+      "sha256": "4e3c2edf8d0debf349b447c476765a29d6209f21f612ea2589d9cc5dffd88613"
+    },
+    {
+      "path": "tests/test_embedded_s1_export_cancellation.py",
+      "bytes": 6555,
+      "sha256": "811a99c3d1890329cbb8c54790f2338326cc931569db64235a712f50ddcdeaf5"
+    },
+    {
+      "path": "tests/test_embedded_s1_native_geometry.py",
+      "bytes": 12015,
+      "sha256": "336dab11ba590a3590a9ebadee59c6cb7ac82633c1b19d01d1a90f9b4071bc18"
+    },
+    {
+      "path": "tests/test_embedded_s1_phase_filtering.py",
+      "bytes": 5953,
+      "sha256": "5cf928f6318daf8480a20e4068391a3903d45ff736e4f86e5d0a09355163728d"
+    },
+    {
+      "path": "tests/test_embedded_s1_pipeline_review.py",
+      "bytes": 9388,
+      "sha256": "7364c51e7550145fa63d6b8d9677167946defea1d65bf656f0f413ff0ce1558b"
+    },
+    {
+      "path": "tests/test_embedded_s1_safe.py",
+      "bytes": 10509,
+      "sha256": "379709649701e2a98622864c2a6ba154fb4e3962f092e54fb3b6152d380f57fc"
+    },
+    {
+      "path": "tests/test_handoff.py",
+      "bytes": 5790,
+      "sha256": "cfe3911ff3d1faab610b8c379df064169f239c8e6527265ca9363a6be2e828e9"
+    },
+    {
+      "path": "tests/test_native_desktop.py",
+      "bytes": 17462,
+      "sha256": "d9c99d685d3cca85232208b4f589a3d7c85824a1dfd772e69109ab6db221efd6"
+    },
+    {
+      "path": "tests/test_native_pipeline.py",
+      "bytes": 18757,
+      "sha256": "ff8ae9cf9a17c7fd7ad3fe9a6a1086bbad0f9fff10ca98f29c17966e555fdefa"
+    },
+    {
+      "path": "tests/test_native_sbas_corrections.py",
+      "bytes": 23172,
+      "sha256": "f53b069ca290c24f1117635410636433442d22cda4e23898a55f8385afb7e90f"
+    },
+    {
+      "path": "tests/test_native_sbas_corrections_cli.py",
+      "bytes": 9191,
+      "sha256": "9d99293f3038b205ad1d2c6f45eacfb1b01e120808d64ea52b22d7bc45f4de53"
+    },
+    {
+      "path": "tests/test_native_sbas_io.py",
+      "bytes": 27852,
+      "sha256": "aeb862fa6bec3266e75ba36d5f05fbb0d1103f74570209d9f722c436308675e6"
+    },
+    {
+      "path": "tests/test_native_sbas_isce.py",
+      "bytes": 4286,
+      "sha256": "c1bdd7af5d14508f50bd29065d5d3f8e13795fa4a37bdfe22f899a77ca3931d5"
+    },
+    {
+      "path": "tests/test_native_sbas_sparse.py",
+      "bytes": 15569,
+      "sha256": "24f0f1646700281586f0d6a1b504c9590b84a808b4a3ec5c63055f9707cb0052"
+    },
+    {
+      "path": "tests/test_native_sbas_v02_integration.py",
+      "bytes": 8309,
+      "sha256": "7e96a2afab8ce48c0aad327e2626d37712ee46482f964bbf12107d257ea77d45"
+    },
+    {
+      "path": "tests/vendor_helpers/__init__.py",
+      "bytes": 53,
+      "sha256": "0833e392950af02e9933b467e7d346bd3c64116ef2f27e232b748298706ec7f8"
+    },
+    {
+      "path": "tests/vendor_helpers/isce_synthetic.py",
+      "bytes": 11412,
+      "sha256": "23388daada46e2e96fdb514321e3aa15bc17ae1e7e47b9993f7ed7cd70963a18"
+    },
+    {
+      "path": "tests/vendor_helpers/psinsar_synthetic.py",
+      "bytes": 4505,
+      "sha256": "ac43bd28a6bfde99f83fe6db4f0d5212439bb0cc3423a5510842ca31baa1528a"
+    },
+    {
+      "path": "third_party/isce2_s1/ARTIFACT_MANIFEST.json",
+      "bytes": 14156,
+      "sha256": "1734d1f80f9c4f07585b9ae54558d0c6cf5431c70558205e85c8e8c66bd99f78"
+    },
+    {
+      "path": "third_party/isce2_s1/CMakeLists.txt",
+      "bytes": 928,
+      "sha256": "216bedc41f1c5993078ed72c4b4201c4292f5fd9d5a513c9999bc86b82cc5c1b"
+    },
+    {
+      "path": "third_party/isce2_s1/LICENSE",
+      "bytes": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "path": "third_party/isce2_s1/NOTICE",
+      "bytes": 1635,
+      "sha256": "1eb21cbea0062c2b9c8fd5c26ccfc8bcdfca5734547cca69dbeaacfd50cbb929"
+    },
+    {
+      "path": "third_party/isce2_s1/README.md",
+      "bytes": 15636,
+      "sha256": "36ad79fe45be870e2dca51a78d37e55f00f06af100d9acdf30dd14c614fddc98"
+    },
+    {
+      "path": "third_party/isce2_s1/SOURCE_ORIGIN.json",
+      "bytes": 1769,
+      "sha256": "29c1b459443ce1966028e336b56f2d7c49d537bc73f102b7c3690c099c274ee8"
+    },
+    {
+      "path": "third_party/isce2_s1/native/UPSTREAM.md",
+      "bytes": 1531,
+      "sha256": "e086487ab55be2a982ab5ae7f8fdbb2825d7f916a68b5f0e06a81827158a2203"
+    },
+    {
+      "path": "third_party/isce2_s1/native/isce2_s1_native.cpp",
+      "bytes": 4989,
+      "sha256": "fbc2f01b3b16b05b032e7358457dc5590e25dedb3b856ec9dcf90b2938ecfd7c"
+    },
+    {
+      "path": "third_party/isce2_s1/native/isce2_s1_native.h",
+      "bytes": 1165,
+      "sha256": "edd4a1551cefb0eb5ade6fb58e867d9840f7e2ee2679947024eb1e34e1527285"
+    },
+    {
+      "path": "third_party/isce2_s1/native/orbitHermite.c",
+      "bytes": 2016,
+      "sha256": "e0421ff10c5288d3978d9c9c84d3dc0cc9c665f60115c316facb695f3200a7f2"
+    },
+    {
+      "path": "third_party/isce2_s1/prebuilt/windows-x86_64/README.md",
+      "bytes": 1951,
+      "sha256": "770120954a878070c7e7cbca4512e19c87824c79b55ad4f63db9971b1c6cb045"
+    },
+    {
+      "path": "third_party/isce2_s1/prebuilt/windows-x86_64/build-report.json",
+      "bytes": 2677,
+      "sha256": "347c59e92d97748f40ce0a72ce33586606db108c78be6b565350f08cde3f3a7b"
+    },
+    {
+      "path": "third_party/isce2_s1/prebuilt/windows-x86_64/cross-build.log",
+      "bytes": 766,
+      "sha256": "c020067f8fe1b1e8119837c61eccd9d9039384d53ea70ab8d7c15bca488e4bab"
+    },
+    {
+      "path": "third_party/isce2_s1/prebuilt/windows-x86_64/isce2_s1_native.dll",
+      "bytes": 172032,
+      "sha256": "3ab546f507ac7805b6259597b7c17e4177897d553aed609f5d03c58b6a70a866"
+    },
+    {
+      "path": "third_party/isce2_s1/prebuilt/windows-x86_64/toolchain-notices/LIBCXX-LICENSE.txt",
+      "bytes": 16703,
+      "sha256": "539dd7aed86e8a4f12cbdd0e6c50c189c7d74847e4fecc64ce2c6ee3a01da38b"
+    },
+    {
+      "path": "third_party/isce2_s1/prebuilt/windows-x86_64/toolchain-notices/LIBCXXABI-LICENSE.txt",
+      "bytes": 16706,
+      "sha256": "e2b35be49f7284a45b7baca8fc7b3ab7440e7902392b2528a457816b5bb2a15c"
+    },
+    {
+      "path": "third_party/isce2_s1/prebuilt/windows-x86_64/toolchain-notices/LIBUNWIND-LICENSE.txt",
+      "bytes": 16706,
+      "sha256": "b5efebcaca80879234098e52d1725e6d9eb8fb96a19fce625d39184b705f7b6d"
+    },
+    {
+      "path": "third_party/isce2_s1/prebuilt/windows-x86_64/toolchain-notices/MINGW-COPYING.txt",
+      "bytes": 2326,
+      "sha256": "99a69660981156c21336fdb5661f89341b013c94e4bf9e1c7467b4745718397f"
+    },
+    {
+      "path": "third_party/isce2_s1/prebuilt/windows-x86_64/toolchain-notices/ZIG-LICENSE.txt",
+      "bytes": 1080,
+      "sha256": "5c537d6853e005298a285d508cff9ac7192cea23576c840d485b2b586a7ff177"
+    },
+    {
+      "path": "third_party/isce2_s1/third_party/ISCE2_LICENSE.txt",
+      "bytes": 1197,
+      "sha256": "5a48fbb7240f18098f0a071af468ba24526cf9a9376833eb762f61bd0ed6cbae"
+    },
+    {
+      "path": "third_party/psinsar/LICENSE",
+      "bytes": 1085,
+      "sha256": "fef1dd7f4df02164f8f76a49fe5bba65c170a822c66b62e89441eec36519bfac"
+    },
+    {
+      "path": "third_party/psinsar/README.md",
+      "bytes": 9321,
+      "sha256": "8696463a9a7a96d819fa9d6b4af23f98a30aff772fe3017a482f519d2090776d"
+    },
+    {
+      "path": "third_party/psinsar/SOURCE_ORIGIN.json",
+      "bytes": 1572,
+      "sha256": "281eccc41a580b47cb31f89342b7bd1b6668140f18d47c9b206e94dc5faa31a3"
+    },
+    {
+      "path": "third_party/psinsar/native/CMakeLists.txt",
+      "bytes": 701,
+      "sha256": "c8efd05ebad1a674a304f105f1cf1a82a1a648d5364ea5be08735b0adfa77045"
+    },
+    {
+      "path": "third_party/psinsar/native/pskernels.cpp",
+      "bytes": 4799,
+      "sha256": "71887705bf280ccf7e1c3ad57b15f3649a6ab461febc0f95e5b7ee950d7a6e1f"
+    },
+    {
+      "path": "third_party/psinsar/native/pskernels.h",
+      "bytes": 1378,
+      "sha256": "cc0e4d47a5d491ab0727e8d5990f8164d28b90f9dd9ae0ad69342c50ebd30233"
+    }
+  ],
+  "note": "Final full source archive and Git commit are bound by the standalone DELIVERY_MANIFEST.json."
+}

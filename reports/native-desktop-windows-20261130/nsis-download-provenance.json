@@ -1,0 +1,23 @@
+{
+  "tool": "NSIS",
+  "version": "3.11-1",
+  "packages": [
+    {
+      "file": "nsis_3.11-1_amd64.deb",
+      "sha256": "e6eb6ffb70f0df09e95dedb2d2cf55ad3c2679f7c2ae357d0c00cc4c83178690",
+      "bytes": 568816,
+      "url": "https://deb.debian.org/debian/pool/main/n/nsis/nsis_3.11-1_amd64.deb"
+    },
+    {
+      "file": "nsis-common_3.11-1_all.deb",
+      "sha256": "103a3284c1a5356efa0aba90fdfc391c3cde8e7df8726377cef0f98471584047",
+      "bytes": 1168188,
+      "url": "https://deb.debian.org/debian/pool/main/n/nsis/nsis-common_3.11-1_all.deb"
+    }
+  ],
+  "packages_index_sha256": "be3d7d96a040eda0505c1808cccc67f183bbc05dff0842c50f88e6c396557412",
+  "inrelease_sha256": "bfacad4ca61899ce20d4a0d439f29339f66541561b67506364efb88e27dee870",
+  "index_and_package_sha256_verified": true,
+  "inrelease_signature_checked": false,
+  "signature_check_reason": "gpgv not installed; files retrieved over official Debian HTTPS"
+}
