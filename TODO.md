@@ -15,8 +15,12 @@
 - [ ] Run the enabled four-or-more epoch PS export on a real prepared scene
   and independently verify phase/baseline signs and candidate quality before
   treating the resulting stack as production-ready.
-- [ ] Implement persisted PS runs, worker supervision, API/UI progress and
-  cancellation; the processing route is still 501 and no job store exists.
+- [x] Persist local prepared-stack PS runs in SQLite and execute the bundled
+  engine CLI under the existing process-tree supervisor. API supports list,
+  status, events, logs, cancellation, checkpoint resume, and safe artifacts;
+  completion stays separate from scientific status.
+- [ ] Add the interactive PS progress/results UI and verify cancellation,
+  resume, and application restart recovery with the real worker.
 - [ ] Bundle a private runtime/worker into the actual Windows installer and
   validate it on Windows. StaMPS parity, real integrated-stack processing and
   independent geodetic validation remain open.

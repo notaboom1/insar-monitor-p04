@@ -38,6 +38,31 @@ private runtime, application installer, StaMPS numerical parity, and
 independent geodetic acceptance remain open. Scientific status remains
 `NOT_VALIDATED`.
 
+## Local PS run worker/API — 2026-12-01
+
+The prepared-stack PS route now creates persisted local runs in SQLite and
+starts the bundled engine CLI through the existing process-tree supervisor.
+Requests validate the canonical stack location and pipeline/tile configuration,
+apply memory and output-volume free-space gates, set BLAS/OpenMP child threads
+to one, and retain the engine's own source-bound run journals. The API exposes
+run list/status, incremental progress events, bounded worker logs, cooperative
+cancellation, resume of failed/cancelled/interrupted runs, and allowlisted
+HDF5/CSV/GeoJSON/quality downloads. A point-series endpoint preserves decimal
+64-bit IDs, null missing samples, component reference IDs, LOS sign and units.
+Startup reschedules queued runs and marks previously running jobs interrupted
+so the engine journal can be resumed. A single local worker is intentional;
+this does not implement the approved multi-user PostgreSQL/Celery scheduler or
+production authorization/quotas.
+
+Windows/Python 3.12.14 checks passed: API-level real worker execution and
+artifact/time-series reads, plus API and process-supervision regression tests
+(14 passed, 2 platform-specific tests skipped). Inputs in this API are already
+prepared engine stacks. It does not start ASF download, SAR preprocessing or
+SBAS. The passing API job used the engine's analytic synthetic fixture; it is
+not a real SAR/PS comparison. Cancellation/resume UI, restart recovery,
+application installer, StaMPS parity and independent geodetic acceptance are
+still open; scientific status remains `NOT_VALIDATED`.
+
 ## Виконувані геодезичні модулі, 2026-11-29
 
 На запит користувача замінено placeholders у `controls.py`, `quality.py`,

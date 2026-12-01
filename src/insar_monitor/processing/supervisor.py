@@ -14,7 +14,7 @@ import sys
 import threading
 import time
 import uuid
-from typing import Mapping, Sequence
+from typing import Callable, Mapping, Sequence
 
 
 class ProcessSupervisorError(RuntimeError):
@@ -135,6 +135,7 @@ def run_supervised(argv: Sequence[str], *, cwd: Path, log_path: Path,
                    timeout_seconds: float, max_log_bytes: int = 4 * 1024 * 1024,
                    cancel_event: threading.Event | None = None,
                    env: Mapping[str, str] | None = None,
+                   output_callback: Callable[[bytes], None] | None = None,
                    poll_interval_seconds: float = 0.05) -> ProcessResult:
     """Run a command without a shell, own its process tree, and retain a log tail.
 
@@ -177,6 +178,8 @@ def run_supervised(argv: Sequence[str], *, cwd: Path, log_path: Path,
                 counters["total"] += len(block)
                 counters["retained"] = _append_tail(tail, counters["retained"],
                                                       block, max_log_bytes)
+                if output_callback is not None:
+                    output_callback(block)
         except BaseException as exc:  # surfaced after the process has been reaped
             reader_errors.append(exc)
         finally:

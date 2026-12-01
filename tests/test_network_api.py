@@ -35,7 +35,7 @@ def test_api_health_no_fake_engine():
         assert client.get("/health").json()["end_to_end_insar_available"] is False
         health = client.get("/health").json()
         assert health["scientific_readiness"] == "NOT_VALIDATED"
-        assert client.post("/v1/processing/runs").status_code == 501
+        assert client.post("/v1/processing/runs", json={}).status_code == 422
         readiness = client.get("/v1/science/readiness").json()
         assert readiness["status"] == "BLOCKED"
         assert readiness["scientific_readiness"] == "NOT_VALIDATED"
