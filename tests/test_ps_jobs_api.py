@@ -1,6 +1,8 @@
 """Real bundled-worker integration through persisted PS run API endpoints."""
 from dataclasses import asdict
 import json
+from pathlib import Path
+import sys
 import time
 
 from fastapi.testclient import TestClient
@@ -8,6 +10,18 @@ from psinsar.io import write_stack
 from psinsar.synthetic import demo_config, make_stack
 
 from insar_monitor.api import app
+from insar_monitor.processing.ps_jobs import _worker_command
+
+
+def test_frozen_host_uses_installed_private_worker(tmp_path, monkeypatch):
+    executable = tmp_path / "InSAR-Monitor.exe"
+    worker = tmp_path / "engines" / "psinsar" / "psinsar-worker.exe"
+    worker.parent.mkdir(parents=True)
+    worker.write_bytes(b"test-only placeholder")
+    monkeypatch.setattr(sys, "executable", str(executable))
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.delenv("INSAR_PSINSAR_WORKER", raising=False)
+    assert _worker_command() == ([str(worker)], False)
 
 
 def test_ps_run_uses_worker_persists_result_and_serves_products(tmp_path, monkeypatch):

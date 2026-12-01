@@ -2363,9 +2363,28 @@ full Windows host + engine regression run passed (1506 passed, 14 skipped,
 wheel contains the package, adapters and DLL. Detailed evidence and limits:
 `docs/isce2_s1/HOST_INTEGRATION_REPORT_UK.md`.
 
-The API run route remains HTTP 501; projects/jobs/SAR workers, UI run controls,
-embedded HDF5 consumption by SBAS/MintPy, a private Python runtime and the
-application installer are not implemented. Native rebuild was blocked because
-CMake is unavailable on this machine. No real SAFE-to-output or independent
-IPF/reference comparison was performed. Scientific readiness remains
-`NOT_VALIDATED` and no run is promoted by the unit/synthetic checks.
+For the embedded ISCE2 path, project-level jobs/SAR workers, UI run controls,
+and HDF5 consumption by SBAS/MintPy remain unimplemented. Native ISCE2 rebuild
+was blocked because CMake is unavailable on this machine. No real
+SAFE-to-output or independent IPF/reference comparison was performed.
+Scientific readiness remains `NOT_VALIDATED` and no run is promoted by the
+unit/synthetic checks. The later prepared-stack PS route is tracked below.
+
+## PS-InSAR Engine 0.2.0 integration, 2026-12-01
+
+The supplied `E:\project_insar\workspace\psinsar_windows_source_0.2.0\psinsar_windows`
+source manifest matches the vendored engine source identity. Prepared-stack
+adaptation, the local run/API path, and a results workbench are implemented in
+separate increments. Windows packaging now has a frozen host spec, per-user
+Inno Setup installer recipe, and a runtime that selects the adjacent frozen
+worker. The engine worker was built on Windows with native kernels disabled:
+301 tests passed; the frozen executable passed runtime checks, synthetic known
+truth, isolated and tiled runs, tiled resume, and NDJSON protocol checks.
+
+The single host installer was not compiled because Inno Setup is absent. Native
+kernel compilation was not attempted because CMake and Visual Studio Build
+Tools are absent. No clean-VM install or real SAR stack run has been verified;
+synthetic engine status is not physical/scientific validation. Prepared PS
+stacks remain the only PS processing input, and readiness stays
+`NOT_VALIDATED`. See the build script and installer recipe under `tools/` and
+`packaging/`.

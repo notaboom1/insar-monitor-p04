@@ -29,6 +29,20 @@ class PSRunError(ValueError):
         super().__init__(f"{code}: {message}")
 
 
+def _worker_command() -> tuple[list[str], bool]:
+    """Return the bundled worker command and whether it needs source imports."""
+    override = os.environ.get("INSAR_PSINSAR_WORKER")
+    if override:
+        path = Path(override).expanduser().resolve(strict=True)
+        return [str(path)], False
+    if getattr(sys, "frozen", False):
+        path = Path(sys.executable).resolve().parent / "engines" / "psinsar" / "psinsar-worker.exe"
+        if not path.is_file():
+            raise PSRunError("PS_WORKER_MISSING", "The installed PS-InSAR worker is missing")
+        return [str(path)], False
+    return [sys.executable, "-m", "psinsar.cli"], True
+
+
 class PSRunManager:
     """Single-worker local queue with SQLite state and engine checkpoints.
 
@@ -209,10 +223,11 @@ class PSRunManager:
                 db.execute("UPDATE runs SET status='RUNNING',updated_at=? WHERE run_id=?", (_utc_now(), run_id))
                 self._insert_event(db, run_id, {"event": "state", "status": "RUNNING"})
 
-            command = [sys.executable, "-m", "psinsar.cli", "run-tiled" if request["tiled"] else "run",
+            command, source_worker = _worker_command()
+            command.extend(["run-tiled" if request["tiled"] else "run",
                 request["stack_path"], "--output", request["output_directory"], "--config", str(config_path),
                 "--input-cache", request["input_cache_directory"], "--max-memory-mb", str(request["max_memory_mb"]),
-                "--cancel-file", str(cancel_signal)]
+                "--cancel-file", str(cancel_signal)])
             if request["resume"]:
                 command.append("--resume")
             if request["tiled"]:
@@ -237,8 +252,11 @@ class PSRunManager:
 
             env = dict(os.environ)
             source_root = str(Path(__file__).resolve().parents[2])
-            env["PYTHONPATH"] = os.pathsep.join(
-                [source_root, *([env["PYTHONPATH"]] if env.get("PYTHONPATH") else [])])
+            if source_worker:
+                env["PYTHONPATH"] = os.pathsep.join(
+                    [source_root, *([env["PYTHONPATH"]] if env.get("PYTHONPATH") else [])])
+            else:
+                env.pop("PYTHONPATH", None)
             for key in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
                 env[key] = "1"
             env["PSINSAR_NUM_THREADS"] = "1"
