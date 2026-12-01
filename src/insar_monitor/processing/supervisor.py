@@ -200,21 +200,28 @@ def run_supervised(argv: Sequence[str], *, cwd: Path, log_path: Path,
             creation: dict[str, object] = {}
             if os.name == "nt":
                 creation["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
-                wrapper = (
-                    "import json,pathlib,subprocess,sys,time; "
-                    "g=pathlib.Path(sys.argv[1]); s=pathlib.Path(sys.argv[2]); "
-                    "p=pathlib.Path(sys.argv[3]); cwd=sys.argv[4]; "
-                    "deadline=time.monotonic()+30; "
-                    "\nwhile not g.exists():\n"
-                    "  time.sleep(.01)\n"
-                    "  if time.monotonic()>deadline: raise SystemExit(124)\n"
-                    "proc=subprocess.Popen(json.loads(sys.argv[5]),cwd=cwd,shell=False,stdin=subprocess.DEVNULL); "
-                    "p.write_text(str(proc.pid),encoding='ascii'); code=proc.wait(); "
-                    "s.write_text(str(code),encoding='ascii'); "
-                    "\nwhile True: time.sleep(60)"
-                )
-                launch_argv = [sys.executable, "-c", wrapper, str(gate), str(status_path),
-                               str(pid_path), str(work), json.dumps(command)]
+                if getattr(sys, "frozen", False):
+                    # In a PyInstaller host sys.executable is the application
+                    # itself, not a Python interpreter. The worker is a sibling
+                    # frozen executable, so launch it directly and let the
+                    # Windows Job Object own it and any descendants.
+                    launch_argv = command
+                else:
+                    wrapper = (
+                        "import json,pathlib,subprocess,sys,time; "
+                        "g=pathlib.Path(sys.argv[1]); s=pathlib.Path(sys.argv[2]); "
+                        "p=pathlib.Path(sys.argv[3]); cwd=sys.argv[4]; "
+                        "deadline=time.monotonic()+30; "
+                        "\nwhile not g.exists():\n"
+                        "  time.sleep(.01)\n"
+                        "  if time.monotonic()>deadline: raise SystemExit(124)\n"
+                        "proc=subprocess.Popen(json.loads(sys.argv[5]),cwd=cwd,shell=False,stdin=subprocess.DEVNULL); "
+                        "p.write_text(str(proc.pid),encoding='ascii'); code=proc.wait(); "
+                        "s.write_text(str(code),encoding='ascii'); "
+                        "\nwhile True: time.sleep(60)"
+                    )
+                    launch_argv = [sys.executable, "-c", wrapper, str(gate), str(status_path),
+                                   str(pid_path), str(work), json.dumps(command)]
             else:
                 creation["start_new_session"] = True
 
@@ -238,13 +245,13 @@ def run_supervised(argv: Sequence[str], *, cwd: Path, log_path: Path,
             reader = threading.Thread(target=drain, args=(process.stdout,),
                                       name=f"insar-log-{identifier[:8]}", daemon=True)
             reader.start()
-            if os.name == "nt":
+            if os.name == "nt" and not getattr(sys, "frozen", False):
                 gate.write_text("assigned", encoding="ascii")
 
             deadline = started + timeout_seconds
             try:
                 while True:
-                    if os.name == "nt" and pid_path.is_file():
+                    if os.name == "nt" and not getattr(sys, "frozen", False) and pid_path.is_file():
                         try:
                             tree.target_pid = int(pid_path.read_text(encoding="ascii").strip())
                         except (OSError, ValueError):
@@ -261,7 +268,7 @@ def run_supervised(argv: Sequence[str], *, cwd: Path, log_path: Path,
                         tree_stopped = True
                         returncode = process.poll()
                         break
-                    if os.name == "nt" and status_path.is_file():
+                    if os.name == "nt" and not getattr(sys, "frozen", False) and status_path.is_file():
                         try:
                             returncode = int(status_path.read_text(encoding="ascii").strip())
                         except (OSError, ValueError) as exc:
