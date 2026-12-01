@@ -47,6 +47,11 @@ def test_ps_run_uses_worker_persists_result_and_serves_products(tmp_path, monkey
         geojson = client.get(f"/v1/processing/runs/{run_id}/artifacts/geojson").json()
         feature = geojson["features"][0]
         point_id = feature["id"]
+        mapped = client.get(f"/v1/processing/runs/{run_id}/points?limit=25").json()
+        assert mapped["point_count"] >= mapped["shown_count"]
+        assert mapped["shown_count"] <= 25
+        assert mapped["points"][0]["point_id"]
+        assert mapped["observable"] == "relative_line_of_sight_towards_satellite"
         series = client.get(f"/v1/processing/runs/{run_id}/points/{point_id}/series")
         assert series.status_code == 200, series.text
         payload = series.json()

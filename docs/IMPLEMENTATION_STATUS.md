@@ -59,9 +59,32 @@ artifact/time-series reads, plus API and process-supervision regression tests
 (14 passed, 2 platform-specific tests skipped). Inputs in this API are already
 prepared engine stacks. It does not start ASF download, SAR preprocessing or
 SBAS. The passing API job used the engine's analytic synthetic fixture; it is
-not a real SAR/PS comparison. Cancellation/resume UI, restart recovery,
-application installer, StaMPS parity and independent geodetic acceptance are
-still open; scientific status remains `NOT_VALIDATED`.
+not a real SAR/PS comparison. Application-level cancellation/resume and
+restart recovery were not exercised by this API test; visual browser review,
+installer, StaMPS parity and independent geodetic acceptance remain open.
+Scientific status remains `NOT_VALIDATED`.
+
+## Prepared PS workbench — 2026-12-01
+
+The existing metadata page now includes a prepared-stack PS workbench with
+explicit spatial versus space-time unwrap and kNN versus CLAP-family selection
+(never labelled as StaMPS parity). It polls persisted progress without
+presenting stage-local fractions as a global percentage; it can request
+cancellation, reopen prior runs, and request resume for failed/cancelled/
+interrupted runs. Completed outputs include quality/provenance JSON, downloads,
+a geographic point view, component/reference IDs, LOS velocity and per-point
+time-series charts. Point IDs remain decimal strings; missing series values are
+gaps; the page labels LOS as towards-satellite and says it is not vertical
+displacement. Large maps use a deterministic sample of at most 5,000 points and
+no third-party map tiles.
+
+The point-summary, series, artifact and worker flows were exercised through
+API integration tests, and the local `/ui/` and `app.js` endpoints returned
+HTTP 200 with the PS workbench present. Browser screenshot/interaction review
+was not completed: the Windows `node_repl` UI capture failed twice with an
+expired continuation. No claim of visually verified UI is made. Real-data
+processing, interactive cancel/resume/restart recovery, private runtime,
+installer, StaMPS comparison and independent geodetic validation remain open.
 
 ## Виконувані геодезичні модулі, 2026-11-29
 

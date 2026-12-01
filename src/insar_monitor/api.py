@@ -237,4 +237,40 @@ def ps_point_series(run_id: str, point_id: str, request: Request):
         "component": component, "reference_point_id": reference_id, "fit_ok": fit_ok,
         "scientific_status": attrs.get("scientific_status", "NOT_INDEPENDENTLY_VALIDATED")}
 
+
+@app.get("/v1/processing/runs/{run_id}/points")
+def ps_run_points(run_id: str, request: Request,
+                  limit: int = Query(default=5000, ge=1, le=20000)):
+    try:
+        result_path = ps_run_manager(request).artifact_path(run_id, "result_h5")
+    except PSRunError as exc:
+        _run_http_error(exc)
+    try:
+        import h5py
+        import numpy as np
+        with h5py.File(result_path, "r") as handle:
+            attrs = json.loads(handle.attrs["manifest_json"])
+            if attrs.get("schema") != "psinsar.result/1" or "lonlat_deg" not in handle:
+                raise ValueError("result has no validated WGS84 coordinates")
+            count = len(handle["point_ids"])
+            indices = np.linspace(0, count - 1, min(count, limit), dtype=np.int64) if count else np.empty(0, dtype=np.int64)
+            ids = handle["point_ids"][indices]
+            lonlat = handle["lonlat_deg"][indices]
+            velocity = handle["velocity_mm_year"][indices]
+            fit_ok = handle["fit_ok"][indices]
+            component = handle["component_labels"][indices]
+            references = handle["reference_point_ids"][indices]
+        points = [{"point_id": str(int(ids[i])), "longitude_deg": float(lonlat[i, 0]),
+            "latitude_deg": float(lonlat[i, 1]),
+            "velocity_mm_year": float(velocity[i]) if np.isfinite(velocity[i]) else None,
+            "fit_ok": bool(fit_ok[i]), "component": int(component[i]),
+            "reference_point_id": str(int(references[i]))} for i in range(len(indices))]
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        raise HTTPException(422, "PS result has no readable WGS84 point map") from exc
+    return {"points": points, "point_count": count, "shown_count": len(points),
+        "sampled": len(points) < count,
+        "units": {"velocity": "mm/year"},
+        "observable": "relative_line_of_sight_towards_satellite",
+        "scientific_status": attrs.get("scientific_status", "NOT_INDEPENDENTLY_VALIDATED")}
+
 app.mount("/ui",StaticFiles(directory=Path(__file__).parent/"web",html=True),name="ui")

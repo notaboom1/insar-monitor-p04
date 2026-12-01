@@ -19,8 +19,12 @@
   engine CLI under the existing process-tree supervisor. API supports list,
   status, events, logs, cancellation, checkpoint resume, and safe artifacts;
   completion stays separate from scientific status.
-- [ ] Add the interactive PS progress/results UI and verify cancellation,
-  resume, and application restart recovery with the real worker.
+- [x] Add the PS workbench: prepared-stack selection by path, explicit
+  spatial/space-time and kNN/CLAP-family choices, progress, cancellation,
+  completed-run history/resume, sampled point map, per-point LOS series,
+  quality/provenance and HDF5/CSV/GeoJSON downloads.
+- [ ] Visually verify the browser flow and verify cancellation, resume, and
+  application restart recovery on real SAR input with the real worker.
 - [ ] Bundle a private runtime/worker into the actual Windows installer and
   validate it on Windows. StaMPS parity, real integrated-stack processing and
   independent geodetic validation remain open.

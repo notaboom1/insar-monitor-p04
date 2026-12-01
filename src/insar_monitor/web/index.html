@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>InSAR Monitor · Sentinel-1</title><link rel="stylesheet" href="style.css"><script src="app.js" defer></script><script src="diagnostic_report.js" defer></script></head>
-<body><header><span class="eyebrow">InSAR Monitor / M0.1</span><h1>Пошук Sentinel-1 SLC</h1>
-<p>Реальні metadata ASF, перевірка покриття та окремі орбітальні стеки. Без завантаження SLC і без розрахунку деформацій.</p></header>
+<title>InSAR Monitor · Sentinel-1 + PS</title><link rel="stylesheet" href="style.css"><script src="app.js" defer></script><script src="diagnostic_report.js" defer></script></head>
+<body><header><span class="eyebrow">InSAR Monitor / PS worker 0.2.0</span><h1>Sentinel-1 та PS-обробка</h1>
+<p>Реальні metadata ASF та запуск вбудованого PS engine для вже підготовленого стека. Наукова готовність лишається окремою від статусу обчислення.</p></header>
 <main><section><h2>1. Область та період</h2><form id="search-form">
 <div class="row"><label>Західна довгота<input id="west" type="number" step="any" value="30.48" min="-180" max="180"></label>
 <label>Південна широта<input id="south" type="number" step="any" value="50.43" min="-80" max="80"></label>
@@ -26,4 +26,20 @@
 <div class="table-wrap"><table><thead><tr><th>Дата, UTC</th><th>Супутник</th><th>Напрям</th><th>Relative orbit</th><th>Поляризації</th><th>Тип</th><th>Покриття AOI</th><th>Доступність</th><th>Spatial coverage</th></tr></thead><tbody id="scenes"></tbody></table></div>
 <details><summary>Причини виключення та попередження</summary><pre id="warnings"></pre></details>
 <div id="subset-result" hidden><h3>3. План subset</h3><pre id="plan"></pre><button id="export-plan" type="button">Зберегти план JSON</button></div></section>
-<section id="diagnostic-report"></section></main><footer>Локальний metadata-модуль. Наявність у каталозі не підтверджує доступність завантаження, phase coverage або придатність для PS/SBAS.</footer></body></html>
+<section id="ps-processing"><h2>4. PS-обробка готового стека</h2>
+<p class="muted">Вкажи каталог <code>psinsar.stack/1</code>, створений інтегрованим SAR-адаптером. Застосунок перевірить формат і запустить внутрішній worker; окремі Python/MATLAB/SNAPHU не потрібні. Введення шляху не запускає завантаження SAR.</p>
+<label>Шлях до підготовленого PS stack<input id="ps-stack-path" type="text" autocomplete="off" placeholder="C:\проєкт\psinsar-input"></label>
+<div class="row"><label>Розгортання<select id="ps-unwrap"><option value="spatial">Просторове</option><option value="space_time">Просторово-часове</option></select></label>
+<label>Просторовий фільтр<select id="ps-filter"><option value="knn">kNN</option><option value="clap">CLAP-family</option></select></label>
+<label class="check-label"><input id="ps-tiled" type="checkbox" checked>Обробка плитками</label>
+<button id="ps-run">Запустити PS</button><button id="ps-cancel" type="button" disabled>Скасувати</button></div>
+<div id="ps-status" role="status" aria-live="polite">PS-запуск ще не створено.</div>
+<progress id="ps-progress" max="1" value="0" aria-label="Локальний прогрес поточного етапу" hidden></progress>
+<p id="ps-progress-caption" class="muted"></p><details><summary>Останні PS-запуски</summary><div id="ps-run-history"></div></details>
+<div id="ps-results" hidden><h3>Результати PS</h3><p id="ps-result-summary"></p>
+<div class="download-links"><a id="ps-csv" download>CSV</a><a id="ps-geojson" download>GeoJSON</a><a id="ps-hdf5" download>HDF5</a><a id="ps-quality" download>Quality JSON</a><a id="ps-log" download>Лог worker</a></div>
+<div class="result-grid"><div><h4>Карта точок (WGS84, без підкладки)</h4><p id="ps-map-caption" class="muted"></p><svg id="ps-map" viewBox="0 0 700 420" role="img" aria-label="Розташування вибірки PS-точок"></svg></div>
+<div><h4>Часовий ряд точки</h4><p id="ps-point-info" class="muted">Натисни точку на карті.</p><svg id="ps-series" viewBox="0 0 700 300" role="img" aria-label="Часовий ряд LOS переміщень"></svg></div></div>
+<details><summary>Показники якості та provenance</summary><pre id="ps-quality-json"></pre></details>
+<p class="muted">Швидкість і часовий ряд є LOS у напрямку до супутника, у мм/рік та мм відповідно. Це не vertical displacement. Результат `COMPLETED` не означає StaMPS-еквівалентність або незалежне геодезичне приймання.</p></div></section>
+<section id="diagnostic-report"></section></main><footer>Каталог показує metadata та план покриття, не доступність файлів. PS worker приймає лише вже підготовлений перевірений stack; його результат не є автоматичною науковою валідацією.</footer></body></html>
