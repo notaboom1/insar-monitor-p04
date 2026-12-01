@@ -8,6 +8,7 @@ import threading
 import webbrowser
 
 import uvicorn
+from insar_monitor.api import app
 
 
 def main() -> None:
@@ -20,7 +21,7 @@ def main() -> None:
     os.environ.setdefault("INSAR_DATA_DIR", str(data_dir))
     if not args.no_browser:
         threading.Timer(1.0, lambda: webbrowser.open(f"http://{args.host}:{args.port}/ui")).start()
-    uvicorn.run("insar_monitor.api:app", host=args.host, port=args.port, log_level="info")
+    uvicorn.run(app, host=args.host, port=args.port, log_level="info")
 
 
 if __name__ == "__main__":

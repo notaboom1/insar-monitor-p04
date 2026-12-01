@@ -1,17 +1,28 @@
 """One-folder Windows host bundle. The separate PS worker is installed beside it."""
-from PyInstaller.utils.hooks import collect_all, collect_data_files, copy_metadata
+from pathlib import Path
+import sys
 
-datas, binaries, hiddenimports = [], [], []
-for package in ("fastapi", "pydantic", "numpy", "scipy", "h5py", "shapely", "pyproj", "psinsar"):
-    package_datas, package_binaries, package_imports = collect_all(package)
-    datas += package_datas
-    binaries += package_binaries
-    hiddenimports += package_imports
-    distribution = {"psinsar": "psinsar-engine"}.get(package, package)
-    datas += copy_metadata(distribution, recursive=True)
+from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules, copy_metadata
+
+root = Path.cwd()
+sys.path.insert(0, str(root / "src"))
+sys.path.insert(0, str(root / "third_party" / "psinsar-engine-0.2.0" / "src"))
+
+datas, binaries = [], []
+for package in ("fastapi", "pydantic", "numpy", "scipy", "h5py", "shapely", "pyproj",
+                "tifffile", "defusedxml", "bpack", "bitstruct", "erfa"):
+    datas += copy_metadata({"erfa": "pyerfa"}.get(package, package), recursive=True)
+for package in ("numpy", "scipy", "h5py", "shapely", "pyproj", "erfa"):
+    binaries += collect_dynamic_libs(package)
+hiddenimports = collect_submodules("psinsar")
+for package in ("scipy.optimize", "scipy.spatial", "scipy.sparse.csgraph",
+                "scipy.sparse.linalg", "scipy.io"):
+    hiddenimports += collect_submodules(package, filter=lambda name: ".tests" not in name and "._test" not in name)
 datas += collect_data_files("insar_monitor", includes=["web/*"])
 
-a = Analysis(["packaging/host_entry.py"], pathex=["src"], binaries=binaries, datas=datas,
+a = Analysis([str(root / "packaging" / "host_entry.py")],
+    pathex=[str(root / "src"), str(root / "third_party" / "psinsar-engine-0.2.0" / "src")],
+    binaries=binaries, datas=datas,
     hiddenimports=sorted(set(hiddenimports)), hookspath=[], hooksconfig={}, runtime_hooks=[],
     excludes=["pytest", "tkinter", "matplotlib"], noarchive=False)
 pyz = PYZ(a.pure)
