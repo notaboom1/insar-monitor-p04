@@ -12,7 +12,7 @@ import json
 import os
 from pathlib import Path
 import shutil
-import tempfile
+import uuid
 import zipfile
 
 import numpy as np
@@ -96,7 +96,18 @@ def materialize_stack(source, directory, *, chunk_mb=16, progress=None, cancel=N
                 raise
             raise InputError("Existing input cache is incomplete or invalid; use a new cache directory") from exc
     destination.parent.mkdir(parents=True, exist_ok=True)
-    staging = Path(tempfile.mkdtemp(prefix=f".{destination.name}.preparing-", dir=destination.parent))
+    # Create the sibling directory directly rather than through tempfile's
+    # Windows chmod(0o700) path. Managed Windows ACLs can deny writes to that
+    # freshly chmod'ed directory even when its parent is writable.
+    for _ in range(8):
+        staging = destination.parent / f".{destination.name}.preparing-{uuid.uuid4().hex}"
+        try:
+            staging.mkdir()
+            break
+        except FileExistsError:
+            continue
+    else:
+        raise InputError("Could not allocate a unique input-cache staging directory")
     try:
         with ExitStack() as handles:
             if source.suffix.lower() == ".npz":
