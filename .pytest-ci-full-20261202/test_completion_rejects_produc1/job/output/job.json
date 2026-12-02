@@ -1,1 +1,0 @@
-{"kind": "sbas", "products": [{"directory": "sbas", "kind": "sbas", "scientific_acceptance": true, "scientific_readiness": "NOT_VALIDATED"}], "schema_version": "insar-native-job-result/1", "scientific_acceptance": false, "scientific_readiness": "NOT_VALIDATED", "state": "COMPLETED"}

@@ -1,1 +1,0 @@
-{"latitudes": [-10.0, 10.0], "longitudes": [-10.0, 10.0], "delays": "delay.npy", "epoch_id": "20240101", "measurement_time": 1704067200.0, "valid_from": 1704067199.0, "valid_to": 1704067201.0, "units": "m", "geometry": "zenith", "component": "total", "positive_delay": "increased_one_way_path"}

@@ -1,1 +1,0 @@
-{"schema_version": "1.0", "kind": "ISCE2_S1_REAL_REFERENCE_MATRIX", "required_coverage": [{"platform": "S1C", "workflow": "raw_focusing"}], "comparisons": [{"platform": "S1C", "workflow": "raw_focusing", "manifest": "reference.json", "thresholds": "limits.json"}]}

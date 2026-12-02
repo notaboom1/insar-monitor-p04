@@ -1,1 +1,0 @@
-explicit synthetic LOS vectors

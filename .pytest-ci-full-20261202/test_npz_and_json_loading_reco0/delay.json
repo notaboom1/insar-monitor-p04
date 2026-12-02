@@ -1,1 +1,0 @@
-{"latitudes": [-1.0, 1.0], "longitudes": [-1.0, 1.0], "epoch_id": "20240101", "measurement_time": "2024-01-01T00:00:00", "valid_from": "2023-12-31T23:00:00Z", "valid_to": "2024-01-01T01:00:00+00:00", "units": "mm", "geometry": "slant", "component": "total", "positive_delay": "increased_one_way_path", "delays": "delays.npy"}

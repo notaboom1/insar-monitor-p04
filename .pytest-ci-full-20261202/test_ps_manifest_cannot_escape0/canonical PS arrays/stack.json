@@ -1,1 +1,0 @@
-{"schema": "psinsar.stack/1", "wavelength_m": 0.056, "reference_epoch": 0, "phase_convention": "secondary_minus_reference", "metadata": {"test_only": true}, "arrays": {"phase_rad": "phase_rad.npy", "xy_m": "xy_m.npy", "dates": "dates.npy", "topo_phase_per_m": "topo_phase_per_m.npy", "amplitude": "amplitude.npy"}}

@@ -1,8 +1,0 @@
-ENVI
-lines = 1
-samples = 2
-bands = 1
-data type = 4
-interleave = bsq
-header offset = 0
-byte order = 0

@@ -1,1 +1,0 @@
-<VRTDataset rasterXSize="2" rasterYSize="2"><VRTRasterBand dataType="CFloat32" band="1"><SimpleSource><SourceFilename relativeToVRT="1">../../../coregistered.slc</SourceFilename><SourceBand>1</SourceBand></SimpleSource></VRTRasterBand></VRTDataset>

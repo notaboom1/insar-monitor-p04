@@ -1,6 +1,0 @@
-<l1AuxiliaryProcessorParameters schemaVersion="3.16">
-      <productList count="1"><product><productId>IW_SLC__1</productId>
-      <slcProcParams><rrfSpectrum>Unextended</rrfSpectrum>
-      <swathParamsList count="1"><swathParams><swath>IW1</swath>
-      <gain count="4">2 3 5 7</gain></swathParams></swathParamsList>
-      </slcProcParams></product></productList></l1AuxiliaryProcessorParameters>

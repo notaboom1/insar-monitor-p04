@@ -1,1 +1,0 @@
-{"aoi": {"type": "Polygon", "coordinates": [[[0, 0], [0.01, 0], [0.01, 0.02], [0, 0.02], [0, 0]]]}, "crs": 4326, "geotransform": [0, 0.01, 0, 0, 0, 0.01], "assume_valid": true}

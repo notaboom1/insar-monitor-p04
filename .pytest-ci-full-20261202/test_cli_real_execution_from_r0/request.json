@@ -1,1 +1,0 @@
-{"reference_safe": "0\\S1A_IW_SLC__1SSV_20240101T000000_SYNTHETIC.SAFE", "secondary_safe": "1\\S1A_IW_SLC__1SSV_20240113T000000_SYNTHETIC.SAFE", "dem": "dem.npz", "output": "cli output", "config": {"coregistration": "geometry", "looks": [2, 3], "tile_rows": 11, "unwrap": true}}
