@@ -1,0 +1,45 @@
+# Матриця підтримки та доказів — 2026-12-02
+
+## Межі підтримки
+
+| Профіль | Підтримується вихідним кодом | Операційні межі |
+|---|---|---|
+| `local_desktop` | Однокористувацький локальний інтерфейс і черга; підготовлені PS/SBAS стеки та локальні SAFE → ISCE2 → PS/SBAS шляхи; карта, часовий ряд, журнали й експорт | Пакетний Windows/installer acceptance має окремі gates. Кодова й синтетична перевірка не доводить точність реальних деформацій. |
+| `server_metadata` | FastAPI для metadata/search/planning. Підготовлені PS-stack run endpoints доступні лише з SciPy/HDF5; один worker owner захищений ОС-lease, локальний реєстр SQLite | Не production multi-user: немає PostgreSQL/Celery/object storage, повної авторизації, сервісних квот чи deployment acceptance. Базовий профіль має запускатися без PS processing extras. |
+| `scientific_readiness` | Підтримується явне значення `NOT_VALIDATED` у звітах і API | Немає незалежної приймальні зі StaMPS/geodetic control для аудиторського scope; readiness не підвищувати за результатами цих software fixes. |
+
+Native PS engine — окремий реалізований engine, не StaMPS parity. Native SBAS — окремий рушій для підготовлених IFG, не MintPy parity. `safe_ps`/`safe_sbas` виконують локальну обробку й не запускають автоматичне завантаження зовнішніх сцен.
+
+## Аудиторський scope
+
+- Source baseline: `030fcba7edda723245fad206b829c7160439aa63`.
+- Результати аудиту та рекомендовані кроки: `E:\project_insar\auditresults\INSAR_AUDIT_HANDOFF_2026-12-02`.
+- Робоча гілка виправлень: `codex/audit-stabilization-20261202`.
+- У фінальному записі нижче вказати commit виправлень, hash свіжого preflight, середовище та фактичні результати доступних gates.
+
+| Finding | Кодова дія | Межа приймання |
+|---|---|---|
+| F01 — map/log identity | Відокремити вибраний log від snapshot карти; API-запити прив’язати до job/product; два різні референси у browser regression | Browser job A/B проходить у браузері на фактичному Windows host або у CI Windows job. |
+| F02 — resume log | Унікальний незмінний log і metadata для кожної спроби; log history endpoint; збереження engine checkpoint/input | Скасування, resume, різні attempt IDs і незмінність першого log підтверджені інтеграційним тестом. |
+| F03 — manager ownership | Manager створюється один раз у FastAPI lifespan; exclusive OS lease до завершення worker-ів | Паралельні HTTP виклики бачать одного manager; інший процес не виконує recovery під активним власником. |
+| F04 — Windows paths | Єдині canonical source/test paths і preflight із fail-closed перевіркою обов’язкових файлів | Windows CMake build запускається на фактичному Windows runner; відсутні файли не фільтруються мовчки. |
+| F05 — native wheel | Нативний payload і ліцензії включені; wheel platform tag узгоджений із DLL; clean venv перевіряє DLL та чисельний виклик | Побудувати wheel, встановити поза checkout і виконати `grid_fit`; цього не замінює source-tree імпорт. |
+| F06 — fixture/CI | Єдиний pinned Fernandina resource resolver; видалені старі шляхи; CI перевіряє fixture і PS engine tests | Звірити manifest hash і перевірити, що імпорт `psinsar` походить з поточного checkout/artifact. |
+| F07 — optional imports | PS manager імпортується в lifespan тільки з потрібним extra; metadata API доступний без SciPy/HDF5; Docker має runtime health/readiness gate | Перевірка base-only import/health/OpenAPI, а також фактичний container run. |
+| F08 — int64 IDs | UI передає decimal strings; API відхиляє unsafe JSON numbers і тримає signed int64 у string boundary; індекс точки окремий | Перевірити negative, `2^53+1`, int64 min/max і відмову для out-of-range. |
+| F09 — підтримка | Поточні профілі та evidence відокремлені від історичного M0.2 snapshot | Не змінювати historical audit evidence; у статусі позначити джерело, hash і неперевірені gates. |
+
+## Поточні докази цього follow-up
+
+| Gate | Результат | Evidence |
+|---|---|---|
+| Release source preflight | `PASSED` | 27 обов'язкових source inputs; stale contract refs відсутні; Fernandina manifest SHA-256 `07114de822d6b62227b3865a2b593802b7ef5987d8199af86272e31d0bcb9b30`. Після коміту створено свіжий звіт у `work/audit-stabilization-20261202/release-source-preflight.json`. Це structural/source gate, не runtime перевірка. |
+| JS/Python/PowerShell syntax | `PASSED` | `node --check`, `py_compile` для змінених Python-файлів та AST parse `scripts/accept_native_desktop_installer.ps1`. Синтаксис не є інтеграційним прийманням. |
+| Windows targeted regression | `35 passed, 2 skipped` | Цільова suite: PS run/cancel/resume, immutable attempt logs, manager lease/lifespan, base-only API, native pipeline/viewer IDs і long-path supervisor regression; Python 3.12 на Windows, 66.26 s. |
+| Full root pytest | `1848 passed, 20 skipped, 23 subtests passed` | `.venv312` / Python 3.12 на Windows; 296.63 s. Жодної помилки. |
+| PS engine + Fernandina numerical regression | `332 passed, 8 skipped` | `third_party/psinsar-engine-0.2.0/tests` та `tests/test_native_sbas_acceptance.py`; skips зумовлені відсутнім CMake та недоступними optional symlink сценаріями. |
+| Browser F01 — два різні job snapshots | `PASSED` — ручний Chrome на цьому Windows host | Обидві локальні Fernandina SBAS задачі завершились (`36` епох, `102` IFG, grid `32 × 32`): AUDIT-A ref `(16,16)`, AUDIT-B ref `(15,15)`. Відкриття B показало зсунуту reference cell/іншу карту; після повторного відкриття A натискання B «Журнал» залишило карту A видимою. Це ручний перевірений UI flow, без збереженого screenshot artifact. |
+| Base-only API / Docker | API `PASSED`; Docker `NOT_RUN` | `tests/test_api_base_install.py` перевірив import/health/OpenAPI та PS `503` без SciPy/HDF5. Docker CLI відсутній, тож container health/readiness не виконувався. |
+| Actual PS wheel with DLL and clean venv | `NOT_RUN` | У checkout немає `src/psinsar/_native/pskernels.dll`; також відсутні Zig/CMake/Ninja і `work/native-desktop-inputs`. Wheel builder/verification та Windows CI оновлені, але реальний DLL wheel не створено. |
+| Installer / portable acceptance | `NOT_RUN` | Немає зібраного artifact, NSIS та поточного native DLL. Acceptance script пройшов PowerShell parse й прив'язаний до build report/source SHA, але install/upgrade/uninstall і чистий профіль не запускалися. |
+| Наукова приймальня | `NOT_VALIDATED` | Незалежне порівняння з StaMPS/geodetic control не проводилося цим follow-up. |

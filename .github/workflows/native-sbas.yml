@@ -2,15 +2,23 @@ name: Native SBAS component
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
   pull_request:
     paths:
       - 'src/insar_monitor/processing/native_sbas*'
       - 'tests/test_native_sbas*'
-      - 'tests/data/native_sbas_fernandina/**'
+      - 'src/insar_monitor/desktop_examples/fernandina/**'
+      - 'src/insar_monitor/resources.py'
       - 'scripts/*native_sbas*'
       - 'scripts/import_isce_sbas_stack.py'
+      - 'scripts/check_native_release_inputs.py'
+      - 'scripts/native_release_contract.py'
       - 'pyproject.toml'
       - '.github/workflows/native-sbas.yml'
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -34,6 +42,8 @@ jobs:
           python-version: '3.12'
       - name: Install component and build dependencies
         run: python -m pip install ".[native-sbas,test]" pyinstaller==6.22.3
+      - name: Validate packaged real-data fixture
+        run: python -c "from insar_monitor.resources import fernandina_fixture_directory; print(fernandina_fixture_directory())"
       - name: Test native mathematical and file contracts
         run: python -m pytest -q tests/test_native_sbas.py tests/test_native_sbas_io.py tests/test_native_sbas_workflow.py tests/test_native_sbas_export.py tests/test_native_sbas_acceptance.py tests/test_native_sbas_cli.py
       - name: Build native component on its target OS

@@ -1,4 +1,18 @@
-# Стан реалізації та відповідність погодженій архітектурі
+## Актуалізація аудиту F01–F09 — 2026-12-02
+
+Для поточних меж підтримки та актуальних результатів використовуйте
+[SUPPORT_EVIDENCE_MATRIX_2026-12-02_UK.md](SUPPORT_EVIDENCE_MATRIX_2026-12-02_UK.md).
+Аудит почався з `030fcba7edda723245fad206b829c7160439aa63`; його зміни тривають у
+`codex/audit-stabilization-20261202`. Нижче зберігається хронологічний ledger, тому старі
+фрази на кшталт «cancellation/resume не перевірялися» описують ранні перевірки 2026-12-01;
+їх замінюють лише нові докази з support matrix та свіжі звіти, а не сам факт внесення коду.
+
+Поточні робочі профілі: `local_desktop` — окремий однокористувацький processing/UI process;
+`server_metadata` — FastAPI metadata service з опційним prepared-PS run API та SQLite. Це різні
+межі підтримки; не вважайте жодну з них production multi-user orchestration. Науковий статус
+залишається `NOT_VALIDATED`.
+
+# Історичний журнал реалізації та відповідність погодженій архітектурі
 
 ## PS-InSAR Engine 0.2.0 source integration — 2026-12-01
 

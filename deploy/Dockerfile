@@ -9,4 +9,5 @@ RUN pip install --no-cache-dir -c requirements-runtime.lock . \
     && mkdir -p /app/work/runs && chown -R appuser:appuser /app/work
 USER appuser
 EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()"]
 CMD ["uvicorn", "insar_monitor.api:app", "--host", "0.0.0.0", "--port", "8000"]

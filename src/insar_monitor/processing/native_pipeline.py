@@ -13,6 +13,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import re
 import time
 from typing import Any, Callable
 import zipfile
@@ -94,11 +95,27 @@ def _input_path(value, *, directory=False):
         raise NativePipelineError("INPUT_PATH_INVALID", f"cannot open input {path.name}") from exc
 
 
+def _point_id(value, label="point ID"):
+    if type(value) is int:
+        if abs(value) > 2**53 - 1:
+            _fail("POINT_ID_UNSAFE_NUMBER", f"{label} above 2^53-1 must be supplied as a decimal string")
+        parsed = value
+    elif type(value) is str and re.fullmatch(r"-?(0|[1-9][0-9]*)", value, flags=re.ASCII):
+        parsed = int(value, 10)
+    else:
+        _fail("POINT_ID_INVALID", f"{label} must be an exact decimal integer or string")
+    if not -(2**63) <= parsed < 2**63:
+        _fail("POINT_ID_RANGE", f"{label} must fit signed int64")
+    return parsed
+
+
 def _ids(values, label):
-    if (type(values) is not list or any(type(x) is not int for x in values)
-            or len(set(values)) != len(values)):
-        _fail("JOB_INVALID", f"{label} must contain unique integer IDs")
-    return values
+    if type(values) is not list:
+        _fail("JOB_INVALID", f"{label} must contain unique signed int64 IDs")
+    parsed = [_point_id(value, label) for value in values]
+    if len(set(parsed)) != len(parsed):
+        _fail("JOB_INVALID", f"{label} must contain unique signed int64 IDs")
+    return [str(value) for value in parsed]
 
 
 def _date(value):
@@ -125,8 +142,14 @@ def _parameters(value, kind):
             result = NativeSBASConfig(**value)
         else:
             from psinsar.pipeline import PipelineConfig
-            result = PipelineConfig.from_dict(value)
-        return _json_copy(asdict(result))
+            parameters = dict(value)
+            if parameters.get("reference_point_id") is not None:
+                parameters["reference_point_id"] = _point_id(parameters["reference_point_id"], "reference_point_id")
+            result = PipelineConfig.from_dict(parameters)
+        normalized = _json_copy(asdict(result))
+        if kind == "ps" and normalized.get("reference_point_id") is not None:
+            normalized["reference_point_id"] = str(normalized["reference_point_id"])
+        return normalized
     except (TypeError, ValueError, OverflowError) as exc:
         if isinstance(exc, NativePipelineError):
             raise
@@ -452,16 +475,25 @@ def _stable_controls(stack, settings):
     ids = settings.get("stable_control_ids")
     if ids is None:
         return None
-    if not set(ids).issubset(set(stack.point_ids.tolist())):
+    numeric_ids = [int(value) for value in ids]
+    if not set(numeric_ids).issubset(set(stack.point_ids.tolist())):
         _fail("CONTROL_IDS_INVALID", "stable_control_ids include absent or excluded point IDs")
-    return np.isin(stack.point_ids, ids)
+    return np.isin(stack.point_ids, numeric_ids)
+
+
+def _pipeline_config(parameters):
+    from psinsar.pipeline import PipelineConfig
+    values = dict(parameters)
+    if values.get("reference_point_id") is not None:
+        values["reference_point_id"] = int(values["reference_point_id"], 10) if isinstance(values["reference_point_id"], str) else values["reference_point_id"]
+    return PipelineConfig.from_dict(values)
 
 
 def _run_ps(stack, settings, directory, job, burst=None):
-    from psinsar.pipeline import PipelineConfig, run
+    from psinsar.pipeline import run
     if directory.exists() or directory.is_symlink():
         _fail("OUTPUT_NOT_NEW", "PS product directory already exists")
-    config = PipelineConfig.from_dict(settings["parameters"])
+    config = _pipeline_config(settings["parameters"])
     result = run(stack, config, output_dir=directory, resume=False,
                  stable_control_mask=_stable_controls(stack, settings), cancel=job.cancelled,
                  progress=lambda stage, fraction: job.emit({"stage": stage, "fraction": float(fraction)}, component="ps", burst=burst))
@@ -481,8 +513,7 @@ def _safe_ps_stack(root, manifest, burst, settings, job):
     """
     from isce2_s1.geometry import llh_to_ecef
     from psinsar.model import Stack, wrap_phase
-    from psinsar.pipeline import PipelineConfig
-    config = PipelineConfig.from_dict(settings["parameters"])
+    config = _pipeline_config(settings["parameters"])
     dates, ref_date = manifest["dates"], manifest["reference_date"]
     sources, records, geometry_info = {}, [], None
     reference = root / "reference" / f"burst_{burst:04d}"
@@ -659,8 +690,7 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
                 input_format=spec["input_format"], progress=lambda event: job.emit(event, component="sbas"), cancel=job.cancelled)
             products.append({"kind": "sbas", "directory": "sbas", "scientific_readiness": "NOT_VALIDATED", "scientific_acceptance": False})
         elif kind == "ps":
-            from psinsar.pipeline import PipelineConfig
-            stack, records = _load_ps(spec["input"], PipelineConfig.from_dict(spec["parameters"]), job)
+            stack, records = _load_ps(spec["input"], _pipeline_config(spec["parameters"]), job)
             product = _run_ps(stack, spec, target / "ps", job)
             products.append({**product, "directory": "ps"})
         else:

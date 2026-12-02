@@ -14,7 +14,8 @@ def main():
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--chromium',type=Path)
     args=parser.parse_args()
-    root=Path(__file__).resolve().parents[1]
+    from insar_monitor.resources import fernandina_fixture_directory
+    fixture=fernandina_fixture_directory()
     output=args.output.absolute();output.mkdir(parents=True,exist_ok=False)
     connection=output/'private-connection.json'
     log=(output/'server.log').open('x',encoding='utf-8')
@@ -37,6 +38,9 @@ def main():
             browser=playwright.chromium.launch(headless=True,executable_path=executable,args=['--no-sandbox'])
             page=browser.new_page(viewport={'width':1450,'height':1150},device_scale_factor=1)
             page.on('pageerror',lambda error:errors.append(str(error)))
+            api_job_requests=[]
+            page.on('request',lambda request:api_job_requests.append(request.url)
+                if '/api/jobs/' in request.url and ('/map?' in request.url or '/pixel?' in request.url) else None)
             def route(request):
                 if request.request.url.startswith(details['origin']+'/'):
                     request.continue_()
@@ -45,33 +49,91 @@ def main():
             page.route('**/*',route)
             page.goto(details['bootstrap_url'],wait_until='networkidle')
             page.locator('#engine-state').filter(has_text='Рушії готові').wait_for(timeout=15000)
+            report['js_exact_point_id_contract']=page.evaluate("""() => {
+                let unsafeRejected=false;try{exactPointId(9007199254740992)}catch{unsafeRejected=true}
+                return {minimum:exactPointId('-9223372036854775808'),
+                    aboveSafeInteger:exactPointId('9007199254740993'),
+                    maximum:exactPointId('9223372036854775807'),unsafeNumberRejected:unsafeRejected}
+            }""")
+            if report['js_exact_point_id_contract'] != {'minimum':'-9223372036854775808',
+                    'aboveSafeInteger':'9007199254740993','maximum':'9223372036854775807',
+                    'unsafeNumberRejected':True}:
+                raise AssertionError('Browser point ID conversion lost signed int64 precision')
             page.locator('#choose-input').click()
-            page.locator('#directory').fill(str(root/'tests/data/native_sbas_fernandina'))
+            page.locator('#directory').fill(str(fixture))
             page.locator('#open-directory').click()
             page.get_by_role('button',name='·  crop.h5',exact=True).click()
             page.locator('#inspect').click()
             page.locator('#input-summary').filter(has_text='36 епох').wait_for(timeout=15000)
-            page.locator('#label').fill('Fernandina · фактичні інтерферограми')
+            label_a='Fernandina · аудит A'
+            label_b='Fernandina · аудит B'
+            page.locator('#label').fill(label_a)
             page.locator('#ref-y').fill('16');page.locator('#ref-x').fill('16');page.locator('#coherence').fill('0.3')
             page.locator('#submit').click()
-            page.locator('.job-state.COMPLETED').wait_for(timeout=120000)
-            page.get_by_role('button',name='Відкрити результат',exact=True).first.click()
+            card_a=page.locator('.job').filter(has_text=label_a)
+            card_a.locator('.job-state.COMPLETED').wait_for(timeout=120000)
+            card_a.get_by_role('button',name='Відкрити результат',exact=True).click()
             page.locator('#viewer-content').wait_for(state='visible')
             page.wait_for_function("document.getElementById('result-subtitle').textContent.includes('32 × 32')")
             box=page.locator('#map').bounding_box()
             page.mouse.click(box['x']+box['width']*.62,box['y']+box['height']*.5)
             page.locator('#pixel-summary').filter(has_text='мм/рік').wait_for()
+            pixel_summary_a=page.locator('#pixel-summary').inner_text()
+            map_summary_a=page.locator('#result-subtitle').inner_text()
+            metadata_summary_a=page.locator('#result-metadata').inner_text()
+            report['header_summary']=page.locator('#input-summary').inner_text()
+
+            page.locator('#label').fill(label_b)
+            page.locator('#ref-y').fill('15');page.locator('#ref-x').fill('15')
+            page.locator('#submit').click()
+            card_b=page.locator('.job').filter(has_text=label_b)
+            card_b.locator('.job-state.COMPLETED').wait_for(timeout=120000)
+            jobs=page.request.get(details['origin']+'/api/jobs').json()['jobs']
+            job_a=next(job for job in jobs if job['label']==label_a)
+            job_b=next(job for job in jobs if job['label']==label_b)
+            job_a_id,job_b_id=job_a['id'],job_b['id']
+            map_a_response=page.request.get(f"{details['origin']}/api/jobs/{job_a_id}/map")
+            map_b_response=page.request.get(f"{details['origin']}/api/jobs/{job_b_id}/map")
+            if map_a_response.status!=200 or map_b_response.status!=200:
+                raise AssertionError('Both independent job maps must be available')
+            values_a=map_a_response.json()['values_mm_year']
+            values_b=map_b_response.json()['values_mm_year']
+            differences=[abs(float(a)-float(b)) for row_a,row_b in zip(values_a,values_b)
+                for a,b in zip(row_a,row_b) if isinstance(a,(int,float)) and isinstance(b,(int,float))]
+            max_difference=max(differences,default=0.0)
+            if max_difference<=1e-9:raise AssertionError('The two distinct references produced identical maps')
+
+            card_b.get_by_role('button',name='Журнал').click()
+            page.locator('#log').wait_for(state='visible')
+            page.wait_for_timeout(250)
+            if page.locator('#result-subtitle').inner_text()!=map_summary_a:
+                raise AssertionError('Opening job B log changed the visible map identity')
+            if page.locator('#result-metadata').inner_text()!=metadata_summary_a:
+                raise AssertionError('Opening job B log changed the visible map metadata')
+            box=page.locator('#map').bounding_box()
+            page.mouse.click(box['x']+box['width']*.62,box['y']+box['height']*.5)
+            page.locator('#pixel-summary').filter(has_text='мм/рік').wait_for()
             report['pixel_summary']=page.locator('#pixel-summary').inner_text()
             report['map_summary']=page.locator('#result-subtitle').inner_text()
-            report['header_summary']=page.locator('#input-summary').inner_text()
+            if report['pixel_summary']!=pixel_summary_a:
+                raise AssertionError('Pixel request after opening job B log did not remain on job A')
+            page.wait_for_timeout(250)
+            if not any(f'/api/jobs/{job_a_id}/map?' in url for url in api_job_requests):
+                raise AssertionError('The browser did not request the displayed map from job A')
+            if any(f'/api/jobs/{job_b_id}/map?' in url or f'/api/jobs/{job_b_id}/pixel?' in url
+                    for url in api_job_requests):
+                raise AssertionError('The visible job A map or pixel request was redirected to job B')
+            if not any(f'/api/jobs/{job_a_id}/pixel?' in url for url in api_job_requests):
+                raise AssertionError('The pixel request was not bound to the visible job A map')
+            report['independent_viewer_check']={'status':'PASSED','displayed_job_id':job_a_id,
+                'log_job_id':job_b_id,'distinct_reference_map_max_difference_mm_year':max_difference}
             page.screenshot(path=str(output/'desktop-real-result.png'),full_page=True)
             page.set_viewport_size({'width':390,'height':844})
             report['mobile_horizontal_overflow']=page.evaluate('document.documentElement.scrollWidth > innerWidth')
             if report['mobile_horizontal_overflow']:raise AssertionError('Mobile layout overflows')
             page.screenshot(path=str(output/'desktop-mobile.png'),full_page=True)
-            response=page.request.get(details['origin']+'/api/jobs')
-            jobs=response.json()['jobs'];report['job_state']=jobs[0]['state']
-            report['pipeline_result']=jobs[0]['result']
+            report['job_state']=job_a['state'];report['job_states']={job['label']:job['state'] for job in jobs}
+            report['pipeline_result']=job_a['result']
             report['browser_version']=browser.version
             report['console_page_errors']=errors;report['unexpected_external_requests']=external
             if errors or external:raise AssertionError('Unexpected browser errors or external requests')
@@ -82,7 +144,7 @@ def main():
         report['status']='PASS'
         if sys.platform=='win32':report['windows_execution']='SOURCE_BROWSER_WORKER_PASS'
         (output/'browser-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
-        print(json.dumps({key:report[key] for key in ('status','job_state','map_summary','pixel_summary','browser_version','mobile_horizontal_overflow')}))
+        print(json.dumps({key:report[key] for key in ('status','job_state','job_states','independent_viewer_check','map_summary','pixel_summary','browser_version','mobile_horizontal_overflow')}))
     except BaseException as exc:
         report.update(status='FAILED',error_type=type(exc).__name__,error=str(exc),
             console_page_errors=errors,unexpected_external_requests=external)

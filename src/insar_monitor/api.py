@@ -5,6 +5,7 @@ import logging
 import json
 import time
 import uuid
+from importlib.util import find_spec
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -16,22 +17,29 @@ from .models import DiscoveryResult, SearchRequest
 from .planning import build_burst_plan
 from .quality_admission import assess_scoped_science_admission
 from .subset import prepare_subset
-from .processing.ps_jobs import PSRunError, PSRunManager
+from .processing.errors import PSRunError
 
 logger=logging.getLogger("insar_monitor.api")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    configure_logging(load_settings().log_level)
+    settings = load_settings()
+    configure_logging(settings.log_level)
+    app.state.ps_runs = None
     try:
+        # Metadata-only installs do not carry the scientific processing stack.
+        # Keep those routes available without importing scipy/h5py at module load.
+        if find_spec("scipy") is not None and find_spec("h5py") is not None:
+            from .processing.ps_jobs import PSRunManager
+            app.state.ps_runs = PSRunManager(settings.data_dir)
         yield
     finally:
         manager = getattr(app.state, "ps_runs", None)
         if manager is not None:
             manager.shutdown(wait=True)
 
-app=FastAPI(title="InSAR Monitor - Sentinel-1 discovery",version="0.3.0",lifespan=lifespan,
-            description="M0.1: real ASF metadata adapter, stack screening and burst subset preparation. No deformation simulation.")
+app=FastAPI(title="InSAR Monitor - metadata API",version="0.3.0",lifespan=lifespan,
+            description="Server metadata profile with optional prepared-PS runs. Full local SAR processing is provided by Native Desktop.")
 
 
 def catalogue() -> AsfCatalogue:
@@ -60,9 +68,9 @@ async def storage_error(request: Request, exc: OSError):
 
 
 @app.get("/health")
-def health() -> dict:
-    return {"status":"ok","stage":"M0.1","end_to_end_insar_available":False,
-            "prepared_ps_stack_processing_available":True,
+def health(request: Request) -> dict:
+    return {"status":"ok","profile":"server_metadata","stage":"M0.3","end_to_end_insar_available":False,
+            "prepared_ps_stack_processing_available":getattr(request.app.state, "ps_runs", None) is not None,
             "implemented":["asf_http_metadata","slc_stack_screening","burst_subset_preparation","offline_replay","prepared_ps_stack_runs"],
             "production_ready":False,"asset_download_verified":False,
             "scientific_readiness":"NOT_VALIDATED"}
@@ -109,16 +117,15 @@ class PSRunCreate(BaseModel):
     timeout_seconds: int = Field(default=86400, ge=1, le=604800)
 
 
-def ps_run_manager(request: Request) -> PSRunManager:
+def ps_run_manager(request: Request):
     manager = getattr(request.app.state, "ps_runs", None)
     if manager is None or manager._closed:
-        manager = PSRunManager(load_settings().data_dir)
-        request.app.state.ps_runs = manager
+        raise HTTPException(503, "PS processing requires the installed processing profile (scipy and h5py)")
     return manager
 
 
 def _run_http_error(exc: PSRunError):
-    status = 404 if exc.code == "PS_RUN_NOT_FOUND" else 409 if exc.code in {
+    status = 503 if exc.code == "PS_MANAGER_OWNED" else 404 if exc.code == "PS_RUN_NOT_FOUND" else 409 if exc.code in {
         "PS_RUN_TERMINAL", "PS_RUN_NOT_RESUMABLE", "PS_ARTIFACT_NOT_READY", "PS_RESUME_UNAVAILABLE", "PS_LOG_NOT_READY"
     } else 422 if exc.code.startswith("PS_") else 500
     raise HTTPException(status, str(exc)) from exc
@@ -182,12 +189,12 @@ def ps_run_artifact(run_id: str, name: str, request: Request):
 
 
 @app.get("/v1/processing/runs/{run_id}/logs")
-def ps_run_logs(run_id: str, request: Request):
+def ps_run_logs(run_id: str, request: Request, attempt_id: str | None = None):
     try:
-        path = ps_run_manager(request).log_path(run_id)
+        path = ps_run_manager(request).log_path(run_id, attempt_id=attempt_id)
     except PSRunError as exc:
         _run_http_error(exc)
-    return FileResponse(path, media_type="text/plain; charset=utf-8", filename="worker.log")
+    return FileResponse(path, media_type="text/plain; charset=utf-8", filename=f"worker-{attempt_id or 'latest'}.log")
 
 
 @app.get("/v1/processing/runs/{run_id}/points/{point_id}/series")

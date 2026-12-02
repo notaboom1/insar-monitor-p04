@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=68", "wheel>=0.42"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -44,4 +44,4 @@ markers = ["live: public ASF catalogue integration; opt-in and internet required
 [tool.setuptools.package-data]
 insar_monitor = ["web/*.html", "web/*.css", "web/*.js", "desktop_web/*.html", "desktop_web/*.css", "desktop_web/*.js", "desktop_examples/fernandina/*"]
 isce2_s1 = ["LICENSE", "NOTICE", "licenses/*.txt", "licenses/*.json", "licenses/toolchain/*.txt", "lib/*.dll", "lib/*.so", "lib/*.dylib", "lib/*.json"]
-psinsar = ["source.sha256"]
+psinsar = ["source.sha256", "LICENSE", "NOTICE.md", "_native/*.dll", "_native/*.so", "_native/*.dylib"]

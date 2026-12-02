@@ -1,6 +1,25 @@
-# Стан реалізації та відповідність погодженій архітектурі
+# Актуальний стан реалізації — 2026-12-02
 
-Snapshot: M0.2 / 0.3.0 + Codex handoff. Це не нова архітектура.
+Перевірений support matrix: [docs/SUPPORT_EVIDENCE_MATRIX_2026-12-02_UK.md](docs/SUPPORT_EVIDENCE_MATRIX_2026-12-02_UK.md).
+Аудит стартував з commit `030fcba7edda723245fad206b829c7160439aa63`; зміни виконуються в гілці
+`codex/audit-stabilization-20261202`. Номер пакета лишається 0.3.0.
+
+| Профіль / межа | Поточний стан |
+|---|---|
+| `local_desktop` | Є локальна черга та браузерний UI; підтримує підготовлені PS/SBAS і локальні SAFE шляхи через інтегровані рушії. Windows installer/portable приймання залежить від точного зібраного артефакту. |
+| `server_metadata` | Metadata API; prepared-stack PS API використовує SQLite і одного process owner, коли встановлені потрібні extras. Docker/runtime acceptance фіксується окремо. |
+| Production multi-user services | PostgreSQL/Celery/object storage і production authorization/quotas не реалізовані. |
+| Наукова готовність | `NOT_VALIDATED`; цей аудит не додає незалежної PS/StaMPS чи geodetic перевірки. |
+| Аудит F01–F09 | Кодові та root regression gates пройшли; F01 вручну перевірено в Chrome. Native wheel, Docker container і installer/portable acceptance лишаються `NOT_RUN` через відсутні inputs/toolchain. |
+
+## Історичний знімок M0.2 / handoff
+
+Нижче збережено попередню довідку як історичний опис її власного snapshot. Її твердження про
+відсутність PS/SBAS worker-ів, endpoint 501 і тодішній обсяг не є актуальним станом проєкту.
+
+### Стан реалізації та відповідність погодженій архітектурі
+
+Історичний snapshot: M0.2 / 0.3.0 + Codex handoff. Це не нова архітектура.
 
 ## CDSE provider increment
 

@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from datetime import datetime, timezone
 import codecs
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -16,17 +17,13 @@ import uuid
 
 from psinsar import PipelineConfig, TileConfig
 
+from ..desktop_jobs import FileLease, QueueBusyError
+from .errors import PSRunError
 from .supervisor import run_supervised
 
 
 def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
-
-
-class PSRunError(ValueError):
-    def __init__(self, code: str, message: str):
-        self.code = code
-        super().__init__(f"{code}: {message}")
 
 
 def _worker_command() -> tuple[list[str], bool]:
@@ -56,11 +53,24 @@ class PSRunManager:
         self.root.mkdir(parents=True, exist_ok=True)
         self.database = self.root / "runs.sqlite3"
         self._lock = threading.RLock()
-        self._executor = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="psinsar-run")
+        self._lease = FileLease(self.root / "manager.lock")
+        self._executor = None
         self._active: dict[str, threading.Event] = {}
         self._closed = False
-        self._initialize()
-        self._recover_interrupted()
+        try:
+            self._lease.acquire()
+        except QueueBusyError as exc:
+            raise PSRunError("PS_MANAGER_OWNED", "Another process already owns this PS run directory") from exc
+        try:
+            self._executor = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="psinsar-run")
+            self._initialize()
+            self._recover_interrupted()
+        except BaseException:
+            if self._executor is not None:
+                self._executor.shutdown(wait=True, cancel_futures=True)
+                self._executor = None
+            self._lease.close()
+            raise
 
     def _connect(self):
         db = sqlite3.connect(self.database, timeout=30)
@@ -82,8 +92,29 @@ class PSRunManager:
                 run_id TEXT NOT NULL REFERENCES runs(run_id), created_at TEXT NOT NULL,
                 event_json TEXT NOT NULL
               );
+              CREATE TABLE IF NOT EXISTS attempts (
+                attempt_id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES runs(run_id),
+                attempt_number INTEGER NOT NULL, status TEXT NOT NULL,
+                started_at TEXT NOT NULL, finished_at TEXT, worker_log_path TEXT NOT NULL,
+                log_sha256 TEXT, log_bytes_total INTEGER, log_truncated INTEGER,
+                UNIQUE(run_id,attempt_number)
+              );
               CREATE INDEX IF NOT EXISTS events_run_id_event_id ON events(run_id,event_id);
+              CREATE INDEX IF NOT EXISTS attempts_run_id_attempt_number ON attempts(run_id,attempt_number);
             """)
+            legacy = db.execute("""SELECT r.* FROM runs r WHERE r.worker_log_path IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.run_id=r.run_id)""").fetchall()
+            for row in legacy:
+                log_path = Path(row["worker_log_path"])
+                log_bytes = log_path.stat().st_size if log_path.is_file() and not log_path.is_symlink() else None
+                result = json.loads(row["result_json"]) if row["result_json"] else {}
+                process = result.get("process", {}) if isinstance(result, dict) else {}
+                finished = row["updated_at"] if row["status"] in {"COMPLETED", "FAILED", "CANCELLED", "INTERRUPTED"} else None
+                db.execute("""INSERT INTO attempts(attempt_id,run_id,attempt_number,status,started_at,finished_at,
+                    worker_log_path,log_sha256,log_bytes_total,log_truncated) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                    (f"legacy-{row['run_id']}", row["run_id"], 0, row["status"], row["created_at"], finished,
+                     row["worker_log_path"], row["log_sha256"], log_bytes,
+                     None if process.get("log_truncated") is None else int(process["log_truncated"])))
 
     def _recover_interrupted(self):
         queued = []
@@ -91,6 +122,16 @@ class PSRunManager:
             stale = db.execute("SELECT run_id FROM runs WHERE status IN ('RUNNING','CANCEL_REQUESTED')").fetchall()
             for row in stale:
                 run_id = row["run_id"]
+                attempt = db.execute("SELECT attempt_id,worker_log_path FROM attempts WHERE run_id=? AND status='RUNNING' ORDER BY attempt_number DESC LIMIT 1", (run_id,)).fetchone()
+                if attempt is not None:
+                    log_path = Path(attempt["worker_log_path"])
+                    run_root = (self.root / run_id).resolve()
+                    safe_log = (not log_path.is_symlink() and log_path.is_file()
+                                and log_path.resolve().is_relative_to(run_root))
+                    log_digest = hashlib.sha256(log_path.read_bytes()).hexdigest() if safe_log else None
+                    log_bytes = log_path.stat().st_size if safe_log else None
+                    db.execute("UPDATE attempts SET status='INTERRUPTED',finished_at=?,log_sha256=?,log_bytes_total=? WHERE attempt_id=?",
+                               (_utc_now(), log_digest, log_bytes, attempt["attempt_id"]))
                 db.execute("UPDATE runs SET status='INTERRUPTED',updated_at=? WHERE run_id=?",
                            (_utc_now(), run_id))
                 self._insert_event(db, run_id, {"event": "state", "status": "INTERRUPTED",
@@ -174,8 +215,8 @@ class PSRunManager:
             "resume": False}
         now = _utc_now()
         with self._lock, self._connect() as db:
-            db.execute("INSERT INTO runs(run_id,created_at,updated_at,status,request_json,worker_log_path) VALUES(?,?,?,?,?,?)",
-                (run_id, now, now, "QUEUED", self._json(request), str(directory / "worker.log")))
+            db.execute("INSERT INTO runs(run_id,created_at,updated_at,status,request_json,worker_log_path) VALUES(?,?,?,?,?,NULL)",
+                (run_id, now, now, "QUEUED", self._json(request)))
             self._insert_event(db, run_id, {"event": "state", "status": "QUEUED"})
         self._schedule(run_id)
         return self.get(run_id)
@@ -192,7 +233,37 @@ class PSRunManager:
             raise PSRunError("PS_RUN_NOT_FOUND", "Processing run was not found")
         return json.loads(row["request_json"])
 
+    def _begin_attempt(self, run_id: str) -> tuple[str, int, Path]:
+        attempt_id = uuid.uuid4().hex
+        attempt_root = self.root / run_id / "attempts"
+        attempt_root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with self._lock, self._connect() as db:
+            row = db.execute("SELECT COALESCE(MAX(attempt_number),0)+1 FROM attempts WHERE run_id=?", (run_id,)).fetchone()
+            attempt_number = int(row[0])
+            directory = attempt_root / f"{attempt_number:04d}-{attempt_id}"
+            directory.mkdir(mode=0o700)
+            log_path = directory / "worker.log"
+            now = _utc_now()
+            db.execute("INSERT INTO attempts(attempt_id,run_id,attempt_number,status,started_at,worker_log_path) VALUES(?,?,?,?,?,?)",
+                (attempt_id, run_id, attempt_number, "RUNNING", now, str(log_path)))
+            db.execute("UPDATE runs SET status='RUNNING',updated_at=?,worker_log_path=?,log_sha256=NULL WHERE run_id=?",
+                (now, str(log_path), run_id))
+            self._insert_event(db, run_id, {"event": "attempt_started", "attempt_id": attempt_id,
+                "attempt_number": attempt_number, "status": "RUNNING"})
+            self._insert_event(db, run_id, {"event": "state", "status": "RUNNING"})
+        return attempt_id, attempt_number, directory
+
+    def _finish_attempt(self, attempt_id: str, status: str, *, log_sha256=None,
+                        log_bytes_total=None, log_truncated=None):
+        with self._lock, self._connect() as db:
+            db.execute("UPDATE attempts SET status=?,finished_at=?,log_sha256=?,log_bytes_total=?,log_truncated=? WHERE attempt_id=?",
+                (status, _utc_now(), log_sha256, log_bytes_total,
+                 None if log_truncated is None else int(log_truncated), attempt_id))
+
     def _execute(self, run_id):
+        attempt_id = None
+        attempt_directory = None
+        process_result = None
         try:
             current = self.get(run_id)
             if current["status"] == "CANCEL_REQUESTED":
@@ -208,21 +279,23 @@ class PSRunManager:
                 raise PSRunError("PS_RESUME_UNAVAILABLE", "The interrupted run has no engine checkpoint to resume")
             if not request["resume"] and Path(request["output_directory"]).exists():
                 raise PSRunError("PS_OUTPUT_EXISTS", "Run output directory already exists")
-            request_path = job / "worker-request.json"
-            config_path = job / "pipeline-config.json"
-            tile_path = job / "tile-config.json"
-            request_path.write_text(self._json(request), encoding="utf-8")
-            config_path.write_text(self._json(request["configuration"]), encoding="utf-8")
+            attempt_id, attempt_number, attempt_directory = self._begin_attempt(run_id)
+            request_path = attempt_directory / "worker-request.json"
+            config_path = attempt_directory / "pipeline-config.json"
+            tile_path = attempt_directory / "tile-config.json"
+            request_path.write_text(self._json(request), encoding="utf-8", newline="\n")
+            config_path.write_text(self._json(request["configuration"]), encoding="utf-8", newline="\n")
             if request["tiled"]:
-                tile_path.write_text(self._json(request["tile_configuration"]), encoding="utf-8")
+                tile_path.write_text(self._json(request["tile_configuration"]), encoding="utf-8", newline="\n")
+            (attempt_directory / "attempt.json").write_text(self._json({
+                "attempt_id": attempt_id, "attempt_number": attempt_number,
+                "run_id": run_id, "resume": request["resume"],
+                "configuration_sha256": hashlib.sha256(self._json(request["configuration"]).encode("utf-8")).hexdigest(),
+            }) + "\n", encoding="utf-8", newline="")
             cancel_signal = Path(request["cancel_file"])
             cancel_signal.unlink(missing_ok=True)
             with self._lock:
                 self._active[run_id] = threading.Event()
-            with self._lock, self._connect() as db:
-                db.execute("UPDATE runs SET status='RUNNING',updated_at=? WHERE run_id=?", (_utc_now(), run_id))
-                self._insert_event(db, run_id, {"event": "state", "status": "RUNNING"})
-
             command, source_worker = _worker_command()
             command.extend(["run-tiled" if request["tiled"] else "run",
                 request["stack_path"], "--output", request["output_directory"], "--config", str(config_path),
@@ -260,8 +333,8 @@ class PSRunManager:
             for key in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
                 env[key] = "1"
             env["PSINSAR_NUM_THREADS"] = "1"
-            result = run_supervised(command, cwd=job,
-                log_path=Path(self.root / run_id / "worker.log"), timeout_seconds=request["timeout_seconds"],
+            process_result = run_supervised(command, cwd=job,
+                log_path=attempt_directory / "worker.log", timeout_seconds=request["timeout_seconds"],
                 env=env, output_callback=on_bytes)
             if buffer.strip():
                 try:
@@ -270,9 +343,9 @@ class PSRunManager:
                         terminal.update(event)
                 except json.JSONDecodeError:
                     pass
-            if result.timed_out:
+            if process_result.timed_out:
                 raise PSRunError("PS_RUN_TIMEOUT", "The worker exceeded its configured time limit; its process tree was stopped")
-            if result.returncode != 0 or terminal.get("event") != "completed":
+            if process_result.returncode != 0 or terminal.get("event") != "completed":
                 if terminal.get("event") == "cancelled":
                     status, error = "CANCELLED", terminal.get("error")
                 else:
@@ -284,12 +357,16 @@ class PSRunManager:
                 "scientific_status": terminal.get("scientific_status", "NOT_INDEPENDENTLY_VALIDATED"),
                 "quality_status": terminal.get("quality_status", "REVIEW_REQUIRED"),
                 "artifacts": terminal.get("artifacts", {}), "process": {
-                    "returncode": result.returncode, "elapsed_seconds": result.elapsed_seconds,
-                    "log_sha256": result.log_sha256, "log_bytes_total": result.log_bytes_total,
-                    "log_truncated": result.log_truncated, "process_tree_stopped": result.process_tree_stopped}}
+                    "returncode": process_result.returncode, "elapsed_seconds": process_result.elapsed_seconds,
+                    "log_sha256": process_result.log_sha256, "log_bytes_total": process_result.log_bytes_total,
+                    "log_truncated": process_result.log_truncated, "process_tree_stopped": process_result.process_tree_stopped}}
             with self._lock, self._connect() as db:
+                finished = _utc_now()
                 db.execute("UPDATE runs SET status=?,updated_at=?,result_json=?,error_json=?,log_sha256=? WHERE run_id=?",
-                    (status, _utc_now(), self._json(payload), None if error is None else self._json(error), result.log_sha256, run_id))
+                    (status, finished, self._json(payload), None if error is None else self._json(error), process_result.log_sha256, run_id))
+                db.execute("UPDATE attempts SET status=?,finished_at=?,log_sha256=?,log_bytes_total=?,log_truncated=? WHERE attempt_id=?",
+                    (status, finished, process_result.log_sha256, process_result.log_bytes_total,
+                     int(process_result.log_truncated), attempt_id))
                 self._insert_event(db, run_id, {"event": "state", "status": status})
         except BaseException as exc:
             status = "CANCELLED" if isinstance(exc, PSRunError) and exc.code == "CANCELLED" else "FAILED"
@@ -297,6 +374,19 @@ class PSRunManager:
             with self._lock, self._connect() as db:
                 db.execute("UPDATE runs SET status=?,updated_at=?,error_json=? WHERE run_id=?",
                     (status, _utc_now(), self._json(error), run_id))
+                if attempt_id is not None:
+                    log_path = attempt_directory / "worker.log"
+                    log_digest = None
+                    log_bytes = None
+                    if log_path.is_file() and not log_path.is_symlink():
+                        digest = hashlib.sha256()
+                        with log_path.open("rb") as stream:
+                            for block in iter(lambda: stream.read(1024 * 1024), b""):
+                                digest.update(block)
+                        log_digest, log_bytes = digest.hexdigest(), log_path.stat().st_size
+                    db.execute("UPDATE attempts SET status=?,finished_at=?,log_sha256=?,log_bytes_total=?,log_truncated=? WHERE attempt_id=?",
+                        (status, _utc_now(), log_digest, log_bytes,
+                         None if process_result is None else int(process_result.log_truncated), attempt_id))
                 self._insert_event(db, run_id, {"event": "state", "status": status, "error": error})
         finally:
             with self._lock:
@@ -305,6 +395,9 @@ class PSRunManager:
     def get(self, run_id: str) -> dict:
         with self._connect() as db:
             row = db.execute("SELECT * FROM runs WHERE run_id=?", (run_id,)).fetchone()
+            attempts = db.execute("""SELECT attempt_id,attempt_number,status,started_at,finished_at,
+                log_sha256,log_bytes_total,log_truncated FROM attempts WHERE run_id=? ORDER BY attempt_number""",
+                (run_id,)).fetchall() if row is not None else []
         if row is None:
             raise PSRunError("PS_RUN_NOT_FOUND", "Processing run was not found")
         return {"run_id": row["run_id"], "created_at": row["created_at"],
@@ -312,7 +405,12 @@ class PSRunManager:
             "progress": None if row["progress_json"] is None else json.loads(row["progress_json"]),
             "result": None if row["result_json"] is None else json.loads(row["result_json"]),
             "error": None if row["error_json"] is None else json.loads(row["error_json"]),
-            "log_sha256": row["log_sha256"]}
+            "log_sha256": row["log_sha256"],
+            "attempts": [{"attempt_id": item["attempt_id"], "attempt_number": item["attempt_number"],
+                "status": item["status"], "started_at": item["started_at"], "finished_at": item["finished_at"],
+                "log_sha256": item["log_sha256"], "log_bytes_total": item["log_bytes_total"],
+                "log_truncated": None if item["log_truncated"] is None else bool(item["log_truncated"])}
+                for item in attempts]}
 
     def list(self, *, limit=100) -> list[dict]:
         with self._connect() as db:
@@ -347,7 +445,7 @@ class PSRunManager:
                 raise PSRunError("PS_RUN_NOT_RESUMABLE", "Only failed, cancelled or interrupted runs with engine checkpoints can be resumed")
             request = json.loads(row["request_json"])
             request["resume"] = True
-            db.execute("UPDATE runs SET status='QUEUED',updated_at=?,request_json=?,error_json=NULL WHERE run_id=?",
+            db.execute("UPDATE runs SET status='QUEUED',updated_at=?,request_json=?,error_json=NULL,log_sha256=NULL WHERE run_id=?",
                        (_utc_now(), self._json(request), run_id))
             self._insert_event(db, run_id, {"event": "state", "status": "QUEUED", "resume": True})
         self._schedule(run_id)
@@ -369,14 +467,22 @@ class PSRunManager:
             raise PSRunError("PS_ARTIFACT_INTEGRITY", "Recorded artifact path escaped the run output")
         return path
 
-    def log_path(self, run_id: str) -> Path:
+    def log_path(self, run_id: str, *, attempt_id: str | None = None) -> Path:
         with self._connect() as db:
-            row = db.execute("SELECT worker_log_path FROM runs WHERE run_id=?", (run_id,)).fetchone()
-        if row is None:
+            run = db.execute("SELECT worker_log_path FROM runs WHERE run_id=?", (run_id,)).fetchone()
+            row = (db.execute("SELECT worker_log_path FROM attempts WHERE run_id=? AND attempt_id=?",
+                              (run_id, attempt_id)).fetchone() if attempt_id is not None else
+                   db.execute("SELECT worker_log_path FROM attempts WHERE run_id=? ORDER BY attempt_number DESC LIMIT 1",
+                              (run_id,)).fetchone())
+        if run is None:
             raise PSRunError("PS_RUN_NOT_FOUND", "Processing run was not found")
-        if not row["worker_log_path"]:
+        log_value = row["worker_log_path"] if row is not None else (run["worker_log_path"] if attempt_id is None else None)
+        if not log_value:
             raise PSRunError("PS_LOG_NOT_READY", "Worker log is not available yet")
-        path = Path(row["worker_log_path"]).resolve()
+        candidate = Path(log_value)
+        if candidate.is_symlink():
+            raise PSRunError("PS_LOG_NOT_READY", "Worker log is not available yet")
+        path = candidate.resolve()
         if not path.is_relative_to((self.root / run_id).resolve()) or not path.is_file():
             raise PSRunError("PS_LOG_NOT_READY", "Worker log is not available yet")
         return path
@@ -391,4 +497,9 @@ class PSRunManager:
                 Path(request["cancel_file"]).write_text("cancel\n", encoding="ascii")
             except OSError:
                 pass
-        self._executor.shutdown(wait=wait, cancel_futures=False)
+        # Retain the directory lease until every child has stopped and committed
+        # its terminal state, even if a caller requested a nonblocking shutdown.
+        try:
+            self._executor.shutdown(wait=True, cancel_futures=False)
+        finally:
+            self._lease.close()

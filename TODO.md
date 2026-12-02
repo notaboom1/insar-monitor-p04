@@ -1,5 +1,15 @@
 # Наступні задачі InSAR Monitor
 
+## Аудит стабілізації F01–F09 — 2026-12-02
+
+- [x] Виправити спільну ідентичність map/log у Desktop, зберегти snapshot запиту для карти й точки.
+- [x] Зберігати журнали PS окремо за attempt; створювати одного manager у lifespan і захищати каталог ОС lease.
+- [x] Узгодити release source paths, Fernandina resource resolver, native wheel payload/tag і metadata-only imports.
+- [x] Перевести PS IDs на точні signed int64 decimal strings у UI/API boundaries.
+- [x] Прогнати browser A/B, process resume/lease, base-only API, engine regression і повний root pytest; занести фактичні результати та межі у `docs/SUPPORT_EVIDENCE_MATRIX_2026-12-02_UK.md`.
+- [ ] Виконати Windows CMake, current wheel clean-venv, private portable/installer install-upgrade-uninstall acceptance на точному новому commit; якщо артефакту немає, лишити gates `NOT_RUN`.
+- [x] Зберегти `scientific_readiness=NOT_VALIDATED` до незалежної geodetic/StaMPS приймальні.
+
 ## PS-InSAR Engine 0.2.0 integration, 2026-12-01
 
 - [x] Vendor the supplied engine source under `third_party/`, package its

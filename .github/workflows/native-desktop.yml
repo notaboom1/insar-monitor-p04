@@ -2,22 +2,38 @@ name: Native desktop on Windows
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
   pull_request:
     paths:
       - 'src/insar_monitor/desktop*'
       - 'src/insar_monitor/desktop_*/**'
       - 'src/insar_monitor/processing/native_*'
+      - 'src/insar_monitor/processing/ps_jobs.py'
+      - 'src/insar_monitor/processing/errors.py'
+      - 'src/insar_monitor/processing/native_pipeline.py'
+      - 'src/insar_monitor/resources.py'
+      - 'src/insar_monitor/api.py'
       - 'src/isce2_s1/**'
       - 'src/psinsar/**'
       - 'third_party/**'
       - 'tests/test_native_desktop.py'
-      - 'tests/test_embedded_*'
+      - 'tests/test_native_geometry.py'
+      - 'tests/test_ps_jobs_api.py'
+      - 'tests/test_api_base_install.py'
+      - 'tests/test_native_pipeline.py'
       - 'tests/test_native_sbas*'
-      - 'tests/data/native_sbas*/**'
+      - 'src/insar_monitor/desktop_examples/fernandina/**'
       - 'scripts/*native_desktop*'
+      - 'scripts/check_native_release_inputs.py'
+      - 'scripts/native_release_contract.py'
+      - 'scripts/check_native_sbas_regression.py'
       - 'packaging/native_desktop/**'
       - 'pyproject.toml'
       - '.github/workflows/native-desktop.yml'
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -36,36 +52,44 @@ jobs:
       - uses: actions/setup-python@v7.0.0
         with:
           python-version: '3.14.10'
+      - name: Validate canonical release sources and packaged fixture
+        run: python scripts/check_native_release_inputs.py --report work/release-source-preflight.json
       - name: Build the real PS native kernel for Windows
         shell: pwsh
         run: |
-          cmake -S third_party/psinsar/native -B work/ps-native -A x64
+          cmake -S third_party/psinsar-engine-0.2.0/native -B work/ps-native -A x64
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build work/ps-native --config Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force src/psinsar/_native | Out-Null
           Copy-Item work/ps-native/Release/pskernels.dll src/psinsar/_native/pskernels.dll
       - name: Install desktop and test dependencies
-        run: python -m pip install ".[desktop,test,browser]" build
+        run: python -m pip install ".[desktop,ps-engine,test,browser]" build wheel
       - name: Require both actual Windows native libraries
         run: python -c "from isce2_s1._native import backend_info; from psinsar.native import native_status; a=backend_info(); b=native_status(); print(a,b); assert a['available'] and b['available']"
+      - name: Require tests to import the current host PS source
+        run: python -c "import pathlib,psinsar; p=pathlib.Path(psinsar.__file__).resolve(); root=pathlib.Path('src/psinsar').resolve(); print(p); assert p.is_relative_to(root)"
       - name: Test desktop process boundary and numerical components
         run: >-
           python -m pytest -q --junitxml=work/windows-tests.xml
           tests/test_native_desktop.py
+          tests/test_native_geometry.py
+          tests/test_ps_jobs_api.py
+          tests/test_api_base_install.py
           tests/test_native_sbas_corrections.py
           tests/test_native_sbas_corrections_cli.py
           tests/test_native_sbas_v02_integration.py
           tests/test_native_sbas_sparse.py
           tests/test_native_sbas_acceptance.py
-          tests/test_embedded_ps_native.py
-          tests/test_embedded_s1_native_geometry.py
+          third_party/psinsar-engine-0.2.0/tests
       - name: Install browser used by the actual local UI test
         run: python -m playwright install chromium
       - name: Run real Fernandina through browser and actual child worker
         run: python scripts/browser_native_desktop_smoke.py --output work/windows-browser-smoke
       - name: Build the distributable Python wheel on Windows
         run: python -m build --wheel --outdir work/windows-wheel
+      - name: Install and exercise the actual PS wheel outside the checkout
+        run: python scripts/verify_installed_ps_wheel.py --wheel-dir work/windows-wheel --output-dir work/installed-wheel-check
       - name: Retain observed Windows evidence
         if: always()
         uses: actions/upload-artifact@v7.0.0
@@ -75,8 +99,10 @@ jobs:
           retention-days: 14
           path: |
             work/windows-tests.xml
+            work/release-source-preflight.json
             work/windows-browser-smoke/
             work/windows-wheel/
+            work/installed-wheel-check/
 
 # This workflow tests source/wheel execution on Windows. It does not silently
 # equate that with NSIS or portable release acceptance. On a Windows test host:

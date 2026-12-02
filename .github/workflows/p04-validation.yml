@@ -66,3 +66,16 @@ jobs:
 
       - name: Build local metadata API image
         run: docker build -f deploy/Dockerfile -t insar-monitor:p04-ci .
+
+      - name: Run image health check and metadata routes
+        run: |
+          docker run --detach --name insar-monitor-p04-ci -p 127.0.0.1:8000:8000 insar-monitor:p04-ci
+          for attempt in $(seq 1 45); do
+            status="$(docker inspect --format='{{.State.Health.Status}}' insar-monitor-p04-ci)"
+            if [ "$status" = "healthy" ]; then break; fi
+            if [ "$status" = "unhealthy" ]; then docker logs insar-monitor-p04-ci; exit 1; fi
+            sleep 2
+          done
+          test "$(docker inspect --format='{{.State.Health.Status}}' insar-monitor-p04-ci)" = "healthy"
+          curl --fail --silent http://127.0.0.1:8000/health | python -c 'import json,sys; d=json.load(sys.stdin); assert d["profile"] == "server_metadata" and not d["prepared_ps_stack_processing_available"], d'
+          curl --fail --silent http://127.0.0.1:8000/v1/science/readiness | python -c 'import json,sys; d=json.load(sys.stdin); assert d["status"] == "NOT_VALIDATED", d'

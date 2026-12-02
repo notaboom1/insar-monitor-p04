@@ -267,10 +267,11 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
     def capabilities():
         from isce2_s1._native import backend_info
         from psinsar.native import native_status
-        example = Path(__file__).parent / "desktop_examples" / "fernandina" / "crop.h5"
-        examples = ([{"id": "fernandina", "label": "Fernandina · справжні дані", "input": str(example.resolve()),
+        from .resources import fernandina_fixture_directory
+        example = fernandina_fixture_directory() / "crop.h5"
+        examples = [{"id": "fernandina", "label": "Fernandina · справжні дані", "input": str(example.resolve()),
                      "input_format": "native", "reference_pixel": [16, 16], "reference_epoch": "2014-12-13",
-                     "uncertainty_mode": "residual_iid", "coherence_min": .3}] if example.is_file() else [])
+                     "uncertainty_mode": "residual_iid", "coherence_min": .3}]
         from .processing.native_sbas_workflow import ENGINE_VERSION
         versions = {name: _distribution_version(name) for name in ("numpy", "scipy", "h5py", "pyTMD")}
         tide_available = versions["pyTMD"] == "3.1.0"
@@ -417,7 +418,8 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                 step = max(1, math.ceil(count/20000))
                 payload = {"kind": "points", "xy_m": handle["xy_m"][::step],
                     "values_mm_year": handle["velocity_mm_year"][::step],
-                    "point_ids": handle["point_ids"][::step], "point_indices": np.arange(0,count,step),
+                    "point_ids": [str(int(value)) for value in handle["point_ids"][::step]],
+                    "point_indices": np.arange(0,count,step),
                     "step": step, "total_points": count,
                     "dates": [v.decode() for v in handle["dates"][:]],
                     "coordinates": "local_metric", "scientific_readiness": "NOT_VALIDATED"}
@@ -444,7 +446,7 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                     raise ValueError("Point is outside the product")
                 payload = {"dates": [v.decode() for v in handle["dates"][:]],
                     "displacement_mm": handle["displacement_mm"][point_index],
-                    "std_mm": None, "point_id": int(handle["point_ids"][point_index]),
+                    "std_mm": None, "point_id": str(int(handle["point_ids"][point_index])),
                     "velocity_mm_year": float(handle["velocity_mm_year"][point_index]),
                     "velocity_std_mm_year": float(handle["velocity_std_mm_year"][point_index])}
         payload["scientific_readiness"] = "NOT_VALIDATED"

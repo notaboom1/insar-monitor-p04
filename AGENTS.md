@@ -2,48 +2,51 @@
 
 ## Project context and current boundary
 
-This is an existing project, not a greenfield architecture task. Preserve the approved design.
-Application baseline: M0.2, Python package version 0.3.0. The handoff adds documentation,
-explicit TODO modules and repository checks, not a new SAR algorithm or a new architecture.
+This is an existing project. Preserve the approved architecture and tie changes to current
+source evidence. The package version is 0.3.0. `README.md` and
+`docs/SUPPORT_EVIDENCE_MATRIX_2026-12-02_UK.md` describe current runtime boundaries.
 
-The runtime already implements ASF SLC/BURST metadata discovery, AOI validation, separate
-ascending/descending relative-orbit stack screening, subset planning, evidence/replay,
-bounded single-burst download with cache/resume, and a limited SAFE validator.
-`geometry.py`, `reference.py`, `network.py` are numerical primitives, NOT a complete InSAR pipeline.
-The existing static UI is in `src/insar_monitor/web/`. `frontend/` is only the planned
-React/Next.js client, not a second working UI. Production services do not yet exist.
+The project has two distinct profiles. `local_desktop` is the single-user Windows/native
+desktop with a local queue, map and time-series viewer, and bounded SAFE, SBAS and PS paths.
+`server_metadata` is the FastAPI metadata service; prepared PS-stack runs are optional and
+use a local SQLite registry with one leased worker owner. PostgreSQL/PostGIS, Celery/RabbitMQ,
+object storage, multi-user controls and production service guarantees remain planned. Neither
+Native Desktop nor SQLite support means those production services exist.
 
-Historical M0.2 evidence: 256 passed, 2 opt-in live tests skipped in ordinary pytest.
-The separately attempted live validation FAILED on DNS. No real burst ZIP or radar samples
-were acquired; Earthdata authorization and actual provider SAFE compatibility remain unverified.
-Do not turn this historical failure into a current success or claim scientific validation.
-Fresh handoff checks are in `reports/handoff/` and `docs/HANDOFF_VALIDATION_UK.md`.
+The audit follow-up started from commit `030fcba7edda723245fad206b829c7160439aa63`.
+Fresh changes and their actual checks belong to the dated support matrix. Historical M0.2
+and earlier review reports remain valid for their snapshots, not as a description of current
+behavior. Scientific readiness remains `NOT_VALIDATED`; software tests, structural checks and
+synthetic results are not geodetic acceptance.
 
 ## Sources and reading order
 
-For initial onboarding read README.md, TODO.md (P0), and docs/CODEX_HANDOFF_UK.md.
+For onboarding read README.md, TODO.md and the current dated support matrix.
 For architectural boundaries consult docs/ARCHITECTURE_APPROVED_UK.md (authoritative design,
 unaltered), docs/ARCHITECTURE_UK.md (the same core design retained from the package), and
 ALREADY APPROVED docs/ADR_0002_SINGLE_BURST_ZIP.md (the bounded one-burst pilot).
 Use docs/VALIDATION.md and reports/m02/ for historical M0.2 validation limits.
-Use docs/IMPLEMENTATION_STATUS.md for file ownership and actual vs planned functionality.
+Use the dated support matrix for current capability boundaries; `docs/IMPLEMENTATION_STATUS.md`
+is a chronological ledger and may contain older snapshot statements.
 Do not re-read all documents for a typo fix; read the sources relevant to the requested change.
 When the sources do not settle a contract, document the gap instead of inventing it.
 
 ## Non-negotiable boundaries
 
 - Keep the modular Python/FastAPI control plane; no heavy SAR inside HTTP handlers.
-- Keep the approved classic chain: ASF bursts -> multi-burst burst2safe -> ISCE2 topsStack
-  -> StaMPS for classic PS or MintPy for SBAS -> geodesy/quality/publication.
-  The implemented one-burst ZIP pilot is not a replacement for the later multi-burst integration.
-- PostgreSQL/PostGIS, Celery/RabbitMQ, object storage and separate processor containers stay
-  planned; do not silently substitute SQLite, Redis, a different SAR engine or a new framework.
+- Keep the approved classic chain and distinguish it from the integrated native paths.
+  Native PS/SBAS engines are not StaMPS/MintPy parity claims. The local API worker is not
+  multi-user production orchestration.
+- SQLite is an implemented local PS-run registry. Do not describe it as the planned
+  PostgreSQL/Celery control plane or silently change either profile's contracts.
 - Preserve current module paths and public CLI/API contracts unless a demonstrated defect
   requires a minimal change. Do not move the existing working code to match an imagined tree.
 - TODO modules contain `IMPLEMENTED = False` and no success-returning algorithms. They are
   not wired into routes/workers. Replace a placeholder only within an authorized task and
   add meaningful tests; do not create mock processing to fill an architecture diagram.
-- Do not implement optional engine alternatives or forecasting ahead of the live acquisition gate.
+- Do not add an engine alternative or forecasting work ahead of the agreed gates.
+- Work as one agent. Do not delegate or start additional agent chats unless the user directly
+  asks to enable that.
 
 ## Scientific/data rules
 
@@ -65,10 +68,9 @@ checksums, versions, diagnostic logs, reason codes and independent validation li
 
 ## Dependencies, credentials, execution
 
-Use pyproject.toml as the dependency source. requirements-runtime.lock and requirements-io.lock
-are reference constraints, not portable hash-locked guarantees. SAR/MATLAB dependencies must
-live in their own processor images, not in the API environment. Do not add frontend or worker
-dependencies until implementing the corresponding approved component.
+Use `pyproject.toml` as the dependency source. Keep runtime profiles on their declared extras,
+and keep metadata imports and health checks working without SciPy/HDF5. Lock files are reference
+constraints, not portable hash-locked guarantees.
 
 Never print, commit or include Earthdata credentials, `.netrc`, `.env`, auth cookies or signed
 URLs in reports. Use local environment/.netrc only. Do not read those secret files into the
@@ -104,13 +106,14 @@ Playwright/Chromium and writes historical qa paths; use a new output path for ne
 
 ## Delivery discipline
 
-Start with the first unfinished P0 task in TODO.md, not a new feature module.
+Start with the user's current authorized scope and current audit gates, not a new feature module.
 Preserve historical reports; write fresh evidence under work/ or a new reports directory.
 Do not claim Windows/macOS/Docker/live/scientific checks unless they actually ran and passed.
 Record the commands, environment, passed/failed/skipped counts and validation boundary.
 For each increment report Completed / Validation / Problems / Next step, list changed files,
 and stop at the requested scope. No automatic advance to the next large module.
-Update TODO.md and docs/IMPLEMENTATION_STATUS.md when a capability actually changes.
+Update the current status matrix and TODO.md when support or a gate changes; keep historical
+reports intact.
 FILES.md/HANDOFF_MANIFEST.json describe the delivered snapshot; update them when preparing
 a new handoff, but do not rewrite historical M0.2 manifests as if they were current evidence.
 

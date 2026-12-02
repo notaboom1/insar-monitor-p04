@@ -21,6 +21,7 @@ import h5py
 import numpy as np
 
 from insar_monitor.processing.native_sbas_workflow import NativeSBASConfig, verify_native_sbas_output
+from insar_monitor.resources import fernandina_fixture_directory
 
 
 def digest(path):
@@ -33,8 +34,7 @@ def main():
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--executable", type=Path, help="Absolute bundled insar-native-sbas executable")
     args = parser.parse_args()
-    root = Path(__file__).resolve().parents[1]
-    fixture = root / "tests" / "data" / "native_sbas_fernandina"
+    fixture = fernandina_fixture_directory()
     manifest = json.loads((fixture / "manifest.json").read_text(encoding="utf-8"))
     for record in manifest["files"]:
         path = fixture / record["path"]

@@ -29,6 +29,10 @@ from packaging.requirements import Requirement
 from packaging.specifiers import SpecifierSet
 from packaging.utils import canonicalize_name, parse_wheel_filename
 from packaging.version import Version
+from native_release_contract import (
+    PS_KERNEL_SOURCE, PS_LICENSE, PS_NATIVE_ROOT, PS_NOTICE,
+    REQUIRED_NATIVE_RELEASE_INPUTS,
+)
 
 
 PYTHON_VERSION = "3.14.10"
@@ -280,8 +284,16 @@ def included_source(path, source):
 
 
 def source_snapshot(repo):
-    files = [repo / "pyproject.toml", repo / "scripts/build_native_desktop_windows.py",
-             repo / "third_party/psinsar/native/pskernels.cpp"]
+    required = [repo / name for name in REQUIRED_NATIVE_RELEASE_INPUTS]
+    missing = [path.relative_to(repo).as_posix() for path in required if not path.is_file() or path.is_symlink()]
+    if missing:
+        raise FileNotFoundError("Required native release sources are missing: " + ", ".join(missing))
+    files = [repo / "pyproject.toml", repo / "setup.py", repo / "scripts/build_native_desktop_windows.py",
+             repo / "scripts/native_release_contract.py", repo / "scripts/check_native_release_inputs.py",
+             repo / "scripts/check_native_desktop_windows.py", repo / "scripts/verify_installed_ps_wheel.py",
+             repo / "scripts/accept_native_desktop_installer.ps1", repo / ".github/workflows/native-desktop.yml",
+             repo / PS_KERNEL_SOURCE, repo / PS_LICENSE, repo / PS_NOTICE,
+             repo / "tests/test_native_geometry.py", repo / "third_party/psinsar-engine-0.2.0/tests/test_native.py"]
     files.extend(sorted((repo / "packaging/native_desktop").glob("*")))
     for package in ("insar_monitor", "isce2_s1", "psinsar"):
         root = repo / "src" / package
@@ -308,6 +320,15 @@ def build(args):
     inputs, output = args.inputs.resolve(strict=True), args.output_dir.absolute()
     if output.exists() or output.is_symlink():
         raise ValueError("Build output directory must be new")
+    revision_result = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo,
+        check=False, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if revision_result.returncode:
+        raise RuntimeError("A committed source revision is required to build the private Windows release")
+    source_revision = revision_result.stdout.strip()
+    status_result = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=repo,
+        check=False, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if status_result.returncode or status_result.stdout.strip():
+        raise RuntimeError("Build from a clean committed checkout so release evidence binds to one exact SHA")
     project = tomllib.loads((repo / "pyproject.toml").read_text())["project"]
     initial_sources = source_snapshot(repo)
     version = project["version"]
@@ -326,6 +347,8 @@ def build(args):
     output.mkdir(parents=True)
     logs = output / "logs"
     logs.mkdir()
+    preflight = command([sys.executable, repo / "scripts/check_native_release_inputs.py",
+        "--report", logs / "source-preflight.json"], logs / "source-preflight-command.txt")
     zig_version = command([zig, "version"], logs / "zig-version.txt")
     if zig_version != "0.15.2":
         raise ValueError("Unexpected Zig version")
@@ -356,7 +379,7 @@ def build(args):
     ps_native = app / "psinsar/_native/pskernels.dll"
     ps_native.parent.mkdir(parents=True, exist_ok=True)
     compile_ps = [zig, "c++", "-target", "x86_64-windows-gnu", "-O3", "-std=c++17",
-        "-fno-fast-math", "-shared", repo / "third_party/psinsar/native/pskernels.cpp", "-o", ps_native]
+        "-fno-fast-math", "-shared", repo / PS_KERNEL_SOURCE, "-o", ps_native]
     command(compile_ps, logs / "ps-native-build.txt")
     required = {"InSARMonitor.exe": (2, set()),
         "app/isce2_s1/lib/isce2_s1_native.dll": (None, {"s1_native_version", "s1_orbit_interpolate", "s1_resample_complex"}),
@@ -390,18 +413,28 @@ def build(args):
     licenses = payload / "licenses"
     licenses.mkdir()
     shutil.copyfile(runtime / "LICENSE.txt", licenses / "PYTHON-LICENSE.txt")
-    for package in ("isce2_s1", "psinsar"):
-        third = repo / "third_party" / package
-        for path in sorted(third.rglob("*")):
+    license_sources = {
+        "isce2_s1": (repo / "src/isce2_s1", [
+            path for path in sorted((repo / "src/isce2_s1").rglob("*"))
+            if path.is_file() and any(word in path.name.upper() for word in ("LICENSE", "NOTICE", "COPYING", "SOURCE_ORIGIN"))
+        ]),
+        "psinsar": (repo / PS_NATIVE_ROOT.parent, [repo / PS_LICENSE, repo / PS_NOTICE]),
+    }
+    for package, (source_root, paths) in license_sources.items():
+        if not source_root.is_dir() or any(not path.is_file() for path in paths):
+            raise FileNotFoundError(f"Required license source files are absent: {package}")
+        for path in paths:
             if (path.is_file() and (any(word in path.name.upper() for word in ("LICENSE", "NOTICE", "COPYING", "SOURCE_ORIGIN"))
                     or path.name == "UPSTREAM.md")):
-                destination = licenses / package / path.relative_to(third)
+                destination = licenses / package / path.relative_to(source_root)
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(path, destination)
     # Retain exact source of the two binaries compiled for this distribution.
     (licenses / "compiled-sources").mkdir()
     shutil.copyfile(template / "launcher.c", licenses / "compiled-sources/launcher.c")
-    shutil.copyfile(repo / "third_party/psinsar/native/pskernels.cpp", licenses / "compiled-sources/pskernels.cpp")
+    shutil.copyfile(repo / PS_KERNEL_SOURCE, licenses / "compiled-sources/pskernels.cpp")
+    if digest(licenses / "psinsar/LICENSE") != digest(repo / PS_LICENSE) or digest(licenses / "psinsar/NOTICE.md") != digest(repo / PS_NOTICE):
+        raise ValueError("The private release must include the original PS engine LICENSE and NOTICE")
     for filename in ("LICENSE", "LICENSE.txt", "COPYING"):
         if (repo / filename).is_file():
             shutil.copyfile(repo / filename, licenses / f"PROJECT-{filename}")
@@ -414,6 +447,7 @@ def build(args):
     if len({item["path"].casefold() for item in files}) != len(files):
         raise ValueError("Payload has a case-insensitive Windows path collision")
     manifest = {"schema_version": "insar-monitor-windows-payload/1", "product_version": version,
+        "source_revision": source_revision,
         "platform": "windows-x86_64", "minimum_windows": "Windows 10", "python_version": PYTHON_VERSION,
         "python_archive": record(archive), "dependencies": dependencies,
         "wheels": [record(path) for path in wheels], "files": files,
@@ -463,7 +497,8 @@ def build(args):
     write_json(output / "source-snapshot.json", initial_sources)
     build_report = {"schema_version": "insar-monitor-windows-build/1", "status": "BUILT_NOT_WINDOWS_EXECUTED",
         "created_utc": datetime.now(timezone.utc).isoformat(), "elapsed_seconds": time.perf_counter()-started,
-        "build_host": sys.platform, "product_version": version, "python_version": PYTHON_VERSION,
+        "build_host": sys.platform, "source_revision": source_revision,
+        "product_version": version, "python_version": PYTHON_VERSION,
         "zig_version": zig_version, "nsis_version": nsis_version,
         "python_archive": record(archive), "portable": record(portable),
         "installer": None if installer is None else record(installer),

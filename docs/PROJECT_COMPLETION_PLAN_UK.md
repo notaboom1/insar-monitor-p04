@@ -1,6 +1,25 @@
 # InSAR Monitor P04 — аудит і план завершення
 
-Актуальний зведений план і джерело статусів станом на **2026-12-02**. Він замінює застарілі твердження про відсутність PS/SBAS worker-ів або HTTP `501`, але не скасовує історичні аудити та їхні докази.
+Актуальний зведений план і джерело статусів станом на **2026-12-02**. Останнє доповнення — нижче; воно задає точний baseline для аудиту, не переписуючи попередні результати.
+
+## Аудиторський follow-up F01–F09 — 2026-12-02
+
+Користувацький аудит: `E:\project_insar\auditresults\INSAR_AUDIT_HANDOFF_2026-12-02`.
+Перевірений baseline HEAD `030fcba7edda723245fad206b829c7160439aa63`; виправлення ізольовані у
+гілці `codex/audit-stabilization-20261202`. Зміни стосуються прив'язки map/log до різних job
+identities (F01), незмінної історії спроб PS resume (F02), singleton manager та міжпроцесного
+lease (F03), canonical Windows native paths (F04), platform-tagged wheel із DLL/licenses (F05),
+pinned Fernandina resolver і PS CI suite (F06), metadata-only API startup/health (F07), точних
+signed int64 IDs (F08), і виправлення поточної матриці підтримки (F09).
+
+Фактичні результати кожного check, точний commit та залишкові межі оновлюються у
+[`SUPPORT_EVIDENCE_MATRIX_2026-12-02_UK.md`](SUPPORT_EVIDENCE_MATRIX_2026-12-02_UK.md).
+Незібраний/неперевірений installer, portable bundle чи контейнер не можна позначати як passed;
+цей follow-up не змінює `scientific_readiness=NOT_VALIDATED`.
+
+## Попередній зведений план
+
+Наведений нижче раніший follow-up містить власний знімок стану та свої звіти. Він зберігається як історичне джерело.
 
 ## Аудит і відтворюваний стан
 

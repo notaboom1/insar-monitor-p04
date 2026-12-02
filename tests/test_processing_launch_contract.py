@@ -108,6 +108,21 @@ def test_supervisor_caps_retained_log_and_hashes_full_stream(tmp_path):
     assert result.process_tree_stopped is True
 
 
+def test_supervisor_starts_worker_when_attempt_log_path_is_deep(tmp_path):
+    attempt_directory = tmp_path
+    while len(str((attempt_directory / "worker.log").resolve())) < 235:
+        attempt_directory = attempt_directory / "nested-run-0123456789"
+    output = attempt_directory / "worker.log"
+    assert len(str(output.resolve())) < 260
+
+    result = run_supervised([sys.executable, "-c", "print('worker-ok')"],
+                            cwd=tmp_path, log_path=output, timeout_seconds=10)
+
+    assert result.returncode == 0
+    assert output.read_text(encoding="utf-8").strip() == "worker-ok"
+    assert result.process_tree_stopped is True
+
+
 def test_supervisor_terminates_process_on_timeout_on_supported_platforms(tmp_path):
     result = run_supervised([sys.executable, "-c", "import time; time.sleep(30)"],
                             cwd=tmp_path, log_path=tmp_path / "single-timeout.log",

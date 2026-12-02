@@ -12,6 +12,8 @@ from datetime import datetime, timezone
 import hashlib
 import http.cookiejar
 import importlib
+import importlib.metadata
+import importlib.util
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -53,7 +55,7 @@ def probe_private_runtime(bundle):
     """Called only in the child bundled interpreter, never in the driver."""
     bundle = Path(bundle).resolve(strict=True)
     modules = {}
-    for name in ("numpy", "scipy", "h5py", "fastapi", "uvicorn", "pyTMD", "defusedxml",
+    for name in ("numpy", "scipy", "h5py", "fastapi", "uvicorn", "defusedxml",
                  "shapely", "pyproj", "tifffile", "insar_monitor.desktop", "isce2_s1._native", "psinsar.native"):
         module = importlib.import_module(name)
         path = Path(module.__file__).resolve(strict=True)
@@ -71,9 +73,19 @@ def probe_private_runtime(bundle):
         raise ValueError("Both actual native libraries must load; fallback is not acceptance")
     if not Path(ps["path"]).resolve().is_relative_to(bundle):
         raise ValueError("PS native library escaped the private bundle")
+    tide_spec = importlib.util.find_spec("pyTMD")
+    tide = {"available": tide_spec is not None, "version": None, "module_path": None}
+    if tide_spec is not None:
+        module = importlib.import_module("pyTMD")
+        tide_path = Path(module.__file__).resolve(strict=True)
+        if not tide_path.is_relative_to(bundle):
+            raise ValueError("Optional pyTMD module escaped the private bundle")
+        tide["version"] = importlib.metadata.version("pyTMD")
+        tide["module_path"] = str(tide_path.relative_to(bundle))
     return {"status":"PRIVATE_RUNTIME_OBSERVED", "python":platform.python_version(),
         "executable":str(Path(sys.executable).resolve()), "module_paths":modules,
-        "sentinel1_native":s1, "ps_native":ps, "isolated":True, "scientific_acceptance":False}
+        "sentinel1_native":s1, "ps_native":ps, "optional_tides":tide,
+        "isolated":True, "scientific_acceptance":False}
 
 
 def verify_real_job(directory, expected):
@@ -200,7 +212,7 @@ def accept(args,report,output):
     example=bundle/"app/insar_monitor/desktop_examples/fernandina"
     reference=args.reference_dir.resolve(strict=True) if args.reference_dir else example
     if not (reference/"expected.npz").is_file():
-        reference=script.parents[1]/"tests/data/native_sbas_fernandina"
+        raise FileNotFoundError("The required Fernandina fixture is absent from the selected bundle/reference")
     expected=reference/"expected.npz"
     if digest(example/"crop.h5")!=CROP_SHA256 or digest(expected)!=EXPECTED_SHA256:
         raise ValueError("The real example or frozen numerical reference differs from its pinned identity")
@@ -252,6 +264,15 @@ def accept(args,report,output):
         for kind in ("sentinel1","ps"):
             if capabilities["engines"][kind].get("available") is not True:
                 raise ValueError("Desktop native capability differs from the private-runtime probe")
+        tides = capabilities["correction_backends"]["solid_earth_tide"]
+        observed_tides = report["runtime"]["optional_tides"]
+        if tides.get("available") is True:
+            if observed_tides.get("available") is not True or observed_tides.get("version") != tides.get("required_version"):
+                raise ValueError("Desktop advertised tides without its required bundled pyTMD version")
+        elif "solid_earth_tide" in capabilities.get("corrections", []):
+            raise ValueError("Desktop advertised an optional tides correction without a capable backend")
+        report["optional_tides_acceptance"] = {"advertised": tides.get("available") is True,
+            "bundled": observed_tides.get("available") is True, "version": observed_tides.get("version")}
         offered=next(item for item in capabilities["examples"] if item["id"]=="fernandina")
         if Path(offered["input"]).resolve()!=(example/"crop.h5").resolve():
             raise ValueError("HTTP example is not the actual bundled real-data input")

@@ -239,10 +239,29 @@ def test_restart_never_promotes_an_incomplete_job(tmp_path):
 def test_ps_real_child_process_result_viewer(tmp_path):
     from vendor_helpers.psinsar_synthetic import make_stack,demo_config
     from psinsar.io import write_stack
-    stack,_=make_stack(side=8,epochs=24)
+    stack,truth=make_stack(side=8,epochs=24)
+    good_indices=np.flatnonzero(truth['good_points'])
+    ids=np.arange(stack.shape[0],dtype=np.int64)+100000
+    int64_min=-(2**63);large_id=2**53+1
+    ids[good_indices[0]]=int64_min
+    ids[good_indices[1]]=large_id
+    ids[good_indices[2]]=-7
+    ids[good_indices[3]]=2**63-1
+    stack.point_ids=ids
     source=tmp_path/'explicit-analytic-ps.h5';write_stack(source,stack)
+    config=asdict(demo_config());config['reference_point_id']=str(int64_min)
     spec={'schema_version':'insar-native-job/1','kind':'ps','input':str(source.resolve()),
-          'parameters':asdict(demo_config())}
+          'parameters':config,'stable_control_ids':[str(int64_min),str(large_id),'-7']}
+    from insar_monitor.processing.native_pipeline import NativePipelineError,validate_native_job
+    normalized=validate_native_job(spec)
+    assert normalized['parameters']['reference_point_id']==str(int64_min)
+    assert normalized['stable_control_ids']==[str(int64_min),str(large_id),'-7']
+    unsafe={**spec,'parameters':{**config,'reference_point_id':large_id}}
+    with pytest.raises(NativePipelineError,match='POINT_ID_UNSAFE_NUMBER'):
+        validate_native_job(unsafe)
+    out_of_range={**spec,'parameters':{**config,'reference_point_id':str(2**63)}}
+    with pytest.raises(NativePipelineError,match='POINT_ID_RANGE'):
+        validate_native_job(out_of_range)
     with client_for(tmp_path) as client:
         headers=authenticate(client)
         response=client.post('/api/jobs',json={'specification':spec},headers=headers)
@@ -252,8 +271,15 @@ def test_ps_real_child_process_result_viewer(tmp_path):
         result=client.get(f'/api/jobs/{job_id}/map')
         assert result.status_code==200,result.text
         assert result.json()['kind']=='points'
-        pixel=client.get(f'/api/jobs/{job_id}/pixel?point_index=0')
+        mapped=result.json()
+        assert all(isinstance(point_id,str) for point_id in mapped['point_ids'])
+        assert str(int64_min) in mapped['point_ids']
+        assert str(int64_min) in mapped['metadata']['reference_point_ids'].values()
+        point_position=mapped['point_ids'].index(str(int64_min))
+        product_index=mapped['point_indices'][point_position]
+        pixel=client.get(f'/api/jobs/{job_id}/pixel?point_index={product_index}')
         assert pixel.status_code==200,pixel.text
+        assert pixel.json()['point_id']==str(int64_min)
         assert len(pixel.json()['displacement_mm'])==24
         product = Path(record["output_directory"]) / record["result"]["products"][0]["directory"]
         external = tmp_path / "external uncertainty.h5"

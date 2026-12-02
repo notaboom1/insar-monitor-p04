@@ -11,6 +11,7 @@ from pathlib import Path
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import uuid
@@ -190,12 +191,14 @@ def run_supervised(argv: Sequence[str], *, cwd: Path, log_path: Path,
 
     with target_log.open("xb") as log_file:
         with ExitStack() as cleanup:
-            temp = target_log.parent
-            gate = temp / f".insar-process-{identifier}.start"
-            status_path = temp / f".insar-process-{identifier}.exit"
-            pid_path = temp / f".insar-process-{identifier}.pid"
-            for transient in (gate, status_path, pid_path):
-                cleanup.callback(lambda path=transient: path.unlink(missing_ok=True))
+            # Keep the coordination files in a short-lived private temp folder.
+            # An attempt log can already be nested under a long user profile and
+            # run ID; adding another UUID-sized filename can exceed MAX_PATH on
+            # Windows before the worker even starts.
+            temp = Path(cleanup.enter_context(tempfile.TemporaryDirectory(prefix="insar-p-")))
+            gate = temp / "s"
+            status_path = temp / "e"
+            pid_path = temp / "p"
             launch_argv = command
             creation: dict[str, object] = {}
             if os.name == "nt":

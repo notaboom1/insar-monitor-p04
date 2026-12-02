@@ -310,10 +310,6 @@ def test_prepared_isce_import_rejects_ancestor_links_outside_declared_source(tmp
     assert not output.exists() and not output.with_suffix(".sources.json").exists()
 
 
-@pytest.mark.skipif(
-    not (Path(__file__).parent/'data/native_sbas_fernandina/manifest.json').is_file(),
-    reason='Optional frozen Fernandina acceptance data are not included in this checkout',
-)
 def test_real_fernandina_workflow_matches_frozen_upstream_without_mintpy_or_network(tmp_path):
     """Real prepared data and frozen official estimates; no claim of physical truth."""
     h5py = pytest.importorskip("h5py")
@@ -325,8 +321,9 @@ def test_real_fernandina_workflow_matches_frozen_upstream_without_mintpy_or_netw
     from insar_monitor.processing.native_sbas_workflow import (
         NativeSBASConfig, run_native_sbas, verify_native_sbas_output,
     )
+    from insar_monitor.resources import fernandina_fixture_directory
 
-    fixture = Path(__file__).parent / "data/native_sbas_fernandina"
+    fixture = fernandina_fixture_directory()
     payload = (fixture / "manifest.json").read_bytes()
     assert hashlib.sha256(payload).hexdigest() == "07114de822d6b62227b3865a2b593802b7ef5987d8199af86272e31d0bcb9b30"
     manifest = json.loads(payload)
