@@ -52,7 +52,7 @@ def test_dependencies_and_versions_preserve_application_contract():
     assert doc['project']['version'] == __version__ == app.version
     assert doc['project']['scripts']['insar-monitor'] == 'insar_monitor.cli:main'
     dev = (ROOT / 'requirements-dev.txt').read_text(encoding='utf-8')
-    assert '-e .[test,geodesy,io,browser,diagnostics]' in dev
+    assert '-e .[test,geodesy,io,browser,diagnostics,embedded]' in dev
     assert set(doc['project']['optional-dependencies']['diagnostics']) == {
         'requests==2.32.5', 'asf-search==10.2.0',
         'tifffile==2026.5.15', 'defusedxml==0.7.1'}

@@ -1,6 +1,8 @@
 """Real local HTTP/process boundary tests; analytic scenes exist only in tests."""
 from dataclasses import asdict
 import hashlib
+import insar_monitor.desktop_jobs as desktop_jobs_module
+import importlib.metadata
 import io
 import json
 from pathlib import Path
@@ -16,7 +18,9 @@ import pytest
 
 from insar_monitor.desktop import create_desktop_app, _desktop_streams, _verify_ps_product
 from insar_monitor.desktop_jobs import (LocalJobQueue, QueueBusyError, QueueUnavailableError,
-                                        _worker_python, atomic_json, read_json, worker_lease_busy)
+                                        _completion_inventory, _worker_matches_launched_process,
+                                        _worker_python, atomic_json,
+                                        read_json, sha256_file, worker_lease_busy)
 from insar_monitor.processing.native_sbas_io import create_native_stack
 
 ORIGIN = "http://127.0.0.1:8765"
@@ -55,6 +59,97 @@ def authenticate(client):
     response = client.get("/bootstrap", params={"token":TOKEN})
     assert response.status_code==200
     return {"X-Insar-Request":"1","Origin":ORIGIN}
+
+
+@pytest.mark.parametrize(("ready", "launched_pid", "windows", "matches"), [
+    ({"pid": 7}, 7, False, True),
+    ({"pid": 8, "parent_pid": 7}, 7, True, True),
+    ({"pid": 8, "parent_pid": 7}, 7, False, False),
+    ({"pid": 8, "parent_pid": 9}, 7, True, False),
+    ({"pid": True, "parent_pid": 7}, 7, True, False),
+    ({"pid": 0, "parent_pid": 7}, 7, True, False),
+    ({"pid": -1, "parent_pid": 7}, 7, True, False),
+    ({"pid": 8, "parent_pid": True}, 7, True, False),
+])
+def test_worker_handshake_matches_direct_process_or_windows_launcher(ready, launched_pid, windows, matches):
+    assert _worker_matches_launched_process(ready, launched_pid, windows=windows) is matches
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("scientific_readiness", "VALIDATED"),
+    ("scientific_acceptance", True),
+])
+def test_completion_rejects_product_level_scientific_promotion(tmp_path, field, value):
+    job = tmp_path / "job"
+    output = job / "output"
+    output.mkdir(parents=True)
+    request = job / "request.json"
+    atomic_json(request, {"schema_version": "test-request/1"})
+    result = {
+        "schema_version": "insar-native-job-result/1",
+        "state": "COMPLETED",
+        "kind": "sbas",
+        "scientific_readiness": "NOT_VALIDATED",
+        "scientific_acceptance": False,
+        "products": [{
+            "kind": "sbas",
+            "directory": "sbas",
+            "scientific_readiness": "NOT_VALIDATED",
+            "scientific_acceptance": False,
+        }],
+    }
+    result["products"][0][field] = value
+    atomic_json(output / "job.json", result)
+    record = {"kind": "sbas", "request_sha256": sha256_file(request)}
+
+    with pytest.raises(ValueError, match="Product science status must remain NOT_VALIDATED and unaccepted"):
+        _completion_inventory(job, record, result)
+
+
+def test_atomic_json_retries_transient_replace_denial(tmp_path, monkeypatch):
+    path = tmp_path / "progress.json"
+    atomic_json(path, {"stage": "old"})
+    replace = desktop_jobs_module.os.replace
+    calls = 0
+
+    def transient_denial(source, destination):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise PermissionError("temporary Windows sharing violation")
+        return replace(source, destination)
+
+    monkeypatch.setattr(desktop_jobs_module.os, "replace", transient_denial)
+    atomic_json(path, {"stage": "new"})
+    assert calls == 2
+    assert read_json(path) == {"stage": "new"}
+
+
+def test_atomic_json_sha256_handles_windows_stat_semantics(tmp_path):
+    path = tmp_path / "atomic-record.json"
+    atomic_json(path, {"payload": "written and closed before hashing"})
+    assert sha256_file(path) == hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_capabilities_report_missing_optional_tide_backend(tmp_path, monkeypatch):
+    installed_version = importlib.metadata.version
+
+    def version_or_missing(name):
+        if name == "pyTMD":
+            raise importlib.metadata.PackageNotFoundError(name)
+        return installed_version(name)
+
+    monkeypatch.setattr("insar_monitor.desktop.importlib.metadata.version", version_or_missing)
+    with client_for(tmp_path) as client:
+        authenticate(client)
+        response = client.get("/api/capabilities")
+
+    assert response.status_code == 200, response.text
+    capabilities = response.json()
+    assert "solid_earth_tide" not in capabilities["corrections"]
+    assert capabilities["correction_backends"]["solid_earth_tide"] == {
+        "package": "pyTMD", "required_version": "3.1.0", "installed_version": None, "available": False}
+    assert capabilities["versions"]["pyTMD"] is None
 
 
 def test_origin_session_and_request_boundary(tmp_path):

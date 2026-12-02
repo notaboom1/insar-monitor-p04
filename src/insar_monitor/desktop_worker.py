@@ -73,8 +73,8 @@ def main(argv=None):
         record = read_json(directory / "job.json")
         if record.get("launch_token") != args.launch_token or record.get("state") not in ("RUNNING", "CANCELLING"):
             raise ValueError("Worker does not match its queue launch record")
-        atomic_json(directory / "worker.json", {"pid": os.getpid(), "state": "READY",
-            "launch_token": args.launch_token, "created_utc": utc_now()})
+        atomic_json(directory / "worker.json", {"pid": os.getpid(), "parent_pid": os.getppid(),
+            "state": "READY", "launch_token": args.launch_token, "created_utc": utc_now()})
         handshake = bytearray()
         while len(handshake) < 128:
             part = os.read(sys.stdin.fileno(), 1)
@@ -83,14 +83,40 @@ def main(argv=None):
             handshake.extend(part)
         if bytes(handshake) != args.launch_token.encode("ascii"):
             raise RuntimeError("Parent disappeared before granting the worker lease")
+        print("Worker handshake accepted", flush=True)
+        if cancelled():
+            raise InterruptedError("Processing cancelled before launch")
+        print("Loading native processing pipeline", flush=True)
+        from .processing.native_pipeline import run_native_job
+        specification = read_json(directory / "request.json")
+        # Warm native/scientific imports before starting the stdin watchdog. On
+        # Windows, a blocked stdin reader can deadlock NumPy's C-extension init.
+        import h5py
+        from scipy.linalg import solve_triangular as _solve_triangular
+        from scipy.sparse.csgraph import dijkstra as _dijkstra
+        from scipy.sparse.linalg import lsmr as _lsmr, splu as _splu
+        kind = specification["kind"]
+        if kind == "sbas":
+            from .processing.native_sbas_workflow import run_native_sbas as _run_native_sbas
+        elif kind == "ps":
+            from psinsar.pipeline import run as _run_ps_pipeline
+        elif kind in ("safe_sbas", "safe_ps"):
+            from isce2_s1.pipeline import PairConfig as _PairConfig
+            from isce2_s1.stack import process_stack as _process_stack
+            if kind == "safe_sbas":
+                from .processing.native_sbas_workflow import run_native_sbas as _run_native_sbas
+            else:
+                from psinsar.pipeline import run as _run_ps_pipeline
+        print("Native processing pipeline loaded", flush=True)
+        print("Native job request loaded", flush=True)
         threading.Thread(target=watch_parent, name="desktop-parent-watch", daemon=True).start()
         if cancelled():
             raise InterruptedError("Processing cancelled before launch")
-        from .processing.native_pipeline import run_native_job
-        result = run_native_job(read_json(directory / "request.json"), directory / "output",
-            progress=progress, cancel=cancelled)
+        print("Native processing started", flush=True)
+        result = run_native_job(specification, directory / "output", progress=progress, cancel=cancelled)
         if result.get("state") != "COMPLETED":
             raise RuntimeError("Pipeline did not return a completed receipt")
+        print("Native processing completed", flush=True)
         if cancelled():
             raise InterruptedError("Processing cancelled before completion publication")
         atomic_json(directory / "result.json", result)

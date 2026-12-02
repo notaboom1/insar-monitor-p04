@@ -85,13 +85,15 @@ python scripts/check_project.py --report work/project-check.json
 python -m pytest -q
 ```
 
-requirements-dev.txt встановлює extras `test,geodesy,io,browser`; Playwright потрібен
-лише для окремого локального UI smoke-тесту і не є runtime dependency.
+requirements-dev.txt встановлює extras `test,geodesy,io,browser,diagnostics,embedded`;
+Playwright потрібен лише для окремого локального UI smoke-тесту. Extra `embedded`
+містить pinned залежності для локальних ISCE2/PS/SBAS процесорів і не входить до
+базового runtime.
 Canonical dependencies: pyproject.toml. Constraints requirements-runtime.lock і
 requirements-io.lock - reference versions, не hash-locked cross-platform environment.
-Лише metadata: `python -m pip install -c requirements-runtime.lock -e .`.
-Повний pytest запуск потребує test/geodesy/io. SAR engines, MATLAB, Docker,
-PostgreSQL, RabbitMQ, object storage і React не потрібні для наявного metadata UI.
+Лише metadata API: `python -m pip install -c requirements-runtime.lock -e .`.
+Для локальної обробки запускається `insar-monitor-desktop`; PostgreSQL, RabbitMQ,
+object storage і React для цього профілю не потрібні.
 
 ## Локальний запуск UI/API
 

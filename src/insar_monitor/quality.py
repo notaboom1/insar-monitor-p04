@@ -56,8 +56,19 @@ def _safe_error_text(exc: BaseException) -> str:
 
 
 def _keys(value: Any, expected: set[str], name: str) -> Mapping[str, Any]:
-    if not isinstance(value, Mapping) or set(value) != expected:
-        _fail("QUALITY_SCHEMA_INVALID", f"{name} requires exactly {sorted(expected)}")
+    if not isinstance(value, Mapping):
+        _fail("QUALITY_SCHEMA_INVALID", f"{name} must be an object with exactly {sorted(expected)}")
+    missing = sorted(key for key in expected if key not in value)
+    unexpected = sorted(
+        key if isinstance(key, str) else f"<{type(key).__name__}>"
+        for key in value
+        if key not in expected
+    )
+    if missing or unexpected:
+        _fail(
+            "QUALITY_SCHEMA_INVALID",
+            f"{name} requires exactly {sorted(expected)}; missing={missing}; unexpected={unexpected}",
+        )
     return value
 
 
@@ -246,6 +257,14 @@ def _source(identifier: Any, artifacts: dict[str, dict], *, digest: str | None =
 
 
 def _protocol(document: dict) -> dict:
+    if isinstance(document, Mapping) and (
+        document.get("schema_version") == "insar-quality-protocol-draft/1"
+        or document.get("status") == "DRAFT_BLOCKED"
+    ):
+        _fail(
+            "QUALITY_POLICY_NOT_FROZEN",
+            "draft protocol is not an approved, frozen quality policy and cannot be evaluated",
+        )
     item = _keys(document, {"schema_version", "protocol_id", "claim", "units", "positive_direction",
                            "frozen_at_utc", "validation_opened_at_utc", "processing_snapshot_sha256",
                            "comparison_plan_sha256", "thresholds", "independence_statement",

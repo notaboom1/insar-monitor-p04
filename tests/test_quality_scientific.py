@@ -119,6 +119,32 @@ def test_actual_computation_with_full_reference_and_temporal_contrast(tmp_path):
     assert before == {p.name: p.read_bytes() for p in tmp_path.iterdir()}
 
 
+def test_explicitly_blocked_draft_protocol_is_not_reported_as_schema_error(tmp_path):
+    docs, artifacts = quality_documents()
+    docs["protocol"] = {
+        "schema_version": "insar-quality-protocol-draft/1",
+        "status": "DRAFT_BLOCKED",
+        "scope": "S1A DESC37 IW3 VV ZEGV-minus-STWK PS network LOS diagnostic",
+        "reason_codes": ["QUALITY_POLICY_NOT_FROZEN"],
+        "note": "No synthetic thresholds or acceptance policy are substituted.",
+    }
+    result = load_and_assess_quality(write_quality_case(tmp_path, docs, artifacts))
+    assert result["scientific_decision"] == "BLOCKED", result
+    assert result["reason_codes"] == ["QUALITY_POLICY_NOT_FROZEN"]
+    assert result["scientific_readiness"] == "NOT_VALIDATED"
+    assert result["product_promotion"] is False
+
+
+def test_schema_error_reports_missing_and_unexpected_keys(tmp_path):
+    docs, artifacts = quality_documents()
+    docs["protocol"]["unexpected_review_status"] = "not part of protocol v1"
+    del docs["protocol"]["covariance_assumptions"]
+    result = load_and_assess_quality(write_quality_case(tmp_path, docs, artifacts))
+    assert result["reason_codes"] == ["QUALITY_SCHEMA_INVALID"]
+    assert "missing=['covariance_assumptions']" in result["error"]
+    assert "unexpected=['unexpected_review_status']" in result["error"]
+
+
 def test_full_sar_control_cross_covariance_is_subtracted(tmp_path):
     docs, artifacts = quality_documents()
     c = docs["comparison"]["joint_covariance_m2"]

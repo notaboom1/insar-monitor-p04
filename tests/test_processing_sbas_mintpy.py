@@ -74,7 +74,7 @@ def test_mintpy_template_binds_exact_pairs_and_reference(tmp_path):
     root = _stack(tmp_path / "stack")
     report = _network(root)
     record = create_mintpy_template(root, report, tmp_path / "mintpy.cfg", reference_lalo=(52.1, 4.8))
-    template = Path(record["template_path"]).read_text()
+    template = Path(record["template_path"]).read_text(encoding="utf-8")
     assert record["pair_count"] == 3
     assert "mintpy.load.processor = isce" in template
     assert f"mintpy.load.demFile = {root.resolve() / 'merged' / 'geom_reference' / 'hgt.rdr'}" in template

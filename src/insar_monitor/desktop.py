@@ -32,6 +32,14 @@ def _secure_equal(left, right):
     return isinstance(left, str) and left.isascii() and secrets.compare_digest(left, right)
 
 
+def _distribution_version(name):
+    """Return an installed distribution version, or None for an optional dependency."""
+    try:
+        return importlib.metadata.version(name)
+    except importlib.metadata.PackageNotFoundError:
+        return None
+
+
 class _LocalBoundary:
     """Bound actual ASGI request bytes before FastAPI parses a JSON body."""
     def __init__(self, app, *, authority, origin, session):
@@ -263,12 +271,20 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         examples = ([{"id": "fernandina", "label": "Fernandina · справжні дані", "input": str(example.resolve()),
                      "input_format": "native", "reference_pixel": [16, 16], "reference_epoch": "2014-12-13",
                      "uncertainty_mode": "residual_iid", "coherence_min": .3}] if example.is_file() else [])
+        from .processing.native_sbas_workflow import ENGINE_VERSION
+        versions = {name: _distribution_version(name) for name in ("numpy", "scipy", "h5py", "pyTMD")}
+        tide_available = versions["pyTMD"] == "3.1.0"
+        corrections = ["troposphere", "ionosphere", "dem_error", "orbital_ramp"]
+        if tide_available:
+            corrections.append("solid_earth_tide")
         return {"profile": "local_desktop", "version": "0.2.0", "queue": "one_local_worker", "queue_status": queue.health(),
             "examples": examples,
-            "engines": {"sbas": "0.2.0", "sentinel1": backend_info(), "ps": native_status()},
+            "engines": {"sbas": ENGINE_VERSION, "sentinel1": backend_info(), "ps": native_status()},
             "jobs_directory": str(queue.root), "scientific_readiness": "NOT_VALIDATED",
-            "corrections": ["troposphere", "ionosphere", "dem_error", "orbital_ramp", "solid_earth_tide"],
-            "versions": {name: importlib.metadata.version(name) for name in ("numpy", "scipy", "h5py", "pyTMD")}}
+            "corrections": corrections,
+            "correction_backends": {"solid_earth_tide": {"package": "pyTMD", "required_version": "3.1.0",
+                                      "installed_version": versions["pyTMD"], "available": tide_available}},
+            "versions": versions}
 
     @app.get("/api/files")
     def files(directory: str = ""):

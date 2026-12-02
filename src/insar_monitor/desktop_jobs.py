@@ -38,7 +38,17 @@ def atomic_json(path, value):
             stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(temporary, path)
+        # Windows can briefly deny replacement while a concurrent reader has
+        # the old record open without FILE_SHARE_DELETE. Retry that sharing
+        # conflict; other failures still surface after a short bounded wait.
+        for attempt in range(12):
+            try:
+                os.replace(temporary, path)
+                break
+            except PermissionError:
+                if attempt == 11:
+                    raise
+                time.sleep(0.025)
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -100,7 +110,13 @@ def sha256_file(path):
     digest = hashlib.sha256()
     with Path(path).open("rb") as stream:
         opened = os.fstat(stream.fileno())
-        if (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns, opened.st_ctime_ns) != before:
+        opened_identity = (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns,
+                           opened.st_ctime_ns)
+        # Windows path stat and descriptor fstat expose incompatible ctime values.
+        # Keep the full path identity checks before and after the read; compare only
+        # fields with stable path/descriptor semantics while the handle is open.
+        expected_open_identity = before[:4] if os.name == "nt" else before
+        if opened_identity[:len(expected_open_identity)] != expected_open_identity:
             raise ValueError("Artifact changed before hashing")
         while chunk := stream.read(1024**2):
             digest.update(chunk)
@@ -207,6 +223,21 @@ def _worker_python(executable, *, windows=None):
     return str(path)
 
 
+def _worker_matches_launched_process(ready, launched_pid, *, windows=None):
+    """Match the launched process or a direct interpreter child behind a Windows launcher."""
+    if (not isinstance(ready, dict) or type(launched_pid) is not int
+            or launched_pid < 1):
+        return False
+    worker_pid = ready.get("pid")
+    if type(worker_pid) is not int or worker_pid < 1:
+        return False
+    if worker_pid == launched_pid:
+        return True
+    windows = os.name == "nt" if windows is None else windows
+    return (windows and type(ready.get("parent_pid")) is int
+            and ready["parent_pid"] == launched_pid)
+
+
 def owned_product_directory(base, relative):
     if (not isinstance(relative, str) or not relative or "\0" in relative
             or Path(relative).is_absolute() or ".." in Path(relative).parts):
@@ -239,6 +270,9 @@ def _completion_inventory(directory, record, result):
     for item in result["products"]:
         if not isinstance(item, dict) or item.get("kind") not in ("sbas", "ps"):
             raise ValueError("Unsupported completed product")
+        if (item.get("scientific_readiness") != "NOT_VALIDATED"
+                or item.get("scientific_acceptance") is not False):
+            raise ValueError("Product science status must remain NOT_VALIDATED and unaccepted")
         product = owned_product_directory(directory / "output", item.get("directory"))
         if str(product) in names:
             raise ValueError("Completed product directories are duplicated")
@@ -454,9 +488,12 @@ class LocalJobQueue:
             process, directory = self._process, self._directory(self._active_id)
             if process.poll() is None and not self._handshake_sent and (directory / "worker.json").exists():
                 ready, record = read_json(directory / "worker.json"), self._record(self._active_id)
-                if (ready.get("launch_token") != record.get("launch_token") or ready.get("pid") != process.pid
-                        or not worker_lease_busy(directory)):
-                    raise ValueError("Worker handshake identity or lease is invalid")
+                if ready.get("launch_token") != record.get("launch_token"):
+                    raise ValueError("Worker handshake launch token is invalid")
+                if not _worker_matches_launched_process(ready, process.pid):
+                    raise ValueError("Worker handshake process is not the launched process or its Windows launcher child")
+                if not worker_lease_busy(directory):
+                    raise ValueError("Worker handshake did not retain its exclusive lease")
                 try:
                     process.stdin.write((record["launch_token"] + "\n").encode("ascii"))
                     process.stdin.flush()
