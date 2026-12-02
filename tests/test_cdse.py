@@ -360,15 +360,18 @@ def test_cdse_archive_stream_without_length_is_byte_bounded(tmp_path):
     assert not output.with_name(output.name + ".part").exists()
 
 
-def test_cdse_pair_uses_one_deadline_for_metadata_and_downloads(tmp_path):
-    import time
+def test_cdse_pair_uses_one_deadline_for_metadata_and_downloads(tmp_path, monkeypatch):
+    from types import SimpleNamespace
     from insar_monitor.download_config import DownloadSettings
+    from insar_monitor.providers import cdse as cdse_module
 
+    clock = [0.0]
+    monkeypatch.setattr(cdse_module, "time", SimpleNamespace(monotonic=lambda: clock[0]))
     calls = []
 
     def handler(request):
         calls.append(request)
-        time.sleep(0.03)
+        clock[0] += 0.03
         record = dict(RECORD)
         record["Id"] = "aafd2d64-bd2c-4e92-9797-8321c7861ac9" if len(calls) == 2 else BURST_ID
         record["OrbitDirection"] = "DESCENDING" if len(calls) == 2 else "ASCENDING"
@@ -380,10 +383,9 @@ def test_cdse_pair_uses_one_deadline_for_metadata_and_downloads(tmp_path):
         with pytest.raises(CdseError) as caught:
             client.download_orbit_pair(BURST_ID, "aafd2d64-bd2c-4e92-9797-8321c7861ac9", tmp_path / "pair")
     assert caught.value.reason_code == "CDSE_DEADLINE_EXCEEDED"
-    # The deadline is deliberately short.  A loaded runner can consume it
-    # during the first mocked response, so one or two metadata requests are
-    # both valid; a third request would mean the pair deadline was reset.
-    assert 1 <= len(calls) <= 2
+    # Each metadata response consumes 30 ms from the same 50 ms pair budget;
+    # expiry during the second response must prevent the first download.
+    assert len(calls) == 2
     assert client.request_count == len(calls)
 
 

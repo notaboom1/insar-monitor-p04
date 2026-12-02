@@ -78,4 +78,4 @@ jobs:
           done
           test "$(docker inspect --format='{{.State.Health.Status}}' insar-monitor-p04-ci)" = "healthy"
           curl --fail --silent http://127.0.0.1:8000/health | python -c 'import json,sys; d=json.load(sys.stdin); assert d["profile"] == "server_metadata" and not d["prepared_ps_stack_processing_available"], d'
-          curl --fail --silent http://127.0.0.1:8000/v1/science/readiness | python -c 'import json,sys; d=json.load(sys.stdin); assert d["status"] == "NOT_VALIDATED", d'
+          curl --fail --silent http://127.0.0.1:8000/v1/science/readiness | python -c 'import json,sys; d=json.load(sys.stdin); assert d["scientific_readiness"] == "NOT_VALIDATED" and d["scientific_acceptance"] is False, d'

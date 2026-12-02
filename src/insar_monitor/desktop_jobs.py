@@ -340,6 +340,17 @@ class LocalJobQueue:
                         busy = worker_lease_busy(directory)
                         if busy:
                             self._orphans.add(directory.name)
+                        # Acquiring the queue lease while this job is still
+                        # nonterminal proves its previous queue owner was lost.
+                        # Record that at restart too: the worker may observe the
+                        # cancellation and release its lease before its stdin
+                        # watchdog gets scheduled to write this marker.
+                        owner_lost = directory / "owner_lost.json"
+                        if not owner_lost.exists():
+                            try:
+                                atomic_json(owner_lost, {"code": "PARENT_LOST", "updated_utc": utc_now()})
+                            except OSError:
+                                pass
                         item.update(state="CANCELLING" if busy else "INTERRUPTED", finished_utc=None if busy else utc_now(),
                             error={"code": "DESKTOP_RESTARTED", "message": "Previous worker ownership was lost; retained outputs are not promoted."})
                         atomic_json(directory / "job.json", item)

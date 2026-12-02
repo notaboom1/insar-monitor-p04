@@ -381,6 +381,24 @@ while True:
         owner.communicate(timeout=5)
 
 
+def test_restart_records_lost_owner_for_stale_job_without_worker(tmp_path):
+    root = tmp_path / "queue"
+    job_id = "a" * 32
+    directory = root / job_id
+    directory.mkdir(parents=True)
+    atomic_json(directory / "job.json", {
+        "id": job_id, "label": "stale worker", "kind": "sbas", "state": "RUNNING",
+        "created_utc": "2026-12-02T00:00:00+00:00", "started_utc": "2026-12-02T00:00:01+00:00",
+        "finished_utc": None, "scientific_readiness": "NOT_VALIDATED", "request_sha256": "0" * 64,
+    })
+
+    with LocalJobQueue(root, poll_seconds=.02) as restarted:
+        old = restarted.get(job_id)
+        assert old["state"] == "INTERRUPTED"
+        assert old["error"]["code"] == "DESKTOP_RESTARTED"
+        assert read_json(directory / "owner_lost.json")["code"] == "PARENT_LOST"
+
+
 def test_scheduler_failure_is_visible_and_retains_single_owner(tmp_path):
     spec = specification(tmp_path)
     root = tmp_path / "queue"
