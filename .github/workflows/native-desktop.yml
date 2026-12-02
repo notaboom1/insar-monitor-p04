@@ -68,7 +68,7 @@ jobs:
       - name: Require both actual Windows native libraries
         run: python -c "from isce2_s1._native import backend_info; from psinsar.native import native_status; a=backend_info(); b=native_status(); print(a,b); assert a['available'] and b['available']"
       - name: Require tests to import the current host PS source
-        run: python -c "import pathlib,psinsar; p=pathlib.Path(psinsar.__file__).resolve(); root=pathlib.Path('src/psinsar').resolve(); print(p); assert p.is_relative_to(root)"
+        run: python -c "from importlib.metadata import distribution; from pathlib import Path; import psinsar; d=distribution('insar-monitor'); p=Path(psinsar.__file__).resolve(); owned={Path(d.locate_file(f)).resolve() for f in (d.files or [])}; print(p); assert p in owned, 'psinsar was not installed from the current insar-monitor distribution'"
       - name: Test desktop process boundary and numerical components
         run: >-
           python -m pytest -q --junitxml=work/windows-tests.xml
@@ -100,6 +100,7 @@ jobs:
           path: |
             work/windows-tests.xml
             work/release-source-preflight.json
+            work/ps-native/Release/pskernels.dll
             work/windows-browser-smoke/
             work/windows-wheel/
             work/installed-wheel-check/
