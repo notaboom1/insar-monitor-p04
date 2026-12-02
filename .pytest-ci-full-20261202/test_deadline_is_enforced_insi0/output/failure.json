@@ -1,0 +1,13 @@
+{
+  "elapsed_seconds": 4000.0,
+  "error": {
+    "code": "DEADLINE_EXCEEDED",
+    "message": "DEADLINE_EXCEEDED: job exceeded timeout_seconds"
+  },
+  "kind": "sbas",
+  "products": [],
+  "schema_version": "insar-native-job-result/1",
+  "scientific_acceptance": false,
+  "scientific_readiness": "NOT_VALIDATED",
+  "state": "FAILED"
+}

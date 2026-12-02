@@ -1,0 +1,135 @@
+{
+  "antenna_illumination": {
+    "aperture": "caller-selected echo packets; no automatic antenna-pattern or attitude weighting",
+    "applied": false,
+    "mask_available": false,
+    "pulse_count_meaning": "valid interpolation support, not independent proof of antenna illumination"
+  },
+  "carrier_frequency_hz": 5405000000.0,
+  "config": {
+    "bistatic_motion": true,
+    "carrier_frequency_hz": 5405000000.0,
+    "datation_reference": "instrument_latch",
+    "gps_utc_offset_seconds": null,
+    "half_width": 32,
+    "instrument_latch_to_tx_seconds": null,
+    "maximum_evaluations": 10000000000,
+    "maximum_packets": 2000000,
+    "maximum_selected_pulses": 100000,
+    "memory_limit_mb": 1024,
+    "minimum_pulses": 20,
+    "point_tile": 4,
+    "pulse_tile": 7,
+    "timeout_seconds": null
+  },
+  "engine": {
+    "name": "isce2-s1",
+    "version": "0.4.0"
+  },
+  "engine_fingerprint": {
+    "algorithm": "sha256-canonical-json-v1",
+    "files": {
+      "__init__.py": "6cf265153f6914dc50acdc20cc706a6b1e0f9436abb43ed105447a1b1b0ad91a",
+      "__main__.py": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d",
+      "_native.py": "a0826cd45c6592dcf707644c46db4705e4ccd474b012b1f9aba19dce6a4c1d83",
+      "_vendor/__init__.py": "a7d06b97fe298bc20384ce0e72575f97c41e57eda10ffae808101f5ee1d88a35",
+      "_vendor/s1isp/__init__.py": "83b32265c21f43926cba5e05fdfb38f87894c5ac554a847f20c6cbccafe48c7a",
+      "_vendor/s1isp/_huffman.py": "9e90405181a036da789e149f4bb2ab2e2f86fbf72946629c048a1524072e37ac",
+      "_vendor/s1isp/constants.py": "8a2b425b6dcb0cdf326abea89bc58208d276273a6a3e57e9ae2a5bb0abbc85e6",
+      "_vendor/s1isp/descriptors.py": "d7615606f88c5c76c70950c2d8c9b4a6a86591c2b8ff9c846d5acfba95d74701",
+      "_vendor/s1isp/enums.py": "9ab42bae6989ca1a199439b56897e7a81b2e82b3cb3ede2fb6b8306351608c3c",
+      "_vendor/s1isp/luts.py": "eca820905d3a8987c65661f25f6c352d4dc75e5c5e61a5b59c336df2d8f42396",
+      "_vendor/s1isp/udf.py": "438ef3b43c5bbf145e686dbb6e35bc91f858dc60ef9f4b7da8fe6ceb1ca6ee8e",
+      "acceptance.py": "d12107798b63f02607fed05960f98811b28d3dd67dd8032b49adeafb3d38b39f",
+      "antenna.py": "a18ab0491a0aaca4881306cf11ef910429a5755ddb79858721cda3e99f31a852",
+      "atmosphere.py": "81452eb9344e4671770f2949dc3b70f0cc4164c7dd228e53b3d8bea6a7ea2e9a",
+      "attitude.py": "3b94d082316e25c7b0f13c2350d6ae5d130ea9517d78766d028fe704b092604a",
+      "aux_selection.py": "fe84d546a9960089a0e27f21515fbc175e1a4eae29f523476084f5b6ccb21f70",
+      "cli.py": "d5fd4537b6cca5eb63aa607bfa044c83577dd90d4d2b9f1b393c5d4d423ee1b0",
+      "coregistration.py": "8b6bd0316cd83d6d28834a3272a507987ea23a036b8d651899791832b08652f7",
+      "errors.py": "e6d39c168b88b30db6a464371567253a833fe1d057c5c1b3120a6d35c9a2550c",
+      "esd.py": "6409123c954f63e0fd061cf22f8aab673584ab099a96ba019ee343fd78771e5f",
+      "export.py": "16a9b2552432179bfb6a74990cd971bc552375f494b84931407b1dec2a751e01",
+      "filtering.py": "ca15599ee555476a85e9e5e2840b836245683d897c8202381a6e14e4add8b24e",
+      "focus.py": "8491e56f7768dbc53748fa3c8d507009f1b2880e904837497772c9b1f0681c94",
+      "geometry.py": "54f0d19d972e32a86b523f66f46e3cf0f682e60a27e7682b0e50ababe4c1bfea",
+      "icu.py": "15ea23a3992d2d1e578896d0e670d3552e259a4b17f0ea80aafc5a8f6af088f5",
+      "icu_tiled.py": "e52f6fd1a153480ce82d425f77f3ad062662c0da6fb579d411f950b6a77ffce6",
+      "isce2_compat.py": "9038361852bd812f57a31961bda07a8316a2cf11acf7abe2d3b3e1eccd0f31eb",
+      "lib/isce2_s1_native.dll": "69f6a7f6e75ca715af6b0703ea0500a4a099e85ff8bf0b1acd1ed44867ebeb00",
+      "models.py": "f1dcac6a10b12962ae7d37d59573580bf4af9f8455506d63b3fe4cf2a379a963",
+      "mosaic.py": "1f96c66b7d31aaad7dfe3416f67b76f4e484594429a20ea067a5529670488bde",
+      "orbit.py": "508f1d71ccdb34c45849d88f2d1ab2099cd2ea92a18b840eb9a7f420fe3fc929",
+      "phase.py": "ddb34083454b4ad2eff54e050ba1c1e8917c5fbaae7bac697daef1e91af927b3",
+      "pipeline.py": "8d467cd2d4f49e2d2eef7668158b43aa94f7e3e89f82c1479da641ccbad6764d",
+      "radiometry.py": "434a31f53cd909d671c43115dbae6ee8f6f9cf4b0bba8595120a00713c0eff29",
+      "raw.py": "fdb5b762635db67996a95cf258cee5ab92980247078fe379154b79de228d135a",
+      "raw_auxiliary.py": "76f7be9e65db7a49c5584a290f31d527c39c2366fca48890b171e311946cb892",
+      "raw_calibration.py": "d779f3f7fba2239c8a4ba9699cb5d33600fc66e4856e5ade636c9be8ec6c3d5d",
+      "raw_models.py": "4a0bb4828e87b17c968a189d0a3595e446dbd411bc0a5e1ee59419ce4d244613",
+      "raw_preprocessing.py": "bd8438bc0fac2c458771173c848ca67abcff3ca870eb9196350756f94a5a188d",
+      "runtime.py": "15cd2c2fc7585379c8fe2debf1dc31a602716b291768646bb9f08707896a6fd7",
+      "safe.py": "6b49f933525aa56eaf13200ce0fb1519afd8d5aeabd549a5221313c03c1a7f4b",
+      "scene.py": "695516ac1a1bfd24d9525f6e7064e251707e56923f0d651ae18a9f3f00a8dcf1",
+      "selftest.py": "12e9efd81c267658a8d3ccb51e0f379d2efb7f75e24070559d39df01c1cdb27c",
+      "stack.py": "ca4f96208cea4dc5d90e4e7d605ae607c28383502400eb5df4b49af4eecc56cd",
+      "temporal.py": "36462cf05ca1f4ead4c2106e35856c70f909e812af51e59e5931d3f95b3d826d",
+      "unwrap.py": "26d5ea78769270d39ac7ed108398469e2339609d6a7ca5680b6ad966dd99dbd5",
+      "visibility.py": "116388cd78981050bb2e1b80248973318a5cbd3b4737c038543a2c10e1e87fc9"
+    },
+    "frozen_container": null,
+    "machine": "AMD64",
+    "platform": "win32",
+    "runtime": {
+      "bitstruct": "8.24.0",
+      "bpack": "1.3.1",
+      "h5py": "3.16.0",
+      "numpy": "2.3.5",
+      "pyerfa": "2.0.1.5",
+      "python": "3.12.16",
+      "scipy": "1.17.0",
+      "tifffile": "2026.5.15"
+    },
+    "schema_version": "1.0",
+    "sha256": "f99b701a919a20901fabbf62b0dcb241bc2bff9ab41e686b00bbc632caaf5907"
+  },
+  "error": {
+    "code": "RAW_CALIBRATION",
+    "message": "RAW_CALIBRATION: Instrument gains must be finite and nonzero"
+  },
+  "height_reference": "ELLIPSOIDAL_H",
+  "inputs": [
+    {
+      "mtime_ns": 1796207335080659100,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_raw_calibration_failure_a0\\SYNTHETIC_physical_echo.dat",
+      "sha256": "7acfa7fbb81b0c80e085f4448c8c5cdceb8b21345f600e21732829cada70455e",
+      "size": 99864
+    }
+  ],
+  "kind": "SENTINEL1_RAW_FOCUSED_GROUND_GRID",
+  "phase_reference": "DEM backprojection geometric propagation removed; no further flattening",
+  "platform": "S1A",
+  "qualification_request": null,
+  "radiometric_calibration": {
+    "absolute_backscatter_units": false,
+    "applied": false,
+    "scope": "nominal or supplied instrument gain/replica correction only; no automatic antenna, range-spreading or absolute calibration"
+  },
+  "required_capabilities": [
+    "raw_focusing",
+    "geometry"
+  ],
+  "schema_version": "2.0",
+  "scientific_acceptance": false,
+  "selection": {
+    "first_packet": 0,
+    "rx_channel": null,
+    "signal_type": 0,
+    "stop_packet": null,
+    "swath_number": 2
+  },
+  "started_utc": "2026-12-02T10:28:55.712837+00:00",
+  "status": "FAILED",
+  "valid_mask_meaning": "finite DEM point with minimum usable range-interpolation pulse count; antenna illumination is not established",
+  "wavelength": 0.055465764662349676
+}

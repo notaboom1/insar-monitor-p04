@@ -1,0 +1,1294 @@
+{
+  "antenna_illumination": {
+    "aperture": "caller-selected echo packets; no automatic antenna-pattern or attitude weighting",
+    "applied": false,
+    "mask_available": false,
+    "pulse_count_meaning": "valid interpolation support, not independent proof of antenna illumination"
+  },
+  "artifacts": {
+    "calibration_gain.npy": {
+      "bytes": 392,
+      "sha256": "359a8aceaf80797327820780242dcfa7750044c66ce39991d764e686e0e77638"
+    },
+    "calibration_pulse_valid.npy": {
+      "bytes": 161,
+      "sha256": "f3bc2c02e56a7b34d63da751702ee544748d8de8695c447663deaf3acc57564c"
+    },
+    "calibration_quality.npy": {
+      "bytes": 194,
+      "sha256": "04c76c92c3f73a9841d50f7b2881ae1daae67ec74e94542a5b55131549962766"
+    },
+    "calibration_range_delay.npy": {
+      "bytes": 392,
+      "sha256": "3cd614270f12cd423043b6edc919f1b65d8752dadbe8ebe3ad433aa959d8ef29"
+    },
+    "calibration_replica_index.npy": {
+      "bytes": 260,
+      "sha256": "41b5c1875b3db4ec04b6f65eafc390ffaf6ca6689efc72f8b885069aa660dcb9"
+    },
+    "calibration_replicas/replica_00000.npy": {
+      "bytes": 3088,
+      "sha256": "81c4a0821065a522e24353a5ee60f30698e7236b83a0c8f82af5d6b7fda50ac8"
+    },
+    "calibration_replicas/replica_00000_valid.npy": {
+      "bytes": 498,
+      "sha256": "45c7649ba3bf2057b517e587bfec5d433954848e1deadf707fad566ef3b5b749"
+    },
+    "calibration_transmit_bias.npy": {
+      "bytes": 392,
+      "sha256": "3322bb37994c6ed268786eb46f1e5dc4c681649ab9034c44a0fcd0c800ccb614"
+    },
+    "ecef.npy": {
+      "bytes": 344,
+      "sha256": "e943a49cc6ec1a36734e0e643bf8473df9b97808906c74c64379d5f7c0e7a29c"
+    },
+    "geometry_valid.npy": {
+      "bytes": 137,
+      "sha256": "a82a422cacbff7d2e218d990773a9edd86b10392ed90110947fdf1b2c794fd83"
+    },
+    "height.npy": {
+      "bytes": 200,
+      "sha256": "4f8fe05f6953c4939ac4a3b69210b7f9a410b36b5b0de4d71a3e05a157b9caf5"
+    },
+    "incidenceAngle.npy": {
+      "bytes": 200,
+      "sha256": "d11c0387a7d8c7d4f8ede0119b36f099bc195fb1faa6faaeb0613e2a109accf4"
+    },
+    "latitude.npy": {
+      "bytes": 200,
+      "sha256": "2a2d8958daf361d0b1fad3ea8a72255b129125051f71d47093d26a2a5e326e73"
+    },
+    "longitude.npy": {
+      "bytes": 200,
+      "sha256": "e025a53bdb60fa09b9daf6b1adb70ac1637e29b4501b04848822eaba08e4c01c"
+    },
+    "orbit_positions.npy": {
+      "bytes": 344,
+      "sha256": "7e4dc4f916acc7a197a0c7b51b44df4723da73164f47f9955b2d4cf5d317aef0"
+    },
+    "orbit_times.npy": {
+      "bytes": 200,
+      "sha256": "aa1b022ca74299362dc9d1f66cebbe9c424173a332f6565309c2bf2af4203824"
+    },
+    "orbit_velocities.npy": {
+      "bytes": 344,
+      "sha256": "b86055451decdefddb11c9e54fc2d046b1d4c60e68e2599485434799a1d3df45"
+    },
+    "pulse_count.npy": {
+      "bytes": 164,
+      "sha256": "4f1b4a41701948b83f5dfad3ce267ca6e8362268803d2a3b4b429bab4b6bd2e5"
+    },
+    "pulse_delay_start.npy": {
+      "bytes": 392,
+      "sha256": "7e7fedfd285164f5f7e3759f047a7cf7079de5988d3851a0f65a767edc8ad219"
+    },
+    "pulse_range_carrier.npy": {
+      "bytes": 392,
+      "sha256": "59eb6001619434e97fe91995c7825a1f451bff346cbdbd0050e0de116fde55f6"
+    },
+    "pulse_replica_energy.npy": {
+      "bytes": 392,
+      "sha256": "fb34b5369a5957a9c1024629d72e88a632be3c376d87c75cb474277645a52106"
+    },
+    "pulse_replica_length.npy": {
+      "bytes": 260,
+      "sha256": "ebd4a0ee75b593825948f08a4b379e48180765d466430a84d1e8445bb5d657a8"
+    },
+    "pulse_sample_rate.npy": {
+      "bytes": 392,
+      "sha256": "f5c7dc2a24ceef053d5e87a2fb44a528ecf5864d79c843df77e85e11213cfe01"
+    },
+    "pulse_transmit_time.npy": {
+      "bytes": 392,
+      "sha256": "e9cab36ec0121fb614760c70271ccd4caee3bf323d1097e61f1e75d6f59392ce"
+    },
+    "radar_time.npy": {
+      "bytes": 200,
+      "sha256": "f2a12f2831cbd12836d6712ad2b730cbd7be38ae50dac1c9ba0818d161796ec4"
+    },
+    "range_compressed.npy": {
+      "bytes": 270464,
+      "sha256": "8ed73919adb879465b55f1e3fea3756def53810ab86c5b3d4cf22fe5224ee0c3"
+    },
+    "range_valid.npy": {
+      "bytes": 33920,
+      "sha256": "42d1b45e5efa169c0d1fc1eb906b52b776a345ef942f641e5ce4a974c7fde6dd"
+    },
+    "receive_pri_count.npy": {
+      "bytes": 260,
+      "sha256": "dc684ab90d8fabbc86e10d9b4fc06df2964498c7d2d12dcc9257c504800f0997"
+    },
+    "slant_range.npy": {
+      "bytes": 200,
+      "sha256": "eac210f044768f63d6aba61777c0e14934e2f1f10cd3d3eaaaf79124c38fd61e"
+    },
+    "slc.npy": {
+      "bytes": 200,
+      "sha256": "8de7dadc2c19d4dbff0d63137d878dfb125a5bd06280ef427a8b878060b67ddf"
+    },
+    "transmit_packet_index.npy": {
+      "bytes": 392,
+      "sha256": "667608171b2cbdbcae2e99a58cbdca85b561d9d4743f3fd02d59780b1db45b74"
+    },
+    "valid.npy": {
+      "bytes": 137,
+      "sha256": "ddfc04833105abad2cef14e8d615371e99dc91605616b7c238066fcbd1750ea7"
+    }
+  },
+  "calibration": {
+    "absolute_backscatter_calibrated": false,
+    "applied": true,
+    "ascending_node_time": 1704067100.0,
+    "automatic_packet_extraction": true,
+    "auxiliary_release_validity": "Caller-selected; data XML has no validity end date",
+    "azimuth_time_bias_convention": "add_to_processing_epoch",
+    "azimuth_time_bias_external_ipf_parity_verified": false,
+    "azimuth_time_bias_units": "seconds; signed AUX correction applied to focus azimuth epoch once",
+    "data_take_id": 1234,
+    "drift_convention": "Multiply RAW by Cartesian linearly interpolated PG; focuser receives instrument_gain=1/correction",
+    "image_references": [
+      {
+        "chirp_start_offset_seconds": 0.0,
+        "fit": {
+          "amplitude_coefficients_scaled_time": [
+            60.03078792004508,
+            -2.01992695381113e-14,
+            -0.08302237797529696,
+            3.6161051688436906e-14
+          ],
+          "amplitude_fit_relative_rms": 0.004759371185331666,
+          "phase_fit_rms_rad": 0.0044824522218505965,
+          "removed_amplitude_rms": 60.00296895963372,
+          "residual_phase_coefficients_scaled_time": [
+            -0.0006087464603073472,
+            5.048726913103476e-15,
+            0.0016006415273879429,
+            -6.117769233648858e-15
+          ],
+          "time_coordinate": "linspace(-1,1,N); chirp start to last sample"
+        },
+        "packets": [
+          {
+            "file_offset": 4044,
+            "length": 1348,
+            "packet_index": 3,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10003,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "8c6f6d1172abdde32f791789d6ef8db6a74be2872e91468651f09192e98a1bd4"
+          },
+          {
+            "file_offset": 2696,
+            "length": 1348,
+            "packet_index": 2,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10002,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "6380d8964de1c396d1a0f6110b3711dfdfdc65d1228e69c2a9b297a27a23e67a"
+          },
+          {
+            "file_offset": 9436,
+            "length": 1348,
+            "packet_index": 7,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10007,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "76591d4eb44fca37f71c95285594893d67273bbdea0a78b153ff9df027fa7087"
+          },
+          {
+            "file_offset": 8088,
+            "length": 1348,
+            "packet_index": 6,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10006,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "15fc7779d4f3f824745b0f16f63f033782f15344ebe0f2ee0657522536b5381b"
+          },
+          {
+            "file_offset": 14828,
+            "length": 1348,
+            "packet_index": 11,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10011,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "8a50c588e5b857b19078180d1000142bf1d77e3a45db63f390568efc1794e77d"
+          },
+          {
+            "file_offset": 13480,
+            "length": 1348,
+            "packet_index": 10,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10010,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "234d271434359e0a0a295f60096c2bab1b153c4151357db88e151e749c9e4e9b"
+          },
+          {
+            "file_offset": 20220,
+            "length": 1348,
+            "packet_index": 15,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10015,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "395673afcf5b0685de970336d69309372912e8440784b36351cd55e437af1bc5"
+          },
+          {
+            "file_offset": 18872,
+            "length": 1348,
+            "packet_index": 14,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10014,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "f56ec597ab902a41810ec51bae7982f3db6b6b4f2e395e2b9a7001ffe437e411"
+          },
+          {
+            "file_offset": 25612,
+            "length": 1348,
+            "packet_index": 19,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10019,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "f0a1bf35022249b449d561055ef060c905ecc30e644180d980171a0e2fc7c245"
+          },
+          {
+            "file_offset": 24264,
+            "length": 1348,
+            "packet_index": 18,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10018,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "4ef80f73ac8163bd9233cceb28c70a1b1a86a75d073250210c2b612851820037"
+          }
+        ],
+        "quality": {
+          "irw_broadening_percent": 0.0203461897479551,
+          "islr_db": -9.73828073219482,
+          "peak_location_samples": 6.000000000000011,
+          "pslr_db": -13.383968805427235,
+          "width_3db_samples": 2.6699211769580415
+        },
+        "rx_gain_db": -0.0,
+        "rx_power": 2601.87890625,
+        "sha256": "2998a89f9d8ffd8789213b576273441769e9fd7a5152aa69263d835354736812",
+        "source": "Extracted",
+        "spectral": {
+          "excluded_out_of_band_bins": 1,
+          "minimum_denominator_fraction_in_band": 0.19939346419786302,
+          "rf_chain_generation": "S1AB_FIVE_PATH",
+          "spectral_bins": 512
+        },
+        "swath": "IW1",
+        "time": 1704067199.7095032,
+        "waveform": [
+          17323717.95692308,
+          800,
+          1250,
+          33168
+        ]
+      }
+    ],
+    "inputs": [
+      {
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+        "role": "RAW_CALIBRATION_SOURCE",
+        "sha256": "32df9587eebf02c7a9cde40764af8400c4464605c9f5a1f59ebf9299cdbf46a9",
+        "size_bytes": 99864
+      },
+      {
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+        "role": "RAW_CALIBRATION_SOURCE",
+        "sha256": "836b1c559c8bb5663573a1b85230a6dcc1336770949f7ad67e348884ae324178",
+        "size_bytes": 53920
+      },
+      {
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\auxiliary\\SYNTHETIC-aux-ins.xml",
+        "role": "AUX_INS",
+        "sha256": "16d71bf871e16a2edf9f94fd22d8a1f3825dd18190957c9023f68e56525d6603",
+        "size_bytes": 5121
+      },
+      {
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\auxiliary\\SYNTHETIC-aux-pp1.xml",
+        "role": "AUX_PP1",
+        "sha256": "0fbdfd7c743db49d2a1b2f6993f25d8bbd9e81ed172c28e94ba8ec602963c00b",
+        "size_bytes": 1167
+      }
+    ],
+    "instrument_configuration_id": 0,
+    "invalid_pg_fraction": 0.0,
+    "kind": "SENTINEL1_MEASURED_INTERNAL_CALIBRATION",
+    "limits": {
+      "maximum_extrapolation_seconds": 0.0,
+      "maximum_interpolation_gap_seconds": 2.0,
+      "maximum_saturation_fraction": 0.0,
+      "maximum_sequence_seconds": 2.0,
+      "memory_limit_mb": 1024,
+      "spectral_floor_relative": 1e-08
+    },
+    "mean_internal_delay_seconds": 1.1544865859471617e-07,
+    "method": "automatic_internal_calibration",
+    "mode": "IW",
+    "pg_records": [
+      {
+        "absolute_valid": true,
+        "amplitude_model_absolute_error": 2.220446049250313e-16,
+        "correction_im": -1.0931487268138241e-17,
+        "correction_re": 0.9999999999999998,
+        "internal_delay_seconds": 1.1544865859471623e-07,
+        "packets": [
+          {
+            "file_offset": 28308,
+            "length": 1348,
+            "packet_index": 21,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10021,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "fbe1f0eef07ee601219b400bee629f7838dbdacea3eb01b2a5118e591d2391d5"
+          },
+          {
+            "file_offset": 26960,
+            "length": 1348,
+            "packet_index": 20,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10020,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "3db2cb9edb446829ccd43d5e009354474c85a7bcfaa398b205d24c4561d77ee1"
+          },
+          {
+            "file_offset": 31004,
+            "length": 1348,
+            "packet_index": 23,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10023,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "33f3ea6c9c8d269f31ff3df92c3f7c0b6c5e7da34124d09a67d7cf13b27c457b"
+          },
+          {
+            "file_offset": 29656,
+            "length": 1348,
+            "packet_index": 22,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10022,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "ac1aed5168790d981f967c14997d31cf3c0767070f80d332546edcccb60a4425"
+          },
+          {
+            "file_offset": 33700,
+            "length": 1348,
+            "packet_index": 25,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10025,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "082fcd042fb3ee2204f6f0feaaf670037d1cffcbf04e3a779b26d21545d9e915"
+          },
+          {
+            "file_offset": 32352,
+            "length": 1348,
+            "packet_index": 24,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10024,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "121e9cf3e7e69a3363906a4a2ad0b45110a02e677bfc4dfd779c87f8d4aa1d73"
+          },
+          {
+            "file_offset": 36396,
+            "length": 1348,
+            "packet_index": 27,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10027,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "0b4ef30cdd5d492e8f8af798bb2bf53bbe0cb73b51c65c7a9ce9b39742e30413"
+          },
+          {
+            "file_offset": 35048,
+            "length": 1348,
+            "packet_index": 26,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10026,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "f7962fa929a1ee59e487e8cf162bf1b204af982288cd6cba70733d56e3e8716c"
+          },
+          {
+            "file_offset": 39092,
+            "length": 1348,
+            "packet_index": 29,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10029,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "a36357631b4e467d844c8958e2865c559fd2da5d3c405ec9c0b188244bb35e0a"
+          },
+          {
+            "file_offset": 37744,
+            "length": 1348,
+            "packet_index": 28,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10028,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "1036d4cc07b43a6df8b9eb27a0cee9b63e6db8ca99fc48c4a5a50dc026c8add2"
+          }
+        ],
+        "phase_model_error_radians": 1.0931487268138245e-17,
+        "quality": {
+          "irw_broadening_percent": 0.0203461897479551,
+          "islr_db": -9.738280732194815,
+          "peak_location_samples": 5.999999999999968,
+          "pslr_db": -13.38396880542722,
+          "width_3db_samples": 2.6699211769580415
+        },
+        "relative_valid": true,
+        "spectral": {
+          "excluded_out_of_band_bins": 1,
+          "minimum_denominator_fraction_in_band": 0.19939346419786302,
+          "rf_chain_generation": "S1AB_FIVE_PATH",
+          "spectral_bins": 512
+        },
+        "time": 1704067199.824501,
+        "valid": true
+      },
+      {
+        "absolute_valid": true,
+        "amplitude_model_absolute_error": 0.13016180058450377,
+        "correction_im": -0.155733134822308,
+        "correction_re": 0.8557836665190622,
+        "internal_delay_seconds": 1.1544865859471612e-07,
+        "packets": [
+          {
+            "file_offset": 41788,
+            "length": 1348,
+            "packet_index": 31,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10031,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "d245f9d06d89413d6ccf1d3bf9629fd63166d32d7a7b21f3e49d079bce81063d"
+          },
+          {
+            "file_offset": 40440,
+            "length": 1348,
+            "packet_index": 30,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10030,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "a0168076dde058d95589e4a58f0f1960afb2ff1459f1c21bb1f7f0b7d17b3143"
+          },
+          {
+            "file_offset": 44484,
+            "length": 1348,
+            "packet_index": 33,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10033,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "bf367ba47eb3957b4df1e090541b26dc220531c1776cf9eef0b1b08697ec7479"
+          },
+          {
+            "file_offset": 43136,
+            "length": 1348,
+            "packet_index": 32,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10032,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "24159831fc50dc45e93cfe9f54d5ae0caee31f1b760b5ae9e649aaa933025b0f"
+          },
+          {
+            "file_offset": 47180,
+            "length": 1348,
+            "packet_index": 35,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10035,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "f215426ef0e30a380d87c7a0f7471fb8b69d357c338d4eab7324eea2e4f0aaff"
+          },
+          {
+            "file_offset": 45832,
+            "length": 1348,
+            "packet_index": 34,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10034,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "93d59a885ed3850ecb6571068b6360347e4390a9cd3d266c6e21562d88c38a47"
+          },
+          {
+            "file_offset": 49876,
+            "length": 1348,
+            "packet_index": 37,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10037,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "0a626880a9f42b5f959369c9617209d4c6c2a27598f448218b9255f32d7da1e3"
+          },
+          {
+            "file_offset": 48528,
+            "length": 1348,
+            "packet_index": 36,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10036,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "d653972ee3744ede6f2bb84c85f7a960e21e5dec1f1da3d46b5b8252fe1372b1"
+          },
+          {
+            "file_offset": 52572,
+            "length": 1348,
+            "packet_index": 39,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10039,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "5e9ec7c7836c2f5ef20450298fa4e966eab8c9600580f83b18a244e7e1f877f0"
+          },
+          {
+            "file_offset": 51224,
+            "length": 1348,
+            "packet_index": 38,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+            "pri_count": 10038,
+            "rx_channel": 0,
+            "saturated_sample_count": 0,
+            "sha256": "5303de8138233fbb754e964b243c7585d26058b38180075c4dff1f35d18d70d0"
+          }
+        ],
+        "phase_model_error_radians": 0.18000744700722365,
+        "quality": {
+          "irw_broadening_percent": 0.007338232644382714,
+          "islr_db": -9.738754854642567,
+          "peak_location_samples": 5.999999999999966,
+          "pslr_db": -13.373186876449614,
+          "width_3db_samples": 2.669573945405034
+        },
+        "relative_valid": true,
+        "spectral": {
+          "excluded_out_of_band_bins": 1,
+          "minimum_denominator_fraction_in_band": 0.19939346419786302,
+          "rf_chain_generation": "S1AB_FIVE_PATH",
+          "spectral_bins": 512
+        },
+        "time": 1704067200.1545029,
+        "valid": true
+      }
+    ],
+    "pg_source": "Extracted",
+    "platform": "S1A",
+    "polarization": "VV",
+    "product_id": "IW_SLC__1",
+    "pulse_array_sha256": {
+      "instrument_gain": "a2ff67dabc0d57a8f9fd4f8b1e888f341d4ebf4ca794184619d050474c9129f8",
+      "quality": "80a94e5c20dc0d94abb0e445366c950f63fbdd4757e9a39bdf9b6a932e46742a",
+      "range_delay_bias_seconds": "1661cb5b5e6314e3c46889b3e2a234e74b6df50a73c2106b26de1b96e3015c9d",
+      "replica_indices": "115bad14f1c9f2c027a84de21b107015722cb76be8d0abf3760ad8e00d6c24a5",
+      "transmit_time_bias_seconds": "44b8aa4d28701168922acf61435ea4bb442f97b0b14ad7a2510ed68874ee2a72"
+    },
+    "quality_bits": {
+      "1": "Measured PG applied",
+      "2": "Explicitly bounded extrapolation",
+      "4": "RX attenuation changed from Image RxCal"
+    },
+    "quality_counts": {
+      "extrapolated": 0,
+      "pulses": 33,
+      "rx_attenuation_corrected": 33
+    },
+    "range_delay_bias_convention": "positive adds to captured fast-time origin",
+    "range_delay_convention": "Added bias = -measured internal delay - AUX swstBias - nominal pulse trimming origin; template begins at its declared reference start",
+    "range_filter_convention": "Unit-RMS measured/declared nominal chirp, linear matched correlation divided by template energy",
+    "reference_swath": "IW1",
+    "rejected_sequences": [],
+    "replica_artifacts": [
+      {
+        "index": 0,
+        "path": "calibration_replicas/replica_00000.npy",
+        "valid": "calibration_replicas/replica_00000_valid.npy"
+      }
+    ],
+    "replica_source": "Extracted",
+    "rx_attenuation_convention": "Multiply by 10**((ImageRxCal_gain_db-Echo_gain_db)/20)",
+    "scientific_acceptance": false,
+    "source_equations": "DI-MPC-IPFDPM 2/5:4-29..4-45,6-3,9-17..9-18; AUX specification3/15",
+    "threshold_units": {
+      "maxPgAmpError": "absolute amplitude",
+      "maxPgPhaseError": "radians",
+      "maxXCorrPulseIrw": "original samples"
+    },
+    "transmit_time_bias_convention": "positive adds to absolute transmit UTC"
+  },
+  "carrier_frequency_hz": 5405000000.0,
+  "config": {
+    "bistatic_motion": true,
+    "carrier_frequency_hz": 5405000000.0,
+    "datation_reference": "instrument_latch",
+    "gps_utc_offset_seconds": null,
+    "half_width": 32,
+    "instrument_latch_to_tx_seconds": null,
+    "maximum_evaluations": 10000000000,
+    "maximum_packets": 2000000,
+    "maximum_selected_pulses": 100000,
+    "memory_limit_mb": 1024,
+    "minimum_pulses": 20,
+    "point_tile": 4,
+    "pulse_tile": 7,
+    "timeout_seconds": null
+  },
+  "elapsed_seconds": 2.375,
+  "engine": {
+    "name": "isce2-s1",
+    "version": "0.4.0"
+  },
+  "engine_fingerprint": {
+    "algorithm": "sha256-canonical-json-v1",
+    "files": {
+      "__init__.py": "6cf265153f6914dc50acdc20cc706a6b1e0f9436abb43ed105447a1b1b0ad91a",
+      "__main__.py": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d",
+      "_native.py": "a0826cd45c6592dcf707644c46db4705e4ccd474b012b1f9aba19dce6a4c1d83",
+      "_vendor/__init__.py": "a7d06b97fe298bc20384ce0e72575f97c41e57eda10ffae808101f5ee1d88a35",
+      "_vendor/s1isp/__init__.py": "83b32265c21f43926cba5e05fdfb38f87894c5ac554a847f20c6cbccafe48c7a",
+      "_vendor/s1isp/_huffman.py": "9e90405181a036da789e149f4bb2ab2e2f86fbf72946629c048a1524072e37ac",
+      "_vendor/s1isp/constants.py": "8a2b425b6dcb0cdf326abea89bc58208d276273a6a3e57e9ae2a5bb0abbc85e6",
+      "_vendor/s1isp/descriptors.py": "d7615606f88c5c76c70950c2d8c9b4a6a86591c2b8ff9c846d5acfba95d74701",
+      "_vendor/s1isp/enums.py": "9ab42bae6989ca1a199439b56897e7a81b2e82b3cb3ede2fb6b8306351608c3c",
+      "_vendor/s1isp/luts.py": "eca820905d3a8987c65661f25f6c352d4dc75e5c5e61a5b59c336df2d8f42396",
+      "_vendor/s1isp/udf.py": "438ef3b43c5bbf145e686dbb6e35bc91f858dc60ef9f4b7da8fe6ceb1ca6ee8e",
+      "acceptance.py": "d12107798b63f02607fed05960f98811b28d3dd67dd8032b49adeafb3d38b39f",
+      "antenna.py": "a18ab0491a0aaca4881306cf11ef910429a5755ddb79858721cda3e99f31a852",
+      "atmosphere.py": "81452eb9344e4671770f2949dc3b70f0cc4164c7dd228e53b3d8bea6a7ea2e9a",
+      "attitude.py": "3b94d082316e25c7b0f13c2350d6ae5d130ea9517d78766d028fe704b092604a",
+      "aux_selection.py": "fe84d546a9960089a0e27f21515fbc175e1a4eae29f523476084f5b6ccb21f70",
+      "cli.py": "d5fd4537b6cca5eb63aa607bfa044c83577dd90d4d2b9f1b393c5d4d423ee1b0",
+      "coregistration.py": "8b6bd0316cd83d6d28834a3272a507987ea23a036b8d651899791832b08652f7",
+      "errors.py": "e6d39c168b88b30db6a464371567253a833fe1d057c5c1b3120a6d35c9a2550c",
+      "esd.py": "6409123c954f63e0fd061cf22f8aab673584ab099a96ba019ee343fd78771e5f",
+      "export.py": "16a9b2552432179bfb6a74990cd971bc552375f494b84931407b1dec2a751e01",
+      "filtering.py": "ca15599ee555476a85e9e5e2840b836245683d897c8202381a6e14e4add8b24e",
+      "focus.py": "8491e56f7768dbc53748fa3c8d507009f1b2880e904837497772c9b1f0681c94",
+      "geometry.py": "54f0d19d972e32a86b523f66f46e3cf0f682e60a27e7682b0e50ababe4c1bfea",
+      "icu.py": "15ea23a3992d2d1e578896d0e670d3552e259a4b17f0ea80aafc5a8f6af088f5",
+      "icu_tiled.py": "e52f6fd1a153480ce82d425f77f3ad062662c0da6fb579d411f950b6a77ffce6",
+      "isce2_compat.py": "9038361852bd812f57a31961bda07a8316a2cf11acf7abe2d3b3e1eccd0f31eb",
+      "lib/isce2_s1_native.dll": "69f6a7f6e75ca715af6b0703ea0500a4a099e85ff8bf0b1acd1ed44867ebeb00",
+      "models.py": "f1dcac6a10b12962ae7d37d59573580bf4af9f8455506d63b3fe4cf2a379a963",
+      "mosaic.py": "1f96c66b7d31aaad7dfe3416f67b76f4e484594429a20ea067a5529670488bde",
+      "orbit.py": "508f1d71ccdb34c45849d88f2d1ab2099cd2ea92a18b840eb9a7f420fe3fc929",
+      "phase.py": "ddb34083454b4ad2eff54e050ba1c1e8917c5fbaae7bac697daef1e91af927b3",
+      "pipeline.py": "8d467cd2d4f49e2d2eef7668158b43aa94f7e3e89f82c1479da641ccbad6764d",
+      "radiometry.py": "434a31f53cd909d671c43115dbae6ee8f6f9cf4b0bba8595120a00713c0eff29",
+      "raw.py": "fdb5b762635db67996a95cf258cee5ab92980247078fe379154b79de228d135a",
+      "raw_auxiliary.py": "76f7be9e65db7a49c5584a290f31d527c39c2366fca48890b171e311946cb892",
+      "raw_calibration.py": "d779f3f7fba2239c8a4ba9699cb5d33600fc66e4856e5ade636c9be8ec6c3d5d",
+      "raw_models.py": "4a0bb4828e87b17c968a189d0a3595e446dbd411bc0a5e1ee59419ce4d244613",
+      "raw_preprocessing.py": "bd8438bc0fac2c458771173c848ca67abcff3ca870eb9196350756f94a5a188d",
+      "runtime.py": "15cd2c2fc7585379c8fe2debf1dc31a602716b291768646bb9f08707896a6fd7",
+      "safe.py": "6b49f933525aa56eaf13200ce0fb1519afd8d5aeabd549a5221313c03c1a7f4b",
+      "scene.py": "695516ac1a1bfd24d9525f6e7064e251707e56923f0d651ae18a9f3f00a8dcf1",
+      "selftest.py": "12e9efd81c267658a8d3ccb51e0f379d2efb7f75e24070559d39df01c1cdb27c",
+      "stack.py": "ca4f96208cea4dc5d90e4e7d605ae607c28383502400eb5df4b49af4eecc56cd",
+      "temporal.py": "36462cf05ca1f4ead4c2106e35856c70f909e812af51e59e5931d3f95b3d826d",
+      "unwrap.py": "26d5ea78769270d39ac7ed108398469e2339609d6a7ca5680b6ad966dd99dbd5",
+      "visibility.py": "116388cd78981050bb2e1b80248973318a5cbd3b4737c038543a2c10e1e87fc9"
+    },
+    "frozen_container": null,
+    "machine": "AMD64",
+    "platform": "win32",
+    "runtime": {
+      "bitstruct": "8.24.0",
+      "bpack": "1.3.1",
+      "h5py": "3.16.0",
+      "numpy": "2.3.5",
+      "pyerfa": "2.0.1.5",
+      "python": "3.12.16",
+      "scipy": "1.17.0",
+      "tifffile": "2026.5.15"
+    },
+    "schema_version": "1.0",
+    "sha256": "f99b701a919a20901fabbf62b0dcb241bc2bff9ab41e686b00bbc632caaf5907"
+  },
+  "first_packet": {
+    "baq_mode": 0,
+    "chirp_rate_hz_per_second": 268717837073.12598,
+    "chirp_start_frequency_hz": -2861882.2508697514,
+    "data_take_id": 1234,
+    "dynamic_parameter_swap": false,
+    "file_offset": 13140,
+    "gps_time_seconds": 1388102417.987999,
+    "mode_code": 8,
+    "packet_index": 5,
+    "packet_length": 2628,
+    "polarization_code": 6,
+    "pri_count": 1005,
+    "pri_seconds": 0.0010000074000814025,
+    "pulse_length_seconds": 2.1313598509794115e-05,
+    "rank": 5,
+    "rx_channel": 0,
+    "sample_count": 1024,
+    "sample_rate_hz": 17323717.95692308,
+    "signal_type": 0,
+    "swath_number": 2,
+    "swst_seconds": 0.0005945161884325696
+  },
+  "grid": {
+    "crs": "EPSG:4326",
+    "latitudes": [
+      -4.01,
+      -4.0,
+      -3.99
+    ],
+    "longitudes": [
+      -0.01,
+      0.0,
+      0.01
+    ],
+    "pixel_centres": true
+  },
+  "height_reference": "ELLIPSOIDAL_H",
+  "inputs": [
+    {
+      "mtime_ns": 1796207324094738200,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_internal_calibration.dat",
+      "sha256": "836b1c559c8bb5663573a1b85230a6dcc1336770949f7ad67e348884ae324178",
+      "size": 53920
+    },
+    {
+      "mtime_ns": 1796207324380748700,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+      "sha256": "32df9587eebf02c7a9cde40764af8400c4464605c9f5a1f59ebf9299cdbf46a9",
+      "size": 99864
+    },
+    {
+      "mtime_ns": 1796207324144735900,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\auxiliary\\SYNTHETIC-aux-ins.xml",
+      "sha256": "16d71bf871e16a2edf9f94fd22d8a1f3825dd18190957c9023f68e56525d6603",
+      "size": 5121
+    },
+    {
+      "mtime_ns": 1796207324141734600,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\auxiliary\\SYNTHETIC-aux-pp1.xml",
+      "sha256": "0fbdfd7c743db49d2a1b2f6993f25d8bbd9e81ed172c28e94ba8ec602963c00b",
+      "size": 1167
+    }
+  ],
+  "kind": "SENTINEL1_RAW_FOCUSED_GROUND_GRID",
+  "last_packet": {
+    "baq_mode": 0,
+    "chirp_rate_hz_per_second": 268717837073.12598,
+    "chirp_start_frequency_hz": -2861882.2508697514,
+    "data_take_id": 1234,
+    "dynamic_parameter_swap": false,
+    "file_offset": 97236,
+    "gps_time_seconds": 1388102418.0199966,
+    "mode_code": 8,
+    "packet_index": 37,
+    "packet_length": 2628,
+    "polarization_code": 6,
+    "pri_count": 1037,
+    "pri_seconds": 0.0010000074000814025,
+    "pulse_length_seconds": 2.1313598509794115e-05,
+    "rank": 5,
+    "rx_channel": 0,
+    "sample_count": 1024,
+    "sample_rate_hz": 17323717.95692308,
+    "signal_type": 0,
+    "swath_number": 2,
+    "swst_seconds": 0.0005945161884325696
+  },
+  "manifest_path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\focused\\manifest.json",
+  "motion_model": "bistatic rotating Earth; second-order receive orbit",
+  "orbit_representation": "UTC POSIX seconds and ECEF metres/metres-per-second; exact input state vectors retained",
+  "paths": {
+    "calibration_gain": "calibration_gain.npy",
+    "calibration_pulse_valid": "calibration_pulse_valid.npy",
+    "calibration_quality": "calibration_quality.npy",
+    "calibration_range_delay": "calibration_range_delay.npy",
+    "calibration_replica_index": "calibration_replica_index.npy",
+    "calibration_transmit_bias": "calibration_transmit_bias.npy",
+    "ecef": "ecef.npy",
+    "geometry_valid": "geometry_valid.npy",
+    "height": "height.npy",
+    "incidenceAngle": "incidenceAngle.npy",
+    "latitude": "latitude.npy",
+    "longitude": "longitude.npy",
+    "orbit_positions": "orbit_positions.npy",
+    "orbit_times": "orbit_times.npy",
+    "orbit_velocities": "orbit_velocities.npy",
+    "pulse_count": "pulse_count.npy",
+    "pulse_delay_start": "pulse_delay_start.npy",
+    "pulse_range_carrier": "pulse_range_carrier.npy",
+    "pulse_replica_energy": "pulse_replica_energy.npy",
+    "pulse_replica_length": "pulse_replica_length.npy",
+    "pulse_sample_rate": "pulse_sample_rate.npy",
+    "pulse_transmit_time": "pulse_transmit_time.npy",
+    "radar_time": "radar_time.npy",
+    "receive_pri_count": "receive_pri_count.npy",
+    "slant_range": "slant_range.npy",
+    "slc": "slc.npy",
+    "transmit_packet_index": "transmit_packet_index.npy",
+    "valid": "valid.npy"
+  },
+  "phase_reference": "DEM backprojection geometric propagation removed; no further flattening",
+  "platform": "S1A",
+  "pulse_count": 33,
+  "qualification": {
+    "report": "acceptance.json",
+    "run_sha256": null,
+    "scope": null,
+    "sha256": "471c94b5ea92f56e00c5099e51573b248c758293df493061bac92c28d81b38f3"
+  },
+  "qualification_request": null,
+  "radiometric_calibration": {
+    "absolute_backscatter_units": false,
+    "applied": false,
+    "scope": "nominal or supplied instrument gain/replica correction only; no automatic antenna, range-spreading or absolute calibration"
+  },
+  "raw_preprocessing": {
+    "bias_convention": "additive_bias = -measured_mean; enforces zero mean as required by section9.2.1",
+    "correction_order": [
+      "I/Q bias",
+      "I/Q gain imbalance",
+      "I/Q non-orthogonality",
+      "receiver GV1/GV2 amplitude"
+    ],
+    "flags": {
+      "correctIQBiasFlag": true,
+      "correctIQGainImbalanceFlag": false,
+      "correctIQOrthogonalityFlag": false,
+      "correctRxVariationFlag": true
+    },
+    "groups": [
+      {
+        "additive_bias": [
+          -11.655125473484846,
+          13.084280303030303
+        ],
+        "bias_significant_i": true,
+        "bias_significant_q": true,
+        "correlation_line_count": 33,
+        "fisher_mean": -0.027946489138859477,
+        "fisher_standard_deviation": 0.03639247326503972,
+        "gain_overshoot_coefficients": [
+          1.4,
+          0.15,
+          0.2,
+          0.25,
+          0.4
+        ],
+        "gain_ratio": 1.0058589668160505,
+        "gain_significant": false,
+        "gain_trend_coefficients": [
+          1.2,
+          0.002,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        "input_mean_outside_nominal_range": false,
+        "input_stddev_outside_nominal_range": false,
+        "mean_i": 11.655125473484846,
+        "mean_q": -13.084280303030303,
+        "packets": [
+          {
+            "file_offset": 13140,
+            "length": 2628,
+            "packet_index": 5,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1005,
+            "rx_channel": 0,
+            "sha256": "3dc25bca4b08a084a1e64378eb6e8fda71d229a82c3db564ff74ed62e07f5657"
+          },
+          {
+            "file_offset": 15768,
+            "length": 2628,
+            "packet_index": 6,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1006,
+            "rx_channel": 0,
+            "sha256": "e8a7d2a47e3c044a1099be02ef841f6a84564595368ee0303dc1c56e8cf16d5b"
+          },
+          {
+            "file_offset": 18396,
+            "length": 2628,
+            "packet_index": 7,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1007,
+            "rx_channel": 0,
+            "sha256": "79b85ce3b21e71260165b753bd5d7dd5fb106fe16bec735b9c9b81d915c669f3"
+          },
+          {
+            "file_offset": 21024,
+            "length": 2628,
+            "packet_index": 8,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1008,
+            "rx_channel": 0,
+            "sha256": "cbedf1809a445f37da8289301b2dcc7ab6e353dc1d63edbde4a52314a15c7a4b"
+          },
+          {
+            "file_offset": 23652,
+            "length": 2628,
+            "packet_index": 9,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1009,
+            "rx_channel": 0,
+            "sha256": "f6d983b68b3a0eac00bc8251b2ae85339a2566d65a335e7bc64f9fa3f31b97e0"
+          },
+          {
+            "file_offset": 26280,
+            "length": 2628,
+            "packet_index": 10,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1010,
+            "rx_channel": 0,
+            "sha256": "8056abedfc5f00a204fba981cde96834d8a2d512b05ca61242cb24dbe510eb48"
+          },
+          {
+            "file_offset": 28908,
+            "length": 2628,
+            "packet_index": 11,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1011,
+            "rx_channel": 0,
+            "sha256": "7f78af213f803eb6b2578a26b5a914c2465045d2a6b2fb3317eb087f174f448a"
+          },
+          {
+            "file_offset": 31536,
+            "length": 2628,
+            "packet_index": 12,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1012,
+            "rx_channel": 0,
+            "sha256": "f7538973a5b7d2648cad2dc923b841dbd438c82e740d78c4dc96ded97ccf8a33"
+          },
+          {
+            "file_offset": 34164,
+            "length": 2628,
+            "packet_index": 13,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1013,
+            "rx_channel": 0,
+            "sha256": "00358483de72f53b2a09ca27ea9a71c1c986505eee66151eaf1828c156831b96"
+          },
+          {
+            "file_offset": 36792,
+            "length": 2628,
+            "packet_index": 14,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1014,
+            "rx_channel": 0,
+            "sha256": "b7304ef69ccf280f61a8993c7738176623afc8262dd43538c9f2b0a66cee6ae3"
+          },
+          {
+            "file_offset": 39420,
+            "length": 2628,
+            "packet_index": 15,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1015,
+            "rx_channel": 0,
+            "sha256": "741ce4fed11b326aeabb2c8b46e01d0705199e4ec689b7a5aa4c5e7981e13a80"
+          },
+          {
+            "file_offset": 42048,
+            "length": 2628,
+            "packet_index": 16,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1016,
+            "rx_channel": 0,
+            "sha256": "dc3b0c047e0dc14e7863f1b6df281d0c6be4282ad55f141100ceb99a176bad3b"
+          },
+          {
+            "file_offset": 44676,
+            "length": 2628,
+            "packet_index": 17,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1017,
+            "rx_channel": 0,
+            "sha256": "b97ff0eb11e28e17e84c02053cb01fe2f8cf51ba92a5bc9c0ca3f4f17a60de6a"
+          },
+          {
+            "file_offset": 47304,
+            "length": 2628,
+            "packet_index": 18,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1018,
+            "rx_channel": 0,
+            "sha256": "bda5668029e6775dfc5061e68205fe1231df04279234fcc04b194c2f18acb5f5"
+          },
+          {
+            "file_offset": 49932,
+            "length": 2628,
+            "packet_index": 19,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1019,
+            "rx_channel": 0,
+            "sha256": "4592b8a1d10e9ee9a50cda13a5d8affb5175d8f697a681c4c67b0fede924271c"
+          },
+          {
+            "file_offset": 52560,
+            "length": 2628,
+            "packet_index": 20,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1020,
+            "rx_channel": 0,
+            "sha256": "4cb3a9e308bba5101535bb1a2f9aae27bfbed0de55c4e24b69c5ef7a535f4f8d"
+          },
+          {
+            "file_offset": 55188,
+            "length": 2628,
+            "packet_index": 21,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1021,
+            "rx_channel": 0,
+            "sha256": "a63dc20d0d7c9531f30bcd79bf613199da11812e93bf54efdc285389198ad2fd"
+          },
+          {
+            "file_offset": 57816,
+            "length": 2628,
+            "packet_index": 22,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1022,
+            "rx_channel": 0,
+            "sha256": "25ff4cfea6a2133395706ab2a362dcfb417cc226a62286e3c66e7c998b4ee172"
+          },
+          {
+            "file_offset": 60444,
+            "length": 2628,
+            "packet_index": 23,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1023,
+            "rx_channel": 0,
+            "sha256": "50a9c8cb5110f20ad1f44fda5caca4c28ec5b1ce4b4eb1c21064f3e37261bfbe"
+          },
+          {
+            "file_offset": 63072,
+            "length": 2628,
+            "packet_index": 24,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1024,
+            "rx_channel": 0,
+            "sha256": "072effacec13b821ec9b52373034a885da4e3cf96c2421cd72a750dae2da0f6d"
+          },
+          {
+            "file_offset": 65700,
+            "length": 2628,
+            "packet_index": 25,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1025,
+            "rx_channel": 0,
+            "sha256": "65df3ca01ec470b021f2c903d0aa639cbc7669fb770a2f734dfdf2947a78192c"
+          },
+          {
+            "file_offset": 68328,
+            "length": 2628,
+            "packet_index": 26,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1026,
+            "rx_channel": 0,
+            "sha256": "56c6df1b296e07d902b613e9d490268376cb4ff0069f7d668c2d7697a8b04d4b"
+          },
+          {
+            "file_offset": 70956,
+            "length": 2628,
+            "packet_index": 27,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1027,
+            "rx_channel": 0,
+            "sha256": "a270067200ade2562ceae42c9962abf6bb71c950c96d4263d4f46ea937f84f4a"
+          },
+          {
+            "file_offset": 73584,
+            "length": 2628,
+            "packet_index": 28,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1028,
+            "rx_channel": 0,
+            "sha256": "f9fe646e34ea561f8a09422ccbd4ab28e77db3aa662123931e50148d74b6a792"
+          },
+          {
+            "file_offset": 76212,
+            "length": 2628,
+            "packet_index": 29,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1029,
+            "rx_channel": 0,
+            "sha256": "fdcb5d07ddbb6dcb04d085a7e9a43f8e05374b2089635441e512819a6e4fc940"
+          },
+          {
+            "file_offset": 78840,
+            "length": 2628,
+            "packet_index": 30,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1030,
+            "rx_channel": 0,
+            "sha256": "919500da088f7016bad929c4fb1f3cf669f0668ea9d227022799a558ae4394ee"
+          },
+          {
+            "file_offset": 81468,
+            "length": 2628,
+            "packet_index": 31,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1031,
+            "rx_channel": 0,
+            "sha256": "9838b125a5104cc2eeeb52b7707b71566b9f68d14124e7b8146d7387c3af7267"
+          },
+          {
+            "file_offset": 84096,
+            "length": 2628,
+            "packet_index": 32,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1032,
+            "rx_channel": 0,
+            "sha256": "a77f8932f172ede20b13028209bc6e9368ee28edc5d2807127d2a88a73003567"
+          },
+          {
+            "file_offset": 86724,
+            "length": 2628,
+            "packet_index": 33,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1033,
+            "rx_channel": 0,
+            "sha256": "25820c91225b362645b07f0ca4581d2effcd858f83a55331694c45816e83b873"
+          },
+          {
+            "file_offset": 89352,
+            "length": 2628,
+            "packet_index": 34,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1034,
+            "rx_channel": 0,
+            "sha256": "df6a3b8d9f86319968cc69357c85364242003c4e9ddbaafcbe86654ca3128e3f"
+          },
+          {
+            "file_offset": 91980,
+            "length": 2628,
+            "packet_index": 35,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1035,
+            "rx_channel": 0,
+            "sha256": "dd766b7acfd10c38e7a65356eb0f42e4dc808f5ba188d85fa6a5fbe1b64d3709"
+          },
+          {
+            "file_offset": 94608,
+            "length": 2628,
+            "packet_index": 36,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1036,
+            "rx_channel": 0,
+            "sha256": "a28147c441c9fba2e8dfcd088bfe3b8fcc050420d5699cc6dcaf09a07245e54b"
+          },
+          {
+            "file_offset": 97236,
+            "length": 2628,
+            "packet_index": 37,
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+            "pri_count": 1037,
+            "rx_channel": 0,
+            "sha256": "518078385c006efd94734a2793e1ad0ddebd1e8310dde9e3c223176ff4d94200"
+          }
+        ],
+        "polarization": "VV",
+        "quadrature_bounds_radians": [
+          -0.06429461974053712,
+          0.008445883712753732
+        ],
+        "quadrature_departure_radians": -0.02794285211849961,
+        "rx_gain_code": 6,
+        "sample_count": 33792,
+        "sample_rate_hz": 17323717.95692308,
+        "sampled_lines": 33,
+        "singular_correlation_lines": 0,
+        "standard_deviation_i": 65.65831559468621,
+        "standard_deviation_q": 65.27586645921275,
+        "swath": "IW1"
+      }
+    ],
+    "inputs": [
+      {
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\SYNTHETIC_physical_echo.dat",
+        "role": "RAW_STATISTICS_SOURCE",
+        "sha256": "32df9587eebf02c7a9cde40764af8400c4464605c9f5a1f59ebf9299cdbf46a9",
+        "size_bytes": 99864
+      },
+      {
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\auxiliary\\SYNTHETIC-aux-ins.xml",
+        "role": "AUX_INS",
+        "sha256": "16d71bf871e16a2edf9f94fd22d8a1f3825dd18190957c9023f68e56525d6603",
+        "size_bytes": 5121
+      },
+      {
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_encoded_calibration_prepr0\\auxiliary\\SYNTHETIC-aux-pp1.xml",
+        "role": "AUX_PP1",
+        "sha256": "0fbdfd7c743db49d2a1b2f6993f25d8bbd9e81ed172c28e94ba8ec602963c00b",
+        "size_bytes": 1167
+      }
+    ],
+    "kind": "SENTINEL1_MEASURED_RAW_PREPROCESSING",
+    "maximum_statistics_lines_per_group": 128,
+    "memory_limit_mb": 1024,
+    "minimum_statistics_samples_per_group": 1024,
+    "platform": "S1A",
+    "product_id": "IW_SLC__1",
+    "receiver_amplitude_convention": "Multiply complex samples by 10**(-(GV1_dB+GV2_dB)/20)",
+    "receiver_time_convention": "t_s = sample/fs; Delta = current SWST + decimation suppression - current TX duration; both axes in microseconds",
+    "scientific_acceptance": false,
+    "source_equations": "DI-MPC-IPFDPM 2/5:4-1..4-23,9-1..9-16; AUX specification3/14",
+    "statistics_sampling": "Uniformly spaced complete selected echo lines per swath/polarization/rate/attenuation",
+    "statistics_significance_policy": "Diagnostics retained; no undocumented ASAR nominal-value substitution"
+  },
+  "required_capabilities": [
+    "raw_focusing",
+    "geometry",
+    "internal_calibration_gain",
+    "internal_calibration_delay",
+    "internal_calibration_replica"
+  ],
+  "schema_version": "2.0",
+  "scientific_acceptance": false,
+  "scientific_readiness": "NOT_QUALIFIED",
+  "selection": {
+    "first_packet": 0,
+    "rx_channel": null,
+    "signal_type": 0,
+    "stop_packet": null,
+    "swath_number": 2
+  },
+  "shape": [
+    3,
+    3
+  ],
+  "started_utc": "2026-12-02T10:28:44.646733+00:00",
+  "status": "COMPLETED",
+  "timing": {
+    "absolute_tag_quantization_seconds": 1.52587890625e-05,
+    "datation_reference": "instrument_latch",
+    "fast_time": "sum of actual preceding RANK PRI header intervals + current SWST + decimation transient + explicit calibration bias",
+    "latch_to_transmit_seconds": 1.439e-06,
+    "source": "ESA DI-MPC-IPFDPM 2.5 sections9.23.1-2; S1-IF-ASD-PL-0007 issue13 sections3.2.5.6-11",
+    "transmit_waveform": "header of data-take/PRI_count minus RANK, including unselected preceding packets"
+  },
+  "transmit_time_start": 1704067199.9829955,
+  "transmit_time_stop": 1704067200.0150084,
+  "valid_fraction": 1.0,
+  "valid_mask_meaning": "finite DEM point with minimum usable range-interpolation pulse count; antenna illumination is not established",
+  "wavelength": 0.055465764662349676
+}

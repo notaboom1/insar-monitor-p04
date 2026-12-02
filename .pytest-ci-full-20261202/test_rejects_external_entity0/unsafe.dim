@@ -1,0 +1,1 @@
+<!DOCTYPE x [<!ENTITY e SYSTEM "file:///secret">]><Dimap_Document>&e;</Dimap_Document>

@@ -1,0 +1,13 @@
+{
+  "error": "Required DIMAP is missing or empty",
+  "execution": {
+    "exit_code": 0
+  },
+  "graph_sha256": "5e58bf653128b0d402498ba3cb35abe04194c2192a0ca3925c8cc4b4f1640466",
+  "network_nodes": [],
+  "reused_read_evidence": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_continuation_zero_exit_mi0\\old\\execution.json",
+  "scientific_readiness": "NOT_VALIDATED",
+  "scope": "LOCAL_SAME_PLATFORM_AOI_DIAGNOSTIC_NOT_P1_2",
+  "source_equality_sha256": "324856cf0478b0b36d354791e823b3997d1cb103960f4fe02fa3fa387bc734c1",
+  "status": "FAILED"
+}

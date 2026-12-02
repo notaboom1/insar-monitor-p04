@@ -1,0 +1,47 @@
+{
+  "command": [
+    "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.venv312\\Scripts\\python.exe",
+    "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_execute_mintpy_records_st0\\mintpy.cfg",
+    "--dir",
+    "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_execute_mintpy_records_st0\\mintpy-work"
+  ],
+  "failure_code": null,
+  "kind": "MINTPY_EXECUTION_RECORD_NOT_SCIENCE_ACCEPTED",
+  "launch_receipt": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_execute_mintpy_records_st0\\mintpy-launch.json",
+  "launch_receipt_sha256": "89197843664d0408cc223fb9f67941e5767b99b38916482c3b5c3371e89e0841",
+  "native_log_retention_limit_bytes": 4194304,
+  "outputs": {
+    "artifact_count": 6,
+    "artifacts": {
+      "inputs/geometryRadar.h5": "354057d9166f85a090fe6a592b87866a0cae31cd582807661a2eeb06717ee69a",
+      "inputs/ifgramStack.h5": "354057d9166f85a090fe6a592b87866a0cae31cd582807661a2eeb06717ee69a",
+      "maskTempCoh.h5": "354057d9166f85a090fe6a592b87866a0cae31cd582807661a2eeb06717ee69a",
+      "temporalCoherence.h5": "354057d9166f85a090fe6a592b87866a0cae31cd582807661a2eeb06717ee69a",
+      "timeseries.h5": "354057d9166f85a090fe6a592b87866a0cae31cd582807661a2eeb06717ee69a",
+      "velocity.h5": "354057d9166f85a090fe6a592b87866a0cae31cd582807661a2eeb06717ee69a"
+    },
+    "hdf5_semantic_validation": "NOT_RUN"
+  },
+  "process": {
+    "argv": [
+      "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.venv312\\Scripts\\python.exe",
+      "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_execute_mintpy_records_st0\\mintpy.cfg",
+      "--dir",
+      "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_execute_mintpy_records_st0\\mintpy-work"
+    ],
+    "cancelled": false,
+    "log_bytes_retained": 20,
+    "log_bytes_total": 20,
+    "log_path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_execute_mintpy_records_st0\\mintpy-work\\logs\\0000-smallbaselineApp.log",
+    "log_sha256": "2865b5bc7e0927dcb9aa1f3cfb9348d3ae69d759b989237da069814bff1e60c2",
+    "log_truncated": false,
+    "process_tree_stopped": true,
+    "returncode": 0,
+    "timed_out": false
+  },
+  "schema_version": "1.1",
+  "scientific_acceptance": false,
+  "scientific_readiness": "NOT_VALIDATED",
+  "status": "SUCCEEDED",
+  "template_path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_execute_mintpy_records_st0\\mintpy.cfg"
+}

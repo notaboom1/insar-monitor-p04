@@ -1,0 +1,25 @@
+{
+  "adapter": "test",
+  "contract": {
+    "workflow": "test"
+  },
+  "contract_sha256": "a3111045d0384db3a07d52c1aeb357300b22e5dae0f85b08c85e70c5a877dcfc",
+  "created_at_utc": "2026-12-02T10:27:08.989324Z",
+  "engine": {
+    "declared": {},
+    "observed_entrypoint": {
+      "fingerprint": "8d70893b65935f5446790c15c08a1406af541bc39f85bb5a6352d57b42d9f1da",
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_receipt_rejects_wrong_exe0\\tool-a",
+      "sha256": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"
+    }
+  },
+  "evidence_files": [],
+  "expires_at_utc": "2026-12-02T10:42:08.989324Z",
+  "inputs": [],
+  "kind": "INSAR_NATIVE_LAUNCH_RECEIPT",
+  "receipt_sha256": "8f612e2f16f3c3c7f2a08db976f191db27b0d712c58ba9b66fa4f4bfbeef7db8",
+  "schema_version": "1.0",
+  "scientific_acceptance": false,
+  "scientific_readiness": "NOT_VALIDATED",
+  "status": "READY_TO_LAUNCH"
+}

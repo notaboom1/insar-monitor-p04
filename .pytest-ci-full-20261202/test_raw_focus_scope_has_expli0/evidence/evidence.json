@@ -1,0 +1,42 @@
+{
+  "schema_version": "1.0",
+  "kind": "ISCE2_S1_QUALIFICATION_EVIDENCE",
+  "data_kind": "real_scene",
+  "created_utc": "2026-12-02T10:20:45.591388+00:00",
+  "reference_engine": {
+    "name": "ESA_IPF",
+    "revision": "unit-test-not-real-IPF"
+  },
+  "run_sha256": "c098f1a66f2406971b1d8da1e349303a42cd70bbd2476693da08b48e3b9454f8",
+  "input_sha256": "3b27d612430c85d5c81a8bd36d48b001ce659ea7ff2818ec090f8cee4929767f",
+  "engine_sha256": "a795a541bc5567d2f9d42a4b5204632f25198472eb514139f1d47784dbe88860",
+  "policy_sha256": "499bc62f95a2c056272e383d8ba9a8c4eb7706c2a09d5cbef36f4a8ef8cff68d",
+  "reference_provenance": {
+    "path": "provenance.json",
+    "sha256": "e443983f99dd0960713f5d32d424a8c7a5c539108c39f93ae5258615d1dbfa31"
+  },
+  "comparisons": [
+    {
+      "capability": "raw_focusing",
+      "quantity": "complex",
+      "processing_stage": "ground_grid_focused_slc",
+      "grid_id": "synthetic-contract-grid",
+      "reference": {
+        "path": "reference.npy",
+        "sha256": "ae2ed64d12b775935f17651154eced6e3ce4b8e7da33d81587d2624928438d6b"
+      },
+      "reference_mask": {
+        "path": "reference_mask.npy",
+        "sha256": "ffb49d9a41cef658ccd637edf3ca1d8e3b6d70b60fc335ccdfb1463b1589b1de"
+      },
+      "candidate": {
+        "run_artifact": "candidate.npy",
+        "sha256": "ae2ed64d12b775935f17651154eced6e3ce4b8e7da33d81587d2624928438d6b"
+      },
+      "candidate_mask": {
+        "run_artifact": "candidate_mask.npy",
+        "sha256": "ffb49d9a41cef658ccd637edf3ca1d8e3b6d70b60fc335ccdfb1463b1589b1de"
+      }
+    }
+  ]
+}

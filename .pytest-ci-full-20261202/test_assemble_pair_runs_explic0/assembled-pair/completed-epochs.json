@@ -1,0 +1,27 @@
+{
+  "epochs": {
+    "reference": {
+      "epoch_directory": "reference",
+      "safe_name": "SYNTHETIC_TEST_ONLY.SAFE",
+      "sha256": {
+        "annotation/calibration/calibration-synthetic.xml": "cf4f2a0bc33bf1ab7f16ada67c8f0202b8608390d7e5b6e138705632ba3100a6",
+        "annotation/calibration/noise-synthetic.xml": "0e45ba01bcad712f7787550cab6da61ecdd9b99b5b1a29e4578b5f9c47ef9d4a",
+        "annotation/synthetic.xml": "721c45375281fd86c61fad304eb6847f70158feb93e4e72a7ceceab22338becb",
+        "manifest.safe": "b388e8036e26f3be10be9db841786b740c11f0dd698dc081c031994809c8608d",
+        "measurement/synthetic.tiff": "5c1ccd13a77ea54218efae907b779d1d0454c1dbdba9108aec65494ea9552af9"
+      }
+    },
+    "secondary": {
+      "epoch_directory": "secondary",
+      "safe_name": "SYNTHETIC_TEST_ONLY.SAFE",
+      "sha256": {
+        "annotation/calibration/calibration-synthetic.xml": "cf4f2a0bc33bf1ab7f16ada67c8f0202b8608390d7e5b6e138705632ba3100a6",
+        "annotation/calibration/noise-synthetic.xml": "0e45ba01bcad712f7787550cab6da61ecdd9b99b5b1a29e4578b5f9c47ef9d4a",
+        "annotation/synthetic.xml": "4a6e49dcade21e6864dd7e359ef870c231ef3c3c0193432ef878cd5b4a757dec",
+        "manifest.safe": "a2284e5dce2f4d3b8dd4c427d83f8b7f14bbfa41710674ca065c4149bec8695a",
+        "measurement/synthetic.tiff": "5c1ccd13a77ea54218efae907b779d1d0454c1dbdba9108aec65494ea9552af9"
+      }
+    }
+  },
+  "identity": "2855cf993eb269f67fffcb139f30292833b1f7fc8e5168b8a339ecfb9f7c70a5"
+}

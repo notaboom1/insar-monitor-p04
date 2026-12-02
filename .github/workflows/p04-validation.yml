@@ -33,6 +33,12 @@ jobs:
       - name: Check dependency consistency
         run: python -m pip check
 
+      - name: Build native ICU and RAW backend
+        run: python tools/build_native.py --config Release --jobs 2
+
+      - name: Verify native backend
+        run: python -c "from isce2_s1._native import backend_info; info = backend_info(); print(info); assert info['available'] and info['backend'] == 'native'"
+
       - name: Check repository
         run: python scripts/check_project.py --report work/project-check.json
 

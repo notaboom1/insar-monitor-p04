@@ -1,0 +1,22 @@
+{
+  "asset_response_body_bytes": 11,
+  "bytes": 11,
+  "cache_hit": false,
+  "etag": "\"asset-v1\"",
+  "filename": "S1_123456_IW2_20200101T010101_VV_ABCD-BURST.zip",
+  "filename_header_checked": true,
+  "integrity_scope": "LOCAL_SHA256_AND_HTTP_LENGTH_NOT_PROVIDER_SIGNATURE",
+  "request_count": 2,
+  "response_body_budget": {
+    "consumed_bytes": 22,
+    "exceeded": false,
+    "maximum_bytes": 2097152,
+    "responses_observed": 2,
+    "scope": "CONSUMED_RAW_HTTP_RESPONSE_BODY_BYTES"
+  },
+  "resume_requested_from_bytes": 0,
+  "resumed_from_bytes": 0,
+  "sha256": "f43ece5e91a5b1085241c68f48b1f040d69962eb7d487db94abcf41369734d11",
+  "source_url": "https://sentinel1-burst.asf.alaska.edu/S1A_IW_SLC__1SDV_20200101T010050_20200101T010117_030000_037AAA_ABCD/IW2/VV/2.zip",
+  "status": "ARCHIVE_COMPLETE_UNVALIDATED"
+}

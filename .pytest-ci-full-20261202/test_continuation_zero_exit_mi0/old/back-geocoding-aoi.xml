@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<graph id="same_platform_diagnostic"><version>1.0</version><node id="BackGeocoding"><operator>Back-Geocoding</operator><parameters><externalDEMApplyEGM>true</externalDEMApplyEGM></parameters></node><node id="Write"><operator>Write</operator><sources><sourceProduct refid="BackGeocoding" /></sources><parameters><file>unused</file></parameters></node></graph>

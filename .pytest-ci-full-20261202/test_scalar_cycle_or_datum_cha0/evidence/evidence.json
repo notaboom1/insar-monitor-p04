@@ -1,0 +1,82 @@
+{
+  "schema_version": "1.0",
+  "kind": "ISCE2_S1_QUALIFICATION_EVIDENCE",
+  "data_kind": "real_scene",
+  "created_utc": "2026-12-02T10:20:43.251351+00:00",
+  "reference_engine": {
+    "name": "ISCE2",
+    "revision": "b7702cfbd571681a133ebc5c3b23a10c78d52706"
+  },
+  "run_sha256": "6ea5c35f97a1ba2f3c53744427c65f8fa1d087aa9cf61c942ef70e9e93a70ce1",
+  "input_sha256": "3b27d612430c85d5c81a8bd36d48b001ce659ea7ff2818ec090f8cee4929767f",
+  "engine_sha256": "a795a541bc5567d2f9d42a4b5204632f25198472eb514139f1d47784dbe88860",
+  "policy_sha256": "74e1802004266c6511aada70b366ff36601bc76ab50ca13f271468ba0b3a7a66",
+  "reference_provenance": {
+    "path": "provenance.json",
+    "sha256": "08146e4b4616517913d74cf8e05c322a01700f2dded084975a7003f03f100ff6"
+  },
+  "comparisons": [
+    {
+      "capability": "unwrapping",
+      "quantity": "radians",
+      "processing_stage": "unwrapped_phase",
+      "grid_id": "synthetic-grid",
+      "phase_or_displacement_datum": "explicit-test-component-anchor",
+      "reference": {
+        "path": "reference.h5",
+        "sha256": "12a8618726e59c3ca4ab0348e62d0a29e883004d0dc33a8b7793ca64085d48ac",
+        "dataset": "unwrapPhase",
+        "index": 0
+      },
+      "reference_mask": {
+        "path": "reference.h5",
+        "sha256": "12a8618726e59c3ca4ab0348e62d0a29e883004d0dc33a8b7793ca64085d48ac",
+        "dataset": "connectComponent",
+        "index": 0
+      },
+      "candidate": {
+        "run_artifact": "stack.h5",
+        "sha256": "fa3f5b53eb9de704761037339169e291d4a0ad48c4835a6e405f353efeb34853",
+        "dataset": "unwrapPhase",
+        "index": 0
+      },
+      "candidate_mask": {
+        "run_artifact": "stack.h5",
+        "sha256": "fa3f5b53eb9de704761037339169e291d4a0ad48c4835a6e405f353efeb34853",
+        "dataset": "connectComponent",
+        "index": 0
+      }
+    },
+    {
+      "capability": "unwrapping",
+      "quantity": "radians",
+      "processing_stage": "unwrapped_phase",
+      "grid_id": "synthetic-grid",
+      "phase_or_displacement_datum": "explicit-test-component-anchor",
+      "reference": {
+        "path": "reference.h5",
+        "sha256": "12a8618726e59c3ca4ab0348e62d0a29e883004d0dc33a8b7793ca64085d48ac",
+        "dataset": "unwrapPhase",
+        "index": 1
+      },
+      "reference_mask": {
+        "path": "reference.h5",
+        "sha256": "12a8618726e59c3ca4ab0348e62d0a29e883004d0dc33a8b7793ca64085d48ac",
+        "dataset": "connectComponent",
+        "index": 1
+      },
+      "candidate": {
+        "run_artifact": "stack.h5",
+        "sha256": "fa3f5b53eb9de704761037339169e291d4a0ad48c4835a6e405f353efeb34853",
+        "dataset": "unwrapPhase",
+        "index": 1
+      },
+      "candidate_mask": {
+        "run_artifact": "stack.h5",
+        "sha256": "fa3f5b53eb9de704761037339169e291d4a0ad48c4835a6e405f353efeb34853",
+        "dataset": "connectComponent",
+        "index": 1
+      }
+    }
+  ]
+}

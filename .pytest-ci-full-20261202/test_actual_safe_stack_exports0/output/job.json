@@ -1,0 +1,31 @@
+{
+  "elapsed_seconds": 48.56200000003446,
+  "kind": "safe_sbas",
+  "products": [
+    {
+      "burst": 0,
+      "directory": "sbas\\burst_0000",
+      "kind": "sbas",
+      "scientific_acceptance": false,
+      "scientific_readiness": "NOT_VALIDATED"
+    },
+    {
+      "burst": 1,
+      "directory": "sbas\\burst_0001",
+      "kind": "sbas",
+      "scientific_acceptance": false,
+      "scientific_readiness": "NOT_VALIDATED"
+    }
+  ],
+  "schema_version": "insar-native-job-result/1",
+  "scientific_acceptance": false,
+  "scientific_readiness": "NOT_VALIDATED",
+  "sources": [
+    {
+      "bytes": 136139,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_stack_exports0\\output\\safe_stack\\manifest.json",
+      "sha256": "e1838255dee3c870d4bf77df7021f2e9f19446ac7539a5730916c0db182ace99"
+    }
+  ],
+  "state": "COMPLETED"
+}

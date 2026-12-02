@@ -72,6 +72,10 @@ def accumulate(model,antenna,points):
     return den,area,coherent,sample,radio
 
 
+@pytest.mark.skipif(
+    not (Path(__file__).parent/'data/auxiliary/s1a_aux_cal_iw1_vv.xml').is_file(),
+    reason='Optional original ESA AUX calibration fixture is not included in this checkout',
+)
 def test_original_aux_cal_record_and_exact_storage_conventions():
     path=Path(__file__).parent/'data/auxiliary/s1a_aux_cal_iw1_vv.xml'
     p=BeamPattern.from_aux_cal(path,swath='IW1',polarization='VV',platform='S1A',valid_from=0,valid_to=100)

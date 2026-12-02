@@ -1,0 +1,133 @@
+{
+  "crop_y0_y1_x0_x1": [
+    0,
+    2,
+    0,
+    3
+  ],
+  "dates": [
+    "2020-01-01",
+    "2020-01-13",
+    "2020-01-25"
+  ],
+  "full_grid": false,
+  "ifgram_count": 3,
+  "input_bytes": 7980,
+  "kind": "PREPARED_ISCE_INPUT_PROVENANCE",
+  "limitations": [
+    "Dates have calendar-day precision; acquisition instants are not reconstructed.",
+    "Prepared phase, unwrapping, geometry and corrections are not scientifically verified by import.",
+    "Coherence and component labels are preserved, not converted into measurement covariance.",
+    "The imported grid has pixel-index support; geocoding is not established by import."
+  ],
+  "phase_convention": "isce-reference-times-conjugate-secondary",
+  "phase_to_toward_los_scale_m_per_rad": -0.004456338406573069,
+  "scientific_readiness": "NOT_VALIDATED",
+  "source_files": [
+    {
+      "bytes": 48,
+      "path": "merged\\interferograms\\20200101_20200113\\filt_fine.unw",
+      "sha256": "78b23e9a4eef3eff663c8576dfaced3d51a5477cf2722e16f277046c0ebb2e37"
+    },
+    {
+      "bytes": 858,
+      "path": "merged\\interferograms\\20200101_20200113\\filt_fine.unw.xml",
+      "sha256": "ba8cfd71c13c4154bc488b53fe5e0281e2949d769ccb58b5e7c75ccc750430e0"
+    },
+    {
+      "bytes": 24,
+      "path": "merged\\interferograms\\20200101_20200113\\filt_fine.cor",
+      "sha256": "b11500257174f11f2cccf85e4eccc10732bba7f304b9c74bba5d48c157b5d731"
+    },
+    {
+      "bytes": 858,
+      "path": "merged\\interferograms\\20200101_20200113\\filt_fine.cor.xml",
+      "sha256": "2c3339356990d9000715de3c215031d15199fa410fee0ec55b68c27b9550f906"
+    },
+    {
+      "bytes": 6,
+      "path": "merged\\interferograms\\20200101_20200113\\filt_fine.unw.conncomp",
+      "sha256": "d029ad93978df7e6ee64f4f3b5e5be70df48ce3cbee6d56fd5651ff4bcfa7323"
+    },
+    {
+      "bytes": 866,
+      "path": "merged\\interferograms\\20200101_20200113\\filt_fine.unw.conncomp.xml",
+      "sha256": "3e77ff91c516dabb2ce670de93478bc6d5cfa9e66ee46eeeb0558424825b720c"
+    },
+    {
+      "bytes": 48,
+      "path": "merged\\interferograms\\20200101_20200125\\filt_fine.unw",
+      "sha256": "78b23e9a4eef3eff663c8576dfaced3d51a5477cf2722e16f277046c0ebb2e37"
+    },
+    {
+      "bytes": 858,
+      "path": "merged\\interferograms\\20200101_20200125\\filt_fine.unw.xml",
+      "sha256": "ba8cfd71c13c4154bc488b53fe5e0281e2949d769ccb58b5e7c75ccc750430e0"
+    },
+    {
+      "bytes": 24,
+      "path": "merged\\interferograms\\20200101_20200125\\filt_fine.cor",
+      "sha256": "b11500257174f11f2cccf85e4eccc10732bba7f304b9c74bba5d48c157b5d731"
+    },
+    {
+      "bytes": 858,
+      "path": "merged\\interferograms\\20200101_20200125\\filt_fine.cor.xml",
+      "sha256": "2c3339356990d9000715de3c215031d15199fa410fee0ec55b68c27b9550f906"
+    },
+    {
+      "bytes": 6,
+      "path": "merged\\interferograms\\20200101_20200125\\filt_fine.unw.conncomp",
+      "sha256": "d029ad93978df7e6ee64f4f3b5e5be70df48ce3cbee6d56fd5651ff4bcfa7323"
+    },
+    {
+      "bytes": 866,
+      "path": "merged\\interferograms\\20200101_20200125\\filt_fine.unw.conncomp.xml",
+      "sha256": "3e77ff91c516dabb2ce670de93478bc6d5cfa9e66ee46eeeb0558424825b720c"
+    },
+    {
+      "bytes": 48,
+      "path": "merged\\interferograms\\20200113_20200125\\filt_fine.unw",
+      "sha256": "78b23e9a4eef3eff663c8576dfaced3d51a5477cf2722e16f277046c0ebb2e37"
+    },
+    {
+      "bytes": 858,
+      "path": "merged\\interferograms\\20200113_20200125\\filt_fine.unw.xml",
+      "sha256": "ba8cfd71c13c4154bc488b53fe5e0281e2949d769ccb58b5e7c75ccc750430e0"
+    },
+    {
+      "bytes": 24,
+      "path": "merged\\interferograms\\20200113_20200125\\filt_fine.cor",
+      "sha256": "b11500257174f11f2cccf85e4eccc10732bba7f304b9c74bba5d48c157b5d731"
+    },
+    {
+      "bytes": 858,
+      "path": "merged\\interferograms\\20200113_20200125\\filt_fine.cor.xml",
+      "sha256": "2c3339356990d9000715de3c215031d15199fa410fee0ec55b68c27b9550f906"
+    },
+    {
+      "bytes": 6,
+      "path": "merged\\interferograms\\20200113_20200125\\filt_fine.unw.conncomp",
+      "sha256": "d029ad93978df7e6ee64f4f3b5e5be70df48ce3cbee6d56fd5651ff4bcfa7323"
+    },
+    {
+      "bytes": 866,
+      "path": "merged\\interferograms\\20200113_20200125\\filt_fine.unw.conncomp.xml",
+      "sha256": "3e77ff91c516dabb2ce670de93478bc6d5cfa9e66ee46eeeb0558424825b720c"
+    }
+  ],
+  "source_format": "ISCE_PREPARED_UNWRAPPED",
+  "source_grid": {
+    "coordinate_origins_increments": [
+      100.0,
+      1.0,
+      200.0,
+      1.0
+    ],
+    "height": 2,
+    "width": 3
+  },
+  "source_root": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-targeted-20261202\\test_prepared_isce_import_pres0\\prepared",
+  "time_basis": "UTC_DATE",
+  "wavelength_m": 0.056,
+  "wavelength_source": "EXPLICIT_CALLER_VALUE"
+}

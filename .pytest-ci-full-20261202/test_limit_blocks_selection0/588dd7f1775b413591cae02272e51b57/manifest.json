@@ -1,0 +1,49 @@
+{
+  "code_sha256": "bb8415575209bbcde33465db9b22d949d8f5f7f50020f977b0beca56ea3d845b",
+  "finished_at": "2026-12-02T10:23:23.372444+00:00",
+  "kind": "METADATA_SEARCH",
+  "python": "3.12.16",
+  "request_sha256": "229cc4f1c9b392748216fd8442a632c823dfdfc345d61b5db5437ef9b97c578e",
+  "responses": [
+    {
+      "bytes": 1346,
+      "file": "response-0000.json",
+      "params": {
+        "beamMode": "IW",
+        "dataset": "SENTINEL-1",
+        "end": "2020-03-01T00:00:00+00:00",
+        "intersectsWith": "POLYGON ((10 45, 10.01 45, 10.01 45.01, 10 45.01, 10 45))",
+        "maxResults": 3,
+        "output": "geojson",
+        "processingLevel": "SLC",
+        "start": "2020-01-01T00:00:00+00:00"
+      },
+      "received_at": "2026-12-02T10:23:23.264070+00:00",
+      "sha256": "7433188a322162ac47fc6a8b9d2d909b84ff9731e46aa58d4d4f459a0e2bb444",
+      "status": 200
+    }
+  ],
+  "result_sha256": "d1a625568ef2eeaddf7626ba6adedaf9435cb69b5e9ccc436645ea84fd371ccd",
+  "run_id": "588dd7f1775b413591cae02272e51b57",
+  "schema_version": "0.2",
+  "settings": {
+    "connect_timeout_s": 10.0,
+    "data_dir": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_limit_blocks_selection0",
+    "log_level": "INFO",
+    "max_requests": 1,
+    "max_response_bytes": 32000000,
+    "page_size": 2,
+    "read_timeout_s": 45.0,
+    "retries": 0,
+    "retry_backoff_s": 0.0,
+    "search_deadline_s": 180.0
+  },
+  "started_at": "2026-12-02T10:23:22.989988+00:00",
+  "status": "COMPLETED",
+  "versions": {
+    "httpx": "0.28.1",
+    "pydantic": "2.13.4",
+    "pyproj": "3.7.2",
+    "shapely": "2.1.2"
+  }
+}

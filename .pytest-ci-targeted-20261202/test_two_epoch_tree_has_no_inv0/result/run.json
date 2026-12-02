@@ -1,0 +1,130 @@
+{
+  "config_sha256": "0c582451686ce261f32699ae2856ddab09acb2883df00ce96b78598d294c8f96",
+  "corrections_applied_by_engine": [],
+  "dates": [
+    "2020-01-01",
+    "2020-02-01"
+  ],
+  "elapsed_seconds": 0.030999999959021807,
+  "engine": {
+    "id": "insar-native-sbas",
+    "version": "0.2.0"
+  },
+  "finished_utc": "2026-12-02T10:19:55.991009+00:00",
+  "input": {
+    "bytes": 18960,
+    "format": "native",
+    "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-targeted-20261202\\test_two_epoch_tree_has_no_inv0\\single-edge.h5",
+    "sha256": "a3b4558e2d43543961950209e732259161a9a914f1e3740e7afdf6728ec81de0"
+  },
+  "input_metadata": {
+    "LOS_POSITIVE": "toward_satellite",
+    "PAIR_CONVENTION": "secondary-minus-first",
+    "SCHEMA_VERSION": "insar-native-sbas/1",
+    "SPATIAL_REFERENCE_APPLIED": 0,
+    "TIME_BASIS": "UTC_DATE",
+    "test_only": true
+  },
+  "integer_ambiguity_resolved": false,
+  "limitations": [
+    "SBAS stage consumes unwrapped IFGs; SAFE preparation is a separate integrated stage",
+    "LOS is relative to the selected pixel and epoch, not vertical or an absolute datum",
+    "Network closures cannot identify every integer-cycle error",
+    "Only explicitly supplied correction fields are applied; absent effects are uncorrected",
+    "Formal uncertainty excludes unmodelled systematics and cross-pixel covariance",
+    "Date-only inputs cannot establish exact acquisition instants for GNSS or tide matching"
+  ],
+  "parameters": {
+    "coherence_min": null,
+    "component_policy": "same_reference",
+    "correction_files": [],
+    "mask_policy": "auto",
+    "max_condition": 100000000.0,
+    "max_covariance_bytes": 268435456,
+    "max_covariance_solves": 4096,
+    "max_header_bytes": 67108864,
+    "max_input_bytes": 34359738368,
+    "max_output_bytes": 34359738368,
+    "max_solver_bytes": 268435456,
+    "max_tile_bytes": 134217728,
+    "reference_epoch": 0,
+    "reference_pixel": [
+      0,
+      0
+    ],
+    "solver_backend": "auto",
+    "solver_max_iterations": 10000,
+    "store_covariance": false,
+    "store_residuals": true,
+    "tile_columns": 128,
+    "tile_rows": 8,
+    "timeout_seconds": 3600.0,
+    "uncertainty_mode": "residual_iid"
+  },
+  "pixel_counts": {
+    "DISCONNECTED": 0,
+    "ILL_CONDITIONED": 0,
+    "NO_DATA": 0,
+    "REFERENCE_ANCHOR": 1,
+    "SOLVED": 1
+  },
+  "product": {
+    "bytes": 70112,
+    "path": "native_sbas.h5",
+    "sha256": "e87f8aaed0a952badc7aa30f0f3bb3e38b0d1d6c3862545883be6f8bca92662c"
+  },
+  "reference": {
+    "epoch": "2020-01-01",
+    "epoch_index": 0,
+    "physically_stable": "NOT_ESTABLISHED",
+    "pixel": [
+      0,
+      0
+    ]
+  },
+  "resources": {
+    "logical_output_estimate_bytes": 1049040,
+    "solver_condition_kinds": [
+      "DENSE_SVD"
+    ],
+    "tile_buffer_estimate_bytes": 800,
+    "tile_shape": [
+      1,
+      2
+    ]
+  },
+  "retained_ifgrams": 1,
+  "schema_version": "insar-native-sbas-run/1",
+  "scientific_acceptance": false,
+  "scientific_readiness": "NOT_VALIDATED",
+  "shape": {
+    "epochs": 2,
+    "height": 1,
+    "ifgrams": 1,
+    "width": 2
+  },
+  "software": {
+    "h5py": "3.16.0",
+    "numpy": "2.3.5",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "python": "3.12.16",
+    "scipy": "1.17.0"
+  },
+  "started_utc": "2026-12-02T10:19:55.952296+00:00",
+  "state": "COMPLETED",
+  "time_basis": "UTC_DATE",
+  "uncertainty": {
+    "chi_square_scope": "conditional_iid_residual_model",
+    "correction_fit_dof_accounted": false,
+    "cross_pixel_covariance": "NOT_PROVIDED",
+    "dof_scope": "nominal_observation_minus_design_rank",
+    "formal_standard_deviations_available": false,
+    "formal_timeseries_pixel_count": 0,
+    "formal_velocity_pixel_count": 0,
+    "mode": "residual_iid",
+    "network_and_velocity_residual_scales_are_distinct": true,
+    "scope": "conditional_iid_residual_model",
+    "velocity_estimator": "GLS_ON_ORIGINAL_IFG_TIME_DIFFERENCES"
+  },
+  "windows_release_validated": false
+}

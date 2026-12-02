@@ -1,0 +1,75 @@
+{
+  "commit": "b7702cfbd571681a133ebc5c3b23a10c78d52706",
+  "excluded": {
+    "components/isceobj/Util/Library/geometry/include/geometry.h": "Legacy restrictive notice; no geometry declaration required by compared orbit source",
+    "components/isceobj/Util/Library/orbit/include/orbit.h": "Legacy restrictive notice; replaced for compilation by a newly authored minimal reference interface"
+  },
+  "files": {
+    "LICENSE": {
+      "bytes": 1197,
+      "git_blob": "b2af03771c4835c9f17b32a0cadc196040ef4079",
+      "sha256": "5a48fbb7240f18098f0a071af468ba24526cf9a9376833eb762f61bd0ed6cbae"
+    },
+    "LICENSE-2.0.txt": {
+      "bytes": 11358,
+      "git_blob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    "components/isceobj/Sensor/TOPS/TOPSSwathSLCProduct.py": {
+      "bytes": 10576,
+      "git_blob": "7dacc92e24c9dfd9ad4bd3b8c6b7f1b8dba441d7",
+      "sha256": "6276920fce2d3f84362c3a67017fd7acd8dc08fd94acdfddf03d9c0e22ec585b"
+    },
+    "components/isceobj/TopsProc/runIon.py": {
+      "bytes": 121002,
+      "git_blob": "d19e622d85455df04db0b529690511d4c33e2a24",
+      "sha256": "b5b3ec03f8da767e9b3f648b761cb9e5e00351a3def76b142ea4211a1531ad3a"
+    },
+    "components/isceobj/Util/Library/orbit/src/orbit.c": {
+      "bytes": 9871,
+      "git_blob": "f7eed6a79a3d693da39c0e537d4641d1babccd40",
+      "sha256": "dea37ec1ad2910e9e5c955f944a1d7fe23cbbbba4b3b3d00b7f41860e7587bb5"
+    },
+    "components/isceobj/Util/Library/orbit/src/orbitHermite.c": {
+      "bytes": 2016,
+      "git_blob": "b1eb546135a4827028d2ff0f6b3a96e555912c4a",
+      "sha256": "8ccdab480829eb8c18300af523817615e1f2a3ccc1469eaa877ca13ed44f648e"
+    },
+    "components/zerodop/GPUresampslc/include/Constants.h": {
+      "bytes": 1178,
+      "git_blob": "d50dbfc34b89e278ec662cc91b268facec5724d9",
+      "sha256": "a375f3f1f51aa8345cdeadb9271660c234b2ddd3bfc7e76f692d8f16044cfb54"
+    },
+    "components/zerodop/GPUresampslc/include/Interpolator.h": {
+      "bytes": 1155,
+      "git_blob": "88866cccaa9e8cf02e73f73d6f0d2dfb34209069",
+      "sha256": "7e2b21788d22d6b7299cacad3284fb3dcf731e8accf7235f7d49c3efa5196d59"
+    },
+    "components/zerodop/GPUresampslc/include/ResampMethods.h": {
+      "bytes": 411,
+      "git_blob": "d0aff425c0c939ad3d2d8428ef3be3901a816ab1",
+      "sha256": "57c36cd814b55fba95b75512e518f0f5bface920baf0b38713c3d3ea216cccdc"
+    },
+    "components/zerodop/GPUresampslc/src/Interpolator.cpp": {
+      "bytes": 16736,
+      "git_blob": "21176174a35bcc9220261270674836f0a82185aa",
+      "sha256": "79f682d13957c8ae27d995a67e85313a441069093906729bc508949013693f79"
+    },
+    "components/zerodop/GPUresampslc/src/ResampMethods.cpp": {
+      "bytes": 2523,
+      "git_blob": "448a9fdd7067da6ec22b35fa3d10d7b66014242a",
+      "sha256": "a4cd415c06ccbd7b08b2f57c24627574e111435f78accdc22a713ac0bff8ed48"
+    },
+    "contrib/stack/topsStack/generateIgram.py": {
+      "bytes": 11075,
+      "git_blob": "7a0314857ec3c71e24ed008d7887a011522e0b1a",
+      "sha256": "e40dff7e4a0fff13cf2bbe0caf8bbb4467a7a60295d9e2edab26e7bef7d0bc4a"
+    }
+  },
+  "intended_use": "Developer numerical reference only; not imported by the processor",
+  "kind": "ISCE2_PINNED_APACHE_REFERENCE_SNAPSHOT",
+  "license": "Original top-level LICENSE and LICENSE-2.0.txt retained; selected files have no contrary per-file license notice.",
+  "repository": "https://github.com/isce-framework/isce2",
+  "schema_version": "1.0",
+  "unchanged_original_files": true
+}

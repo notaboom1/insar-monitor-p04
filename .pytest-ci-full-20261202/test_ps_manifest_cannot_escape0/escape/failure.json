@@ -1,0 +1,13 @@
+{
+  "elapsed_seconds": 0.17099999997299165,
+  "error": {
+    "code": "ARTIFACT_PATH_INVALID",
+    "message": "ARTIFACT_PATH_INVALID: artifact escapes its owning directory"
+  },
+  "kind": "ps",
+  "products": [],
+  "schema_version": "insar-native-job-result/1",
+  "scientific_acceptance": false,
+  "scientific_readiness": "NOT_VALIDATED",
+  "state": "FAILED"
+}

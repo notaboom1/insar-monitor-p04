@@ -1,0 +1,68 @@
+{
+  "elapsed_seconds": 1.0160000000032596,
+  "kind": "ps",
+  "products": [
+    {
+      "artifacts": [
+        {
+          "bytes": 105944,
+          "filename": "result.h5",
+          "sha256": "42526026409c89d26a8a33b42296cce0be8390840472aeb9641706f87e434ebc"
+        },
+        {
+          "bytes": 2053,
+          "filename": "points.csv",
+          "sha256": "a5ccc6b883a4ad4c01725ebeaa5d922a164481e86212640e3949717eb80f564d"
+        },
+        {
+          "bytes": 16150,
+          "filename": "quality.json",
+          "sha256": "fa2e6f8774cf08e5a64bcb3da75bfac837165326badd55f5725eefb69d5b4db0"
+        }
+      ],
+      "directory": "ps",
+      "epochs": 20,
+      "input_points": 16,
+      "kind": "ps",
+      "scientific_acceptance": false,
+      "scientific_readiness": "NOT_VALIDATED",
+      "stamps_parity": "NOT_ESTABLISHED"
+    }
+  ],
+  "schema_version": "insar-native-job-result/1",
+  "scientific_acceptance": false,
+  "scientific_readiness": "NOT_VALIDATED",
+  "sources": [
+    {
+      "bytes": 314,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_prepared_ps_job_runs_sele2\\canonical PS arrays\\stack.json",
+      "sha256": "c3c786de203ea427fa5ba1985e803decd0ffdb8ae56d3f061cac5d50249b81d8"
+    },
+    {
+      "bytes": 2688,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_prepared_ps_job_runs_sele2\\canonical PS arrays\\phase_rad.npy",
+      "sha256": "02a08c77c885d77333d67243094c4d47635ca414dfec86f0cad328785941dd94"
+    },
+    {
+      "bytes": 384,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_prepared_ps_job_runs_sele2\\canonical PS arrays\\xy_m.npy",
+      "sha256": "43d3e2b4d949d353257017cab9633af0b1cd7f0e69df3b091e872909575b448f"
+    },
+    {
+      "bytes": 328,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_prepared_ps_job_runs_sele2\\canonical PS arrays\\dates.npy",
+      "sha256": "b5647dfb9dd7f3b64b31348a09bb788cec5c4379d297cd43c99a5c44cbe229a6"
+    },
+    {
+      "bytes": 2688,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_prepared_ps_job_runs_sele2\\canonical PS arrays\\topo_phase_per_m.npy",
+      "sha256": "93d72eb537cc9cf1c6794a1f6f1b1b8ea1e87608154cc47e9cdedce133863c7c"
+    },
+    {
+      "bytes": 2688,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_prepared_ps_job_runs_sele2\\canonical PS arrays\\amplitude.npy",
+      "sha256": "6a0d54668cff9af1d9c208dd861a9b040107d6766a3e5204e35e53293c59d554"
+    }
+  ],
+  "state": "COMPLETED"
+}

@@ -69,6 +69,11 @@ def test_unknown_correction_error_never_becomes_zero_formal_uncertainty(tmp_path
     assert report['uncertainty']['chi_square_scope']=='NOT_REPORTED_UNQUANTIFIED_CORRECTION'
 
 
+@pytest.mark.skipif(
+    not (Path(__file__).parent/'data/native_sbas_fernandina/crop.h5').is_file()
+    or not (Path(__file__).parent/'data/native_sbas_corrections/era5_crop.h5').is_file(),
+    reason='Optional Fernandina and ERA5 integration fixtures are not included in this checkout',
+)
 def test_real_era5_correction_propagates_through_complete_workflow(tmp_path):
     data=Path(__file__).parent/'data'
     source=data/'native_sbas_fernandina/crop.h5';field=data/'native_sbas_corrections/era5_crop.h5'

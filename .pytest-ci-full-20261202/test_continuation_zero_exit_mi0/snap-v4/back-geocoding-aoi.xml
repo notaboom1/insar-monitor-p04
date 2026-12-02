@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<graph id="same_platform_diagnostic"><version>1.0</version><node id="BackGeocoding"><operator>Back-Geocoding</operator><parameters /></node><node id="Write"><operator>Write</operator><sources><sourceProduct refid="BackGeocoding" /></sources><parameters><file>E:\project_insar\workspace\insar_monitor_codex_handoff\insar-monitor-p04\.pytest-ci-full-20261202\test_continuation_zero_exit_mi0\snap-v4\back-geocoded-aoi.dim</file></parameters></node></graph>

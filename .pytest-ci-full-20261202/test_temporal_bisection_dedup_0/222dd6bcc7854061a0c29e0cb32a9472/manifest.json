@@ -1,0 +1,117 @@
+{
+  "code_sha256": "bb8415575209bbcde33465db9b22d949d8f5f7f50020f977b0beca56ea3d845b",
+  "finished_at": "2026-12-02T10:23:22.800171+00:00",
+  "kind": "METADATA_SEARCH",
+  "python": "3.12.16",
+  "request_sha256": "229cc4f1c9b392748216fd8442a632c823dfdfc345d61b5db5437ef9b97c578e",
+  "responses": [
+    {
+      "bytes": 1350,
+      "file": "response-0000.json",
+      "params": {
+        "beamMode": "IW",
+        "dataset": "SENTINEL-1",
+        "end": "2020-03-01T00:00:00+00:00",
+        "intersectsWith": "POLYGON ((10 45, 10.01 45, 10.01 45.01, 10 45.01, 10 45))",
+        "maxResults": 3,
+        "output": "geojson",
+        "processingLevel": "SLC",
+        "start": "2020-01-01T00:00:00+00:00"
+      },
+      "received_at": "2026-12-02T10:23:22.251601+00:00",
+      "sha256": "aa860317aa90bd43aad1f5fee60f8ffd980fd9cb1c48b2d42e04c719796a4cc4",
+      "status": 200
+    },
+    {
+      "bytes": 1350,
+      "file": "response-0001.json",
+      "params": {
+        "beamMode": "IW",
+        "dataset": "SENTINEL-1",
+        "end": "2020-01-31T00:00:00+00:00",
+        "intersectsWith": "POLYGON ((10 45, 10.01 45, 10.01 45.01, 10 45.01, 10 45))",
+        "maxResults": 3,
+        "output": "geojson",
+        "processingLevel": "SLC",
+        "start": "2020-01-01T00:00:00+00:00"
+      },
+      "received_at": "2026-12-02T10:23:22.310730+00:00",
+      "sha256": "aa860317aa90bd43aad1f5fee60f8ffd980fd9cb1c48b2d42e04c719796a4cc4",
+      "status": 200
+    },
+    {
+      "bytes": 913,
+      "file": "response-0002.json",
+      "params": {
+        "beamMode": "IW",
+        "dataset": "SENTINEL-1",
+        "end": "2020-01-16T00:00:00+00:00",
+        "intersectsWith": "POLYGON ((10 45, 10.01 45, 10.01 45.01, 10 45.01, 10 45))",
+        "maxResults": 3,
+        "output": "geojson",
+        "processingLevel": "SLC",
+        "start": "2020-01-01T00:00:00+00:00"
+      },
+      "received_at": "2026-12-02T10:23:22.388438+00:00",
+      "sha256": "42825cd158bd909c2fbab16d63c444496b659ddeb3bd6a0a26d7984bcc90607c",
+      "status": 200
+    },
+    {
+      "bytes": 915,
+      "file": "response-0003.json",
+      "params": {
+        "beamMode": "IW",
+        "dataset": "SENTINEL-1",
+        "end": "2020-01-31T00:00:00+00:00",
+        "intersectsWith": "POLYGON ((10 45, 10.01 45, 10.01 45.01, 10 45.01, 10 45))",
+        "maxResults": 3,
+        "output": "geojson",
+        "processingLevel": "SLC",
+        "start": "2020-01-16T00:00:00+00:00"
+      },
+      "received_at": "2026-12-02T10:23:22.462537+00:00",
+      "sha256": "7e2835d9e37b08dc660ef48942e58a43f219a41c54a1c783de4c1a49414ae9fd",
+      "status": 200
+    },
+    {
+      "bytes": 42,
+      "file": "response-0004.json",
+      "params": {
+        "beamMode": "IW",
+        "dataset": "SENTINEL-1",
+        "end": "2020-03-01T00:00:00+00:00",
+        "intersectsWith": "POLYGON ((10 45, 10.01 45, 10.01 45.01, 10 45.01, 10 45))",
+        "maxResults": 3,
+        "output": "geojson",
+        "processingLevel": "SLC",
+        "start": "2020-01-31T00:00:00+00:00"
+      },
+      "received_at": "2026-12-02T10:23:22.662990+00:00",
+      "sha256": "ed778c73ea51338d6576fb5992b189f2b94d9f3d5e199f46c1af520d6b0b3e6c",
+      "status": 200
+    }
+  ],
+  "result_sha256": "dde0262d9cdf7e9cd22ed2a3588b2d3947a5a4b69bc93c342b495da023fab5a4",
+  "run_id": "222dd6bcc7854061a0c29e0cb32a9472",
+  "schema_version": "0.2",
+  "settings": {
+    "connect_timeout_s": 10.0,
+    "data_dir": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_temporal_bisection_dedup_0",
+    "log_level": "INFO",
+    "max_requests": 128,
+    "max_response_bytes": 32000000,
+    "page_size": 2,
+    "read_timeout_s": 45.0,
+    "retries": 0,
+    "retry_backoff_s": 0.0,
+    "search_deadline_s": 180.0
+  },
+  "started_at": "2026-12-02T10:23:21.993848+00:00",
+  "status": "COMPLETED",
+  "versions": {
+    "httpx": "0.28.1",
+    "pydantic": "2.13.4",
+    "pyproj": "3.7.2",
+    "shapely": "2.1.2"
+  }
+}

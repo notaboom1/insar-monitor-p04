@@ -1,0 +1,10 @@
+# Parameter list : Q_COMPR Q_COMP1 Q_COMP2 Q_COMP3 ATT_MODE SOURCE
+# Satellite : Sentinel-1A
+# Start date (GPS): 2024/01/01 00:00:18
+# End date (GPS): 2024/01/01 00:00:20
+# Step (sec) : 1.0
+# Nr. records : 4
+# SYNTHETIC physics test, not satellite observations
+2024/01/01 00:00:18.000000 1 0 0 0 15 r
+2024/01/01 00:00:19.000000 1 0 0 0 15 r
+2024/01/01 00:00:20.000000 1 0 0 0 15 r

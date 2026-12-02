@@ -1,0 +1,131 @@
+{
+  "compared_pixels": 4,
+  "comparison_protocol": {
+    "absolute_tolerance_m": 1e-07,
+    "maximum_pixels": 4,
+    "minimum_coherence": 0.0,
+    "pixel_selection": "first bounded row-major pixels; independent of comparison results",
+    "reference_pixel_yx": [
+      0,
+      0
+    ],
+    "relative_tolerance": 1e-06,
+    "temporal_reference_index": 0,
+    "weighting": "input_variance"
+  },
+  "elapsed_seconds": 0.0,
+  "input": {
+    "dates": [
+      "2020-01-01",
+      "2020-01-13",
+      "2020-01-25"
+    ],
+    "input_coherence_used": false,
+    "input_components_used": false,
+    "input_metadata": {
+      "LOS_POSITIVE": "toward_satellite",
+      "PAIR_CONVENTION": "secondary-minus-first",
+      "SCHEMA_VERSION": "insar-native-sbas/1",
+      "SPATIAL_REFERENCE_APPLIED": 0,
+      "TIME_BASIS": "UTC_DATE",
+      "UNCERTAINTY_CONTRAST": "target-minus-reference",
+      "UNCERTAINTY_DOMAIN": "referenced_ifg",
+      "UNCERTAINTY_REF_X": 0,
+      "UNCERTAINTY_REF_Y": 0,
+      "test_only": true
+    },
+    "input_uncertainty_type": "VARIANCE",
+    "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-targeted-20261202\\test_benchmark_variance_bindin0\\synthetic.h5",
+    "sha256": "1cd73cf0d2cab6879e14a2463048053b935cdcb0006630740139d8a715d07da4",
+    "shape": [
+      3,
+      2,
+      2
+    ],
+    "time_basis": "UTC_DATE"
+  },
+  "kind": "NATIVE_SBAS_PINNED_MINTPY_KERNEL_COMPARISON",
+  "limitations": [
+    "This is an upstream numerical kernel comparison, not a full MintPy execution.",
+    "The two solvers consume the same normalized phase-derived measurements and masks.",
+    "No independent ground displacement, phase ambiguity or atmospheric accuracy is validated.",
+    "The selected spatial reference is a numerical gauge, not a certified stable control.",
+    "These numerical tolerances are not physical displacement accuracy limits.",
+    "Velocity/covariance correctness is tested separately against analytic fixtures."
+  ],
+  "maximum_absolute_difference_m": 3.8743019036002746e-10,
+  "mismatched_pixels": 0,
+  "native_status_counts": {
+    "SOLVED": 4
+  },
+  "pixels": [
+    {
+      "compared": true,
+      "max_absolute_difference_m": 0.0,
+      "native_status": "SOLVED",
+      "pixel_yx": [
+        0,
+        0
+      ],
+      "valid_ifgrams": 3,
+      "within_predeclared_tolerance": true
+    },
+    {
+      "compared": true,
+      "max_absolute_difference_m": 4.749745171825359e-11,
+      "native_status": "SOLVED",
+      "pixel_yx": [
+        0,
+        1
+      ],
+      "valid_ifgrams": 3,
+      "within_predeclared_tolerance": true
+    },
+    {
+      "compared": true,
+      "max_absolute_difference_m": 9.499490343650718e-11,
+      "native_status": "SOLVED",
+      "pixel_yx": [
+        1,
+        0
+      ],
+      "valid_ifgrams": 3,
+      "within_predeclared_tolerance": true
+    },
+    {
+      "compared": true,
+      "max_absolute_difference_m": 3.8743019036002746e-10,
+      "native_status": "SOLVED",
+      "pixel_yx": [
+        1,
+        1
+      ],
+      "valid_ifgrams": 3,
+      "within_predeclared_tolerance": true
+    }
+  ],
+  "root_mean_square_difference_m": 1.1742453668937253e-10,
+  "scientific_acceptance": false,
+  "scientific_readiness": "NOT_VALIDATED",
+  "software": {
+    "h5py": "3.16.0",
+    "numpy": "2.3.5",
+    "python": "3.12.16",
+    "scipy": "1.17.0"
+  },
+  "status": "NUMERICAL_KERNEL_AGREEMENT_OBSERVED",
+  "upstream": {
+    "commit": "054c6010b5e40e98fe16e283121fdd1ae4bc1732",
+    "full_mintpy_imported": false,
+    "functions": [
+      "estimate_timeseries",
+      "skip_invalid_obs"
+    ],
+    "license_sha256": "2c786535db9cc27ea36a2a569498023ff087e724ace1ade9682382a2d9b12290",
+    "mode": "min_norm_velocity=False",
+    "output_dtype": "float32",
+    "rcond": 1e-12,
+    "repository": "https://github.com/insarlab/MintPy",
+    "source_sha256": "1f4337ca4a67b85324a070d4f8ff7238100656c8ac2392ce9b4e2f2a2b31ada6"
+  }
+}

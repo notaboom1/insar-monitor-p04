@@ -1,0 +1,145 @@
+{
+  "blockers": [
+    "APPROVED_THRESHOLD_POLICY_NOT_HASHED_AS_SOURCE",
+    "CONTROL_SPLIT_MISSING_OR_OVERLAPPING",
+    "CURRENT_EVALUATOR_REPORT_NOT_HASHED_IN_LEDGER",
+    "CURRENT_EXECUTION_RECORD_BYTES_UNAVAILABLE",
+    "CURRENT_FROZEN_SCOPE_BYTES_UNAVAILABLE",
+    "EVALUATOR_CODE_REVISION_NOT_HASHED_AS_SOURCE",
+    "EVALUATOR_DECISION_INVALID",
+    "EVALUATOR_METRICS_OR_THRESHOLDS_INVALID",
+    "EVALUATOR_RECEIPT_NOT_HASHED_AS_SOURCE",
+    "EVALUATOR_SOURCE_BINDING_MISMATCH:engine_build_digest",
+    "EVALUATOR_SOURCE_BINDING_MISMATCH:execution_record_sha256",
+    "EVALUATOR_SOURCE_BINDING_MISMATCH:launch_receipt_sha256",
+    "EVALUATOR_SOURCE_BINDING_MISMATCH:timeseries_h5_sha256",
+    "EXECUTION_RECORD_MISSING",
+    "FIT_EVIDENCE_NOT_VERIFIED_AS_SOURCE",
+    "FROZEN_INDEPENDENT_VALIDATION_IDS_MISSING_FROM_SCOPE",
+    "FROZEN_SCOPE_MISSING",
+    "HDF5:EXECUTION_RECORD_MISSING",
+    "HDF5:EXPECTED_SCOPE_UNSET",
+    "HDF5:HDF5_PRODUCT_MISSING",
+    "HDF5_EXECUTION_RECORD_HASH_MISMATCH",
+    "HDF5_STRUCTURE_OR_LINEAGE_NOT_VERIFIED",
+    "INDEPENDENT_PRIOR_USE_OR_FREEZE_AUDIT_MISSING",
+    "OBSERVATION_SPLIT_MISSING_OR_OVERLAPPING",
+    "PHASE_BRANCH_EVIDENCE_NOT_VERIFIED",
+    "PHASE_BRANCH_STATUS_MISSING",
+    "QUALITY_LEDGER_OR_EVIDENCE_ROOT_MISSING",
+    "SCOPED_EVALUATOR_KIND_INVALID",
+    "SCOPED_EVALUATOR_REPORT_MISSING",
+    "SCOPED_EVALUATOR_SCHEMA_UNSUPPORTED",
+    "SOFTWARE_CAPABILITY_IDENTITY_MISSING",
+    "THRESHOLD_POLICY_NOT_INDEPENDENTLY_APPROVED",
+    "TIMESERIES_OUTPUT_HASH_MISMATCH",
+    "UNCERTAINTY_COMPONENTS_INCOMPLETE",
+    "VALIDATION_EVIDENCE_NOT_VERIFIED_AS_HOLDOUT",
+    "VALIDATION_SAMPLE_COUNT_BELOW_APPROVED_MINIMUM"
+  ],
+  "execution": {
+    "status": "NOT_AVAILABLE"
+  },
+  "kind": "SCOPED_SCIENCE_ADMISSION_DIAGNOSTIC",
+  "limitations": [
+    "Execution success, software capability, structural HDF5 PASS and ledger PASS are separate from science decision.",
+    "Evidence hashes and disjoint IDs do not, by themselves, prove independent observations; the evaluator receipt must document prior-use review.",
+    "A PASS applies only to the exact scope and source hashes bound in this receipt."
+  ],
+  "product_validation": {
+    "issues": [
+      {
+        "code": "EXPECTED_SCOPE_UNSET",
+        "message": "expected scope field 'dates' is required",
+        "severity": "BLOCKED"
+      },
+      {
+        "code": "EXPECTED_SCOPE_UNSET",
+        "message": "expected scope field 'pairs' is required",
+        "severity": "BLOCKED"
+      },
+      {
+        "code": "EXPECTED_SCOPE_UNSET",
+        "message": "expected scope field 'grid' is required",
+        "severity": "BLOCKED"
+      },
+      {
+        "code": "EXPECTED_SCOPE_UNSET",
+        "message": "expected scope field 'reference_date' is required",
+        "severity": "BLOCKED"
+      },
+      {
+        "code": "EXPECTED_SCOPE_UNSET",
+        "message": "expected scope field 'reference_pixel' is required",
+        "severity": "BLOCKED"
+      },
+      {
+        "code": "EXPECTED_SCOPE_UNSET",
+        "message": "expected scope field 'units' is required",
+        "severity": "BLOCKED"
+      },
+      {
+        "code": "EXPECTED_SCOPE_UNSET",
+        "message": "expected scope field 'mask_rule_sha256' is required",
+        "severity": "BLOCKED"
+      },
+      {
+        "code": "EXPECTED_SCOPE_UNSET",
+        "message": "expected scope field 'orbit_direction' is required",
+        "severity": "BLOCKED"
+      },
+      {
+        "code": "HDF5_PRODUCT_MISSING",
+        "message": "required product is missing or empty: inputs\\ifgramStack.h5",
+        "severity": "BLOCKED"
+      },
+      {
+        "code": "HDF5_PRODUCT_MISSING",
+        "message": "required product is missing or empty: timeseries.h5",
+        "severity": "BLOCKED"
+      },
+      {
+        "code": "HDF5_PRODUCT_MISSING",
+        "message": "required product is missing or empty: velocity.h5",
+        "severity": "BLOCKED"
+      },
+      {
+        "code": "HDF5_PRODUCT_MISSING",
+        "message": "required product is missing or empty: temporalCoherence.h5",
+        "severity": "BLOCKED"
+      },
+      {
+        "code": "HDF5_PRODUCT_MISSING",
+        "message": "required product is missing or empty: maskTempCoh.h5",
+        "severity": "BLOCKED"
+      },
+      {
+        "code": "HDF5_PRODUCT_MISSING",
+        "message": "required product is missing or empty: inputs\\geometryRadar.h5",
+        "severity": "BLOCKED"
+      },
+      {
+        "code": "EXECUTION_RECORD_MISSING",
+        "message": "mintpy-execution-record.json is required for output lineage",
+        "severity": "BLOCKED"
+      }
+    ],
+    "status": "BLOCKED_OR_FAILED",
+    "structural_check_status": "BLOCKED"
+  },
+  "quality_evidence": {
+    "scientific_readiness": "NOT_VALIDATED",
+    "status": "NOT_AVAILABLE"
+  },
+  "schema_version": "1.0",
+  "scientific_acceptance": false,
+  "scientific_decision": "BLOCKED",
+  "scientific_readiness": "NOT_VALIDATED",
+  "scope_sha256": null,
+  "software_capability": {
+    "engine_build_digest": null,
+    "h5py_version": null,
+    "status": "NOT_AVAILABLE"
+  },
+  "status": "BLOCKED"
+}

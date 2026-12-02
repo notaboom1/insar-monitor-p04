@@ -406,6 +406,10 @@ def test_tide_adapter_against_published_iers_ecef_reference_case():
     assert result.diagnostics["ephemerides"] == "supplied_ecef"
 
 
+@pytest.mark.skipif(
+    not (Path(__file__).parent/'data/native_sbas_corrections/manifest.json').is_file(),
+    reason='Optional archived ERA5 correction fixture is not included in this checkout',
+)
 def test_real_archived_era5_field_uses_frozen_crop_and_exact_reference_arithmetic():
     """Actual precomputed weather correction, not a physical validation claim."""
     directory = Path(__file__).parent / "data" / "native_sbas_corrections"

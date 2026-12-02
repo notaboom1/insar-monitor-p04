@@ -1,0 +1,183 @@
+{
+  "actual_retained_data_bytes": 5380,
+  "archive": {
+    "asset_response_body_bytes": 2290,
+    "bytes": 2290,
+    "cache_hit": false,
+    "etag": "\"asset-v1\"",
+    "filename": "S1_123456_IW2_20200101T010101_VV_ABCD-BURST.zip",
+    "filename_header_checked": true,
+    "integrity_scope": "LOCAL_SHA256_AND_HTTP_LENGTH_NOT_PROVIDER_SIGNATURE",
+    "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_completed_receipt_reuse_w0\\cache\\07e10b13ac110afcb5345fa825f6cdb9dd51e2308fdb50062c01b036f84b360d\\asset.zip",
+    "request_count": 2,
+    "response_body_budget": {
+      "consumed_bytes": 2301,
+      "exceeded": false,
+      "maximum_bytes": 2097152,
+      "responses_observed": 2,
+      "scope": "CONSUMED_RAW_HTTP_RESPONSE_BODY_BYTES"
+    },
+    "resume_requested_from_bytes": 0,
+    "resumed_from_bytes": 0,
+    "sha256": "f95a20d8fa935ad682dd0283bd0c2495f5d8944c2cc08a661060c6944bf9b3b3",
+    "source_url": "https://sentinel1-burst.asf.alaska.edu/S1A_IW_SLC__1SDV_20200101T010050_20200101T010117_030000_037AAA_ABCD/IW2/VV/2.zip",
+    "status": "ARCHIVE_COMPLETE_UNVALIDATED"
+  },
+  "code_sha256": "bb8415575209bbcde33465db9b22d949d8f5f7f50020f977b0beca56ea3d845b",
+  "current_asset_response_body_bytes": 2290,
+  "finished_at": "2026-12-02T10:23:13.973359+00:00",
+  "granule_id": "S1_123456_IW2_20200101T010101_VV_ABCD-BURST",
+  "plan_hash": "1a9e6b755aee67c0cae0741a7a262b2e4bf6c86c83644c8f46343c967d642402",
+  "preflight": {
+    "auth_checked": false,
+    "catalogued_sample_bytes_hint": 192,
+    "disk_checks": [
+      {
+        "free_bytes": 94130262016,
+        "required_additional_bytes": 3145728,
+        "reserve_free_bytes": 0,
+        "sufficient": true
+      }
+    ],
+    "granule_id": "S1_123456_IW2_20200101T010101_VV_ABCD-BURST",
+    "limits": {
+      "cache_dir": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_completed_receipt_reuse_w0\\cache",
+      "checkpoint_bytes": 1024,
+      "connect_timeout_s": 10.0,
+      "deadline_s": 900.0,
+      "max_archive_bytes": 1048576,
+      "max_requests": 64,
+      "max_transfer_bytes": 2097152,
+      "max_unpacked_bytes": 2097152,
+      "max_xml_bytes": 33554432,
+      "max_zip_members": 512,
+      "poll_interval_s": 0.001,
+      "read_timeout_s": 60.0,
+      "reserve_free_bytes": 0,
+      "retries": 3
+    },
+    "network_access_checked": false,
+    "note": "Archive/unpacked limits are hard allocation bounds, not an estimate of actual bytes.",
+    "plan_hash": "1a9e6b755aee67c0cae0741a7a262b2e4bf6c86c83644c8f46343c967d642402",
+    "same_filesystem": true,
+    "scope": "ONE_BURST_ONLY_NOT_COMPLETE_EPOCH_OR_STACK",
+    "selection": {
+      "burst": 0,
+      "epoch": 0,
+      "stack": 0
+    },
+    "source_url": "https://sentinel1-burst.asf.alaska.edu/S1A_IW_SLC__1SDV_20200101T010050_20200101T010117_030000_037AAA_ABCD/IW2/VV/2.zip",
+    "status": "DISK_PREFLIGHT_PASSED"
+  },
+  "python": "3.12.16",
+  "receipt_hash": "26762cbda3f7414ebba29d0fd5249426dab2e87bd607d1ffc19a12aedadf8bd8",
+  "run_id": "5a3af6d4f49a48d8a5bc2f12c50b881b",
+  "schema_version": "0.3",
+  "scientific_readiness": "NOT_VALIDATED",
+  "scope": "ONE_BURST_ONLY_NOT_COMPLETE_EPOCH_OR_STACK",
+  "source_url": "https://sentinel1-burst.asf.alaska.edu/S1A_IW_SLC__1SDV_20200101T010050_20200101T010117_030000_037AAA_ABCD/IW2/VV/2.zip",
+  "started_at": "2026-12-02T10:23:13.023464+00:00",
+  "status": "DOWNLOADED_AND_STRUCTURALLY_VALIDATED",
+  "transfer_measurement_scope": "ASSET_RESPONSE_BODY_BYTES_EXCLUDING_HEADERS_TLS_POLLING_AUTH",
+  "validation": {
+    "annotation": {
+      "azimuth_start_utc": "2020-01-01T01:01:01+00:00",
+      "burst_count": 1,
+      "burst_overlap_diagnostics": {
+        "all_adjacent_pairs_have_common_valid_support": null,
+        "limitations": [
+          "Support uses annotated row cells and the shared range-sample grid within one SAFE.",
+          "Positive support is not a phase, spatial continuity, AOI coverage or ESD validation.",
+          "No minimum overlap threshold for a SAR processor was applied."
+        ],
+        "pairs": [],
+        "scope": "ANNOTATION_TIME_RANGE_SUPPORT_ONLY",
+        "status": "NOT_APPLICABLE_SINGLE_BURST"
+      },
+      "bursts": [
+        {
+          "azimuth_start_utc": "2020-01-01T01:01:01+00:00",
+          "index": 0,
+          "valid_line_count": 5,
+          "valid_sample_count": 37
+        }
+      ],
+      "geolocation_grid_points": 1,
+      "height": 6,
+      "identity": {
+        "absoluteOrbitNumber": "30000",
+        "missionId": "S1A",
+        "mode": "IW",
+        "polarisation": "VV",
+        "productType": "SLC",
+        "swath": "IW2"
+      },
+      "valid_line_count": 5,
+      "valid_sample_count": 37,
+      "width": 8
+    },
+    "auxiliary_headers_checked": [
+      "calibration",
+      "noise"
+    ],
+    "expected_identity_checked": true,
+    "files": [
+      {
+        "bytes": 324,
+        "path": "annotation\\calibration\\calibration-synthetic.xml",
+        "sha256": "cf4f2a0bc33bf1ab7f16ada67c8f0202b8608390d7e5b6e138705632ba3100a6"
+      },
+      {
+        "bytes": 312,
+        "path": "annotation\\calibration\\noise-synthetic.xml",
+        "sha256": "0e45ba01bcad712f7787550cab6da61ecdd9b99b5b1a29e4578b5f9c47ef9d4a"
+      },
+      {
+        "bytes": 1096,
+        "path": "annotation\\synthetic.xml",
+        "sha256": "b8b03a6da16beee36311a09864429b94b723f626d6bcc7eff336fea01be4595e"
+      },
+      {
+        "bytes": 1032,
+        "path": "manifest.safe",
+        "sha256": "4bf82444e8dc8431faf43ebd8389acc78dbaccec04d79da79e63d0c8a7a2235c"
+      },
+      {
+        "bytes": 326,
+        "path": "measurement\\synthetic.tiff",
+        "sha256": "076ca5922c7a7cf4e2f5960113f2508beadbd47b70e30886719428ded552ab27"
+      }
+    ],
+    "limitations": [
+      "No co-registration, coherence, interferogram or deformation was computed.",
+      "No comparison of every complex sample against the parent SLC.",
+      "XML checks are structural/semantic, not full ESA XSD conformance.",
+      "Calibration/noise headers checked; vector values not scientifically validated.",
+      "Geolocation grid checked, not valid-sample coverage projected to AOI.",
+      "Structural checks do not establish a complete epoch/stack or ESD overlap."
+    ],
+    "manifest_checksums_checked": 4,
+    "manifest_references_checked": 4,
+    "safe_bytes": 3090,
+    "safe_name": "SYNTHETIC_TEST_ONLY.SAFE",
+    "safe_path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_completed_receipt_reuse_w0\\дані\\1a9e6b755aee67c0-s0-e0-b0\\SYNTHETIC_TEST_ONLY.SAFE",
+    "scientific_readiness": "NOT_VALIDATED",
+    "status": "SINGLE_BURST_SAFE_STRUCTURALLY_VALIDATED",
+    "tiff": {
+      "bits_per_complex_sample": 32,
+      "complex_samples_spot_read": 9,
+      "full_raster_decoded": false,
+      "height": 6,
+      "nonzero_spot_samples": 9,
+      "sample_format": 5,
+      "strips_checked": 1,
+      "width": 8
+    }
+  },
+  "versions": {
+    "defusedxml": "0.7.1",
+    "httpx": "0.28.1",
+    "pydantic": "2.13.4",
+    "tifffile": "2026.5.15"
+  }
+}

@@ -14,6 +14,12 @@ DATA=Path(__file__).parent/'data/s1isp'
 
 
 @pytest.mark.parametrize('name',['000008-txcal','000000-noise','000408-echo'])
+@pytest.mark.skipif(
+    not all((DATA/(name+suffix)).is_file()
+            for name in ('000008-txcal','000000-noise','000408-echo')
+            for suffix in ('.dat','.npz')),
+    reason='Optional ESA S1ISP reference packets are not included in this checkout',
+)
 def test_real_reference_packets(name):
     packets=list(iter_raw_packets(DATA/(name+'.dat'),platform='S1B'))
     assert len(packets)==1
@@ -22,6 +28,8 @@ def test_real_reference_packets(name):
     np.testing.assert_allclose(packets[0].samples,expected,rtol=2e-7,atol=3e-6)
 
 
+@pytest.mark.skipif(not (DATA/'000408-echo.dat').is_file(),
+                    reason='Optional ESA S1ISP echo packet is not included in this checkout')
 def test_raw_inventory_and_selection():
     path=DATA/'000408-echo.dat'
     inventory=inspect_raw(path,platform='S1B')
@@ -31,6 +39,8 @@ def test_raw_inventory_and_selection():
 
 
 @pytest.mark.parametrize('size',[1,5,6,20,68,100])
+@pytest.mark.skipif(not (DATA/'000408-echo.dat').is_file(),
+                    reason='Optional ESA S1ISP echo packet is not included in this checkout')
 def test_truncated_raw_packet_is_error(tmp_path,size):
     p=tmp_path/'cut.dat';p.write_bytes((DATA/'000408-echo.dat').read_bytes()[:size])
     with pytest.raises(ProcessingError,match='RAW_TRUNCATED'):
@@ -52,6 +62,8 @@ def test_gps_utc_and_future_table_boundary():
     assert np.isfinite(gps_to_utc(2e9,gps_utc_offset_seconds=18))
 
 
+@pytest.mark.skipif(not (DATA/'000408-echo.dat').is_file(),
+                    reason='Optional ESA S1ISP echo packet is not included in this checkout')
 def test_raw_cancellation():
     with pytest.raises(CancelledError):
         list(iter_raw_packets(DATA/'000408-echo.dat',platform='S1B',cancelled=lambda:True))

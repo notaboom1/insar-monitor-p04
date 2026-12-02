@@ -1,0 +1,13 @@
+{
+  "elapsed_seconds": 0.045999999972991645,
+  "error": {
+    "code": "CONTROL_IDS_INVALID",
+    "message": "CONTROL_IDS_INVALID: stable_control_ids include absent or excluded point IDs"
+  },
+  "kind": "ps",
+  "products": [],
+  "schema_version": "insar-native-job-result/1",
+  "scientific_acceptance": false,
+  "scientific_readiness": "NOT_VALIDATED",
+  "state": "FAILED"
+}

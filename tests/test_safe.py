@@ -1,4 +1,5 @@
 from dataclasses import replace
+import os
 from pathlib import Path
 import shutil
 import stat
@@ -207,7 +208,7 @@ def test_zip_unsafe_paths(tmp_path, name):
         archive.writestr(name, "bad")
     # zipfile rewrites backslashes while creating Windows archives. Restore the
     # raw ZIP filename bytes so the Windows-only path adversary reaches staging.
-    if "\\" in name:
+    if "\\" in name and os.name == "nt":
         raw = path.read_bytes()
         safe_name = name.replace("\\", "/").encode("ascii")
         unsafe_name = name.encode("ascii")

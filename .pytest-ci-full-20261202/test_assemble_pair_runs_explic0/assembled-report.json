@@ -1,0 +1,268 @@
+{
+  "acquisition_status": "MULTIBURST_PAIR_RECEIVED_AND_STRUCTURALLY_VALIDATED",
+  "actual_output_bytes": 9382,
+  "commands": [
+    {
+      "cache_hit": false,
+      "elapsed_seconds": 0.01,
+      "epoch": "reference",
+      "epoch_directory": "reference",
+      "exit_code": 0,
+      "granule_count": 2,
+      "safe_path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_assemble_pair_runs_explic0\\assembled-pair\\reference\\SYNTHETIC_TEST_ONLY.SAFE"
+    },
+    {
+      "cache_hit": false,
+      "elapsed_seconds": 0.01,
+      "epoch": "secondary",
+      "epoch_directory": "secondary",
+      "exit_code": 0,
+      "granule_count": 2,
+      "safe_path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_assemble_pair_runs_explic0\\assembled-pair\\secondary\\SYNTHETIC_TEST_ONLY.SAFE"
+    }
+  ],
+  "direction": "DESCENDING",
+  "estimated_catalogued_bytes": 768,
+  "intermediate_burst_files_retained": true,
+  "limitations": [
+    "No parent-SLC sample equality or cross-slice spatial continuity was checked.",
+    "No valid-sample support was projected onto the AOI.",
+    "No phase overlap, ESD, coregistration, interferogram or deformation was computed.",
+    "New epochs use upstream burst2safe with local credentials; completed cache hits use local SAFE files and do not invoke upstream.",
+    "Cache reuse verifies completed SAFE files only; explicit partial retry uses a fresh epoch directory and retains failed attempts. Actual upstream HTTP bytes are not metered.",
+    "Structural validation does not prove parent-SLC sample equality, spatial continuity, AOI valid-sample coverage or InSAR readiness."
+  ],
+  "polarization": "VV",
+  "provider": "ASF",
+  "reference": {
+    "annotation": {
+      "azimuth_start_utc": "2020-01-01T01:01:01+00:00",
+      "burst_count": 2,
+      "burst_overlap_diagnostics": {
+        "all_adjacent_pairs_have_common_valid_support": false,
+        "limitations": [
+          "Support uses annotated row cells and the shared range-sample grid within one SAFE.",
+          "Positive support is not a phase, spatial continuity, AOI coverage or ESD validation.",
+          "No minimum overlap threshold for a SAR processor was applied."
+        ],
+        "pairs": [
+          {
+            "common_azimuth_seconds": 0.0,
+            "common_support_sample_seconds": 0.0,
+            "equivalent_azimuth_lines": 0.0,
+            "has_common_valid_support": false,
+            "left_burst_index": 0,
+            "max_common_range_samples": 0,
+            "right_burst_index": 1
+          }
+        ],
+        "scope": "ANNOTATION_TIME_RANGE_SUPPORT_ONLY",
+        "status": "COMMON_VALID_SUPPORT_MISSING"
+      },
+      "bursts": [
+        {
+          "azimuth_start_utc": "2020-01-01T01:01:01+00:00",
+          "index": 0,
+          "valid_line_count": 5,
+          "valid_sample_count": 37
+        },
+        {
+          "azimuth_start_utc": "2020-01-01T01:01:04+00:00",
+          "index": 1,
+          "valid_line_count": 5,
+          "valid_sample_count": 37
+        }
+      ],
+      "geolocation_grid_points": 1,
+      "height": 12,
+      "identity": {
+        "absoluteOrbitNumber": "30000",
+        "missionId": "S1A",
+        "mode": "IW",
+        "polarisation": "VV",
+        "productType": "SLC",
+        "swath": "IW2"
+      },
+      "valid_line_count": 10,
+      "valid_sample_count": 74,
+      "width": 8
+    },
+    "auxiliary_headers_checked": [
+      "calibration",
+      "noise"
+    ],
+    "expected_identity_checked": true,
+    "files": [
+      {
+        "bytes": 324,
+        "path": "annotation\\calibration\\calibration-synthetic.xml",
+        "sha256": "cf4f2a0bc33bf1ab7f16ada67c8f0202b8608390d7e5b6e138705632ba3100a6"
+      },
+      {
+        "bytes": 312,
+        "path": "annotation\\calibration\\noise-synthetic.xml",
+        "sha256": "0e45ba01bcad712f7787550cab6da61ecdd9b99b5b1a29e4578b5f9c47ef9d4a"
+      },
+      {
+        "bytes": 1291,
+        "path": "annotation\\synthetic.xml",
+        "sha256": "721c45375281fd86c61fad304eb6847f70158feb93e4e72a7ceceab22338becb"
+      },
+      {
+        "bytes": 1032,
+        "path": "manifest.safe",
+        "sha256": "b388e8036e26f3be10be9db841786b740c11f0dd698dc081c031994809c8608d"
+      },
+      {
+        "bytes": 992,
+        "path": "measurement\\synthetic.tiff",
+        "sha256": "5c1ccd13a77ea54218efae907b779d1d0454c1dbdba9108aec65494ea9552af9"
+      }
+    ],
+    "limitations": [
+      "No co-registration, coherence, interferogram or deformation was computed.",
+      "No comparison of every complex sample against the parent SLC.",
+      "XML checks are structural/semantic, not full ESA XSD conformance.",
+      "Calibration/noise headers checked; vector values not scientifically validated.",
+      "Geolocation grid checked, not valid-sample coverage projected to AOI.",
+      "Structural checks do not establish a complete epoch/stack or ESD overlap."
+    ],
+    "manifest_checksums_checked": 4,
+    "manifest_references_checked": 4,
+    "safe_bytes": 3951,
+    "safe_name": "SYNTHETIC_TEST_ONLY.SAFE",
+    "scientific_readiness": "NOT_VALIDATED",
+    "status": "MULTI_BURST_SAFE_STRUCTURALLY_VALIDATED",
+    "tiff": {
+      "bits_per_complex_sample": 64,
+      "complex_samples_spot_read": 18,
+      "full_raster_decoded": false,
+      "height": 12,
+      "nonzero_spot_samples": 18,
+      "sample_format": 6,
+      "strips_checked": 1,
+      "width": 8
+    }
+  },
+  "reference_platform": "Sentinel-1A",
+  "relative_orbit": 45,
+  "same_ordered_full_burst_ids": [
+    "045_123456_IW2",
+    "045_123457_IW2"
+  ],
+  "same_platform": true,
+  "scientific_readiness": "NOT_VALIDATED",
+  "secondary": {
+    "annotation": {
+      "azimuth_start_utc": "2020-01-13T01:01:01+00:00",
+      "burst_count": 2,
+      "burst_overlap_diagnostics": {
+        "all_adjacent_pairs_have_common_valid_support": false,
+        "limitations": [
+          "Support uses annotated row cells and the shared range-sample grid within one SAFE.",
+          "Positive support is not a phase, spatial continuity, AOI coverage or ESD validation.",
+          "No minimum overlap threshold for a SAR processor was applied."
+        ],
+        "pairs": [
+          {
+            "common_azimuth_seconds": 0.0,
+            "common_support_sample_seconds": 0.0,
+            "equivalent_azimuth_lines": 0.0,
+            "has_common_valid_support": false,
+            "left_burst_index": 0,
+            "max_common_range_samples": 0,
+            "right_burst_index": 1
+          }
+        ],
+        "scope": "ANNOTATION_TIME_RANGE_SUPPORT_ONLY",
+        "status": "COMMON_VALID_SUPPORT_MISSING"
+      },
+      "bursts": [
+        {
+          "azimuth_start_utc": "2020-01-13T01:01:01+00:00",
+          "index": 0,
+          "valid_line_count": 5,
+          "valid_sample_count": 37
+        },
+        {
+          "azimuth_start_utc": "2020-01-13T01:01:04+00:00",
+          "index": 1,
+          "valid_line_count": 5,
+          "valid_sample_count": 37
+        }
+      ],
+      "geolocation_grid_points": 1,
+      "height": 12,
+      "identity": {
+        "absoluteOrbitNumber": "30001",
+        "missionId": "S1A",
+        "mode": "IW",
+        "polarisation": "VV",
+        "productType": "SLC",
+        "swath": "IW2"
+      },
+      "valid_line_count": 10,
+      "valid_sample_count": 74,
+      "width": 8
+    },
+    "auxiliary_headers_checked": [
+      "calibration",
+      "noise"
+    ],
+    "expected_identity_checked": true,
+    "files": [
+      {
+        "bytes": 324,
+        "path": "annotation\\calibration\\calibration-synthetic.xml",
+        "sha256": "cf4f2a0bc33bf1ab7f16ada67c8f0202b8608390d7e5b6e138705632ba3100a6"
+      },
+      {
+        "bytes": 312,
+        "path": "annotation\\calibration\\noise-synthetic.xml",
+        "sha256": "0e45ba01bcad712f7787550cab6da61ecdd9b99b5b1a29e4578b5f9c47ef9d4a"
+      },
+      {
+        "bytes": 1291,
+        "path": "annotation\\synthetic.xml",
+        "sha256": "4a6e49dcade21e6864dd7e359ef870c231ef3c3c0193432ef878cd5b4a757dec"
+      },
+      {
+        "bytes": 1032,
+        "path": "manifest.safe",
+        "sha256": "a2284e5dce2f4d3b8dd4c427d83f8b7f14bbfa41710674ca065c4149bec8695a"
+      },
+      {
+        "bytes": 992,
+        "path": "measurement\\synthetic.tiff",
+        "sha256": "5c1ccd13a77ea54218efae907b779d1d0454c1dbdba9108aec65494ea9552af9"
+      }
+    ],
+    "limitations": [
+      "No co-registration, coherence, interferogram or deformation was computed.",
+      "No comparison of every complex sample against the parent SLC.",
+      "XML checks are structural/semantic, not full ESA XSD conformance.",
+      "Calibration/noise headers checked; vector values not scientifically validated.",
+      "Geolocation grid checked, not valid-sample coverage projected to AOI.",
+      "Structural checks do not establish a complete epoch/stack or ESD overlap."
+    ],
+    "manifest_checksums_checked": 4,
+    "manifest_references_checked": 4,
+    "safe_bytes": 3951,
+    "safe_name": "SYNTHETIC_TEST_ONLY.SAFE",
+    "scientific_readiness": "NOT_VALIDATED",
+    "status": "MULTI_BURST_SAFE_STRUCTURALLY_VALIDATED",
+    "tiff": {
+      "bits_per_complex_sample": 64,
+      "complex_samples_spot_read": 18,
+      "full_raster_decoded": false,
+      "height": 12,
+      "nonzero_spot_samples": 18,
+      "sample_format": 6,
+      "strips_checked": 1,
+      "width": 8
+    }
+  },
+  "secondary_platform": "Sentinel-1A",
+  "status": "MULTIBURST_PAIR_STRUCTURALLY_VALIDATED_NOT_INSAR_READY",
+  "subswath": "IW2"
+}

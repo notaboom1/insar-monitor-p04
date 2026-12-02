@@ -1,0 +1,8 @@
+{
+  "complex_samples_compared": 0,
+  "expected_complex_samples": 0,
+  "measurement_bytes_read": 0,
+  "measurement_transfer_bytes_upper_bound": 1024,
+  "mismatching_complex_samples": 0,
+  "status": "EXACT_PARENT_SLC_BURST_SAMPLES_MATCH"
+}

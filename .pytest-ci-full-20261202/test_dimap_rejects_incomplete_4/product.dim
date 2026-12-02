@@ -1,0 +1,1 @@
+<Dimap_Document><Raster_Dimensions><NCOLS>3</NCOLS><NROWS>2</NROWS><NBANDS>1</NBANDS></Raster_Dimensions><Spectral_Band_Info><BAND_NAME>intensity</BAND_NAME></Spectral_Band_Info><Data_File><BAND_INDEX>0</BAND_INDEX><DATA_FILE_PATH href="product.data/intensity.img" /></Data_File></Dimap_Document>

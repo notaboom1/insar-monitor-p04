@@ -1,0 +1,1 @@
+{"created_utc": "2026-01-01T00:00:00+00:00", "error": {"code": "DESKTOP_RESTARTED", "message": "Previous worker ownership was lost; retained outputs are not promoted."}, "finished_utc": "2026-12-02T10:23:44.639664+00:00", "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "state": "INTERRUPTED"}

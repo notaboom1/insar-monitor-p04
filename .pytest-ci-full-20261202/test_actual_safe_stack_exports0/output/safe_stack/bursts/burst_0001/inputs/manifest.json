@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "status": "complete",
+  "processor": "isce2_s1",
+  "dates": [
+    "20240101",
+    "20240113",
+    "20240125"
+  ],
+  "pairs": [
+    [
+      "20240101",
+      "20240113"
+    ],
+    [
+      "20240101",
+      "20240125"
+    ],
+    [
+      "20240113",
+      "20240125"
+    ]
+  ],
+  "shape": [
+    3,
+    24,
+    30
+  ],
+  "phase_convention": "reference_times_conjugate_secondary",
+  "phase_sign_multiplier": 1,
+  "mintpy_displacement_sign": "toward_satellite_positive",
+  "mintpy_source_commit": "b9bc62148e0f9b592bd3344f36ab524638164590",
+  "baseline_convention": "sign(dot(cross(target-ref_position,sec-ref_position),ref_velocity))*sqrt(norm(sec-ref_position)^2-dot(sec-ref_position,look_unit)^2)",
+  "azimuth_angle_convention": "ground_to_satellite_LOS_anticlockwise_from_north_degrees",
+  "baseline_representation": "difference_of_epoch_baselines_relative_to_common_reference",
+  "missing_workflow_metadata": [],
+  "valid_pixels_per_pair": [
+    599,
+    599,
+    599
+  ],
+  "limitations": [
+    "Schema validation does not establish scientific accuracy or real-scene equivalence.",
+    "Graph connectivity is global; per-pixel temporal connectivity must be checked during inversion.",
+    "Connected-component phase gauges are preserved and require downstream reference/closure handling.",
+    "Formal geometry does not by itself establish absence of layover or radar shadow."
+  ],
+  "streaming": {
+    "max_block_rows": 256,
+    "full_stack_materialized": false
+  },
+  "source_products": [
+    {
+      "pair": [
+        "20240101",
+        "20240113"
+      ],
+      "rasters": {
+        "unwrapped": {
+          "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_stack_exports0\\output\\safe_stack\\bursts\\burst_0001\\pairs\\20240101_20240113\\products\\unwrapped.npy",
+          "size_bytes": 5888,
+          "mtime_ns": 1796207093128541400
+        },
+        "coherence": {
+          "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_stack_exports0\\output\\safe_stack\\bursts\\burst_0001\\pairs\\20240101_20240113\\products\\coherence.npy",
+          "size_bytes": 3008,
+          "mtime_ns": 1796207091212661600
+        },
+        "connect_component": {
+          "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_stack_exports0\\output\\safe_stack\\bursts\\burst_0001\\pairs\\20240101_20240113\\products\\connect_component.npy",
+          "size_bytes": 3008,
+          "mtime_ns": 1796207093188386800
+        },
+        "bperp": {
+          "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_stack_exports0\\output\\safe_stack\\bursts\\burst_0001\\pairs\\20240101_20240113\\products\\bperp.npy",
+          "size_bytes": 3008,
+          "mtime_ns": 1796207091909594200
+        }
+      }
+    },
+    {
+      "pair": [
+        "20240101",
+        "20240125"
+      ],
+      "rasters": {
+        "unwrapped": {
+          "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_stack_exports0\\output\\safe_stack\\bursts\\burst_0001\\pairs\\20240101_20240125\\products\\unwrapped.npy",
+          "size_bytes": 5888,
+          "mtime_ns": 1796207096933802100
+        },
+        "coherence": {
+          "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_stack_exports0\\output\\safe_stack\\bursts\\burst_0001\\pairs\\20240101_20240125\\products\\coherence.npy",
+          "size_bytes": 3008,
+          "mtime_ns": 1796207095020975600
+        },
+        "connect_component": {
+          "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_stack_exports0\\output\\safe_stack\\bursts\\burst_0001\\pairs\\20240101_20240125\\products\\connect_component.npy",
+          "size_bytes": 3008,
+          "mtime_ns": 1796207096992501100
+        },
+        "bperp": {
+          "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_stack_exports0\\output\\safe_stack\\bursts\\burst_0001\\pairs\\20240101_20240125\\products\\bperp.npy",
+          "size_bytes": 3008,
+          "mtime_ns": 1796207095770135700
+        }
+      }
+    },
+    {
+      "pair": [
+        "20240113",
+        "20240125"
+      ],
+      "rasters": {
+        "unwrapped": {
+          "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_stack_exports0\\output\\safe_stack\\bursts\\burst_0001\\pairs\\20240113_20240125\\products\\unwrapped.npy",
+          "size_bytes": 5888,
+          "mtime_ns": 1796207100945200100
+        },
+        "coherence": {
+          "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_stack_exports0\\output\\safe_stack\\bursts\\burst_0001\\pairs\\20240113_20240125\\products\\coherence.npy",
+          "size_bytes": 3008,
+          "mtime_ns": 1796207098904108600
+        },
+        "connect_component": {
+          "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_stack_exports0\\output\\safe_stack\\bursts\\burst_0001\\pairs\\20240113_20240125\\products\\connect_component.npy",
+          "size_bytes": 3008,
+          "mtime_ns": 1796207101020826900
+        },
+        "bperp": {
+          "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_stack_exports0\\output\\safe_stack\\bursts\\burst_0001\\pairs\\20240113_20240125\\products\\bperp.npy",
+          "size_bytes": 3008,
+          "mtime_ns": 1796207099658195100
+        }
+      }
+    }
+  ],
+  "files": {
+    "ifgramStack": {
+      "name": "ifgramStack.h5",
+      "sha256": "edd98b14a77b92b10e8a700896e088c1157b4c03d35b1bc339da31f027045d89"
+    },
+    "geometryRadar": {
+      "name": "geometryRadar.h5",
+      "sha256": "546a91bc602a98f1974dad3a23ba904360b2bab9712a06ea1b731b236907c2c9"
+    }
+  }
+}

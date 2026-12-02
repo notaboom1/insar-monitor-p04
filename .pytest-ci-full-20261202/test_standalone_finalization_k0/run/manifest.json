@@ -1,0 +1,97 @@
+{
+  "artifacts": {
+    "candidate.npy": {
+      "bytes": 9728,
+      "sha256": "ae2ed64d12b775935f17651154eced6e3ce4b8e7da33d81587d2624928438d6b"
+    },
+    "candidate_mask.npy": {
+      "bytes": 1328,
+      "sha256": "ffb49d9a41cef658ccd637edf3ca1d8e3b6d70b60fc335ccdfb1463b1589b1de"
+    }
+  },
+  "config": {
+    "polarization": "VV",
+    "swath": "IW2"
+  },
+  "engine": {
+    "name": "isce2-s1",
+    "version": "contract-test"
+  },
+  "engine_fingerprint": {
+    "algorithm": "sha256-canonical-json-v1",
+    "files": {
+      "test_fixture_only.py": "87b033dc8d385cbc27f54e82d6fe250016018292ca65db5500647d3b4012fc7d"
+    },
+    "frozen_container": null,
+    "machine": "x86_64",
+    "platform": "linux",
+    "runtime": {
+      "python": "test-fixture"
+    },
+    "schema_version": "1.0",
+    "sha256": "a795a541bc5567d2f9d42a4b5204632f25198472eb514139f1d47784dbe88860"
+  },
+  "inputs": [
+    {
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_standalone_finalization_k0\\synthetic_input.raw",
+      "sha256": "e40cd05b89fd391ca65ba8ca024f2bfdf95c8d638b4aba051172a8e6027e928a",
+      "size": 25
+    }
+  ],
+  "polarization": "VV",
+  "qualification": {
+    "report": "acceptance.json",
+    "run_sha256": "2aa32ae056ce35215fc0b0b034b4067f330b0d7011350679af38cb5b3a7251bc",
+    "scope": {
+      "capabilities": [
+        "interferogram"
+      ],
+      "engine_sha256": "a795a541bc5567d2f9d42a4b5204632f25198472eb514139f1d47784dbe88860",
+      "native_windows_execution": false,
+      "outputs": {
+        "interferogram": [
+          "candidate.npy"
+        ]
+      },
+      "run_sha256": "2aa32ae056ce35215fc0b0b034b4067f330b0d7011350679af38cb5b3a7251bc",
+      "sensor_scope": {
+        "mode": "IW",
+        "polarizations": [
+          "VV"
+        ],
+        "product_type": "SLC",
+        "sensor": "Sentinel-1",
+        "swaths": [
+          "IW2"
+        ]
+      }
+    },
+    "sha256": "4e8aeefa7e256fa4f3cbbe5482ccac422c288b1b652c0b0a6e0f3e10b7415a9d"
+  },
+  "qualification_request": {
+    "policy_id": "synthetic-contract-test-only",
+    "policy_sha256": "f9e44084676742d033c0908d1b2fa0863860b168e6b1972bc61c180979da2511",
+    "prepared_utc": "2026-12-02T10:20:42.352346+00:00",
+    "required_capabilities": [
+      "interferogram"
+    ],
+    "schema_version": "1.0",
+    "scope": {
+      "mode": "IW",
+      "polarizations": [
+        "VV"
+      ],
+      "product_type": "SLC",
+      "sensor": "Sentinel-1",
+      "swaths": [
+        "IW2"
+      ]
+    }
+  },
+  "schema_version": "1.0",
+  "scientific_acceptance": true,
+  "scientific_readiness": "QUALIFIED_DECLARED_SCOPE",
+  "started_utc": "2026-12-02T10:20:42.352346+00:00",
+  "status": "COMPLETED",
+  "swath": "IW2"
+}

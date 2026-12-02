@@ -1,0 +1,235 @@
+{
+  "catalogue_complete": true,
+  "metadata_valid": true,
+  "missing_directions": [
+    "ASCENDING",
+    "DESCENDING"
+  ],
+  "processing_aoi": {
+    "coordinates": [
+      [
+        [
+          10.0,
+          45.0
+        ],
+        [
+          10.01,
+          45.0
+        ],
+        [
+          10.01,
+          45.01
+        ],
+        [
+          10.0,
+          45.01
+        ],
+        [
+          10.0,
+          45.0
+        ]
+      ]
+    ],
+    "type": "Polygon"
+  },
+  "products": [
+    {
+      "absolute_orbit": 32861,
+      "acquired_at": "2020-01-04T00:00:00Z",
+      "acquisition_mode": "IW",
+      "additional_urls": [],
+      "availability": "CATALOGUED_DOWNLOAD_UNVERIFIED",
+      "available_polarizations": [
+        "VV",
+        "VH"
+      ],
+      "burst_index": null,
+      "direction": "ASCENDING",
+      "footprint": {
+        "coordinates": [
+          [
+            [
+              10,
+              45
+            ],
+            [
+              10.01,
+              45
+            ],
+            [
+              10.01,
+              45.01
+            ],
+            [
+              10,
+              45.01
+            ],
+            [
+              10,
+              45
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      },
+      "full_burst_id": null,
+      "granule_id": "TEST_ONLY",
+      "group_id": null,
+      "online": null,
+      "parent_slc_id": null,
+      "platform": "Sentinel-1A",
+      "polarization": "VV",
+      "processing_coverage_fraction": 1.0,
+      "processing_date": null,
+      "product_type": "SLC",
+      "provider_product_id": "TEST_ONLY",
+      "relative_orbit": 64,
+      "samples_per_burst": null,
+      "size_bytes": 12345,
+      "stopped_at": null,
+      "subswath": null,
+      "target_coverage_fraction": 1.0,
+      "url": "https://datapool.asf.alaska.edu/SLC/test-only.zip"
+    }
+  ],
+  "provenance": {
+    "code_sha256": "bb8415575209bbcde33465db9b22d949d8f5f7f50020f977b0beca56ea3d845b",
+    "mode": "LIVE_CATALOGUE_REQUEST",
+    "response_count": 1,
+    "run_id": "8cb9c360b590405f843be1480a029dbc"
+  },
+  "query": {
+    "aoi": {
+      "coordinates": [
+        [
+          [
+            10,
+            45
+          ],
+          [
+            10.01,
+            45
+          ],
+          [
+            10.01,
+            45.01
+          ],
+          [
+            10,
+            45.01
+          ],
+          [
+            10,
+            45
+          ]
+        ]
+      ],
+      "type": "Polygon"
+    },
+    "directions": [
+      "ASCENDING",
+      "DESCENDING"
+    ],
+    "end": "2020-03-01T00:00:00Z",
+    "max_products": 20000,
+    "polarization": "VV",
+    "reference_buffer_m": 0.0,
+    "stack_policy": {
+      "max_edge_gap_days": 36.0,
+      "max_gap_days": 36.0,
+      "min_acquisitions": 3,
+      "min_coverage_fraction": 0.999,
+      "min_temporal_fraction": 0.5
+    },
+    "start": "2020-01-01T00:00:00Z"
+  },
+  "query_kind": "SLC",
+  "rejected": [],
+  "schema_version": "0.2",
+  "selected_stacks": {},
+  "selection_status": "NO_ACCEPTABLE_STACK",
+  "source": "ASF",
+  "stacks": [
+    {
+      "acquisition_count": 1,
+      "complete_acquisition_count": 1,
+      "direction": "ASCENDING",
+      "discarded": [],
+      "eligible": false,
+      "end": "2020-01-04T00:00:00+00:00",
+      "epochs": [
+        {
+          "acquired_at": "2020-01-04T00:00:00+00:00",
+          "acquisition_id": "Sentinel-1A:32861",
+          "coverage_geometry": {
+            "coordinates": [
+              [
+                [
+                  10.0,
+                  45.0
+                ],
+                [
+                  10.0,
+                  45.01
+                ],
+                [
+                  10.01,
+                  45.01
+                ],
+                [
+                  10.01,
+                  45.0
+                ],
+                [
+                  10.0,
+                  45.0
+                ]
+              ]
+            ],
+            "type": "Polygon"
+          },
+          "eligible": true,
+          "known_slc_bytes": 12345,
+          "processing_coverage_fraction": 1.0,
+          "rejection_reasons": [],
+          "scene_ids": [
+            "TEST_ONLY"
+          ],
+          "target_coverage_fraction": 1.0,
+          "unknown_size_count": 0
+        }
+      ],
+      "leading_gap_days": 3.0,
+      "max_gap_days": null,
+      "median_gap_days": null,
+      "platforms": [
+        "Sentinel-1A"
+      ],
+      "polarization": "VV",
+      "raw_scene_count": 1,
+      "rejection_reasons": [
+        "TOO_FEW_COMPLETE_ACQUISITIONS",
+        "INSUFFICIENT_TEMPORAL_SPAN",
+        "PERIOD_EDGES_NOT_COVERED"
+      ],
+      "relative_orbit": 64,
+      "requested_span_fraction": 0.0,
+      "scene_count": 1,
+      "selected": false,
+      "stack_key": "S1:IW:ASCENDING:064:VV",
+      "start": "2020-01-04T00:00:00+00:00",
+      "status": "REJECTED",
+      "temporal_span_days": 0.0,
+      "trailing_gap_days": 57.0,
+      "warnings": [
+        "PHASE_VALID_SAMPLES_BASELINES_NOT_VALIDATED"
+      ]
+    }
+  ],
+  "warnings": [
+    "Catalogue footprint is not valid-sample/phase coverage.",
+    "Download availability is UNVERIFIED; catalogue membership does not prove access.",
+    "No coherence, perpendicular baselines or cross-platform processing validation.",
+    "No PS/SBAS method selection or deformation processing in this module."
+  ]
+}

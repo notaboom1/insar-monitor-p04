@@ -1,0 +1,16 @@
+{
+  "error": {
+    "code": "ICU_TILE_MIXED_GAUGE",
+    "message": "ICU_TILE_MIXED_GAUGE: Tiles 0 and 1 need different integer offsets for the same overlap component pair"
+  },
+  "estimated_peak_disk_bytes": 16917182,
+  "kind": "TILED_ICU_UNWRAPPING",
+  "method": "icu_tiled_integer_gauges",
+  "schema_version": "1.0",
+  "scientific_acceptance": false,
+  "shape": [
+    31,
+    47
+  ],
+  "status": "FAILED"
+}

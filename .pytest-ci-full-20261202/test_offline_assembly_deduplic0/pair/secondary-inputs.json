@@ -1,0 +1,16 @@
+{
+  "S1A_IW_SLC__1SDV_20200101T010050_20200101T010117_030001_037AAA_ABCD": {
+    "IW2": {
+      "VV": {
+        "2": {
+          "DATA": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_offline_assembly_deduplic0\\S1_123456_IW2_20200113T010101_VV_ABCD-BURST.tiff",
+          "METADATA": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_offline_assembly_deduplic0\\S1_123456_IW2_20200113T010101_VV_ABCD-BURST.xml"
+        },
+        "3": {
+          "DATA": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_offline_assembly_deduplic0\\S1_123457_IW2_20200113T010104_VV_ABCD-BURST.tiff",
+          "METADATA": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_offline_assembly_deduplic0\\S1_123456_IW2_20200113T010101_VV_ABCD-BURST.xml"
+        }
+      }
+    }
+  }
+}

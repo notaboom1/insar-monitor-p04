@@ -78,7 +78,11 @@ def test_payload_symlink_rejected(tmp_path):
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows already aliases these names")
 def test_payload_case_alias_rejected(tmp_path):
     (tmp_path / "Name.txt").write_text("a")
-    (tmp_path / "name.TXT").write_text("b")
+    try:
+        with (tmp_path / "name.TXT").open("x") as stream:
+            stream.write("b")
+    except FileExistsError:
+        pytest.skip("The test filesystem is case-insensitive and cannot represent both aliases")
     with pytest.raises(bundle.BundleError, match="Duplicate Windows path"):
         bundle.inventory(tmp_path)
 

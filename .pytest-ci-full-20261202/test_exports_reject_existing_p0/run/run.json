@@ -1,0 +1,135 @@
+{
+  "config_sha256": "8f99f6e220e45178d6f8c5061c22bdb34f646d3c2fa3aa4e4b58a8dda4d93fe1",
+  "corrections_applied_by_engine": [],
+  "dates": [
+    "2020-01-01",
+    "2020-01-02",
+    "2020-01-03"
+  ],
+  "elapsed_seconds": 0.0470000000204891,
+  "engine": {
+    "id": "insar-native-sbas",
+    "version": "0.2.0"
+  },
+  "finished_utc": "2026-12-02T10:26:09.803685+00:00",
+  "input": {
+    "bytes": 23232,
+    "format": "native",
+    "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_exports_reject_existing_p0\\prepared input.h5",
+    "sha256": "7633df6d4b3be218f8e73f4b79b92244c38937aa09a5039bc52a0253bbe543b9"
+  },
+  "input_metadata": {
+    "LOS_POSITIVE": "toward_satellite",
+    "PAIR_CONVENTION": "secondary-minus-first",
+    "SCHEMA_VERSION": "insar-native-sbas/1",
+    "SPATIAL_REFERENCE_APPLIED": 0,
+    "TIME_BASIS": "UTC_DATE",
+    "UNCERTAINTY_CONTRAST": "target-minus-reference",
+    "UNCERTAINTY_DOMAIN": "referenced_ifg",
+    "UNCERTAINTY_REF_X": 0,
+    "UNCERTAINTY_REF_Y": 0,
+    "test_only": true
+  },
+  "integer_ambiguity_resolved": false,
+  "limitations": [
+    "SBAS stage consumes unwrapped IFGs; SAFE preparation is a separate integrated stage",
+    "LOS is relative to the selected pixel and epoch, not vertical or an absolute datum",
+    "Network closures cannot identify every integer-cycle error",
+    "Only explicitly supplied correction fields are applied; absent effects are uncorrected",
+    "Formal uncertainty excludes unmodelled systematics and cross-pixel covariance",
+    "Date-only inputs cannot establish exact acquisition instants for GNSS or tide matching"
+  ],
+  "parameters": {
+    "coherence_min": null,
+    "component_policy": "same_reference",
+    "correction_files": [],
+    "mask_policy": "auto",
+    "max_condition": 100000000.0,
+    "max_covariance_bytes": 268435456,
+    "max_covariance_solves": 4096,
+    "max_header_bytes": 67108864,
+    "max_input_bytes": 34359738368,
+    "max_output_bytes": 34359738368,
+    "max_solver_bytes": 268435456,
+    "max_tile_bytes": 134217728,
+    "reference_epoch": 0,
+    "reference_pixel": [
+      0,
+      0
+    ],
+    "solver_backend": "auto",
+    "solver_max_iterations": 10000,
+    "store_covariance": true,
+    "store_residuals": true,
+    "tile_columns": 128,
+    "tile_rows": 8,
+    "timeout_seconds": 3600.0,
+    "uncertainty_mode": "provided"
+  },
+  "pixel_counts": {
+    "DISCONNECTED": 2,
+    "ILL_CONDITIONED": 0,
+    "NO_DATA": 2,
+    "REFERENCE_ANCHOR": 1,
+    "SOLVED": 7
+  },
+  "product": {
+    "bytes": 74208,
+    "path": "native_sbas.h5",
+    "sha256": "2d0e890de2dabc8c51e565ff253198323fba6ec2b468c081c58fc8c168597540"
+  },
+  "reference": {
+    "epoch": "2020-01-01",
+    "epoch_index": 0,
+    "physically_stable": "NOT_ESTABLISHED",
+    "pixel": [
+      0,
+      0
+    ]
+  },
+  "resources": {
+    "logical_output_estimate_bytes": 1052608,
+    "solver_condition_kinds": [
+      "DENSE_SVD"
+    ],
+    "tile_buffer_estimate_bytes": 10272,
+    "tile_shape": [
+      2,
+      6
+    ]
+  },
+  "retained_ifgrams": 3,
+  "schema_version": "insar-native-sbas-run/1",
+  "scientific_acceptance": false,
+  "scientific_readiness": "NOT_VALIDATED",
+  "shape": {
+    "epochs": 3,
+    "height": 2,
+    "ifgrams": 3,
+    "width": 6
+  },
+  "software": {
+    "h5py": "3.16.0",
+    "numpy": "2.3.5",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "python": "3.12.16",
+    "scipy": "1.17.0"
+  },
+  "started_utc": "2026-12-02T10:26:09.752646+00:00",
+  "state": "COMPLETED",
+  "time_basis": "UTC_DATE",
+  "uncertainty": {
+    "chi_square_scope": "conditional_on_supplied_referenced_ifg_covariance",
+    "correction_fit_dof_accounted": false,
+    "cross_pixel_covariance": "NOT_PROVIDED",
+    "dof_scope": "nominal_observation_minus_design_rank",
+    "formal_standard_deviations_available": true,
+    "formal_timeseries_pixel_count": 7,
+    "formal_velocity_pixel_count": 7,
+    "mode": "provided",
+    "network_and_velocity_residual_scales_are_distinct": true,
+    "scope": "conditional_on_supplied_referenced_ifg_covariance",
+    "velocity_estimator": "GLS_ON_ORIGINAL_IFG_TIME_DIFFERENCES"
+  },
+  "windows_release_validated": false
+}

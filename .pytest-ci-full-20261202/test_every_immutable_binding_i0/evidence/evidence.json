@@ -1,0 +1,42 @@
+{
+  "schema_version": "1.0",
+  "kind": "ISCE2_S1_QUALIFICATION_EVIDENCE",
+  "data_kind": "real_scene",
+  "created_utc": "2026-12-02T10:20:39.696430+00:00",
+  "reference_engine": {
+    "name": "ISCE2",
+    "revision": "b7702cfbd571681a133ebc5c3b23a10c78d52706"
+  },
+  "run_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  "input_sha256": "3b27d612430c85d5c81a8bd36d48b001ce659ea7ff2818ec090f8cee4929767f",
+  "engine_sha256": "a795a541bc5567d2f9d42a4b5204632f25198472eb514139f1d47784dbe88860",
+  "policy_sha256": "f9e44084676742d033c0908d1b2fa0863860b168e6b1972bc61c180979da2511",
+  "reference_provenance": {
+    "path": "provenance.json",
+    "sha256": "08146e4b4616517913d74cf8e05c322a01700f2dded084975a7003f03f100ff6"
+  },
+  "comparisons": [
+    {
+      "capability": "interferogram",
+      "quantity": "complex",
+      "processing_stage": "flattened_interferogram",
+      "grid_id": "synthetic-contract-grid",
+      "reference": {
+        "path": "reference.npy",
+        "sha256": "ae2ed64d12b775935f17651154eced6e3ce4b8e7da33d81587d2624928438d6b"
+      },
+      "reference_mask": {
+        "path": "reference_mask.npy",
+        "sha256": "ffb49d9a41cef658ccd637edf3ca1d8e3b6d70b60fc335ccdfb1463b1589b1de"
+      },
+      "candidate": {
+        "run_artifact": "candidate.npy",
+        "sha256": "ae2ed64d12b775935f17651154eced6e3ce4b8e7da33d81587d2624928438d6b"
+      },
+      "candidate_mask": {
+        "run_artifact": "candidate_mask.npy",
+        "sha256": "ffb49d9a41cef658ccd637edf3ca1d8e3b6d70b60fc335ccdfb1463b1589b1de"
+      }
+    }
+  ]
+}

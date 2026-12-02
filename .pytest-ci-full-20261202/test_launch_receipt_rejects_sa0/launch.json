@@ -1,0 +1,160 @@
+{
+  "adapter": "isce2",
+  "contract": {
+    "bbox": [
+      51.0,
+      52.0,
+      4.0,
+      5.0
+    ],
+    "command": [
+      "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.venv312\\Scripts\\python.exe",
+      "-s",
+      "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_launch_receipt_rejects_sa0\\slcs",
+      "-o",
+      "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_launch_receipt_rejects_sa0\\orbits",
+      "-a",
+      "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_launch_receipt_rejects_sa0\\aux-data",
+      "-d",
+      "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_launch_receipt_rejects_sa0\\dem.wgs84",
+      "-w",
+      "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_launch_receipt_rejects_sa0\\work",
+      "-W",
+      "slc",
+      "-C",
+      "NESD",
+      "-m",
+      "20200101",
+      "-n",
+      "2",
+      "-p",
+      "vv",
+      "-b",
+      "51 52 4 5"
+    ],
+    "connections": 1,
+    "coregistration": "NESD",
+    "manifest_sha256": "9148e5b11fb5154f5735cd668e08242f644a59b9495e260cee54c80ae0a945ba",
+    "runner": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.venv312\\Scripts\\python.exe",
+    "work_directory": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_launch_receipt_rejects_sa0\\work",
+    "workflow": "slc"
+  },
+  "contract_sha256": "2fe1b883d75311a972e80f218e45281d01cb105f5d98d344f0616905c4ed3139",
+  "created_at_utc": "2026-12-02T10:27:08.513238Z",
+  "engine": {
+    "declared": {
+      "build_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "name": "isce2-topsstack",
+      "version": "2.6.5"
+    },
+    "observed_entrypoint": {
+      "fingerprint": "4dc07a6dc6d438a8de0bc19c21751a5f8563b279f3e440cfc0a42a8611696c8e",
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.venv312\\Scripts\\python.exe",
+      "runtime_environment": {
+        "INSAR_ENGINE_BUILD_DIGEST": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "LANG": "C.UTF-8",
+        "LC_ALL": "C.UTF-8",
+        "LC_CTYPE": "C.UTF-8",
+        "PATH": "C:\\Users\\Юрченко Микола\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell;C:\\Users\\Юрченко Микола\\.codex\\tmp\\arg0-windows\\codex-arg0Zek7VA;C:\\Users\\Юрченко Микола\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\libheif\\libheif\\bin;C:\\Users\\Юрченко Микола\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\jxrlib\\jxrlib\\bin;C:\\Users\\Юрченко Микола\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\poppler\\Library\\bin;C:\\Users\\Юрченко Микола\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\tectonic;C:\\Users\\Юрченко Микола\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\bin\\override;C:\\Program Files (x86)\\NVIDIA Corporation\\PhysX\\Common;C:\\WINDOWS\\system32;C:\\WINDOWS;C:\\WINDOWS\\System32\\Wbem;C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\;C:\\WINDOWS\\System32\\OpenSSH\\;C:\\Program Files\\MATLAB\\MATLAB Runtime\\v912\\runtime\\win64;C:\\Program Files\\WSL\\;C:\\Users\\Юрченко Микола\\AppData\\Local\\Programs\\Python\\Python311\\Scripts\\;C:\\Users\\Юрченко Микола\\AppData\\Local\\Programs\\Python\\Python311\\;C:\\Users\\Юрченко Микола\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell;C:\\Users\\Юрченко Микола\\AppData\\Local\\Microsoft\\WindowsApps;C:\\Program Files\\esa-snap\\bin;C:\\Users\\Юрченко Микола\\AppData\\Local\\Programs\\Microsoft VS Code\\bin;C:\\Users\\Юрченко Микола\\AppData\\Local\\GitHubDesktop\\bin;C:\\Users\\Юрченко Микола\\AppData\\Local\\Unity\\bin;C:\\Users\\Юрченко Микола\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\bin\\fallback;C:\\Users\\Юрченко Микола\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\node\\bin;C:\\Users\\Юрченко Микола\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\git\\cmd;C:\\Users\\Юрченко Микола\\AppData\\Local\\OpenAI\\Codex\\bin\\6c28d40b8edcb922;C:\\Users\\Юрченко Микола\\AppData\\Local\\OpenAI\\Codex\\bin\\05cc0fd428644ef6",
+        "PATHEXT": ".COM;.EXE;.BAT;.CMD;.VBS;.VBE;.JS;.JSE;.WSF;.WSH;.MSC;.CPL",
+        "SYSTEMROOT": "C:\\WINDOWS",
+        "TEMP": "C:\\Users\\B2B5~1\\AppData\\Local\\Temp",
+        "TMP": "C:\\Users\\B2B5~1\\AppData\\Local\\Temp",
+        "USERPROFILE": "C:\\Users\\Юрченко Микола",
+        "WINDIR": "C:\\WINDOWS"
+      },
+      "runtime_environment_sha256": "a6375d4176d7d3563c71cb432f923467c80d5c3b12ae400019891903e228b023",
+      "scope": "resolved executable bytes, version-probe output, and selected runtime environment variables",
+      "sha256": "2204195cec25879507d958a8b6949add67091244b8b4da9cf3672f993548fa49",
+      "size_bytes": 277808,
+      "version_probe": {
+        "argv": [
+          "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.venv312\\Scripts\\python.exe",
+          "--version"
+        ],
+        "bytes": 20,
+        "cancelled": false,
+        "preview": "Python test runtime\n",
+        "process_tree_stopped": true,
+        "returncode": 0,
+        "sha256": "8f553b539bb7f1b9a038e8e6f8a1b3ff08b4c8ab948b1de72cd9bdf60dba8b3b",
+        "status": "OBSERVED",
+        "timed_out": false
+      }
+    }
+  },
+  "evidence_files": [
+    {
+      "file_count": 1,
+      "kind": "file",
+      "label": "preparation_manifest",
+      "mode": 438,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_launch_receipt_rejects_sa0\\preparation.json",
+      "sha256": "5a836d553b75de8668de528b6b5c42465dd7b3e658560ac9e972a9b4b6348ec1",
+      "total_bytes": 1124
+    }
+  ],
+  "expires_at_utc": "2026-12-02T10:42:08.513238Z",
+  "inputs": [
+    {
+      "file_count": 2,
+      "kind": "tree",
+      "label": "assembled_SAFE_inputs",
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_launch_receipt_rejects_sa0\\slcs",
+      "root_mode": 511,
+      "sha256": "0b6f8678ff2fa38bbb13735d7c5297979197e85f7d065d7fd6cd2c95691d3917",
+      "total_bytes": 8
+    },
+    {
+      "file_count": 1,
+      "kind": "tree",
+      "label": "precise_orbits",
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_launch_receipt_rejects_sa0\\orbits",
+      "root_mode": 511,
+      "sha256": "f183cdc91fae7dac51513dd3c8aacebb0f19962e4a742ae3939e68a915c41b3d",
+      "total_bytes": 5
+    },
+    {
+      "file_count": 1,
+      "kind": "tree",
+      "label": "isce2_auxiliary_data",
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_launch_receipt_rejects_sa0\\aux-data",
+      "root_mode": 511,
+      "sha256": "b96053e04ce40fa5a5a892e6ea6bff83e955b2cbb74ab5869a452b97658abf26",
+      "total_bytes": 3
+    },
+    {
+      "file_count": 1,
+      "kind": "file",
+      "label": "DEM_raster",
+      "mode": 438,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_launch_receipt_rejects_sa0\\dem.wgs84",
+      "sha256": "5bd1269b11fc4c7c128e36854805a009bde2de968bbe5ddf287cab7bdb1bd6d8",
+      "total_bytes": 3
+    },
+    {
+      "file_count": 1,
+      "kind": "file",
+      "label": "DEM_XML_sidecar",
+      "mode": 438,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_launch_receipt_rejects_sa0\\dem.wgs84.xml",
+      "sha256": "8426d07cfd195aad66b8e0412f9788c6b854b14ae578a98b2929b26fee1021ba",
+      "total_bytes": 8
+    },
+    {
+      "file_count": 1,
+      "kind": "file",
+      "label": "run_file_runner",
+      "mode": 511,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.venv312\\Scripts\\python.exe",
+      "sha256": "2204195cec25879507d958a8b6949add67091244b8b4da9cf3672f993548fa49",
+      "total_bytes": 277808
+    }
+  ],
+  "kind": "INSAR_NATIVE_LAUNCH_RECEIPT",
+  "receipt_sha256": "b84fa3bfbb696c5127c412c432b1c35c26317d3a53efc2683f9c0b6a1201c68b",
+  "schema_version": "1.0",
+  "scientific_acceptance": false,
+  "scientific_readiness": "NOT_VALIDATED",
+  "status": "READY_TO_LAUNCH"
+}

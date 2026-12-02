@@ -1,0 +1,38 @@
+{
+  "directory": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_mintpy_profile_dates_unit0\\mintpy-profile",
+  "include_reference": false,
+  "limitations": [
+    "Float32 rounding; native float64 product remains authoritative.",
+    "Only solved pixels and an optionally included algebraic reference anchor are exported.",
+    "No geometry, geocoding, perpendicular baseline or acquisition time is supplied.",
+    "Trajectory standard deviations and full covariance remain in the native product.",
+    "Velocity is our IFG-domain GLS estimate, not a MintPy time-series regression.",
+    "Compatibility is limited to the documented data layout, not every MintPy command."
+  ],
+  "mintpy_contract_commit": "b9bc62148e0f9b592bd3344f36ab524638164590",
+  "mintpy_executed": false,
+  "pixels": 7,
+  "products": {
+    "timeseries.h5": {
+      "bytes": 13648,
+      "sha256": "5d95a155f0fd5e7a5a09a2dcca90cb0546472859bc270589dbe5bc2ff555ab9d"
+    },
+    "velocity.h5": {
+      "bytes": 15656,
+      "sha256": "4fe5c0926ec2609d27f615c8c30481e5a96adeff5c044d3cdc4f01d27efd834c"
+    }
+  },
+  "schema_version": "insar-native-sbas-mintpy-export/1",
+  "scientific_acceptance": false,
+  "scientific_readiness": "NOT_VALIDATED",
+  "source": {
+    "config_sha256": "8f99f6e220e45178d6f8c5061c22bdb34f646d3c2fa3aa4e4b58a8dda4d93fe1",
+    "engine": {
+      "id": "insar-native-sbas",
+      "version": "0.2.0"
+    },
+    "product_sha256": "2d0e890de2dabc8c51e565ff253198323fba6ec2b468c081c58fc8c168597540",
+    "run_json_sha256": "ed073e0914b5dd48c35fc776627d59bc3b6f7ffdba4266207141326a2c91065e"
+  },
+  "state": "COMPLETED"
+}

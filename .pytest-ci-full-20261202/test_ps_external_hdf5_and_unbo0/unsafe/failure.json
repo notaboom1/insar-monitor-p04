@@ -1,0 +1,13 @@
+{
+  "elapsed_seconds": 0.062000000034458935,
+  "error": {
+    "code": "PS_INPUT_UNSAFE",
+    "message": "PS_INPUT_UNSAFE: PS datasets must be local hard links"
+  },
+  "kind": "ps",
+  "products": [],
+  "schema_version": "insar-native-job-result/1",
+  "scientific_acceptance": false,
+  "scientific_readiness": "NOT_VALIDATED",
+  "state": "FAILED"
+}

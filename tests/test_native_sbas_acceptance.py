@@ -5,6 +5,8 @@ do not use the engine's design matrix or solver to construct their own oracle.
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -308,6 +310,10 @@ def test_prepared_isce_import_rejects_ancestor_links_outside_declared_source(tmp
     assert not output.exists() and not output.with_suffix(".sources.json").exists()
 
 
+@pytest.mark.skipif(
+    not (Path(__file__).parent/'data/native_sbas_fernandina/manifest.json').is_file(),
+    reason='Optional frozen Fernandina acceptance data are not included in this checkout',
+)
 def test_real_fernandina_workflow_matches_frozen_upstream_without_mintpy_or_network(tmp_path):
     """Real prepared data and frozen official estimates; no claim of physical truth."""
     h5py = pytest.importorskip("h5py")

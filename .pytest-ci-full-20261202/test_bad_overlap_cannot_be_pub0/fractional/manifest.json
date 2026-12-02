@@ -1,0 +1,16 @@
+{
+  "error": {
+    "code": "ICU_TILE_FRACTIONAL",
+    "message": "ICU_TILE_FRACTIONAL: Tiles 0 and 1 disagree by a noninteger phase offset in their overlap"
+  },
+  "estimated_peak_disk_bytes": 16917182,
+  "kind": "TILED_ICU_UNWRAPPING",
+  "method": "icu_tiled_integer_gauges",
+  "schema_version": "1.0",
+  "scientific_acceptance": false,
+  "shape": [
+    31,
+    47
+  ],
+  "status": "FAILED"
+}

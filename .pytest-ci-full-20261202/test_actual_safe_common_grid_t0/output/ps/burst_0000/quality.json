@@ -1,0 +1,487 @@
+{
+  "aps_enabled": false,
+  "atmospheric_model": {
+    "enabled": false
+  },
+  "configuration": {
+    "estimation": {
+      "annual_motion": false,
+      "aps_enabled": false,
+      "aps_max_sigma_distance": 3.0,
+      "aps_min_spatial_neighbors": 2,
+      "aps_min_temporal_neighbors": 2,
+      "aps_neighbors": 32,
+      "aps_spatial_sigma_m": 500.0,
+      "aps_temporal_sigma_days": 90.0,
+      "estimate_dem": false,
+      "huber_k": 1.345,
+      "max_condition_number": 1000000.0,
+      "min_observations": 4,
+      "orbital_ramp": "none",
+      "robust_iterations": 8
+    },
+    "max_edge_length_m": 750.0,
+    "max_geometry_model_error_rad": 0.05,
+    "max_working_memory_mb": 4096,
+    "min_selected_points": 6,
+    "network_neighbors": 8,
+    "reference_point_id": 1470,
+    "selection": {
+      "amplitude_dispersion_max": 0.4,
+      "coherence_min": 0.6,
+      "convergence_tolerance": 0.001,
+      "dem_error_max_m": 0,
+      "dem_grid_step_m": 2.0,
+      "fdr": 0.05,
+      "fdr_method": "by",
+      "filter_backend": "knn",
+      "filter_grid_size_m": 50.0,
+      "filter_low_pass_wavelength_m": 800.0,
+      "fit_batch_points": 128,
+      "max_grid_points": 2001,
+      "max_iterations": 4,
+      "min_neighbor_resultant": 0.05,
+      "min_observations": 4,
+      "min_separation_m": 0.0,
+      "min_support_neighbors": 2,
+      "neighbors": 12,
+      "null_profile_limit": 64,
+      "null_profile_quantization_rad_per_m": 0.0005,
+      "null_samples": 256,
+      "seed": 42,
+      "spatial_radius_m": 1000.0,
+      "spatial_sigma_m": 300.0
+    },
+    "space_time": {
+      "cycle_policy": "reject",
+      "max_gap_days": 48.0,
+      "max_rejected_link_fraction": 0.15,
+      "max_spatial_refinements": 2,
+      "max_temporal_links": 4096,
+      "max_working_memory_mb": 1024.0,
+      "min_consensus_dual_margin": 0.02,
+      "require_spatial_redundancy": true,
+      "require_temporal_redundancy": true,
+      "temporal_cycle_tolerance_rad": 0.1,
+      "temporal_neighbors": 3
+    },
+    "unwrap": {
+      "closure_tolerance_rad": 0.8,
+      "max_ambiguous_fraction": 0.2,
+      "max_iterations": 8,
+      "min_component_size": 3,
+      "near_pi_margin_rad": 0.25,
+      "robust_scale_rad": 0.5,
+      "solver_max_iterations": 2000,
+      "solver_tolerance": 1e-09
+    },
+    "unwrap_backend": "spatial"
+  },
+  "coordinates_units": "m",
+  "displacement_units": "mm",
+  "engine": "psinsar",
+  "engine_sha256": "becd5d6e6ef2eeba2818be242af26afe43503d2bd1346ffab15a8924cd53afeb",
+  "engine_version": "0.2.0",
+  "epoch_count": 5,
+  "estimated_working_set_mb": 1,
+  "estimation": {
+    "annual_motion": false,
+    "fit_ok_count": 25,
+    "height_datum": "relative to each spatial component reference and its phase sensitivity",
+    "los_positive": "towards_satellite",
+    "master_included_in_fit": false,
+    "outlier_weight_threshold": 0.5,
+    "points_with_downweighted_outliers": 10,
+    "rank_or_condition_failures": 0,
+    "uncertainty_kind": "formal residual-based precision; excludes reference motion, systematic atmosphere and integer ambiguity"
+  },
+  "geometry_approximation_bound_rad": 0.0,
+  "input_point_count": 25,
+  "input_provenance": {
+    "admitted_points": 25,
+    "burst": 0,
+    "coordinates": "local WGS84 ENU, east/north metres",
+    "enu_origin_lat_lon_ellipsoidal_height": [
+      0.5798619356444487,
+      4.081260666684373,
+      6.631016731262207e-07
+    ],
+    "excluded_points_missing_common_geometry": 0,
+    "full_grid_shape": [
+      48,
+      60
+    ],
+    "geometry_admission": "finite measured geometry in every epoch and valid reference signal",
+    "look_side": "right",
+    "phase_formula": "wrap(angle(secondary * conj(reference)) + geometric_phase)",
+    "point_id_formula": "row * full_grid_width + column",
+    "point_selection": {
+      "stride": [
+        4,
+        6
+      ],
+      "window": [
+        16,
+        33,
+        18,
+        43
+      ]
+    },
+    "reference_date": "20240101",
+    "requested_points": 25,
+    "scientific_acceptance": false,
+    "scientific_readiness": "NOT_VALIDATED",
+    "source_kind": "actual_common_reference_safe_stack",
+    "sources": [
+      {
+        "bytes": 18395,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\coregistered\\20240113\\manifest.json",
+        "sha256": "b791b864466a86c2dd3240602689a50a267a2d29ab2cc951dea4abca31c12ace"
+      },
+      {
+        "bytes": 23168,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\coregistered\\20240113\\burst_0000\\full\\secondary.npy",
+        "sha256": "d7a8c6c696ed30de12bf4d1b457557e40747afdcabba4a52fb19a54fd6bb273b"
+      },
+      {
+        "bytes": 3008,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\coregistered\\20240113\\burst_0000\\full\\valid.npy",
+        "sha256": "6fabbbf0f332c810e8fd0e564a5556c9ba810117d88e97b39118d16c20bd8fed"
+      },
+      {
+        "bytes": 23168,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\coregistered\\20240113\\burst_0000\\full\\geometric_phase.npy",
+        "sha256": "adc964d694bab3edd073fd372cace486dbca24e31ebc609741f9580217964560"
+      },
+      {
+        "bytes": 11648,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\coregistered\\20240113\\burst_0000\\full\\bperp.npy",
+        "sha256": "95865c75956b2eb3855775975ed7293406719abcd5cc830787544fba669b5168"
+      },
+      {
+        "bytes": 18395,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\coregistered\\20240125\\manifest.json",
+        "sha256": "389457f0e9b88a10e3ec917bafb53d954b58e366ba8c348b8823abc016c20ffa"
+      },
+      {
+        "bytes": 23168,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\coregistered\\20240125\\burst_0000\\full\\secondary.npy",
+        "sha256": "82f7d216b902db89842576427238324eb8671f9df6eb370a15e4e63ccfb897bd"
+      },
+      {
+        "bytes": 3008,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\coregistered\\20240125\\burst_0000\\full\\valid.npy",
+        "sha256": "6fabbbf0f332c810e8fd0e564a5556c9ba810117d88e97b39118d16c20bd8fed"
+      },
+      {
+        "bytes": 23168,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\coregistered\\20240125\\burst_0000\\full\\geometric_phase.npy",
+        "sha256": "adc964d694bab3edd073fd372cace486dbca24e31ebc609741f9580217964560"
+      },
+      {
+        "bytes": 11648,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\coregistered\\20240125\\burst_0000\\full\\bperp.npy",
+        "sha256": "95865c75956b2eb3855775975ed7293406719abcd5cc830787544fba669b5168"
+      },
+      {
+        "bytes": 18394,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\coregistered\\20240206\\manifest.json",
+        "sha256": "61a35eedbfb382f4cc98f153b5921855e5d09f9bf57fc11f8f3c7a7257877c2e"
+      },
+      {
+        "bytes": 23168,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\coregistered\\20240206\\burst_0000\\full\\secondary.npy",
+        "sha256": "54617746be65a321d4a2e25a1ef7dc29724f685fa5414882cb1c02327ef51cd1"
+      },
+      {
+        "bytes": 3008,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\coregistered\\20240206\\burst_0000\\full\\valid.npy",
+        "sha256": "6fabbbf0f332c810e8fd0e564a5556c9ba810117d88e97b39118d16c20bd8fed"
+      },
+      {
+        "bytes": 23168,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\coregistered\\20240206\\burst_0000\\full\\geometric_phase.npy",
+        "sha256": "adc964d694bab3edd073fd372cace486dbca24e31ebc609741f9580217964560"
+      },
+      {
+        "bytes": 11648,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\coregistered\\20240206\\burst_0000\\full\\bperp.npy",
+        "sha256": "95865c75956b2eb3855775975ed7293406719abcd5cc830787544fba669b5168"
+      },
+      {
+        "bytes": 18394,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\coregistered\\20240218\\manifest.json",
+        "sha256": "835b812c89b6d58a656d8eb45f4fa65b505789132c2f4eb314dfcd6ef70c7d41"
+      },
+      {
+        "bytes": 23168,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\coregistered\\20240218\\burst_0000\\full\\secondary.npy",
+        "sha256": "974e287b52dacc5cc25effe9a604151f77ed37e4723f317c760be3ec1676ddf2"
+      },
+      {
+        "bytes": 3008,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\coregistered\\20240218\\burst_0000\\full\\valid.npy",
+        "sha256": "6fabbbf0f332c810e8fd0e564a5556c9ba810117d88e97b39118d16c20bd8fed"
+      },
+      {
+        "bytes": 23168,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\coregistered\\20240218\\burst_0000\\full\\geometric_phase.npy",
+        "sha256": "adc964d694bab3edd073fd372cace486dbca24e31ebc609741f9580217964560"
+      },
+      {
+        "bytes": 11648,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\coregistered\\20240218\\burst_0000\\full\\bperp.npy",
+        "sha256": "95865c75956b2eb3855775975ed7293406719abcd5cc830787544fba669b5168"
+      },
+      {
+        "bytes": 23168,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\reference\\burst_0000\\slc.npy",
+        "sha256": "315e6a1cdaee15a01b958bb932f3952101e8c4fe4fb4916e26021afded12a763"
+      },
+      {
+        "bytes": 3008,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\reference\\burst_0000\\valid.npy",
+        "sha256": "178b3b333b7db0a6378c83ad8f559c6062da19c96d2fae4372d2fcd47b518e53"
+      },
+      {
+        "bytes": 23168,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\reference\\burst_0000\\geometric_phase.npy",
+        "sha256": "962f5e068835d24c2f08dc109b840017985d3bd6f132f4f02f59501b38068bed"
+      },
+      {
+        "bytes": 11648,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\reference\\burst_0000\\bperp.npy",
+        "sha256": "dc70e24fe9c2cd88c3fbf70d2985889801bfd0e203dd3a738d3dd540c44aa246"
+      },
+      {
+        "bytes": 23168,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\reference\\burst_0000\\latitude.npy",
+        "sha256": "d0769ea40287cd39895668e48933d257fd704edcdf3cd2d96f7fff2096e6eead"
+      },
+      {
+        "bytes": 23168,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\reference\\burst_0000\\longitude.npy",
+        "sha256": "676442c6924886071b758588e624fcf84c1ddcee23c86c4361c50e9b969db688"
+      },
+      {
+        "bytes": 11648,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\reference\\burst_0000\\height.npy",
+        "sha256": "fad3bd6f48f2f6609940fc793c433a931c1d65013a73eb6afadc16b6eb5fa6c3"
+      },
+      {
+        "bytes": 11648,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_actual_safe_common_grid_t0\\output\\safe_stack\\reference\\burst_0000\\incidenceAngle.npy",
+        "sha256": "678463b3c08b527f5d515f080975cbc4e81dca1d26decbd84c9aeebba8200a7b"
+      }
+    ],
+    "time_basis": "UTC_DATE",
+    "topo_formula": "-4*pi*signed_bperp/(wavelength*reference_slant_range*sin(reference_incidence))"
+  },
+  "input_sha256": "3cfcc5f43cc73edd74668e650b48e8f3bd45b67cacbeb774a9b4f42180bbc502",
+  "limitations": [
+    "Unwrapping requires resolvable neighbour gradients of absolute phases or bounded-time changes; undetected integer aliasing is possible.",
+    "Each disconnected spatial component has an independent datum.",
+    "LOS is not vertical displacement; no GNSS control or physical reference stability is inferred.",
+    "Formal uncertainties omit systematic atmosphere, reference motion and integer ambiguities."
+  ],
+  "los_positive": "towards_satellite",
+  "network": {
+    "component_count": 1,
+    "component_sizes": [
+      25
+    ],
+    "coordinates_unit": "m",
+    "delaunay_used": true,
+    "edge_count": 118,
+    "max_edge_length_m": 750.0,
+    "neighbors": 8,
+    "point_count": 25
+  },
+  "orbital_ramp": "none",
+  "phase_convention": "secondary_minus_reference",
+  "platform": {
+    "machine": "AMD64",
+    "python": "3.12.16",
+    "system": "Windows"
+  },
+  "processing_status": "COMPLETED",
+  "quality_status": "INTERNAL_CONSISTENCY_ONLY",
+  "reference_date": "2024-01-01",
+  "reference_epoch": 0,
+  "reference_ground_stability_verified": false,
+  "reference_kind": "user_selected",
+  "reference_point_ids": {
+    "0": "1470"
+  },
+  "scientific_status": "NOT_INDEPENDENTLY_VALIDATED",
+  "selected_point_count": 25,
+  "selection": {
+    "algorithm": "independent_spatial_circular_ps_v1",
+    "analytical_fallback_points": 0,
+    "candidate_points": 25,
+    "candidates_without_local_support": 0,
+    "config": {
+      "amplitude_dispersion_max": 0.4,
+      "coherence_min": 0.6,
+      "convergence_tolerance": 0.001,
+      "dem_error_max_m": 0,
+      "dem_grid_step_m": 2.0,
+      "fdr": 0.05,
+      "fdr_method": "by",
+      "filter_backend": "knn",
+      "filter_grid_size_m": 50.0,
+      "filter_low_pass_wavelength_m": 800.0,
+      "fit_batch_points": 128,
+      "max_grid_points": 2001,
+      "max_iterations": 4,
+      "min_neighbor_resultant": 0.05,
+      "min_observations": 4,
+      "min_separation_m": 0.0,
+      "min_support_neighbors": 2,
+      "neighbors": 12,
+      "null_profile_limit": 64,
+      "null_profile_quantization_rad_per_m": 0.0005,
+      "null_samples": 256,
+      "seed": 42,
+      "spatial_radius_m": 1000.0,
+      "spatial_sigma_m": 300.0
+    },
+    "dem_identifiable_candidates": 0,
+    "dem_search_boundary_candidates": 0,
+    "fdr_method": "by",
+    "field_fdr_validated": false,
+    "height_datum": "median high-coherence candidate relative to spatial background",
+    "input_points": 25,
+    "iterations": [
+      {
+        "iteration": 1,
+        "mean_coherence": 0.9999995840462419,
+        "mean_coherence_change": 0.9999995840462419,
+        "mean_height_change_m": 0.0,
+        "removed_height_datum_m": 0.0,
+        "sufficient_local_observations": 25
+      },
+      {
+        "iteration": 2,
+        "mean_coherence": 0.9999995840454992,
+        "mean_coherence_change": 8.353273628358693e-13,
+        "mean_height_change_m": 0.0,
+        "removed_height_datum_m": 0.0,
+        "sufficient_local_observations": 25
+      }
+    ],
+    "maximum_null_quantization_coherence_adjustment": 0.0,
+    "minimum_monte_carlo_p_value": 0.0038910505836575876,
+    "monte_carlo_profiles": 1,
+    "native_kernel": {
+      "abi_version": 1,
+      "available": false,
+      "load_error": "native library not bundled",
+      "loaded_sha256": null,
+      "mode": "auto",
+      "path": null
+    },
+    "null_background_independent_of_tested_point": false,
+    "null_model": "independent uniform non-reference phase; identical discrete DEM search",
+    "null_samples_per_profile": 256,
+    "otherwise_selected_points_rejected_at_dem_boundary": 0,
+    "p_value_cutoff": 0.0038910505836575876,
+    "phase_offset_datum": "circular mean high-coherence candidate",
+    "reference_epoch_excluded_from_phase_statistics": 0,
+    "selected_points": 25,
+    "spatially_weeded_points": 0,
+    "stamps_numerical_parity": false,
+    "warnings": [
+      "Some height errors are unidentifiable because the phase sensitivity has no baseline diversity."
+    ]
+  },
+  "stamps_parity": "NOT_ESTABLISHED",
+  "timings": {
+    "estimation_seconds": 0.0356257000239566,
+    "selection_seconds": 0.13399999996181577,
+    "total_compute_seconds": 0.4336501000216231,
+    "unwrap_seconds": 0.26255560002755374
+  },
+  "unwrap_backend": "spatial",
+  "unwrapping": {
+    "algorithm": "quality_guided_spatial_graph_integer_projection",
+    "assumption": "Resolved spatial-neighbour phase increments are normally below pi; arbitrary integer-cycle aliasing cannot be certified from wrapped input.",
+    "component_count": 1,
+    "component_sizes": [
+      25
+    ],
+    "edge_residual_definition": "unwrapped spatial difference minus principal wrapped spatial difference; not noise uncertainty",
+    "excluded_small_components": [],
+    "failed_epochs": [],
+    "inconsistent_edge_fraction": 0.0,
+    "independent_component_datums": false,
+    "near_pi_fraction": 0.0,
+    "per_epoch": [
+      {
+        "edge_count": 118,
+        "epoch_index": 0,
+        "inconsistent_edge_fraction": 0.0,
+        "maximum_branch_residual_rad": 0.0,
+        "missing_anchor_components": [],
+        "near_pi_fraction": 0.0,
+        "observed_points": 25,
+        "resolved_points": 25,
+        "unresolved_observed_points": 0
+      },
+      {
+        "edge_count": 118,
+        "epoch_index": 1,
+        "inconsistent_edge_fraction": 0.0,
+        "maximum_branch_residual_rad": 4.440892098500626e-16,
+        "missing_anchor_components": [],
+        "near_pi_fraction": 0.0,
+        "observed_points": 25,
+        "resolved_points": 25,
+        "unresolved_observed_points": 0
+      },
+      {
+        "edge_count": 118,
+        "epoch_index": 2,
+        "inconsistent_edge_fraction": 0.0,
+        "maximum_branch_residual_rad": 4.440892098500626e-16,
+        "missing_anchor_components": [],
+        "near_pi_fraction": 0.0,
+        "observed_points": 25,
+        "resolved_points": 25,
+        "unresolved_observed_points": 0
+      },
+      {
+        "edge_count": 118,
+        "epoch_index": 3,
+        "inconsistent_edge_fraction": 0.0,
+        "maximum_branch_residual_rad": 4.440892098500626e-16,
+        "missing_anchor_components": [],
+        "near_pi_fraction": 0.0,
+        "observed_points": 25,
+        "resolved_points": 25,
+        "unresolved_observed_points": 0
+      },
+      {
+        "edge_count": 118,
+        "epoch_index": 4,
+        "inconsistent_edge_fraction": 0.0,
+        "maximum_branch_residual_rad": 4.440892098500626e-16,
+        "missing_anchor_components": [],
+        "near_pi_fraction": 0.0,
+        "observed_points": 25,
+        "resolved_points": 25,
+        "unresolved_observed_points": 0
+      }
+    ],
+    "quality_status": "INTERNAL_CONSISTENCY_ONLY",
+    "reference_epoch": 0,
+    "reference_points": {
+      "0": 12
+    },
+    "solver_converged": true,
+    "stamps_unwrapping_equivalent": false
+  },
+  "velocity_units": "mm/year",
+  "wavelength_m": 0.055465764662349676,
+  "year_days": 365.25
+}

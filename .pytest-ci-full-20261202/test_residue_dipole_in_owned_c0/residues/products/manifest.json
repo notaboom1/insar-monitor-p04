@@ -1,0 +1,82 @@
+{
+  "artifacts": {
+    "components.npy": {
+      "bytes": 49280,
+      "sha256": "fae8baebffabeb434da66183308a8f744cea831845c4bea8726b2033938d63fc"
+    },
+    "cuts.npy": {
+      "bytes": 12416,
+      "sha256": "ef2e040221fc2b5c807df69540ab8c4756c46aa334b668f3871ceb9dd6d6c425"
+    },
+    "phase.npy": {
+      "bytes": 98432,
+      "sha256": "ba3649fc2e086aba2185e4c9819a43e4314b2ae37f27c3827443156a29e0e823"
+    }
+  },
+  "diagnostics": {
+    "accepted_overlap_constraints": 11,
+    "branch_cut_pixels": 8,
+    "component_count": 1,
+    "component_semantics": "gauge-connected tile components, possibly separated spatially by excluded ownership cuts",
+    "empty_tiles": 0,
+    "estimated_peak_disk_bytes": 17122816,
+    "gauge": "integer-aligned overlap-component graph; disconnected roots retain independent native tile anchors",
+    "global_solver_equivalence": false,
+    "graph_cycle_checks": 6,
+    "inconsistent_edges": 0,
+    "insufficient_overlap_pairs": 0,
+    "maximum_assembled_edge_error_rad": 1.905084481279573e-07,
+    "maximum_overlap_fractional_residual_rad": 0.0,
+    "method": "icu_tiled_integer_gauges",
+    "minimum_overlap_samples": 8,
+    "native_version": "ICU-ISCE3;commit=edc76bfdc03259b69c265997fe24d5f2250c516d;abi=1;serial;labels=u32",
+    "output_valid_pixels": 12280,
+    "overlap": 8,
+    "overlap_component_pairs": 11,
+    "overlap_constraint_samples": 7168,
+    "overlap_tolerance_rad": 0.001,
+    "owned_core_shape": [
+      48,
+      48
+    ],
+    "ownership": "one tile core only; invalid core pixels are not filled from another halo",
+    "parameters": {
+      "max_branch_length": 32,
+      "max_pixels": 4096,
+      "minimum_coherence": 0.3,
+      "minimum_component_pixels": 1,
+      "num_trees": 3,
+      "pixel_spacing_ratio": 1.0,
+      "seed": 0
+    },
+    "per_tile_phase_dtype": "float32",
+    "phase_dtype": "float64",
+    "residue_count": 2,
+    "scientific_acceptance": false,
+    "seam_exclusion_pixels": 0,
+    "tile_algorithm_residue_count_sum": 2,
+    "tile_branch_cut_pixel_count_sum": 8,
+    "tile_component_nodes": 6,
+    "tile_count": 6,
+    "tile_shape": [
+      64,
+      64
+    ],
+    "working_memory_estimate_bytes": 2242080
+  },
+  "estimated_peak_disk_bytes": 17122816,
+  "kind": "TILED_ICU_UNWRAPPING",
+  "method": "icu_tiled_integer_gauges",
+  "paths": {
+    "components": "products/components.npy",
+    "cuts": "products/cuts.npy",
+    "phase": "products/phase.npy"
+  },
+  "schema_version": "1.0",
+  "scientific_acceptance": false,
+  "shape": [
+    96,
+    128
+  ],
+  "status": "COMPLETED"
+}

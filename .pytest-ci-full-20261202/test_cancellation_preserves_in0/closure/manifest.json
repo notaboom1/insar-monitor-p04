@@ -1,0 +1,33 @@
+{
+  "cycle_count": 1,
+  "cycles": [],
+  "dates": [
+    "a",
+    "b",
+    "c"
+  ],
+  "error": {
+    "code": "CANCELLED",
+    "message": "CANCELLED: Processing was cancelled by the host application"
+  },
+  "gauge_adjustment_applied": false,
+  "gauge_status": "Independent edge component gauges are retained; an integer-cycle residual is not removed",
+  "kind": "FUNDAMENTAL_TEMPORAL_CLOSURE",
+  "pairs": [
+    [
+      "a",
+      "b"
+    ],
+    [
+      "b",
+      "c"
+    ],
+    [
+      "a",
+      "c"
+    ]
+  ],
+  "phase_representation": "unwrapped",
+  "phase_units": "radian",
+  "status": "CANCELLED"
+}

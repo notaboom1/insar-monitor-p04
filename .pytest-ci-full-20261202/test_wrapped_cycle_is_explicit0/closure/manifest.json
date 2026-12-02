@@ -1,0 +1,120 @@
+{
+  "cycle_count": 1,
+  "cycles": [
+    {
+      "edges": [
+        {
+          "index": 1,
+          "pair": [
+            "b",
+            "c"
+          ],
+          "sign": 1,
+          "source_paths": {
+            "valid": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_wrapped_cycle_is_explicit0\\1-valid.npy",
+            "wrapped": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_wrapped_cycle_is_explicit0\\1-wrapped.npy"
+          }
+        },
+        {
+          "index": 2,
+          "pair": [
+            "a",
+            "c"
+          ],
+          "sign": -1,
+          "source_paths": {
+            "valid": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_wrapped_cycle_is_explicit0\\2-valid.npy",
+            "wrapped": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_wrapped_cycle_is_explicit0\\2-wrapped.npy"
+          }
+        },
+        {
+          "index": 0,
+          "pair": [
+            "a",
+            "b"
+          ],
+          "sign": 1,
+          "source_paths": {
+            "valid": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_wrapped_cycle_is_explicit0\\0-valid.npy",
+            "wrapped": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_wrapped_cycle_is_explicit0\\0-wrapped.npy"
+          }
+        }
+      ],
+      "id": "cycle_0000",
+      "max_abs_rad": 6.865227319963196e-08,
+      "paths": {
+        "closure": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_wrapped_cycle_is_explicit0\\closure\\cycle_0000_closure.npy",
+        "valid": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_wrapped_cycle_is_explicit0\\closure\\cycle_0000_valid.npy"
+      },
+      "rmse_rad": 2.0681761116273258e-08,
+      "sha256": {
+        "closure": "daea48bb6b088969cc0c73267bbf98970f24b0ceeefb6436e2d4508d36cc1cda",
+        "valid": "ef273cd8bd50a27b046f4a1c21325babed69d8910ecc2ecebde41d75c0c03e8e"
+      },
+      "valid_pixels": 433
+    }
+  ],
+  "dates": [
+    "a",
+    "b",
+    "c"
+  ],
+  "gauge_adjustment_applied": false,
+  "gauge_status": "Independent edge component gauges are retained; an integer-cycle residual is not removed",
+  "inputs": [
+    {
+      "mtime_ns": 1796207635090959000,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_wrapped_cycle_is_explicit0\\0-valid.npy",
+      "sha256": "62f312c5174b71df4fdf6036aef1e4acc66d140878732e962339beb88ab45daf",
+      "size": 565
+    },
+    {
+      "mtime_ns": 1796207635140414000,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_wrapped_cycle_is_explicit0\\0-wrapped.npy",
+      "sha256": "c14722f186ce09e121a3600756d3bc35a1e2ebf74bfff9a19dd3a15653868f73",
+      "size": 3624
+    },
+    {
+      "mtime_ns": 1796207635141417600,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_wrapped_cycle_is_explicit0\\1-valid.npy",
+      "sha256": "ef273cd8bd50a27b046f4a1c21325babed69d8910ecc2ecebde41d75c0c03e8e",
+      "size": 565
+    },
+    {
+      "mtime_ns": 1796207635246518000,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_wrapped_cycle_is_explicit0\\1-wrapped.npy",
+      "sha256": "69bfc5d6da65459640e25dd12dbba302f7ccd08cda1c0709f39bf028cfa84282",
+      "size": 3624
+    },
+    {
+      "mtime_ns": 1796207635247532000,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_wrapped_cycle_is_explicit0\\2-valid.npy",
+      "sha256": "62f312c5174b71df4fdf6036aef1e4acc66d140878732e962339beb88ab45daf",
+      "size": 565
+    },
+    {
+      "mtime_ns": 1796207635307738100,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_wrapped_cycle_is_explicit0\\2-wrapped.npy",
+      "sha256": "82a276149da3ceafd8ca7a3d402e360b0f9054a8924d0a2f33da258cef2f4034",
+      "size": 3624
+    }
+  ],
+  "kind": "FUNDAMENTAL_TEMPORAL_CLOSURE",
+  "pairs": [
+    [
+      "a",
+      "b"
+    ],
+    [
+      "b",
+      "c"
+    ],
+    [
+      "a",
+      "c"
+    ]
+  ],
+  "phase_representation": "wrapped_modulo_2pi",
+  "phase_units": "radian",
+  "status": "COMPLETED"
+}

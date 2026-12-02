@@ -1,0 +1,16 @@
+{
+  "failed_input_checks": 1,
+  "input_checks": [
+    {
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_cli_returns_nonzero_and_p0\\signal.img",
+      "result": "HASH_MISMATCH"
+    }
+  ],
+  "limitations": [
+    "Hashes establish consistency with this supplied report, not authenticity of a report whose hashes could also be edited.",
+    "No transitive processor provenance, scientific quality or physical accuracy is verified."
+  ],
+  "report_sha256": "656e667018f1d1f8ab82deaa7d46959cb910707e7fc4fe5937acde3d1e77f5e7",
+  "scientific_validation": "NOT_VALIDATED",
+  "status": "RASTER_REPORT_INPUTS_CHANGED_OR_MISSING"
+}

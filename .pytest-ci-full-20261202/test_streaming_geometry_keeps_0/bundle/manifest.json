@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "status": "complete",
+  "processor": "isce2_s1",
+  "dates": [
+    "20250101",
+    "20250113"
+  ],
+  "pairs": [
+    [
+      "20250101",
+      "20250113"
+    ]
+  ],
+  "shape": [
+    1,
+    700,
+    11
+  ],
+  "phase_convention": "reference_times_conjugate_secondary",
+  "phase_sign_multiplier": 1,
+  "mintpy_displacement_sign": "toward_satellite_positive",
+  "mintpy_source_commit": "b9bc62148e0f9b592bd3344f36ab524638164590",
+  "baseline_convention": "sign(dot(cross(target-ref_position,sec-ref_position),ref_velocity))*sqrt(norm(sec-ref_position)^2-dot(sec-ref_position,look_unit)^2)",
+  "azimuth_angle_convention": "ground_to_satellite_LOS_anticlockwise_from_north_degrees",
+  "baseline_representation": "caller_supplied_pair_baselines",
+  "missing_workflow_metadata": [
+    "RANGE_PIXEL_SIZE",
+    "EARTH_RADIUS",
+    "CENTER_LINE_UTC",
+    "HEIGHT",
+    "STARTING_RANGE",
+    "PLATFORM",
+    "ORBIT_DIRECTION",
+    "ALOOKS",
+    "RLOOKS"
+  ],
+  "valid_pixels_per_pair": [
+    7700
+  ],
+  "limitations": [
+    "Schema validation does not establish scientific accuracy or real-scene equivalence.",
+    "Graph connectivity is global; per-pixel temporal connectivity must be checked during inversion.",
+    "Connected-component phase gauges are preserved and require downstream reference/closure handling.",
+    "Formal geometry does not by itself establish absence of layover or radar shadow."
+  ],
+  "streaming": {
+    "max_block_rows": 256,
+    "full_stack_materialized": false
+  },
+  "source_products": [
+    {
+      "pair": [
+        "20250101",
+        "20250113"
+      ],
+      "rasters": {
+        "unwrapped": {
+          "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_streaming_geometry_keeps_0\\unwrapped.npy",
+          "size_bytes": 30928,
+          "mtime_ns": 1796206960177152800
+        },
+        "coherence": {
+          "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_streaming_geometry_keeps_0\\coherence.npy",
+          "size_bytes": 30928,
+          "mtime_ns": 1796206960178152900
+        },
+        "connect_component": {
+          "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_streaming_geometry_keeps_0\\connect_component.npy",
+          "size_bytes": 30928,
+          "mtime_ns": 1796206960180188400
+        },
+        "bperp": {
+          "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_streaming_geometry_keeps_0\\bperp.npy",
+          "size_bytes": 30928,
+          "mtime_ns": 1796206960181152400
+        }
+      }
+    }
+  ],
+  "files": {
+    "ifgramStack": {
+      "name": "ifgramStack.h5",
+      "sha256": "56fb079ce38c844bf41081a596fcd69223bc7f976f586a9ed8f27c7ca597dbb2"
+    },
+    "geometryRadar": {
+      "name": "geometryRadar.h5",
+      "sha256": "4feda46602cb1ea34d485b94f4934528f07e527cdd4456005eaccdff3f91ffa6"
+    }
+  }
+}

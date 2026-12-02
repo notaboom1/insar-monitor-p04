@@ -1,0 +1,120 @@
+{
+  "cycle_count": 1,
+  "cycles": [
+    {
+      "edges": [
+        {
+          "index": 2,
+          "pair": [
+            "20240113",
+            "20240125"
+          ],
+          "sign": 1,
+          "source_paths": {
+            "valid": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_scene_stack_joint_ties_an1\\stack\\subswaths\\IW1\\bursts\\burst_0000\\pairs\\20240113_20240125\\products\\valid.npy",
+            "wrapped": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_scene_stack_joint_ties_an1\\stack\\subswaths\\IW1\\bursts\\burst_0000\\pairs\\20240113_20240125\\products\\wrapped.npy"
+          }
+        },
+        {
+          "index": 1,
+          "pair": [
+            "20240101",
+            "20240125"
+          ],
+          "sign": -1,
+          "source_paths": {
+            "valid": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_scene_stack_joint_ties_an1\\stack\\subswaths\\IW1\\bursts\\burst_0000\\pairs\\20240101_20240125\\products\\valid.npy",
+            "wrapped": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_scene_stack_joint_ties_an1\\stack\\subswaths\\IW1\\bursts\\burst_0000\\pairs\\20240101_20240125\\products\\wrapped.npy"
+          }
+        },
+        {
+          "index": 0,
+          "pair": [
+            "20240101",
+            "20240113"
+          ],
+          "sign": 1,
+          "source_paths": {
+            "valid": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_scene_stack_joint_ties_an1\\stack\\subswaths\\IW1\\bursts\\burst_0000\\pairs\\20240101_20240113\\products\\valid.npy",
+            "wrapped": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_scene_stack_joint_ties_an1\\stack\\subswaths\\IW1\\bursts\\burst_0000\\pairs\\20240101_20240113\\products\\wrapped.npy"
+          }
+        }
+      ],
+      "id": "cycle_0000",
+      "max_abs_rad": 1.0645146364396396e-07,
+      "paths": {
+        "closure": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_scene_stack_joint_ties_an1\\stack\\subswaths\\IW1\\bursts\\burst_0000\\closure\\cycle_0000_closure.npy",
+        "valid": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_scene_stack_joint_ties_an1\\stack\\subswaths\\IW1\\bursts\\burst_0000\\closure\\cycle_0000_valid.npy"
+      },
+      "rmse_rad": 2.9392369400896106e-08,
+      "sha256": {
+        "closure": "4f61295802486d921411bed78facf3a74928f33786a13feb05342accc0cf113e",
+        "valid": "d699202714ce7d6b96fd755abba74584596cfea6fdc662d4193ae7f921330635"
+      },
+      "valid_pixels": 1479
+    }
+  ],
+  "dates": [
+    "20240101",
+    "20240113",
+    "20240125"
+  ],
+  "gauge_adjustment_applied": false,
+  "gauge_status": "Independent edge component gauges are retained; an integer-cycle residual is not removed",
+  "inputs": [
+    {
+      "mtime_ns": 1796207528141646400,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_scene_stack_joint_ties_an1\\stack\\subswaths\\IW1\\bursts\\burst_0000\\pairs\\20240101_20240113\\products\\valid.npy",
+      "sha256": "4609e13ddbd905cc3e8f99029483fe6db14be9d98d97f7b0a1cb47270949d4db",
+      "size": 1728
+    },
+    {
+      "mtime_ns": 1796207528000067700,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_scene_stack_joint_ties_an1\\stack\\subswaths\\IW1\\bursts\\burst_0000\\pairs\\20240101_20240113\\products\\wrapped.npy",
+      "sha256": "9cea9b3ef2f6fd462a43ca169a2d1c1c51d3520d20d984a354ddd9f6b98f0ae2",
+      "size": 12928
+    },
+    {
+      "mtime_ns": 1796207531009700400,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_scene_stack_joint_ties_an1\\stack\\subswaths\\IW1\\bursts\\burst_0000\\pairs\\20240101_20240125\\products\\valid.npy",
+      "sha256": "4609e13ddbd905cc3e8f99029483fe6db14be9d98d97f7b0a1cb47270949d4db",
+      "size": 1728
+    },
+    {
+      "mtime_ns": 1796207530852799400,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_scene_stack_joint_ties_an1\\stack\\subswaths\\IW1\\bursts\\burst_0000\\pairs\\20240101_20240125\\products\\wrapped.npy",
+      "sha256": "73b75fcd09b7deda57ff8c9fed1bfe2bb7860714284e5be236df09ad2f39ec71",
+      "size": 12928
+    },
+    {
+      "mtime_ns": 1796207533815359900,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_scene_stack_joint_ties_an1\\stack\\subswaths\\IW1\\bursts\\burst_0000\\pairs\\20240113_20240125\\products\\valid.npy",
+      "sha256": "4609e13ddbd905cc3e8f99029483fe6db14be9d98d97f7b0a1cb47270949d4db",
+      "size": 1728
+    },
+    {
+      "mtime_ns": 1796207533596774700,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.pytest-ci-full-20261202\\test_scene_stack_joint_ties_an1\\stack\\subswaths\\IW1\\bursts\\burst_0000\\pairs\\20240113_20240125\\products\\wrapped.npy",
+      "sha256": "ac17292a32456dbd1b7b15eb8a7f7bc539961e2e4bf4f7b63600d98d5cf94d5c",
+      "size": 12928
+    }
+  ],
+  "kind": "FUNDAMENTAL_TEMPORAL_CLOSURE",
+  "pairs": [
+    [
+      "20240101",
+      "20240113"
+    ],
+    [
+      "20240101",
+      "20240125"
+    ],
+    [
+      "20240113",
+      "20240125"
+    ]
+  ],
+  "phase_representation": "wrapped_modulo_2pi",
+  "phase_units": "radian",
+  "status": "COMPLETED"
+}

@@ -1,0 +1,47 @@
+{
+  "error": "Controlled acquisition/assembly failed; inspect local evidence without sharing credentials",
+  "inputs": [
+    {
+      "bytes": 16,
+      "cache_hit": true,
+      "epoch": "reference",
+      "granule": "S1_123456_IW2_20200101T010101_VV_ABCD-BURST",
+      "kind": "tiff",
+      "sha256": "same"
+    },
+    {
+      "bytes": 16,
+      "cache_hit": true,
+      "epoch": "reference",
+      "granule": "S1_123456_IW2_20200101T010101_VV_ABCD-BURST",
+      "kind": "xml",
+      "sha256": "same"
+    },
+    {
+      "bytes": 16,
+      "cache_hit": true,
+      "epoch": "reference",
+      "granule": "S1_123457_IW2_20200101T010104_VV_ABCD-BURST",
+      "kind": "tiff",
+      "sha256": "same"
+    },
+    {
+      "bytes": 16,
+      "cache_hit": true,
+      "epoch": "reference",
+      "granule": "S1_123457_IW2_20200101T010104_VV_ABCD-BURST",
+      "kind": "xml",
+      "sha256": "different"
+    }
+  ],
+  "partial_output_preserved": true,
+  "response_body_budget": {
+    "consumed_bytes": 0,
+    "exceeded": false,
+    "maximum_bytes": 1024,
+    "responses_observed": 0,
+    "scope": "CONSUMED_RAW_HTTP_RESPONSE_BODY_BYTES"
+  },
+  "scientific_readiness": "NOT_VALIDATED",
+  "status": "CONTROLLED_PAIR_FAILED"
+}

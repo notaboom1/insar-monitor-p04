@@ -1,0 +1,128 @@
+{
+  "capabilities": {
+    "interferogram": {
+      "cases": [
+        {
+          "candidate_artifact": "candidate.npy",
+          "checks": {
+            "max_abs_phase_bias_rad": {
+              "limit": 0.02,
+              "satisfied": true,
+              "value": 0.0
+            },
+            "max_extra_support_fraction": {
+              "limit": 0.0,
+              "satisfied": true,
+              "value": 0.0
+            },
+            "max_invalid_fraction": {
+              "limit": 0.0,
+              "satisfied": true,
+              "value": 0.0
+            },
+            "max_phase_rmse_rad": {
+              "limit": 0.02,
+              "satisfied": true,
+              "value": 0.0
+            },
+            "max_relative_amplitude_rmse": {
+              "limit": 0.02,
+              "satisfied": true,
+              "value": 0.0
+            },
+            "min_compared_samples": {
+              "limit": 100,
+              "satisfied": true,
+              "value": 1200
+            },
+            "min_complex_correlation": {
+              "limit": 0.99,
+              "satisfied": true,
+              "value": 1.0
+            },
+            "min_overlap_fraction": {
+              "limit": 0.98,
+              "satisfied": true,
+              "value": 1.0
+            }
+          },
+          "grid_id": "synthetic-contract-grid",
+          "metrics": {
+            "abs_phase_bias_rad": 0.0,
+            "candidate_valid_samples": 1200,
+            "compared_samples": 1200,
+            "complex_correlation": 1.0,
+            "extra_support_fraction": 0.0,
+            "invalid_fraction": 0.0,
+            "overlap_fraction": 1.0,
+            "phase_rmse_rad": 0.0,
+            "reference_valid_samples": 1200,
+            "relative_amplitude_rmse": 0.0,
+            "shape": [
+              30,
+              40
+            ]
+          },
+          "processing_stage": "flattened_interferogram",
+          "qualified": true,
+          "quantity": "complex"
+        }
+      ],
+      "qualified": true,
+      "reasons": [],
+      "selected_artifacts": [
+        "candidate.npy"
+      ]
+    }
+  },
+  "claim": "bounded_reference_comparison_for_exact_run_and_declared_outputs",
+  "created_utc": "2026-12-02T10:20:42.527608+00:00",
+  "engine_sha256": "a795a541bc5567d2f9d42a4b5204632f25198472eb514139f1d47784dbe88860",
+  "evidence_sha256": "be5761b153dd59e44c6f22410d844b6668c67b331900aa209fc6168401922311",
+  "full_isce2_equivalence": false,
+  "input_sha256": "3b27d612430c85d5c81a8bd36d48b001ce659ea7ff2818ec090f8cee4929767f",
+  "kind": "ISCE2_S1_BOUNDED_QUALIFICATION",
+  "physical_accuracy_independently_established": false,
+  "policy_sha256": "f9e44084676742d033c0908d1b2fa0863860b168e6b1972bc61c180979da2511",
+  "qualified_scope": {
+    "capabilities": [
+      "interferogram"
+    ],
+    "engine_sha256": "a795a541bc5567d2f9d42a4b5204632f25198472eb514139f1d47784dbe88860",
+    "native_windows_execution": false,
+    "outputs": {
+      "interferogram": [
+        "candidate.npy"
+      ]
+    },
+    "run_sha256": "2aa32ae056ce35215fc0b0b034b4067f330b0d7011350679af38cb5b3a7251bc",
+    "sensor_scope": {
+      "mode": "IW",
+      "polarizations": [
+        "VV"
+      ],
+      "product_type": "SLC",
+      "sensor": "Sentinel-1",
+      "swaths": [
+        "IW2"
+      ]
+    }
+  },
+  "reasons": [],
+  "reference_authenticity": "declared_not_independently_attested",
+  "reference_provenance_sha256": "08146e4b4616517913d74cf8e05c322a01700f2dded084975a7003f03f100ff6",
+  "run_sha256": "2aa32ae056ce35215fc0b0b034b4067f330b0d7011350679af38cb5b3a7251bc",
+  "schema_version": "1.0",
+  "scientific_acceptance": true,
+  "scientific_readiness": "QUALIFIED_DECLARED_SCOPE",
+  "windows_execution": {
+    "qualified": false,
+    "reasons": [
+      {
+        "code": "WINDOWS_EXECUTION_MISSING",
+        "message": "WINDOWS_EXECUTION_MISSING: No hash-bound native Windows execution receipt was supplied"
+      }
+    ],
+    "required": false
+  }
+}
