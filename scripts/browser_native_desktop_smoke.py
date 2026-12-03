@@ -5,7 +5,7 @@ No synthetic production data, no external page requests, no Windows claim.
 Outputs are written to a NEW evidence directory, separate from historical QA.
 """
 from __future__ import annotations
-import argparse,json,os,shutil,subprocess,sys,time
+import argparse,json,os,re,shutil,subprocess,sys,time
 from pathlib import Path
 
 
@@ -13,25 +13,34 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--chromium',type=Path)
+    parser.add_argument('--external-connection-file',type=Path,
+        help='Exercise an already running local desktop; the caller owns its lifecycle.')
     args=parser.parse_args()
-    from insar_monitor.resources import fernandina_fixture_directory
-    fixture=fernandina_fixture_directory()
     output=args.output.absolute();output.mkdir(parents=True,exist_ok=False)
-    connection=output/'private-connection.json'
-    log=(output/'server.log').open('x',encoding='utf-8')
-    environment=dict(os.environ,OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1')
-    process=subprocess.Popen([sys.executable,'-m','insar_monitor.desktop','--data-directory',str(output/'desktop'),
-        '--no-browser','--connection-file',str(connection)],stdout=log,stderr=subprocess.STDOUT,env=environment)
-    report={'scope':'real_fixture_local_browser_worker','host_platform':sys.platform,
+    external_server=args.external_connection_file is not None
+    if external_server:
+        connection=args.external_connection_file.resolve(strict=True)
+        log=None;process=None
+    else:
+        connection=output/'private-connection.json'
+        log=(output/'server.log').open('x',encoding='utf-8')
+        environment=dict(os.environ,OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1')
+        process=subprocess.Popen([sys.executable,'-m','insar_monitor.desktop','--data-directory',str(output/'desktop'),
+            '--no-browser','--connection-file',str(connection)],stdout=log,stderr=subprocess.STDOUT,env=environment)
+    report={'scope':'installed_bundle_local_browser_worker' if external_server else 'real_fixture_local_browser_worker','host_platform':sys.platform,
         'windows_execution':'RUNNING' if sys.platform=='win32' else 'NOT_RUN',
         'scientific_acceptance':False}
     errors=[];external=[]
     try:
-        deadline=time.monotonic()+30
-        while not connection.exists() and time.monotonic()<deadline:
-            if process.poll() is not None:raise RuntimeError('Local server exited; see server.log')
-            time.sleep(.05)
+        if not external_server:
+            deadline=time.monotonic()+30
+            while not connection.exists() and time.monotonic()<deadline:
+                if process.poll() is not None:raise RuntimeError('Local server exited; see server.log')
+                time.sleep(.05)
         details=json.loads(connection.read_text())
+        if (not re.fullmatch(r'http://127\.0\.0\.1:\d+',str(details.get('origin','')))
+                or not str(details.get('bootstrap_url','')).startswith(details['origin']+'/bootstrap?token=')):
+            raise ValueError('The desktop connection must be a tokenized loopback URL')
         from playwright.sync_api import sync_playwright
         with sync_playwright() as playwright:
             executable=str(args.chromium) if args.chromium else shutil.which('chromium')
@@ -59,10 +68,7 @@ def main():
                     'aboveSafeInteger':'9007199254740993','maximum':'9223372036854775807',
                     'unsafeNumberRejected':True}:
                 raise AssertionError('Browser point ID conversion lost signed int64 precision')
-            page.locator('#choose-input').click()
-            page.locator('#directory').fill(str(fixture))
-            page.locator('#open-directory').click()
-            page.get_by_role('button',name='·  crop.h5',exact=True).click()
+            page.locator('#load-example').click()
             page.locator('#inspect').click()
             page.locator('#input-summary').filter(has_text='36 епох').wait_for(timeout=15000)
             label_a='Fernandina · аудит A'
@@ -137,12 +143,13 @@ def main():
             report['browser_version']=browser.version
             report['console_page_errors']=errors;report['unexpected_external_requests']=external
             if errors or external:raise AssertionError('Unexpected browser errors or external requests')
-            page.locator('#shutdown').click()
+            if not external_server:page.locator('#shutdown').click()
             browser.close()
-        process.wait(timeout=20)
-        if process.returncode:raise RuntimeError('Desktop shutdown was not clean')
+        if process is not None:
+            process.wait(timeout=20)
+            if process.returncode:raise RuntimeError('Desktop shutdown was not clean')
         report['status']='PASS'
-        if sys.platform=='win32':report['windows_execution']='SOURCE_BROWSER_WORKER_PASS'
+        if sys.platform=='win32':report['windows_execution']='INSTALLED_BUNDLE_BROWSER_WORKER_PASS' if external_server else 'SOURCE_BROWSER_WORKER_PASS'
         (output/'browser-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
         print(json.dumps({key:report[key] for key in ('status','job_state','job_states','independent_viewer_check','map_summary','pixel_summary','browser_version','mobile_horizontal_overflow')}))
     except BaseException as exc:
@@ -152,11 +159,12 @@ def main():
         (output/'browser-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
         raise
     finally:
-        if process.poll() is None:
+        if process is not None and process.poll() is None:
             process.terminate()
             try:process.wait(timeout=15)
             except subprocess.TimeoutExpired:process.kill();process.wait(timeout=5)
-        log.close();connection.unlink(missing_ok=True)
+        if log is not None:log.close()
+        if not external_server:connection.unlink(missing_ok=True)
 
 
 if __name__=='__main__':main()

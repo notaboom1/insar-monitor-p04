@@ -1,0 +1,167 @@
+name: Native desktop package and Windows acceptance
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build pinned Windows portable and NSIS packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.0.0
+        with:
+          python-version: '3.14.10'
+      - name: Prepare pinned cross-build tools and Windows wheels
+        shell: bash
+        run: |
+          set -euo pipefail
+          inputs="$RUNNER_TEMP/native-desktop-inputs"
+          mkdir -p "$inputs/wheels" "$inputs/nsis-downloads" "$inputs/nsis-toolchain"
+          curl --fail --location --retry 3 --output "$inputs/python-3.14.10-embed-amd64.zip" \
+            https://www.python.org/ftp/python/3.14.10/python-3.14.10-embed-amd64.zip
+          curl --fail --location --retry 3 --output "$inputs/zig-x86_64-linux-0.15.2.tar.xz" \
+            https://ziglang.org/download/0.15.2/zig-x86_64-linux-0.15.2.tar.xz
+          curl --fail --location --retry 3 --output "$inputs/nsis-downloads/nsis_3.11-1_amd64.deb" \
+            https://deb.debian.org/debian/pool/main/n/nsis/nsis_3.11-1_amd64.deb
+          curl --fail --location --retry 3 --output "$inputs/nsis-downloads/nsis-common_3.11-1_all.deb" \
+            https://deb.debian.org/debian/pool/main/n/nsis/nsis-common_3.11-1_all.deb
+          cat > "$inputs/SHA256SUMS" <<'HASHES'
+          90905e64a840557d8c1bc4f5b74db3d7ee85e3ffb217611cac1c7813acea4159  python-3.14.10-embed-amd64.zip
+          02aa270f183da276e5b5920b1dac44a63f1a49e55050ebde3aecc9eb82f93239  zig-x86_64-linux-0.15.2.tar.xz
+          e6eb6ffb70f0df09e95dedb2d2cf55ad3c2679f7c2ae357d0c00cc4c83178690  nsis-downloads/nsis_3.11-1_amd64.deb
+          103a3284c1a5356efa0aba90fdfc391c3cde8e7df8726377cef0f98471584047  nsis-downloads/nsis-common_3.11-1_all.deb
+          HASHES
+          (cd "$inputs" && sha256sum --check SHA256SUMS)
+          cat > "$inputs/nsis-downloads/provenance.json" <<'JSON'
+          {
+            "schema_version": "nsis-pinned-input-provenance/1",
+            "source": "https://deb.debian.org/debian/pool/main/n/nsis/",
+            "verification": "Downloaded package SHA-256 values matched repository-pinned values.",
+            "inrelease_signature_verified": false,
+            "packages": [
+              {"file": "nsis_3.11-1_amd64.deb", "sha256": "e6eb6ffb70f0df09e95dedb2d2cf55ad3c2679f7c2ae357d0c00cc4c83178690"},
+              {"file": "nsis-common_3.11-1_all.deb", "sha256": "103a3284c1a5356efa0aba90fdfc391c3cde8e7df8726377cef0f98471584047"}
+            ]
+          }
+          JSON
+          tar -xJf "$inputs/zig-x86_64-linux-0.15.2.tar.xz" -C "$inputs"
+          dpkg-deb -x "$inputs/nsis-downloads/nsis_3.11-1_amd64.deb" "$inputs/nsis-toolchain"
+          dpkg-deb -x "$inputs/nsis-downloads/nsis-common_3.11-1_all.deb" "$inputs/nsis-toolchain"
+          test "$("$inputs/zig-x86_64-linux-0.15.2/zig" version)" = '0.15.2'
+          test "$(NSISDIR="$inputs/nsis-toolchain/usr/share/nsis" "$inputs/nsis-toolchain/usr/bin/makensis" -VERSION)" = 'v3.11-1'
+          python -m pip install --disable-pip-version-check 'packaging==26.4'
+          python -m pip download --index-url https://pypi.org/simple --only-binary=:all: --no-deps --require-hashes \
+            --platform win_amd64 --implementation cp --python-version 3.14 --abi cp314 \
+            --dest "$inputs/wheels" -r reports/native-desktop-windows-20261130/requirements-windows-cp314.lock
+      - name: Build release payload, portable ZIP and installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/build_native_desktop_windows.py \
+            --inputs "$RUNNER_TEMP/native-desktop-inputs" \
+            --output-dir "$RUNNER_TEMP/native-desktop-build" \
+            --nsis "$RUNNER_TEMP/native-desktop-inputs/nsis-toolchain/usr/bin/makensis" \
+            --nsis-dir "$RUNNER_TEMP/native-desktop-inputs/nsis-toolchain/usr/share/nsis"
+      - name: Retain build outputs and hash-bound report
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: native-desktop-build-${{ github.sha }}
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+          path: |
+            ${{ runner.temp }}/native-desktop-build/*-portable.zip
+            ${{ runner.temp }}/native-desktop-build/*-Setup.exe
+            ${{ runner.temp }}/native-desktop-build/build-report.json
+            ${{ runner.temp }}/native-desktop-build/source-snapshot.json
+            ${{ runner.temp }}/native-desktop-build/logs/**
+
+  windows-acceptance:
+    name: Exercise portable runtime, install, browser and uninstall
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.0.0
+        with:
+          python-version: '3.14.10'
+      - name: Install browser driver and packaged fixture metadata
+        run: |
+          python -m pip install ".[desktop,browser]"
+          python -m playwright install chromium
+      - name: Download exact build artifacts
+        uses: actions/download-artifact@v7.0.0
+        with:
+          name: native-desktop-build-${{ github.sha }}
+          path: ${{ runner.temp }}/native-desktop-build
+      - name: Accept portable runtime and installed NSIS package
+        shell: pwsh
+        run: |
+          $artifactRoot = Join-Path $env:RUNNER_TEMP 'native-desktop-build'
+          $evidenceRoot = Join-Path $env:RUNNER_TEMP 'native-desktop-acceptance'
+          New-Item -ItemType Directory -Path $evidenceRoot -ErrorAction Stop | Out-Null
+          $buildReportPath = Join-Path $artifactRoot 'build-report.json'
+          $build = Get-Content -LiteralPath $buildReportPath -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($build.status -ne 'BUILT_NOT_WINDOWS_EXECUTED' -or
+              $build.source_revision -ne '${{ github.sha }}' -or
+              -not $build.portable -or -not $build.installer) {
+            throw 'The downloaded build report does not identify this source revision and both packages.'
+          }
+          $portable = Join-Path $artifactRoot $build.portable.path
+          $installer = Join-Path $artifactRoot $build.installer.path
+          if (-not (Test-Path -LiteralPath $portable -PathType Leaf) -or
+              -not (Test-Path -LiteralPath $installer -PathType Leaf)) {
+            throw 'The downloaded package files do not match build-report.json.'
+          }
+          $bundleRoot = Join-Path $env:RUNNER_TEMP 'native-desktop-portable-extracted'
+          Expand-Archive -LiteralPath $portable -DestinationPath $bundleRoot
+          $bundleDirectories = @(Get-ChildItem -LiteralPath $bundleRoot -Directory)
+          if ($bundleDirectories.Count -ne 1) { throw 'Portable ZIP must contain one top-level bundle directory.' }
+          $portableEvidence = Join-Path $evidenceRoot 'portable-runtime'
+          python scripts/check_native_desktop_windows.py --bundle-dir $bundleDirectories[0].FullName `
+            --output-dir $portableEvidence --timeout-seconds 600
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $portableReport = Get-Content -LiteralPath (Join-Path $portableEvidence 'acceptance.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($portableReport.status -ne 'WINDOWS_BUNDLE_RUNTIME_ACCEPTANCE_PASSED' -or
+              -not $portableReport.native_launcher_automated_execution) {
+            throw 'Portable runtime acceptance did not execute the bundled launcher and worker successfully.'
+          }
+          Write-Output ("PORTABLE_ACCEPTANCE=" + $portableReport.status)
+          $python = (Get-Command python).Source
+          $installerEvidence = Join-Path $evidenceRoot 'installer'
+          & .\scripts\accept_native_desktop_installer.ps1 `
+            -InstallerPath $installer `
+            -BuildReportPath $buildReportPath `
+            -AcceptanceDriverPath (Resolve-Path -LiteralPath '.\scripts\check_native_desktop_windows.py').Path `
+            -EvidenceDirectory $installerEvidence `
+            -BrowserPythonPath $python `
+            -BrowserSmokeScriptPath (Resolve-Path -LiteralPath '.\scripts\browser_native_desktop_smoke.py').Path
+          if (-not (Test-Path -LiteralPath (Join-Path $installerEvidence 'installer-acceptance.json') -PathType Leaf)) {
+            throw 'Installer acceptance did not retain its evidence report.'
+          }
+          $installerReport = Get-Content -LiteralPath (Join-Path $installerEvidence 'installer-acceptance.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($installerReport.status -ne 'PASSED' -or
+              -not $installerReport.user_data_preserved_after_uninstall -or
+              $installerReport.browser_two_job_check.mode -ne 'AUTOMATED_PLAYWRIGHT') {
+            throw 'Installer/browser/uninstall acceptance did not complete all required checks.'
+          }
+          Write-Output ('INSTALLER_ACCEPTANCE=' + ($installerReport | ConvertTo-Json -Depth 5 -Compress))
+      - name: Retain Windows acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: native-desktop-windows-acceptance-${{ github.sha }}
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 0
+          path: ${{ runner.temp }}/native-desktop-acceptance/

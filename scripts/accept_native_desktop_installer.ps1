@@ -5,7 +5,9 @@ param(
     [Parameter(Mandatory=$true)][string]$InstallerPath,
     [Parameter(Mandatory=$true)][string]$BuildReportPath,
     [Parameter(Mandatory=$true)][string]$AcceptanceDriverPath,
-    [Parameter(Mandatory=$true)][string]$EvidenceDirectory
+    [Parameter(Mandatory=$true)][string]$EvidenceDirectory,
+    [string]$BrowserPythonPath,
+    [string]$BrowserSmokeScriptPath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -15,18 +17,27 @@ $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\InSAR
 $installer = (Resolve-Path -LiteralPath $InstallerPath).Path
 $buildPath = (Resolve-Path -LiteralPath $BuildReportPath).Path
 $driver = (Resolve-Path -LiteralPath $AcceptanceDriverPath).Path
+$browserPython = $null
+$browserScript = $null
+if ($BrowserPythonPath -or $BrowserSmokeScriptPath) {
+    if (-not $BrowserPythonPath -or -not $BrowserSmokeScriptPath) {
+        throw 'BrowserPythonPath and BrowserSmokeScriptPath must be provided together.'
+    }
+    $browserPython = (Resolve-Path -LiteralPath $BrowserPythonPath).Path
+    $browserScript = (Resolve-Path -LiteralPath $BrowserSmokeScriptPath).Path
+}
 $evidence = [IO.Path]::GetFullPath($EvidenceDirectory)
-$connectionFile = Join-Path $evidence 'manual-browser-connection.json'
+$connectionFile = Join-Path $evidence 'browser-connection.json'
 $reportPath = Join-Path $evidence 'installer-acceptance.json'
 $report = [ordered]@{
-    schema = 'native-desktop-installer-acceptance/1'
+    schema = 'native-desktop-installer-acceptance/2'
     status = 'RUNNING'
     installer_sha256 = $null
     source_revision = $null
     product_version = $null
     installed_payload_manifest_sha256 = $null
     runtime_acceptance = $null
-    manual_browser_two_job_check = $null
+    browser_two_job_check = $null
     uninstall_exit_code = $null
     user_data_preserved_after_uninstall = $false
     user_data_marker_sha256 = $null
@@ -120,12 +131,14 @@ function Install-And-Verify([string]$Label, $BuildReport) {
     return $acceptance
 }
 
-function Invoke-ManualBrowserAcceptance {
+function Invoke-InstalledBrowserAcceptance {
     $session = [Microsoft.PowerShell.Commands.WebRequestSession]::new()
     $serverProcess = $null
+    $browserProcess = $null
     $origin = $null
     try {
         $arguments = @('--connection-file', ('"' + $connectionFile + '"'))
+        if ($null -ne $browserPython) { $arguments = @('--no-browser') + $arguments }
         $serverProcess = Start-Process -FilePath (Join-Path $installDirectory 'InSARMonitor.exe') `
             -ArgumentList $arguments -WorkingDirectory $installDirectory -WindowStyle Hidden -PassThru
         $deadline = [DateTime]::UtcNow.AddSeconds(60)
@@ -151,12 +164,39 @@ function Invoke-ManualBrowserAcceptance {
             throw 'Installed local UI is not serving the pinned Fernandina example and worker queue.'
         }
 
-        Write-Host 'In the opened browser: run the pinned Fernandina crop twice.'
-        Write-Host 'Use labels AUDIT-A (reference 16,16) and AUDIT-B (reference 15,15); wait for both to complete.'
-        Write-Host 'Open AUDIT-A result, then open AUDIT-B log. Confirm the visible map and map metadata stay on A.'
-        Write-Host 'Click the visible A map. Confirm the point/time-series summary still belongs to A.'
-        $answer = Read-Host 'After that visual check, type PASS'
-        if ($answer -cne 'PASS') { throw 'The manual installed-browser identity check was not confirmed.' }
+        $browserReport = $null
+        if ($null -ne $browserPython) {
+            $browserOutput = Join-Path $evidence 'browser-acceptance'
+            $browserStdout = Join-Path $evidence 'browser-driver.stdout.log'
+            $browserStderr = Join-Path $evidence 'browser-driver.stderr.log'
+            $browserArguments = @('-I','-B','-u',('"' + $browserScript + '"'), '--output',
+                ('"' + $browserOutput + '"'), '--external-connection-file',('"' + $connectionFile + '"'))
+            $browserProcess = Start-Process -FilePath $browserPython -ArgumentList $browserArguments `
+                -WorkingDirectory $sourceRoot -WindowStyle Hidden -PassThru `
+                -RedirectStandardOutput $browserStdout -RedirectStandardError $browserStderr
+            if (-not $browserProcess.WaitForExit(600 * 1000)) {
+                throw 'Installed browser acceptance exceeded 600 seconds.'
+            }
+            $browserProcess.Refresh()
+            if ($browserProcess.ExitCode -ne 0) {
+                throw "Installed browser acceptance failed; inspect $browserStdout, $browserStderr and browser-report.json."
+            }
+            $browserReportPath = Join-Path $browserOutput 'browser-report.json'
+            $browserReport = Get-Content -LiteralPath $browserReportPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($browserReport.status -ne 'PASS' -or
+                $browserReport.windows_execution -ne 'INSTALLED_BUNDLE_BROWSER_WORKER_PASS' -or
+                $browserReport.independent_viewer_check.status -ne 'PASSED') {
+                throw 'Installed browser driver did not pass the independent map identity check.'
+            }
+        }
+        else {
+            Write-Host 'In the opened browser: run the pinned Fernandina crop twice.'
+            Write-Host 'Use labels AUDIT-A (reference 16,16) and AUDIT-B (reference 15,15); wait for both to complete.'
+            Write-Host 'Open AUDIT-A result, then open AUDIT-B log. Confirm the visible map and map metadata stay on A.'
+            Write-Host 'Click the visible A map. Confirm the point/time-series summary still belongs to A.'
+            $answer = Read-Host 'After that visual check, type PASS'
+            if ($answer -cne 'PASS') { throw 'The manual installed-browser identity check was not confirmed.' }
+        }
 
         $jobs = Invoke-RestMethod -Uri ($origin + '/api/jobs') -WebSession $session -Headers $headers -TimeoutSec 15
         $jobA = @($jobs.jobs | Where-Object { $_.label -ceq 'AUDIT-A' -and $_.state -eq 'COMPLETED' })
@@ -178,14 +218,24 @@ function Invoke-ManualBrowserAcceptance {
             }
         }
         if ($maxDifference -le 1e-9) { throw 'The different-reference A/B jobs produced identical maps.' }
-        $report.manual_browser_two_job_check = [ordered]@{
+        $report.browser_two_job_check = [ordered]@{
             status = 'PASSED'
+            mode = if ($null -ne $browserPython) { 'AUTOMATED_PLAYWRIGHT' } else { 'MANUAL_USER_CONFIRMED' }
             displayed_job_id = [string]$jobA[0].id
             log_job_id = [string]$jobB[0].id
             distinct_map_max_difference_mm_year = $maxDifference
+            installed_ui_report = if ($null -ne $browserReport) { $browserReport.independent_viewer_check } else { $null }
         }
     }
     finally {
+        if ($null -ne $browserProcess) {
+            try {
+                if (-not $browserProcess.HasExited) {
+                    $browserProcess.Kill($true)
+                    $browserProcess.WaitForExit(10000) | Out-Null
+                }
+            } catch { }
+        }
         if ($null -ne $origin -and $null -ne $session) {
             try {
                 Invoke-RestMethod -Uri ($origin + '/api/shutdown') -Method Post -WebSession $session `
@@ -234,7 +284,7 @@ try {
         http_worker_job = $runtimeReport.http_worker_job
         http_viewer = $runtimeReport.http_viewer
     }
-    Invoke-ManualBrowserAcceptance
+    Invoke-InstalledBrowserAcceptance
 
     $jobsDirectory = Join-Path $userDataDirectory 'jobs'
     New-Item -ItemType Directory -Path $jobsDirectory -Force | Out-Null
