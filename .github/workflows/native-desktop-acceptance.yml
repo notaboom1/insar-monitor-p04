@@ -58,8 +58,8 @@ jobs:
           test "$(NSISDIR="$inputs/nsis-toolchain/usr/share/nsis" "$inputs/nsis-toolchain/usr/bin/makensis" -VERSION)" = 'v3.11-1'
           python -m pip install --disable-pip-version-check 'packaging==26.4'
           python -m pip download --index-url https://pypi.org/simple --only-binary=:all: --no-deps --require-hashes \
-            --platform win_amd64 --implementation cp --python-version 3.14 --abi cp314 \
-            --dest "$inputs/wheels" -r reports/native-desktop-windows-20261130/requirements-windows-cp314.lock
+            --platform win_amd64 --implementation cp --python-version 3.14 --abi cp314 --abi abi3 \
+            --dest "$inputs/wheels" -r reports/native-desktop-windows-20261203/requirements-windows-cp314.lock
       - name: Build release payload, portable ZIP and installer
         shell: bash
         run: |

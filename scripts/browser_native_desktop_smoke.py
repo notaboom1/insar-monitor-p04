@@ -80,7 +80,7 @@ def main():
             card_a.locator('.job-state.COMPLETED').wait_for(timeout=120000)
             card_a.get_by_role('button',name='Відкрити результат',exact=True).click()
             page.locator('#viewer-content').wait_for(state='visible')
-            page.wait_for_function("document.getElementById('result-subtitle').textContent.includes('32 × 32')")
+            page.locator('#result-subtitle').filter(has_text='32 × 32').wait_for(timeout=15000)
             box=page.locator('#map').bounding_box()
             page.mouse.click(box['x']+box['width']*.62,box['y']+box['height']*.5)
             page.locator('#pixel-summary').filter(has_text='мм/рік').wait_for()
