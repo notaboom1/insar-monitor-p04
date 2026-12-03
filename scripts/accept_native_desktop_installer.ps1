@@ -150,7 +150,8 @@ function Invoke-InstalledBrowserAcceptance {
             throw 'Installed desktop did not report its loopback connection within 60 seconds.'
         }
         $connection = Get-Content -LiteralPath $connectionFile -Raw -Encoding UTF8 | ConvertFrom-Json
-        Remove-Item -LiteralPath $connectionFile -Force
+        # Keep the tokenized connection file until the external browser driver
+        # has read it; this function's finally block removes it after shutdown.
         $origin = [string]$connection.origin
         if ($origin -notmatch '^http://127\.0\.0\.1:\d+$' -or
             -not $connection.bootstrap_url.StartsWith($origin + '/bootstrap?token=')) {
