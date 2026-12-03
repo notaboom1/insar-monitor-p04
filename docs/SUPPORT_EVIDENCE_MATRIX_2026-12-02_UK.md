@@ -1,5 +1,20 @@
 # Матриця підтримки та доказів — 2026-12-02
 
+## Свіже продовження release follow-up — 2026-12-03
+
+Перевірений source commit для завершених hosted gates: `fdf54a9051badd5e77b2bfda11e5cfc0545ab37a`.
+Результати нижче доповнюють, а не переписують історичну матрицю F01–F09.
+
+| Gate | Фактичний результат | Межа |
+|---|---|---|
+| Actual PS wheel | `PASSED`; Windows wheel містить `pskernels.dll`, встановлений у приватне venv поза checkout, ABI 1 завантажився, `grid_fit` виконав числовий виклик. Wheel SHA-256 `caf88d029ab2644d5fe6683631587c4f4129bcedd8ca40722f464e410aa3f395`. [Run 47064756017](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47064756017) | Artifact побудовано на SHA `7c3e44bf5a0fa21c04e3270cd010e812631aba30`; це engineering/package acceptance, не scientific acceptance. |
+| Docker image + P0.4 | `PASSED` на Ubuntu, Windows, macOS і Docker health/metadata routes. [Run 47077930746](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47077930746) | Source/runtime checks не є геодезичною валідацією. |
+| Windows installer + portable | `PASSED` на hosted Windows Server 2025. Browser A/B, packaged worker, uninstall exit code 0, відсутність install directory/registry та збереження marker підтверджені artifact report. [Run 47077930828](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47077930828) | Не є перевіркою фізичного Windows 10/11 пристрою чи наукової готовності. |
+| Installer upgrade | Реалізація додана локально до `packaging/native_desktop/installer.nsi`, але `NOT_RUN`; `makensis` у робочому середовищі відсутній. | Не вважати in-place update підтриманим до нової збірки та hosted upgrade acceptance. |
+| R4 real SAFE pilot | `BLOCKED` для поточного checkout: `work/native-desktop-inputs` відсутній; нового input package не створював і дані не завантажував. | Потрібен визначений non-holdout локальний SAFE/POE/DEM scope з frozen limits; holdout stacks не використовувати для tuning. |
+
+Наукова готовність залишається `NOT_VALIDATED`, `scientific_acceptance=false`.
+
 ## Межі підтримки
 
 | Профіль | Підтримується вихідним кодом | Операційні межі |
@@ -29,7 +44,12 @@ Native PS engine — окремий реалізований engine, не StaMPS
 | F08 — int64 IDs | UI передає decimal strings; API відхиляє unsafe JSON numbers і тримає signed int64 у string boundary; індекс точки окремий | Перевірити negative, `2^53+1`, int64 min/max і відмову для out-of-range. |
 | F09 — підтримка | Поточні профілі та evidence відокремлені від історичного M0.2 snapshot | Не змінювати historical audit evidence; у статусі позначити джерело, hash і неперевірені gates. |
 
-## Поточні докази цього follow-up
+## Початковий доказовий знімок аудиту — 2026-12-02 (історичний)
+
+Наведені нижче результати зафіксовано до release follow-up від 2026-12-03.
+Їхні стани `NOT_RUN` для Docker, PS wheel та installer superseded актуальною
+таблицею на початку цього документа; інші рядки залишаються історичними доказами
+для того знімка і не є новим запуском перевірок.
 
 | Gate | Результат | Evidence |
 |---|---|---|

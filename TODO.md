@@ -1,5 +1,23 @@
 # Наступні задачі InSAR Monitor
 
+## Release follow-up 2026-12-03
+
+- [x] Зібрати справжній Windows PS wheel із `pskernels.dll`, встановити поза source tree
+  в ізольоване venv і виконати числовий native виклик. Artifact/report: Actions run
+  [47064756017](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47064756017),
+  wheel SHA-256 `caf88d029ab2644d5fe6683631587c4f4129bcedd8ca40722f464e410aa3f395`.
+- [x] Зібрати й запустити Docker image та пройти P0.4 CI для Linux, Windows і macOS на
+  commit `fdf54a9051badd5e77b2bfda11e5cfc0545ab37a`: Actions run
+  [47077930746](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47077930746).
+- [x] Пройти Windows hosted installer/portable acceptance на тому самому commit, включно з
+  packaged numerical run, browser A/B, uninstall і збереженням user data: Actions run
+  [47077930828](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47077930828).
+- [ ] Перевірити повторне встановлення поверх чинної збірки. У робочому дереві додано
+  NSIS update path, який допускає лише зареєстровану власну інсталяцію з manifest і
+  uninstaller; його ще не зібрано й не прийнято, бо локального `makensis` немає.
+- [ ] Почати R4 тільки з визначеного non-holdout локального SAFE/POE/DEM scope. У цьому
+  checkout немає `work/native-desktop-inputs`; нові дані не завантажувалися.
+
 ## Аудит стабілізації F01–F09 — 2026-12-02
 
 - [x] Виправити спільну ідентичність map/log у Desktop, зберегти snapshot запиту для карти й точки.
@@ -7,7 +25,7 @@
 - [x] Узгодити release source paths, Fernandina resource resolver, native wheel payload/tag і metadata-only imports.
 - [x] Перевести PS IDs на точні signed int64 decimal strings у UI/API boundaries.
 - [x] Прогнати browser A/B, process resume/lease, base-only API, engine regression і повний root pytest; занести фактичні результати та межі у `docs/SUPPORT_EVIDENCE_MATRIX_2026-12-02_UK.md`.
-- [ ] Виконати Windows CMake, current wheel clean-venv, private portable/installer install-upgrade-uninstall acceptance на точному новому commit; якщо артефакту немає, лишити gates `NOT_RUN`.
+- [x] Виконати актуальні Windows native/wheel та installer/portable gates і Docker/P0.4; точні SHA, артефакти й межі наведені у [release follow-up 2026-12-03](#release-follow-up-2026-12-03). In-place update acceptance винесено в окрему незакриту задачу нижче.
 - [x] Зберегти `scientific_readiness=NOT_VALIDATED` до незалежної geodetic/StaMPS приймальні.
 
 ## PS-InSAR Engine 0.2.0 integration, 2026-12-01

@@ -1,5 +1,11 @@
 # InSAR Monitor - готовий source tree для Codex
 
+**Release follow-up 2026-12-03:** hosted-перевірки справжнього PS wheel,
+Docker/P0.4 та Windows installer/portable пройшли на commit
+`fdf54a9051badd5e77b2bfda11e5cfc0545ab37a`. Перевірка in-place оновлення
+інсталятора ще відкрита; наукова готовність залишається `NOT_VALIDATED`.
+Актуальні межі й артефакти: [матриця доказів](docs/SUPPORT_EVIDENCE_MATRIX_2026-12-02_UK.md).
+
 **Поточний аудит P04 (2026-12-01):** до актуального source додано Native SBAS 0.1.0 і локальний Native Desktop 0.2.0 як окремий profile. Сумісні поточні ISCE2 0.4.0, PS engine 0.2.0 та геодезичне ядро збережені. Деталі, статус D01–D28/G01–G06 і критерії завершення: [єдиний план](docs/PROJECT_COMPLETION_PLAN_UK.md).
 
 
@@ -27,7 +33,7 @@ Native SBAS 0.1.0 обробляє підготовлені розгорнуті
 ## Почати звідси
 
 - AGENTS.md: контекст і правила Codex.
-- TODO.md: наступна задача P0, критерії готовності та подальший backlog.
+- TODO.md: поточні release gates, відкриті обмеження та подальший backlog.
 - CODEX_START_PROMPT.txt: перший prompt, без перепроєктування системи.
 - docs/CODEX_HANDOFF_UK.md: передача в локальний Codex CLI.
 - docs/IMPLEMENTATION_STATUS.md: що реально реалізовано і що є TODO.

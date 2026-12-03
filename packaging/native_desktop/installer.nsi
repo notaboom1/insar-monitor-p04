@@ -42,14 +42,16 @@ VIAddVersionKey "LegalCopyright" "See bundled source and third-party notices"
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 
-; An interrupted install may not have written its manifest. Refuse every
-; nonempty destination instead of merging a private runtime with unknown files.
+; An interrupted install may not have written its manifest. Permit an existing
+; destination only when it is this product's registered private installation;
+; unknown content is never merged into the new runtime.
 Function CheckInstallDirectory
   System::Call 'kernel32::GetFileAttributesW(w "$INSTDIR") i .r0 ?e'
   Pop $2
   IntCmp $0 -1 install_directory_absent
   IntOp $1 $0 & 0x10
   IntCmp $1 0 install_directory_rejected
+  ClearErrors
   FindFirst $0 $1 "$INSTDIR\*"
   IfErrors install_directory_rejected
   install_directory_loop:
@@ -57,8 +59,15 @@ Function CheckInstallDirectory
     StrCmp $1 ".." install_directory_next
     StrCmp $1 "" install_directory_empty
     FindClose $0
+    ReadRegStr $2 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\InSARMonitorDesktop" "InstallLocation"
+    StrCmp $2 "$INSTDIR" install_directory_registered
     Goto install_directory_rejected
+  install_directory_registered:
+    IfFileExists "$INSTDIR\Uninstall.exe" 0 install_directory_rejected
+    IfFileExists "$INSTDIR\payload-manifest.json" 0 install_directory_rejected
+    Return
   install_directory_next:
+    ClearErrors
     FindNext $0 $1
     IfErrors install_directory_empty
     Goto install_directory_loop
@@ -75,6 +84,52 @@ Function CheckInstallDirectory
   install_directory_accepted:
 FunctionEnd
 
+; Upgrade only a complete installation registered at the exact private target.
+; NSIS runs a copied uninstaller from %TEMP%, so wait for its registry entry
+; to disappear, then verify that the install directory is absent or empty.
+; User jobs live outside $INSTDIR and are retained by the uninstaller.
+Function RemovePreviousInstallation
+  ClearErrors
+  ReadRegStr $R0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\InSARMonitorDesktop" "InstallLocation"
+  StrCmp $R0 "" update_no_previous
+  StrCmp $R0 "$INSTDIR" update_registered
+  Goto update_rejected
+
+  update_registered:
+    IfFileExists "$INSTDIR\Uninstall.exe" 0 update_rejected
+    IfFileExists "$INSTDIR\payload-manifest.json" 0 update_rejected
+    ExecWait '"$INSTDIR\Uninstall.exe" /S' $R1
+    ClearErrors
+    IntCmp $R1 0 update_wait update_rejected update_rejected
+    StrCpy $R2 0
+  update_wait:
+    ReadRegStr $R0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\InSARMonitorDesktop" "InstallLocation"
+    StrCmp $R0 "" update_complete
+    IntCmp $R2 240 update_timeout update_sleep update_timeout
+  update_sleep:
+    Sleep 250
+    IntOp $R2 $R2 + 1
+    Goto update_wait
+  update_complete:
+    ClearErrors
+    Call CheckInstallDirectory
+    Return
+
+  update_no_previous:
+    ClearErrors
+    Call CheckInstallDirectory
+    Return
+
+  update_timeout:
+    MessageBox MB_OK|MB_ICONSTOP "The existing installation did not finish uninstalling within 60 seconds. Inspect its remaining files and registration before retrying. User jobs under LocalAppData\InSARMonitorDesktop are retained." /SD IDOK
+    SetErrorLevel 1
+    Abort
+  update_rejected:
+    MessageBox MB_OK|MB_ICONSTOP "The existing installation is incomplete or is not registered at this product's private installation path. Uninstall it from Windows Apps or choose an empty directory. User jobs under LocalAppData\InSARMonitorDesktop are retained." /SD IDOK
+    SetErrorLevel 1
+    Abort
+FunctionEnd
+
 Function .onInit
   SetRegView 64
   SetShellVarContext current
@@ -86,12 +141,19 @@ Function .onInit
     MessageBox MB_OK|MB_ICONSTOP "This private Python runtime requires Windows 10 or later." /SD IDOK
     Abort
   ${EndIf}
+  ClearErrors
+  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\InSARMonitorDesktop" "InstallLocation"
+  StrCmp $0 "" install_default_directory
+  StrCpy $INSTDIR $0
+  install_default_directory:
+  ClearErrors
   Call CheckInstallDirectory
 FunctionEnd
 
 Section "InSAR Monitor Desktop" SEC_MAIN
   SetRegView 64
   SetShellVarContext current
+  Call RemovePreviousInstallation
   Call CheckInstallDirectory
   SetOutPath "$INSTDIR"
   File /r "${PAYLOAD}\*"
