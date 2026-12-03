@@ -101,7 +101,7 @@ NSISDIR="$INSAR_BUILD_INPUTS/nsis-toolchain/usr/share/nsis" \
 `bpack==1.3.1`, `bitstruct==8.24.0` і `pyerfa==2.0.1.5`; builder правильно
 зупиняє збірку на відсутньому wheel. Новий lock для Windows CPython 3.14
 містить 39 wheels; SHA256 колеса PyERFA звірено з
-[PyPI](https://pypi.org/project/pyerfa/2.0.1.5):
+[PyPI PyERFA](https://pypi.org/project/pyerfa/2.0.1.5/) та [PyPI h5py](https://pypi.org/project/h5py/3.15.1/):
 [`requirements-windows-cp314.lock`](../reports/native-desktop-windows-20261203/requirements-windows-cp314.lock).
 Його wheel має тег `cp39-abi3-win_amd64`, тому в команді нижче задано і `abi3`:
 
