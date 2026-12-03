@@ -125,6 +125,24 @@ def test_atomic_json_retries_transient_replace_denial(tmp_path, monkeypatch):
     assert read_json(path) == {"stage": "new"}
 
 
+def test_read_json_retries_transient_open_denial(tmp_path, monkeypatch):
+    path = tmp_path / "progress.json"
+    atomic_json(path, {"stage": "INVERTING"})
+    original_open = Path.open
+    calls = 0
+
+    def transient_denial(target, *args, **kwargs):
+        nonlocal calls
+        if target == path and calls == 0:
+            calls += 1
+            raise PermissionError("temporary Windows sharing violation")
+        return original_open(target, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", transient_denial)
+    assert read_json(path) == {"stage": "INVERTING"}
+    assert calls == 1
+
+
 def test_atomic_json_sha256_handles_windows_stat_semantics(tmp_path):
     path = tmp_path / "atomic-record.json"
     atomic_json(path, {"payload": "written and closed before hashing"})

@@ -98,9 +98,10 @@ NSISDIR="$INSAR_BUILD_INPUTS/nsis-toolchain/usr/share/nsis" \
 
 Історичний lock від 2026-11-30 містить 36 wheels. Перевірка поточного
 `pyproject.toml` виявила, що в ньому бракує прямої desktop-залежності
-`pyerfa==2.0.1.5`; builder правильно зупиняє збірку на відсутньому wheel.
-Новий lock для Windows CPython 3.14 містить 37 wheels і додатковий SHA256
-з [PyPI](https://pypi.org/project/pyerfa/2.0.1.5/):
+`bpack==1.3.1`, `bitstruct==8.24.0` і `pyerfa==2.0.1.5`; builder правильно
+зупиняє збірку на відсутньому wheel. Новий lock для Windows CPython 3.14
+містить 39 wheels; SHA256 колеса PyERFA звірено з
+[PyPI](https://pypi.org/project/pyerfa/2.0.1.5):
 [`requirements-windows-cp314.lock`](../reports/native-desktop-windows-20261203/requirements-windows-cp314.lock).
 Його wheel має тег `cp39-abi3-win_amd64`, тому в команді нижче задано і `abi3`:
 

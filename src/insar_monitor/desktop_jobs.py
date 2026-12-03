@@ -126,14 +126,24 @@ def sha256_file(path):
 
 
 def read_json(path, limit=2 * 1024**2):
-    before = file_identity(path)
-    if before[2] > limit:
-        raise ValueError("JSON record is not a bounded local file")
-    with Path(path).open("rb") as stream:
-        payload = stream.read(limit + 1)
-    if file_identity(path) != before:
-        raise ValueError("JSON record changed while being read")
-    return parse_json(payload, limit)
+    path = Path(path)
+    for attempt in range(12):
+        before = file_identity(path)
+        if before[2] > limit:
+            raise ValueError("JSON record is not a bounded local file")
+        try:
+            with path.open("rb") as stream:
+                payload = stream.read(limit + 1)
+        except PermissionError:
+            # Windows security scanners can briefly deny opening a file while
+            # its owner atomically replaces the JSON record.
+            if attempt == 11:
+                raise
+            time.sleep(0.025)
+            continue
+        if file_identity(path) != before:
+            raise ValueError("JSON record changed while being read")
+        return parse_json(payload, limit)
 
 
 class QueueBusyError(RuntimeError):
