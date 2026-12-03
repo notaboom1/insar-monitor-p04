@@ -89,8 +89,8 @@ def main():
             page.locator('#load-example').click()
             page.locator('#inspect').click()
             page.locator('#input-summary').filter(has_text='36 епох').wait_for(timeout=15000)
-            label_a='Fernandina · аудит A'
-            label_b='Fernandina · аудит B'
+            label_a='AUDIT-A'
+            label_b='AUDIT-B'
             page.locator('#label').fill(label_a)
             page.locator('#ref-y').fill('16');page.locator('#ref-x').fill('16');page.locator('#coherence').fill('0.3')
             page.locator('#submit').click()
