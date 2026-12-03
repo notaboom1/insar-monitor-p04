@@ -16,6 +16,8 @@ import re
 import sys
 
 import numpy as np
+from isce2_s1.acceptance import validate_reference_comparison_scope
+from isce2_s1.errors import ProcessingError
 
 PINNED_ISCE2 = "b7702cfbd571681a133ebc5c3b23a10c78d52706"
 PHASE_CONVENTION = "reference_times_conjugate_secondary"
@@ -36,8 +38,8 @@ def _hash(path):
 def complex_metrics(reference, candidate, reference_mask, candidate_mask) -> dict:
     ref, cand = np.asarray(reference), np.asarray(candidate)
     rm, cm = np.asarray(reference_mask), np.asarray(candidate_mask)
-    if ref.ndim != 2 or ref.shape != cand.shape or rm.shape != ref.shape or cm.shape != ref.shape:
-        raise ComparisonError("Complex rasters and masks must share one 2-D shape")
+    if ref.ndim not in (2, 3) or ref.shape != cand.shape or rm.shape != ref.shape or cm.shape != ref.shape:
+        raise ComparisonError("Complex rasters and masks must share one 2-D image or 3-D epoch stack shape")
     if not np.iscomplexobj(ref) or not np.iscomplexobj(cand) or rm.dtype != bool or cm.dtype != bool:
         raise ComparisonError("Expected complex rasters and Boolean masks")
     support = rm & cm
@@ -72,8 +74,9 @@ def complex_metrics(reference, candidate, reference_mask, candidate_mask) -> dic
 def geometry_metrics(reference_xyz, candidate_xyz, valid_mask) -> dict:
     ref, cand = np.asarray(reference_xyz), np.asarray(candidate_xyz)
     valid = np.asarray(valid_mask)
-    if ref.ndim != 3 or ref.shape[-1] != 3 or ref.shape != cand.shape or valid.shape != ref.shape[:-1] or valid.dtype != bool:
-        raise ComparisonError("Geometry must be matching (rows, cols, 3) ECEF arrays and Boolean mask")
+    if (ref.ndim not in (3, 4) or ref.shape[-1] != 3 or ref.shape != cand.shape
+            or valid.shape != ref.shape[:-1] or valid.dtype != bool):
+        raise ComparisonError("Geometry must be matching image/epoch ECEF arrays and a Boolean mask")
     finite = np.isfinite(ref).all(axis=-1) & np.isfinite(cand).all(axis=-1)
     support = finite & valid
     if not support.any():
@@ -121,13 +124,23 @@ def _validate_provenance(body):
     for key in ("scene_ids", "input_hashes", "grid_id", "phase_convention", "processing_stage", "height_datum"):
         if not ref.get(key) or ref[key] != candidate.get(key):
             raise ComparisonError(f"Provenance mismatch or absence: {key}")
-    if not isinstance(ref["scene_ids"], list) or len(ref["scene_ids"]) < 2 or not all(isinstance(x, str) and x for x in ref["scene_ids"]):
-        raise ComparisonError("At least two scene identifiers are required")
+    if (not isinstance(ref["scene_ids"], list) or not ref["scene_ids"]
+            or not all(isinstance(x, str) and x for x in ref["scene_ids"])):
+        raise ComparisonError("Scene identifiers are required")
     if not isinstance(ref["input_hashes"], dict) or not ref["input_hashes"] or not all(
             isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) for value in ref["input_hashes"].values()):
         raise ComparisonError("Input hashes must be SHA-256 digests")
     if ref["phase_convention"] != PHASE_CONVENTION or ref["height_datum"] != "ELLIPSOIDAL_H":
         raise ComparisonError("Use explicit matching interferogram phase and ellipsoidal-height conventions")
+    scope = None
+    if kind == "real_scene":
+        try:
+            scope = validate_reference_comparison_scope(ref, candidate)
+        except ProcessingError as exc:
+            raise ComparisonError(str(exc)) from exc
+    elif len(ref["scene_ids"]) < 2:
+        raise ComparisonError("Synthetic image comparison needs at least two scene identifiers")
+    return scope
 
 
 def evaluate_thresholds(metrics, geometry, thresholds):
@@ -139,6 +152,7 @@ def evaluate_thresholds(metrics, geometry, thresholds):
         "max_abs_phase_bias_rad": (abs(metrics["phase_bias_rad"]), "max"),
         "max_phase_rmse_rad": (metrics["phase_rmse_rad"], "max"),
         "min_complex_correlation": (metrics["complex_correlation"], "min"),
+        "max_relative_complex_error_median": (metrics["relative_complex_error_median"], "max"),
         "max_geometry_rmse_m": (None if geometry is None else geometry["rmse_m"], "max"),
     }
     evaluations = {}
@@ -158,10 +172,24 @@ def evaluate_thresholds(metrics, geometry, thresholds):
 def compare(manifest_path: str | Path, thresholds=None) -> dict:
     manifest_path = Path(manifest_path).resolve(strict=True)
     body = json.loads(manifest_path.read_text(encoding="utf-8"))
-    _validate_provenance(body)
+    scope = _validate_provenance(body)
     files = body.get("files", {})
     needed = ["reference_complex", "candidate_complex", "reference_mask", "candidate_mask"]
     arrays = {name: _load_array(manifest_path.parent, files.get(name), name) for name in needed}
+    if scope is not None:
+        for side in ("reference", "candidate"):
+            provenance = body[side]
+            expected = provenance["output_hashes"]
+            for label, file_key in (("complex_sha256", f"{side}_complex"),
+                                    ("mask_sha256", f"{side}_mask")):
+                descriptor = files[file_key]
+                if expected[label] != descriptor.get("sha256"):
+                    raise ComparisonError(f"{side} output hash does not bind the compared {file_key} artifact")
+        if scope["workflow"] == "multidate_stack":
+            if arrays["reference_complex"].ndim != 3 or arrays["reference_complex"].shape[0] != scope["acquisition_count"]:
+                raise ComparisonError("Multidate evidence must contain one common-reference plane per acquisition")
+        elif arrays["reference_complex"].ndim != 2:
+            raise ComparisonError("This workflow comparison requires a single declared image plane")
     metrics = complex_metrics(*(arrays[name] for name in needed))
     geometry = None
     if "reference_xyz" in files or "candidate_xyz" in files:
@@ -170,10 +198,17 @@ def compare(manifest_path: str | Path, thresholds=None) -> dict:
         xyz = [_load_array(manifest_path.parent, files.get(name), name) for name in ("reference_xyz", "candidate_xyz")]
         geometry = geometry_metrics(*xyz, arrays["reference_mask"] & arrays["candidate_mask"])
     checks = None if thresholds is None else evaluate_thresholds(metrics, geometry, thresholds)
+    if scope is not None and thresholds is not None:
+        missing_thresholds = set(scope["required_thresholds"]) - set(thresholds)
+        if missing_thresholds:
+            raise ComparisonError("Capability scope is missing required numerical metrics: "
+                                  + ", ".join(sorted(missing_thresholds)))
+        if scope["workflow"] in {"three_swath_scene", "multidate_stack"} and geometry is None:
+            raise ComparisonError("This workflow requires an ECEF geometry comparison")
     return {"schema_version": "1.0", "kind": "DECLARED_REFERENCE_NUMERICAL_COMPARISON",
             "manifest_sha256": _hash(manifest_path), "data_kind": body["data_kind"],
             "reference": body["reference"], "candidate": body["candidate"],
-            "complex": metrics, "geometry": geometry, "threshold_evaluations": checks,
+            "complex": metrics, "geometry": geometry, "scope": scope, "threshold_evaluations": checks,
             "numerical_gate_passed": None if checks is None else all(x["passed"] for x in checks.values()),
             "scientific_acceptance": False,
             "provenance_verification": "FILE_HASHES_AND_DECLARED_METADATA_ONLY",

@@ -18,6 +18,26 @@
 - [ ] Почати R4 тільки з визначеного non-holdout локального SAFE/POE/DEM scope. У цьому
   checkout немає `work/native-desktop-inputs`; нові дані не завантажувалися.
 
+## Аудит ядра C01–C05 — 2026-12-03
+
+- [x] C01: посилити семантичну перевірку результатів/тайлів, потокову перевірку HDF5 і узгодженість datum/reference для компонентів.
+- [x] C02: прибрати застарілу межу 256 епох, не прибираючи ресурсні caps; додати регресію 300 епох / 597 IFG.
+- [x] C03: обрізати неповні multilook-клітинки узгоджено з геометрією та масками.
+- [x] C04: вимагати типізовану capability і точне provenance-binding для reference comparison та real-corpus gate.
+- [x] C05: додати конфігурований temporal-support preflight, перевірку унікальної впорядкованої осі дат, rank і попередній header scan.
+- [x] Перевірити цільові suites: PS engine 311 passed / 6 skipped; native pipeline 41 passed; SBAS export + PS adapter 20 passed; real-corpus gate 13 passed. Синтаксис і git diff --check пройшли; повний root pytest у цьому increment не запускався.
+- [x] Заморозити non-holdout S1A IW1/VV pair 2025-09-07/19, POE та ellipsoidal DEM і виконати bounded sample reads. Усі manifests та підсумки: docs/SUPPORT_EVIDENCE_MATRIX_2026-12-03_UK.md.
+- [ ] Розібрати ESD_AMBIGUITY: виміряна чутливість вимагає max_abs_shift <0.00921489473 px, тоді як заморожений engine default дорівнює 0.1 px. Не звужувати bound після перегляду результату; потрібен незалежний prior/reference і попередньо задокументована політика.
+- [x] Для ICU_TILE_MIXED_GAUGE на Tiles 1/5 встановлено, що єдиний +1-cycle outlier (320,1800) лежить у halo нового tile 5, поза його owner-core (row 320<384, column 1800≥1792). Overlap constraints тепер використовують лише owned core нового тайла проти prior extent; mixed offsets усередині owner-core лишаються fail-closed. `tests/test_icu_tiled.py`: 13 passed.
+- [x] Повторити exact-input ICU на заморожених IFG/coherence/mask: 8/8 tiles, 0 mixed pairs, 428 accepted constraints, 24 seam-exclusion pixels, 1,679 gauge components, 474,868/1,610,000 valid pixels. Це локальна діагностика без незалежної приймальні; output не є scientific acceptance.
+- [ ] Отримати pinned незалежний unwrap/phase reference для цієї пари й пояснити 1,679 gauge-компонентів (1,453 мають ≤100 px), 29.5% фазового coverage та 124,123 branch-cut pixels. Завершення ICU без mixed-gauge error саме по собі не кваліфікує результат.
+- [ ] Повторно перевірити native pipeline suite на сумісному Windows temp/ACL середовищі: поточний запуск дав 59 passed, 1 failed, 15 subtests; єдине падіння — PermissionError під час створення HDF5 partial-файлу. Direct short `--basetemp` повтор уперся в Access denied ще до запуску test body.
+- [ ] Зібрати pinned незалежні stage references і до повторного запуску заморозити межі для geometry, resampling phase, ESD, flattening, IFG/coherence та unwrap; прогнати exact-run evaluator.
+- [ ] Окремо завершити real multi-date PS і SBAS/full-chain докази на non-holdout даних; цього парного SLC pilot недостатньо.
+- [x] Залишити scientific_readiness=NOT_VALIDATED та scientific_acceptance=false.
+
+Поточний source HEAD: 6f3c2f69b835657342238281b51cf07dd5f0c116 на main; зміни цього аудиту залишені локальними й не закомічені.
+
 ## Аудит стабілізації F01–F09 — 2026-12-02
 
 - [x] Виправити спільну ідентичність map/log у Desktop, зберегти snapshot запиту для карти й точки.

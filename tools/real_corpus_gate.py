@@ -17,8 +17,9 @@ import sys
 from compare_reference import compare, ComparisonError, _hash
 
 _VALID = {'S1A','S1B','S1C','S1D'}
-_WORKFLOWS = {'slc_pair','three_swath_scene','multidate_stack','raw_focusing',
-              'internal_calibration','radiometry'}
+# Other ISCE capabilities are evaluated by acceptance.py's typed run policy;
+# this matrix tool supports only workflows measured by compare_reference.py.
+_WORKFLOWS = {'slc_pair','three_swath_scene','multidate_stack','raw_focusing'}
 
 
 def _read_json(path):
@@ -87,12 +88,16 @@ def run_matrix(path):
         if not criteria:
             raise ComparisonError('Numerical limits must be explicitly predeclared')
         result=compare(manifest,criteria)
+        scope=result.get('scope')
+        if (not isinstance(scope,dict) or scope.get('platform')!=row['platform']
+                or scope.get('workflow')!=row['workflow']):
+            raise ComparisonError('Outer matrix coverage does not match the comparison manifest scope')
         if result['numerical_gate_passed'] is not True:
             raise ComparisonError('Independent reference comparison did not meet predeclared thresholds')
         results.append({'platform':row['platform'],'workflow':row['workflow'],
                         'comparison_manifest_sha256':_hash(manifest),
                         'thresholds_sha256':_hash(limits),
-                        'metrics':result['complex'],'geometry':result['geometry'],
+                        'scope':scope,'metrics':result['complex'],'geometry':result['geometry'],
                         'numerical_gate_passed':True})
         covered.add(key)
     if covered!=requested:

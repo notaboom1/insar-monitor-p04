@@ -1,6 +1,7 @@
 """Real file exports from a synthetic, explicitly non-science-accepted run."""
 import csv
 from dataclasses import replace
+from datetime import date, timedelta
 import hashlib
 import json
 import os
@@ -11,7 +12,10 @@ import numpy as np
 import pytest
 
 from insar_monitor.processing import native_sbas_export as export
-from insar_monitor.processing.native_sbas_workflow import NativeSBASWorkflowError, run_native_sbas
+from insar_monitor.processing.native_sbas_io import create_native_stack
+from insar_monitor.processing.native_sbas_workflow import (
+    NativeSBASConfig, NativeSBASWorkflowError, run_native_sbas, verify_native_sbas_output,
+)
 from test_native_sbas_workflow import config, input_stack
 
 
@@ -176,6 +180,53 @@ def test_csv_keeps_exact_utc_instants_and_mintpy_profile_refuses_truncation(tmp_
     with pytest.raises(export.NativeSBASExportError, match="MINTPY_TIME_BASIS_UNSUPPORTED"):
         export.export_native_sbas_mintpy(directory, tmp_path / "bad-profile")
     assert not (tmp_path / "bad-profile").exists()
+
+
+def test_300_epoch_run_verifies_and_exports_without_truncating_values_or_dates(tmp_path):
+    epochs = 300
+    pairs = np.asarray(
+        [(i, i + 1) for i in range(epochs - 1)]
+        + [(i, i + 2) for i in range(epochs - 2)], dtype=np.int64,
+    )
+    dates = [(date(2020, 1, 1) + timedelta(days=i)).isoformat() for i in range(epochs)]
+    truth = np.arange(epochs, dtype=np.float64) * 0.00002
+    values = np.zeros((len(pairs), 1, 3), dtype=np.float64)
+    values[:, 0, 1] = truth[pairs[:, 1]] - truth[pairs[:, 0]]
+    valid = np.ones(values.shape, dtype=bool)
+    valid[:, :, 2] = False  # Explicit NoData pixel remains outside the export.
+    source = tmp_path / "large-network.h5"
+    create_native_stack(source, dates, pairs, values, valid,
+                        time_basis="UTC_DATE", components=np.ones(values.shape, dtype=np.uint8),
+                        metadata={"test_only": True, "purpose": "300_epoch_export_contract"})
+
+    directory = tmp_path / "large-result"
+    config = NativeSBASConfig(reference_pixel=(0, 0), reference_epoch=0, uncertainty_mode="none",
+                              tile_columns=1, max_tile_bytes=256 * 1024, store_residuals=False)
+    report = run_native_sbas(source, directory, config=config)
+    assert report["shape"] == {"epochs": 300, "ifgrams": 597, "height": 1, "width": 3}
+    assert verify_native_sbas_output(directory)["status"] == "INTEGRITY_VERIFIED"
+
+    csv_path = tmp_path / "large.csv"
+    csv_report = export.export_native_sbas_csv(directory, csv_path)
+    csv_rows = rows(csv_path)
+    assert csv_report["rows"] == 300 and len(csv_rows) == 300
+    assert [row["epoch"] for row in csv_rows] == dates
+    assert {row["col"] for row in csv_rows} == {"1"}
+    np.testing.assert_allclose([float(row["los_m"]) for row in csv_rows], truth, atol=1e-14)
+    assert csv_rows[0]["los_std_m"] == "0"  # Reference epoch is an exact relative zero.
+    assert all(row["los_std_m"] == "" for row in csv_rows[1:])
+
+    profile = tmp_path / "large-profile"
+    export_report = export.export_native_sbas_mintpy(directory, profile)
+    assert export_report["state"] == "COMPLETED"
+    with h5py.File(directory / "native_sbas.h5", "r") as native, \
+            h5py.File(profile / "timeseries.h5", "r") as mintpy:
+        assert mintpy["date"].shape == (300,)
+        assert mintpy["date"][0] == b"20200101" and mintpy["date"][-1] == b"20201026"
+        np.testing.assert_allclose(mintpy["timeseries"][:, 0, 1], native["timeseries"][:, 0, 1],
+                                   rtol=1e-7, atol=1e-10)
+        assert np.isnan(native["timeseries"][:, 0, 2]).all()
+        assert np.isnan(mintpy["timeseries"][:, 0, 2]).all()
 
 
 @pytest.mark.parametrize("kind", ["csv", "mintpy"])

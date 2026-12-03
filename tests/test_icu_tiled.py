@@ -72,8 +72,12 @@ def test_different_tile_sizes_agree_on_ramp_up_to_global_gauge(tmp_path):
     a=run(phase,quality,tmp_path/'a')
     b=run(phase,quality,tmp_path/'b',tile_shape=(24,26),overlap=5,max_pixels=624)
     try:
-        delta=a.phase-b.phase
-        np.testing.assert_allclose(delta,delta[0,0],atol=1e-5,rtol=0.)
+        common=np.isfinite(a.phase)&np.isfinite(b.phase)
+        assert common.sum()>.99*truth.size
+        delta=a.phase[common]-b.phase[common]
+        np.testing.assert_allclose(delta,delta[0],atol=1e-5,rtol=0.)
+        assert np.all(a.branch_cuts[~np.isfinite(a.phase)])
+        assert np.all(b.branch_cuts[~np.isfinite(b.phase)])
         assert a.component_count==b.component_count==1
     finally:
         a.close();b.close()
@@ -133,8 +137,8 @@ def test_bad_overlap_cannot_be_published(tmp_path,monkeypatch,mode,code):
         calls+=1
         if calls==2:
             value=result.phase.copy()
-            if mode=='fractional':value+=.1
-            else:value[:,:2]+=2*np.pi
+            if mode=='fractional':value[:,4:6]+=.1
+            else:value[:,4:6]+=2*np.pi
             result=replace(result,phase=value)
         return result
     monkeypatch.setattr(tiled,'icu_unwrap',corrupt)
@@ -146,6 +150,32 @@ def test_bad_overlap_cannot_be_published(tmp_path,monkeypatch,mode,code):
     assert not (output/'tiles').exists()
     assert not (output/'run.lock').exists()
     assert json.loads((output/'manifest.json').read_text())['status']=='FAILED'
+
+
+@pytest.mark.parametrize('mode',['fractional','mixed'])
+def test_unowned_halo_mismatch_does_not_veto_owned_core_gauge(tmp_path,monkeypatch,mode):
+    truth,phase,quality=smooth_scene()
+    real=tiled.icu_unwrap
+    calls=0
+    expected_tile_count=4*5
+    def corrupt(*args,**kwargs):
+        nonlocal calls
+        result=real(*args,**kwargs)
+        calls+=1
+        # Corrupt the final tile's halo so no later tile can consume it as overlap evidence.
+        if calls==expected_tile_count:
+            value=result.phase.copy()
+            if mode=='fractional':value[:,:2]+=.1
+            else:value[:,:2]+=2*np.pi
+            result=replace(result,phase=value)
+        return result
+    monkeypatch.setattr(tiled,'icu_unwrap',corrupt)
+    with run(phase,quality,tmp_path/'halo-mismatch') as result:
+        assert result.component_count==1
+        assert result.diagnostics['tile_count']>1
+        assert result.diagnostics['overlap_constraint_region']=='new_tile_owned_core_intersect_prior_tile_extent'
+        error=result.phase-truth
+        np.testing.assert_allclose(error[np.isfinite(error)],error[np.isfinite(error)][0],atol=5e-6,rtol=0.)
 
 
 def test_late_cancellation_removes_unpublished_maps_and_closes_handles(tmp_path,monkeypatch):

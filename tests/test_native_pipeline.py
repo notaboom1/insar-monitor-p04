@@ -38,10 +38,22 @@ def _ps_config(reference=0, observations=8):
         "estimation": {"estimate_dem": False, "min_observations": observations}}
 
 
-def _ps_input(tmp_path, suffix=".h5"):
+def _temporal_parameters(profile):
+    if profile == "default":
+        return {"reference_point_id": 0}
+    selection = {"min_observations": 3}
+    estimation = {"estimate_dem": False, "min_observations": 4}
+    if profile == "annual_no_dem":
+        estimation["annual_motion"] = True
+    elif profile == "annual_dem":
+        estimation.update(estimate_dem=True, annual_motion=True)
+    return {"reference_point_id": 0, "selection": selection, "estimation": estimation}
+
+
+def _ps_input(tmp_path, suffix=".h5", *, epochs=20, parameters=None):
     y, x = np.indices((4, 4))
     xy = np.column_stack((x.ravel(), y.ravel())) * 20.
-    dates = np.datetime64("2024-01-01") + np.arange(20) * np.timedelta64(12, "D")
+    dates = np.datetime64("2024-01-01") + np.arange(epochs) * np.timedelta64(12, "D")
     years = (dates - dates[0]).astype(float) / 365.25
     velocity = .4 * x.ravel() - .2 * y.ravel()  # mm/year, independent exact truth
     phase = velocity[:, None] * years[None, :] * (4 * np.pi / .056 / 1000)
@@ -61,7 +73,8 @@ def _ps_input(tmp_path, suffix=".h5"):
             "arrays": {name: name + ".npy" for name in arrays}}), encoding="utf-8")
     else:
         write_stack(path, stack)
-    return {"schema_version": "insar-native-job/1", "kind": "ps", "input": str(path), "parameters": _ps_config()}, velocity
+    return {"schema_version": "insar-native-job/1", "kind": "ps", "input": str(path),
+            "parameters": _ps_config() if parameters is None else parameters}, velocity
 
 
 def _safe_input(tmp_path, epochs=3, bursts=2, *, method="sbas"):
@@ -124,6 +137,52 @@ def test_prepared_ps_job_runs_selection_unwrap_and_known_velocity(tmp_path, suff
     np.testing.assert_allclose(product.arrays["velocity_mm_year"], velocity[ids], atol=1e-8)
     assert result["scientific_readiness"] == "NOT_VALIDATED"
     assert result["products"][0]["stamps_parity"] == "NOT_ESTABLISHED"
+
+
+@pytest.mark.parametrize("job_kind,epochs,profile,accepted", [
+    ("prepared", 4, "minimal", False), ("prepared", 5, "minimal", True),
+    ("prepared", 4, "default", False), ("prepared", 8, "default", False),
+    ("prepared", 9, "default", True),
+    ("prepared", 6, "annual_no_dem", False), ("prepared", 7, "annual_no_dem", True),
+    ("prepared", 7, "annual_dem", False), ("prepared", 8, "annual_dem", True),
+    ("safe", 4, "minimal", False), ("safe", 5, "minimal", True),
+    ("safe", 4, "default", False), ("safe", 8, "default", False),
+    ("safe", 9, "default", True),
+    ("safe", 6, "annual_no_dem", False), ("safe", 7, "annual_no_dem", True),
+    ("safe", 7, "annual_dem", False), ("safe", 8, "annual_dem", True),
+])
+def test_ps_temporal_preflight_uses_unique_dates_and_model_support(tmp_path, job_kind, epochs, profile, accepted):
+    parameters = _temporal_parameters(profile)
+    if job_kind == "prepared":
+        spec, _ = _ps_input(tmp_path, epochs=epochs, parameters=parameters)
+    else:
+        spec = _safe_input(tmp_path, epochs=epochs, bursts=1, method="ps")
+        spec["bursts"]["0"]["parameters"] = parameters
+    if accepted:
+        normalized = validate_native_job(spec)
+        assert normalized["kind"] == ("ps" if job_kind == "prepared" else "safe_ps")
+    else:
+        with pytest.raises(NativePipelineError, match="PS_TEMPORAL_SUPPORT_INSUFFICIENT"):
+            validate_native_job(spec)
+
+
+def test_safe_ps_temporal_preflight_rejects_two_slices_of_one_date(tmp_path):
+    spec = _safe_input(tmp_path, epochs=5, bursts=1, method="ps")
+    duplicate = make_safe(tmp_path / "another slice same date.SAFE", data=np.zeros((1, 48, 60), np.complex64),
+                          start_time=DEFAULT_TIME)
+    spec["acquisitions"][-1]["safe"] = str(duplicate)
+    with pytest.raises(NativePipelineError, match="ACQUISITION_EPOCH_DUPLICATE"):
+        validate_native_job(spec)
+
+
+def test_prepared_ps_temporal_preflight_rejects_duplicate_date_axis(tmp_path):
+    spec, _ = _ps_input(tmp_path, epochs=9, parameters=_temporal_parameters("default"))
+    with h5py.File(spec["input"], "r+") as handle:
+        dates = handle["dates"][...]
+        dates[1] = dates[0]
+        handle["dates"][...] = dates
+    with pytest.raises(NativePipelineError, match="ACQUISITION_EPOCH_DUPLICATE"):
+        validate_native_job(spec)
 
 
 def test_actual_safe_stack_exports_every_burst_into_sbas(tmp_path):

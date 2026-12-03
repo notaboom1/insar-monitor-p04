@@ -79,12 +79,15 @@ g_B - g_A = k
 aligned_phase = native_phase + 2*pi*g
 ```
 
-Every common valid sample must have a fractional residual below
-`overlap_tolerance_rad`, default 0.001 radians. All samples for a component pair
-must give the same integer `k`. At least `minimum_overlap_samples` observations
-are required before that pair connects the graph. A weighted union/find solves
-these exact integer relations and checks redundant edges for nonzero graph
-cycles.
+For each prior/new tile pair, the comparison region is the newly added tile's
+owned core intersected with the prior tile extent. Samples from the new tile's
+temporary halo do not constrain a gauge because those pixels are not published
+from that tile. Every supported sample in the comparison region must have a
+fractional residual below `overlap_tolerance_rad`, default 0.001 radians. All
+samples for a component pair must give the same integer `k`. At least
+`minimum_overlap_samples` observations are required before that pair connects
+the graph. A weighted union/find solves these exact integer relations and
+checks redundant edges for nonzero graph cycles.
 
 The code checks all geometrically overlapping tiles, including diagonal
 overlaps and additional neighbors when a large halo reaches farther. It does

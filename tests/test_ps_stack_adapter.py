@@ -1,5 +1,6 @@
 """PS adapter contract tests using explicit synthetic upstream products."""
 from pathlib import Path
+import json
 import tempfile
 import unittest
 
@@ -7,7 +8,9 @@ import h5py
 import numpy as np
 
 from insar_monitor.processing.ps import PSStackAdapterError, build_ps_stack_from_scene_export
+from isce2_s1.errors import ProcessingError
 from isce2_s1.export import write_mintpy_inputs
+from isce2_s1.filtering import multilook
 from isce2_s1.stack import _write_ps_amplitude_dispersion
 from psinsar import read_stack
 
@@ -110,6 +113,59 @@ class PSStackAdapterTests(unittest.TestCase):
         self.assertAlmostEqual(float(dispersion[1, 1]), expected, places=6)
         self.assertEqual(int(support[0, 0]), 3)
         self.assertTrue(np.isfinite(dispersion[0, 0]))
+
+    def test_nondivisible_amplitude_grid_matches_ifg_crop_mask_and_tile_contract(self):
+        dates = self.dates[:4]
+        rows, cols = np.indices((7, 9))
+        sources = {}
+        for index, date in enumerate(dates):
+            amplitude = 1.0 + rows * .1 + cols * .01 + index * .2
+            valid = np.ones((7, 9), dtype=bool)
+            if index == 0:
+                valid[:2, :5] = False
+                valid[2, :1] = False
+            slc_path, valid_path = self.root / f"look-{index}.npy", self.root / f"look-{index}-valid.npy"
+            np.save(slc_path, amplitude.astype(np.complex64))
+            np.save(valid_path, valid)
+            sources[date] = {"slc": slc_path, "valid": valid_path}
+
+        first = _write_ps_amplitude_dispersion(sources, dates, self.root / "looked-a", (3, 7),
+                                               tile_rows=1, min_valid_fraction=.5)
+        second = _write_ps_amplitude_dispersion(sources, dates, self.root / "looked-b", (3, 7),
+                                                tile_rows=2, min_valid_fraction=.5)
+        dispersion = np.load(first["amplitude_dispersion"])
+        support = np.load(first["epoch_count"])
+        self.assertEqual(dispersion.shape, (2, 1))
+        np.testing.assert_array_equal(dispersion, np.load(second["amplitude_dispersion"]))
+        np.testing.assert_array_equal(support, np.load(second["epoch_count"]))
+        self.assertEqual(support[:, 0].tolist(), [3, 4])
+
+        looked, good, count = multilook(np.ones((7, 9), dtype=np.complex64), (3, 7),
+                                        valid=np.load(sources[dates[0]]["valid"]),
+                                        min_valid_fraction=.5)
+        self.assertEqual(looked.shape, dispersion.shape)
+        np.testing.assert_array_equal(good[:, 0], [False, True])
+        self.assertEqual(count[:, 0].tolist(), [10, 21])
+        contract = json.loads((self.root / "looked-a" / "grid.json").read_text())
+        self.assertEqual(contract["policy"], "drop_incomplete_bottom_and_right_cells")
+        self.assertEqual(contract["input_shape"], [7, 9])
+        self.assertEqual(contract["looked_shape"], [2, 1])
+        self.assertEqual(contract["dropped_bottom_pixels"], 1)
+        self.assertEqual(contract["dropped_right_pixels"], 2)
+        self.assertEqual(contract["first_cell_center_offset_input_pixels"], [1.0, 3.0])
+
+    def test_multilook_grid_smaller_than_factors_is_rejected_without_output(self):
+        sources = {}
+        for index, date in enumerate(self.dates[:4]):
+            slc = np.ones((2, 6), dtype=np.complex64)
+            valid = np.ones(slc.shape, dtype=bool)
+            slc_path, valid_path = self.root / f"small-{index}.npy", self.root / f"small-{index}-valid.npy"
+            np.save(slc_path, slc)
+            np.save(valid_path, valid)
+            sources[date] = {"slc": slc_path, "valid": valid_path}
+        with self.assertRaisesRegex(ProcessingError, "PS_AMPLITUDE_GRID"):
+            _write_ps_amplitude_dispersion(sources, self.dates[:4], self.root / "too-small", (3, 7))
+        self.assertFalse((self.root / "too-small").exists())
 
 
 if __name__ == "__main__":

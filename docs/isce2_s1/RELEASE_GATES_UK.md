@@ -100,6 +100,18 @@ python tools/real_corpus_gate.py --matrix validation/matrix.json --output valida
 }
 ```
 
+У comparison manifest поле `reference` та `candidate` мають однаково задавати
+`mission/platform`, workflow/capability, типи продуктів, унікальні acquisition
+IDs/count, swath/burst coverage та впорядкований stage sequence. `run_id` для
+двох сторін різні; для кожного required stage декларується SHA, final-stage
+SHA має дорівнювати SHA порівнюваного complex array, а complex/mask output
+hashes звіряються з файлами. Проміжні stage hashes лишаються заявленими в
+manifest і окремо інструментом не автентифікуються. Усі обов'язкові metrics задаються наперед
+для workflow; `three_swath_scene` мусить містити IW1/IW2/IW3, а
+`multidate_stack` — щонайменше три acquisition planes. Ці перевірки звужують
+помилкове маркування та повторне підставлення файлів, але не автентифікують
+походження стороннього ISCE2 reference.
+
 Наведені шляхи - тільки приклад формату; результати відсутні. Матриця
 перевіряє **наведений scope**, не всю ISCE2 API. Порівняння з ISCE2
 не підтверджує тотожність Sentinel IPF. Обидва еталони повинні бути

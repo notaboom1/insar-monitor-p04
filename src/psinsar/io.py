@@ -7,6 +7,7 @@ import csv
 import json
 import os
 from pathlib import Path
+import re
 import tempfile
 
 import numpy as np
@@ -208,6 +209,68 @@ class Result:
         return self.arrays["point_ids"]
 
 
+def validate_result_metadata(metadata, *, epoch_count, dates=None):
+    """Validate the semantic metadata shared by in-memory and streamed results.
+
+    ``dates`` is optional so large HDF5 results can validate the manifest before
+    materializing any time-series arrays. A caller that has read the small date
+    axis should pass it to bind the declared reference date to that axis.
+    """
+    if not isinstance(metadata, dict):
+        raise InputError("Result metadata must be an object")
+    if (isinstance(epoch_count, (bool, np.bool_)) or not isinstance(epoch_count, (int, np.integer))
+            or epoch_count < 2):
+        raise InputError("Result epoch_count must be an integer of at least two")
+    for key, value in (("phase_convention", CANONICAL_PHASE), ("los_positive", "towards_satellite"),
+                       ("displacement_units", "mm"), ("velocity_units", "mm/year"),
+                       ("coordinates_units", "m")):
+        if metadata.get(key) != value:
+            raise InputError(f"Result metadata {key} must explicitly equal {value!r}")
+    year_days = metadata.get("year_days")
+    if (isinstance(year_days, (bool, np.bool_)) or not isinstance(year_days, (int, float, np.integer, np.floating))
+            or not np.isfinite(year_days) or float(year_days) != 365.25):
+        raise InputError("Result metadata year_days must explicitly equal 365.25")
+    epoch = metadata.get("reference_epoch")
+    if (isinstance(epoch, (bool, np.bool_)) or not isinstance(epoch, (int, np.integer))
+            or not 0 <= epoch < epoch_count):
+        raise InputError("Result reference_epoch is missing or invalid")
+    wavelength = metadata.get("wavelength_m")
+    if (isinstance(wavelength, (bool, np.bool_))
+            or not isinstance(wavelength, (int, float, np.integer, np.floating))
+            or not np.isfinite(wavelength) or not 0 < wavelength < 10):
+        raise InputError("Result wavelength_m must be finite and positive")
+    reference_date = metadata.get("reference_date")
+    if not isinstance(reference_date, str) or not reference_date:
+        raise InputError("Result reference_date must explicitly identify the reference epoch")
+    if dates is not None:
+        date_axis = parse_dates(dates)
+        if date_axis.shape != (epoch_count,) or str(date_axis[epoch]) != reference_date:
+            raise InputError("Result reference_date disagrees with reference_epoch")
+    references = metadata.get("reference_point_ids")
+    if (not isinstance(references, dict) or not references
+            or any(not isinstance(key, str) or not key.isascii() or not key.isdigit()
+                   or str(int(key)) != key for key in references)
+            or any(not isinstance(value, str) or re.fullmatch(r"-?(0|[1-9][0-9]*)", value) is None
+                   or not -(2**63) <= int(value) < 2**63 for value in references.values())):
+        raise InputError("Result reference_point_ids metadata must map component labels to exact signed int64 IDs")
+    for key in ("input_sha256", "engine_sha256"):
+        digest = metadata.get(key)
+        if digest is not None and (not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None):
+            raise InputError(f"Result metadata {key} must be a SHA-256 digest when present")
+    provenance = metadata.get("input_provenance")
+    if provenance is not None and not isinstance(provenance, dict):
+        raise InputError("Result input_provenance must be an object when present")
+    if isinstance(provenance, dict):
+        parent = provenance.get("tiled_parent_input_sha256")
+        if parent is not None and (not isinstance(parent, str) or re.fullmatch(r"[0-9a-f]{64}", parent) is None):
+            raise InputError("Result tiled parent provenance must be a SHA-256 digest")
+    for key in ("coordinate_frame", "coordinate_reference", "grid_id", "geometry_id"):
+        value = metadata.get(key)
+        if value is not None and (not isinstance(value, str) or not value.strip()):
+            raise InputError(f"Result metadata {key} must be a nonempty string when present")
+    return metadata
+
+
 def validate_result(result: Result):
     """Validate the exported numerical product, including its spatial datum.
 
@@ -239,6 +302,7 @@ def validate_result(result: Result):
     t = len(dates)
     if t < 2 or dates.ndim != 1 or np.any(np.diff(dates).astype(int) <= 0):
         raise InputError("Result dates must be unique, sorted calendar days")
+    validate_result_metadata(m, epoch_count=t, dates=dates)
     for key, shape in (("xy_m", (n, 2)), ("displacement_mm", (n, t)),
                        ("velocity_mm_year", (n,)), ("component_labels", (n,)),
                        ("reference_point_ids", (n,)), ("fit_ok", (n,))):
@@ -258,19 +322,7 @@ def validate_result(result: Result):
     fit_ok = np.asarray(a["fit_ok"])
     if fit_ok.dtype.kind != "b" or np.any(fit_ok & ~np.isfinite(a["velocity_mm_year"])):
         raise InputError("Result fit_ok must be boolean and successful velocities must be finite")
-    for key, value in (("phase_convention", CANONICAL_PHASE), ("los_positive", "towards_satellite"),
-                       ("displacement_units", "mm"), ("velocity_units", "mm/year")):
-        if m.get(key) != value:
-            raise InputError(f"Result metadata {key} must explicitly equal {value!r}")
-    epoch = m.get("reference_epoch")
-    wavelength = m.get("wavelength_m")
-    if isinstance(epoch, (bool, np.bool_)) or not isinstance(epoch, (int, np.integer)) or not 0 <= epoch < t:
-        raise InputError("Result reference_epoch is missing or invalid")
-    if (isinstance(wavelength, (bool, np.bool_)) or not isinstance(wavelength, (int, float, np.integer, np.floating))
-            or not np.isfinite(wavelength) or not 0 < wavelength < 10):
-        raise InputError("Result wavelength_m must be finite and positive")
-    if "reference_date" in m and str(dates[epoch]) != m["reference_date"]:
-        raise InputError("Result reference_date disagrees with reference_epoch")
+    epoch = int(m["reference_epoch"])
     if np.any(np.abs(np.asarray(a["displacement_mm"])[:, epoch]) > 1e-6):
         raise InputError("Result displacement must be zero or missing at the reference epoch")
     for label in np.unique(labels):

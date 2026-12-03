@@ -20,7 +20,8 @@ from scipy.sparse.linalg import lsqr
 
 from . import __version__
 from . import pipeline as _pipeline
-from .io import Result, RESULT_SCHEMA, export_result, json_safe, read_result, validate_result, write_json
+from .io import (Result, RESULT_SCHEMA, export_result, json_safe, read_result,
+                 validate_result, validate_result_metadata, write_json)
 from .model import InputError, ProcessingCancelled, Stack
 from .pipeline import PipelineConfig
 
@@ -185,6 +186,7 @@ class _Source:
         self.value, self.index = value, index
         self.path = None if isinstance(value, Result) else Path(value)
         if self.path is None:
+            validate_result(value)
             self.metadata = value.metadata
             self.specs = {key: (np.asarray(array).shape, np.asarray(array).dtype)
                           for key, array in value.arrays.items()}
@@ -209,6 +211,7 @@ class _Source:
         if len(date_shape) != 1 or date_shape[0] < 2:
             raise InputError("Tile dates must be a vector of at least two acquisitions")
         self.t = date_shape[0]
+        validate_result_metadata(self.metadata, epoch_count=self.t)
         if self.n * 192 > memory_budget:
             raise InputError("Tile descriptors exceed max_merge_memory_mb")
         original_ids = self.read("point_ids")
@@ -219,6 +222,22 @@ class _Source:
         if (len(np.unique(self.ids)) != self.n or self.labels.shape != (self.n,)
                 or self.labels.dtype.kind not in "iu" or np.any(self.labels < 0)):
             raise InputError("Tile IDs must be unique and component labels must be an integer vector")
+        self.reference_ids = self.read("reference_point_ids")
+        if (self.reference_ids.shape != (self.n,) or self.reference_ids.dtype.kind not in "iu"
+                or (self.reference_ids.dtype.kind == "u"
+                    and np.any(self.reference_ids > np.iinfo(np.int64).max))):
+            raise InputError("Tile reference IDs must fit signed 64-bit integers without loss")
+        self.reference_ids = self.reference_ids.astype(np.int64)
+        declared_references = self.metadata["reference_point_ids"]
+        if set(declared_references) != {str(int(label)) for label in np.unique(self.labels)}:
+            raise InputError("Tile reference metadata must describe exactly its component labels")
+        for label in np.unique(self.labels):
+            members = self.labels == label
+            references = np.unique(self.reference_ids[members])
+            if len(references) != 1 or not np.any(self.ids[members] == references[0]):
+                raise InputError("Each tile component must use one reference ID belonging to that component")
+            if declared_references[str(int(label))] != str(int(references[0])):
+                raise InputError("Tile reference metadata disagrees with component reference IDs")
         if self.specs["xy_m"][0] != (self.n, 2):
             raise InputError("Tile xy_m must have shape (point_count, 2)")
         for key in ("displacement_mm", "topo_phase_per_m", "unwrapped_phase_rad"):
@@ -229,22 +248,89 @@ class _Source:
                     "velocity_std_mm_year", "dem_error_std_m"):
             if self.specs[key][0] != (self.n,):
                 raise InputError(f"Tile {key} must be a point vector")
-        refs = self.read("reference_point_ids")
-        if refs.dtype.kind not in "iu" or (refs.dtype.kind == "u" and np.any(refs > np.iinfo(np.int64).max)):
-            raise InputError("Tile reference IDs must fit signed 64-bit integers without loss")
         self.dates = self.read("dates").astype("datetime64[D]")
         if np.any(np.isnat(self.dates)) or np.any(np.diff(self.dates).astype(int) <= 0):
             raise InputError("Tile dates must be finite, unique and sorted")
-        self.fit_ok = self.read("fit_ok").astype(bool)
+        validate_result_metadata(self.metadata, epoch_count=self.t, dates=self.dates)
+        if self.specs["fit_ok"][1].kind != "b":
+            raise InputError("Tile fit_ok must be stored as a boolean mask")
+        self._validate_streamed_arrays(memory_budget)
+        self.fit_ok = self.read("fit_ok")
         self.coherence = np.nan_to_num(self.read("temporal_coherence"), nan=-np.inf)
         self.selection = np.nan_to_num(self.read("selection_coherence"), nan=-np.inf)
         self.rms = np.nan_to_num(self.read("residual_rms_rad"), nan=np.inf)
         xy = self.read("xy_m")
-        if not np.all(np.isfinite(xy)):
+        if xy.dtype.kind not in "fiu" or not np.all(np.isfinite(xy)) or len(np.unique(xy, axis=0)) != self.n:
             raise InputError("Tile coordinates must be finite")
         self.bounds = np.r_[np.min(xy, axis=0), np.max(xy, axis=0)]
         self.node_labels = np.unique(self.labels)
         self.nodes = {}
+
+    def _validate_streamed_arrays(self, memory_budget):
+        """Check point/time products in bounded row slices before merge admission."""
+        n, t = self.n, self.t
+        point_vectors = {key for key, (shape, _) in self.specs.items()
+                         if key in _POINT_FIELDS and key not in {"xy_m", "lonlat_deg"}
+                         and key not in {"wrapped_phase_rad", "unwrapped_phase_rad", "topo_phase_per_m",
+                                         "dem_phase_rad", "aps_phase_rad", "orbital_ramp_phase_rad",
+                                         "displacement_mm", "temporal_support_count", "spatial_support_count",
+                                         "fit_weights", "observation_weights", "aps_supported",
+                                         "aps_temporal_support_count", "aps_spatial_support_count",
+                                         "unresolved_reason"}}
+        time_matrices = {key for key in self.specs if key in {
+            "wrapped_phase_rad", "unwrapped_phase_rad", "topo_phase_per_m", "dem_phase_rad",
+            "aps_phase_rad", "orbital_ramp_phase_rad", "displacement_mm", "fit_weights", "observation_weights",
+            "aps_supported", "aps_temporal_support_count", "aps_spatial_support_count",
+            "temporal_support_count", "spatial_support_count", "unresolved_reason"}}
+        for key in point_vectors:
+            if self.specs[key][0] != (n,):
+                raise InputError(f"Tile {key} must be a point vector")
+        for key in time_matrices:
+            if self.specs[key][0] != (n, t):
+                raise InputError(f"Tile {key} must have shape (point_count, epoch_count)")
+        if "lonlat_deg" in self.specs and self.specs["lonlat_deg"][0] != (n, 2):
+            raise InputError("Tile lonlat_deg must have shape (point_count, 2)")
+        numeric = {"xy_m", "lonlat_deg", "displacement_mm", "velocity_mm_year", "topo_phase_per_m", "dem_error_m",
+                   "unwrapped_phase_rad", "residual_rms_rad", "temporal_coherence", "selection_coherence",
+                   "velocity_std_mm_year", "dem_error_std_m"} | (point_vectors - {
+                       "fit_ok", "unresolved_reason"}) | (time_matrices - {"aps_supported"})
+        for key in numeric:
+            if key not in self.specs:
+                continue
+            if self.specs[key][1].kind not in "fiu":
+                raise InputError(f"Tile {key} must contain real numeric values")
+            row_width = max(1, self.specs[key][0][1] if len(self.specs[key][0]) == 2 else 1)
+            rows_per_chunk = max(1, min(n, memory_budget // max(8, row_width * 8)))
+            for start in range(0, n, rows_per_chunk):
+                block = self.read(key, slice(start, min(n, start + rows_per_chunk)))
+                if np.isinf(block).any():
+                    raise InputError(f"Tile {key} contains infinity; use NaN for missing data")
+                if key == "lonlat_deg" and (
+                        not np.all(np.isfinite(block)) or np.any(np.abs(block[:, 0]) > 180)
+                        or np.any(np.abs(block[:, 1]) > 90)):
+                    raise InputError("Tile lonlat_deg must contain finite WGS84 longitude and latitude")
+        fit_chunk = max(1, min(n, memory_budget // 16))
+        for start in range(0, n, fit_chunk):
+            stop = min(n, start + fit_chunk)
+            fit_ok = self.read("fit_ok", slice(start, stop))
+            velocity = self.read("velocity_mm_year", slice(start, stop))
+            if np.any(fit_ok & ~np.isfinite(velocity)):
+                raise InputError("Tile successful fit masks require finite velocities")
+        reference_epoch = int(self.metadata["reference_epoch"])
+        rows_per_chunk = max(1, min(n, memory_budget // max(8, t * 8)))
+        for start in range(0, n, rows_per_chunk):
+            block = self.read("displacement_mm", slice(start, min(n, start + rows_per_chunk)))
+            at_reference = block[:, reference_epoch]
+            if np.any(np.isfinite(at_reference) & (np.abs(at_reference) > 1e-6)):
+                raise InputError("Tile displacement must be zero or missing at the reference epoch")
+        reference_rows = np.flatnonzero(np.isin(self.ids, np.unique(self.reference_ids)))
+        if len(reference_rows) != len(np.unique(self.reference_ids)):
+            raise InputError("Tile component reference IDs are not uniquely present")
+        ref_displacement = self.read("displacement_mm", reference_rows)
+        ref_velocity = self.read("velocity_mm_year", reference_rows)
+        if (np.any(np.isfinite(ref_displacement) & (np.abs(ref_displacement) > 1e-6))
+                or np.any(np.isfinite(ref_velocity) & (np.abs(ref_velocity) > 1e-6))):
+            raise InputError("Tile component reference values must remain zero or missing")
 
     def read(self, key, rows=None):
         if self.path is None:
@@ -254,6 +340,8 @@ class _Source:
         with h5py.File(self.path, "r") as handle:
             if rows is None:
                 return handle[key][...]
+            if isinstance(rows, slice):
+                return handle[key][rows]
             rows = np.asarray(rows, dtype=np.int64)
             if len(rows) == 0:
                 return np.empty((0,) + handle[key].shape[1:], dtype=handle[key].dtype)
@@ -381,19 +469,36 @@ def merge_tile_results(results, *, tile_config=None, reference_point_id=None,
             or not isinstance(wavelength, (int, float)) or not np.isfinite(wavelength) or wavelength <= 0
             or first.metadata.get("phase_convention") != "secondary_minus_reference"):
         raise InputError("Tile manifest needs a valid reference_epoch, wavelength_m and canonical phase_convention")
+    semantic_fields = ("reference_date", "phase_convention", "wavelength_m", "los_positive",
+                       "displacement_units", "velocity_units", "year_days", "coordinates_units",
+                       "coordinate_frame", "coordinate_reference", "grid_id", "geometry_id")
     for source in sources[1:]:
         if (not np.array_equal(source.dates, first.dates)
                 or source.metadata.get("reference_epoch") != reference_epoch
-                or source.metadata.get("phase_convention") != first.metadata["phase_convention"]
-                or source.metadata.get("wavelength_m") != wavelength):
-            raise InputError("Tiles do not share dates, reference epoch, wavelength and phase convention")
-    known_parents = set()
+                or any(source.metadata.get(key) != first.metadata.get(key) for key in semantic_fields)):
+            raise InputError("Tiles do not share date, reference, wavelength, unit, sign, coordinate and phase contracts")
+    parent_hashes = []
+    engine_hashes = []
+    provenance_identity_fields = ("scene_ids", "acquisition_ids", "mission", "platform", "relative_orbit",
+                                  "orbit_direction", "polarization", "swaths", "bursts", "crs",
+                                  "coordinate_frame", "coordinate_reference", "dem_sha256")
+    first_provenance = first.metadata.get("input_provenance")
     for source in sources:
         provenance = source.metadata.get("input_provenance", {})
-        if isinstance(provenance, dict) and provenance.get("tiled_parent_input_sha256") is not None:
-            known_parents.add(provenance["tiled_parent_input_sha256"])
-    if len(known_parents) > 1:
-        raise InputError("Tile provenance identifies different parent input stacks")
+        if not isinstance(provenance, dict):
+            raise InputError("Tile input provenance must be an object")
+        parent_hashes.append(provenance.get("tiled_parent_input_sha256"))
+        engine_hashes.append(source.metadata.get("engine_sha256"))
+        for key in provenance_identity_fields:
+            present = [key in item for item in (first_provenance or {}, provenance)]
+            if any(present) and (not all(present) or (first_provenance or {}).get(key) != provenance.get(key)):
+                raise InputError(f"Tile provenance disagrees on observation or geometry identity: {key}")
+    if any(value is not None for value in parent_hashes) and (
+            any(value is None for value in parent_hashes) or len(set(parent_hashes)) != 1):
+        raise InputError("Tile provenance is incomplete or identifies different parent input stacks")
+    if any(value is not None for value in engine_hashes) and (
+            any(value is None for value in engine_hashes) or len(set(engine_hashes)) != 1):
+        raise InputError("Tiles do not share one complete engine source fingerprint")
     consensus_fields = sorted({key for source in sources for key in source.specs
                                if key.startswith("temporal_consensus_")})
     candidates = list(_POINT_FIELDS) + consensus_fields

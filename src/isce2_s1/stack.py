@@ -157,10 +157,14 @@ def _form_edge(a,b,geometry,output,config,*,cancelled=None):
 
 @managed_memmaps
 def _write_ps_amplitude_dispersion(epoch_sources, dates, output_directory, looks, *,
-                                   tile_rows=16, memory_limit_mb=1024, cancelled=None):
+                                   tile_rows=16, memory_limit_mb=1024, min_valid_fraction=0.5,
+                                   cancelled=None):
     """Write real temporal SLC-amplitude dispersion on the looked radar grid."""
     if len(dates) < 4 or len(set(dates)) != len(dates):
         raise ProcessingError('PS_AMPLITUDE_EPOCHS','PS amplitude dispersion needs at least four unique epochs')
+    if (isinstance(min_valid_fraction, (bool, np.bool_)) or not np.isfinite(min_valid_fraction)
+            or not 0 < min_valid_fraction <= 1):
+        raise ProcessingError('INVALID_VALID_FRACTION','Valid fraction must be in (0, 1]')
     azimuth_looks, range_looks = looks
     opened=[]
     try:
@@ -173,14 +177,22 @@ def _write_ps_amplitude_dispersion(epoch_sources, dates, output_directory, looks
             opened.extend((slc,valid))
             if slc.ndim!=2 or valid.shape!=slc.shape or not np.iscomplexobj(slc) or valid.dtype.kind not in 'bu':
                 raise ProcessingError('PS_AMPLITUDE_INPUT','SLC amplitudes need aligned complex SLC and validity arrays')
-            if slc.shape[0]%azimuth_looks or slc.shape[1]%range_looks:
-                raise ProcessingError('PS_AMPLITUDE_GRID','SLC dimensions must be divisible by the selected multilook factors')
             if shape is None: shape=slc.shape
             elif slc.shape!=shape: raise ProcessingError('PS_AMPLITUDE_GRID','All coregistered epoch SLCs must share one radar grid')
         out_shape=(shape[0]//azimuth_looks,shape[1]//range_looks)
         if min(out_shape)<1: raise ProcessingError('PS_AMPLITUDE_GRID','Looked amplitude grid is empty')
         root=Path(output_directory)
         root.mkdir(parents=True,exist_ok=False)
+        write_json(root/'grid.json',{'schema_version':'isce2-s1-looked-grid/1',
+            'policy':'drop_incomplete_bottom_and_right_cells',
+            'input_shape':[int(shape[0]),int(shape[1])],
+            'looked_shape':[int(out_shape[0]),int(out_shape[1])],
+            'looks':[int(azimuth_looks),int(range_looks)],
+            'dropped_bottom_pixels':int(shape[0]%azimuth_looks),
+            'dropped_right_pixels':int(shape[1]%range_looks),
+            'first_cell_center_offset_input_pixels':[(azimuth_looks-1)/2,(range_looks-1)/2],
+            'minimum_valid_fraction':float(min_valid_fraction),
+            'validity_contract':'same complete-cell footprint and minimum valid fraction as IFG/coherence/geometry'})
         dispersion=np.lib.format.open_memmap(root/'amplitude_dispersion.npy',mode='w+',dtype='<f4',shape=out_shape)
         support=np.lib.format.open_memmap(root/'epoch_count.npy',mode='w+',dtype='<u2',shape=out_shape)
         arrays={'amplitude_dispersion':dispersion,'epoch_count':support}
@@ -192,16 +204,18 @@ def _write_ps_amplitude_dispersion(epoch_sources, dates, output_directory, looks
             block_shape=(len(dates),stop-start,out_shape[1])
             amplitude=np.full(block_shape,np.nan,dtype=np.float32)
             r0,r1=start*azimuth_looks,stop*azimuth_looks
+            colstop=out_shape[1]*range_looks
             for index,date in enumerate(dates):
                 check_cancelled(cancelled)
                 source=epoch_sources[date]
                 slc=np.load(source['slc'],mmap_mode='r',allow_pickle=False)
                 valid=np.load(source['valid'],mmap_mode='r',allow_pickle=False)
-                values=np.asarray(slc[r0:r1],dtype=np.complex64).reshape(stop-start,azimuth_looks,out_shape[1],range_looks)
-                mask=np.asarray(valid[r0:r1],dtype=bool).reshape(stop-start,azimuth_looks,out_shape[1],range_looks)
+                values=np.asarray(slc[r0:r1,:colstop],dtype=np.complex64).reshape(stop-start,azimuth_looks,out_shape[1],range_looks)
+                mask=np.asarray(valid[r0:r1,:colstop],dtype=bool).reshape(stop-start,azimuth_looks,out_shape[1],range_looks)
                 count=mask.sum(axis=(1,3))
                 total=np.where(mask,np.abs(values),0.).sum(axis=(1,3),dtype=np.float64)
-                amplitude[index]=np.where(count>0,total/np.maximum(count,1),np.nan)
+                required=np.ceil(azimuth_looks*range_looks*min_valid_fraction)
+                amplitude[index]=np.where(count>=required,total/np.maximum(count,1),np.nan)
                 close_memmaps((slc,valid))
             finite=np.isfinite(amplitude)
             count=finite.sum(axis=0).astype(np.uint16)
@@ -404,9 +418,12 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
                 source_by_date={date:epoch_sources[date][rb.index] for date in dates}
                 ps_amplitude=_write_ps_amplitude_dispersion(source_by_date,dates,
                     root/'ps_candidates'/f'burst_{rb.index:04d}',config.looks,
-                    tile_rows=config.tile_rows,memory_limit_mb=config.memory_limit_mb,cancelled=deadline)
+                    tile_rows=config.tile_rows,memory_limit_mb=config.memory_limit_mb,
+                    min_valid_fraction=config.minimum_valid_fraction,cancelled=deadline)
                 record['ps_candidate_sources'][str(rb.index)]={
                     key:str(Path(value).relative_to(root)) for key,value in ps_amplitude.items()}
+                record.setdefault('ps_candidate_grid_contracts',{})[str(rb.index)]=str(
+                    (root/'ps_candidates'/f'burst_{rb.index:04d}'/'grid.json').relative_to(root))
             product_paths=[]
             for first,second in edges:
                 emit({'stage':'stack_interferogram','burst':rb.index,'pair':[first,second]})

@@ -92,7 +92,7 @@ def _source(run_directory):
         unchanged()
         shape = report["shape"]
         dimensions = tuple(shape[key] for key in ("epochs", "height", "width"))
-        if (any(type(x) is not int or x < 1 for x in dimensions) or not 2 <= dimensions[0] <= 256
+        if (any(type(x) is not int or x < 1 for x in dimensions) or dimensions[0] < 2
                 or any(x > 100_000 for x in dimensions[1:])
                 or math.prod(dimensions) > MAX_EXPORT_VALUES):
             _fail("EXPORT_SIZE_LIMIT", "product dimensions exceed the bounded export profile")

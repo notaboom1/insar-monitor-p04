@@ -62,6 +62,30 @@ CAPABILITIES = {
     "los_displacement": {"metres"},
     "temporal_closure": {"radians"},
 }
+_REFERENCE_MATRIX_POLICIES = {
+    "slc_pair": {"capability": "interferogram", "stage": "flattened_ifg", "input": "SLC",
+                 "output": "IFG", "minimum_acquisitions": 2,
+                 "stages": ("coregistration", "flattened_ifg"),
+                 "thresholds": {"min_overlap_fraction", "max_abs_phase_bias_rad",
+                                "max_phase_rmse_rad", "min_complex_correlation"}},
+    "three_swath_scene": {"capability": "mosaic", "stage": "mosaic", "input": "SLC",
+                          "output": "SLC_MOSAIC", "minimum_acquisitions": 1,
+                          "stages": ("coregistration", "mosaic"),
+                          "thresholds": {"min_overlap_fraction", "max_abs_phase_bias_rad",
+                                         "max_phase_rmse_rad", "min_complex_correlation",
+                                         "max_geometry_rmse_m"}},
+    "multidate_stack": {"capability": "coregistration", "stage": "common_reference_stack",
+                        "input": "SLC", "output": "SLC_STACK", "minimum_acquisitions": 3,
+                        "stages": ("coregistration", "common_reference_stack"),
+                        "thresholds": {"min_overlap_fraction", "max_abs_phase_bias_rad",
+                                       "max_phase_rmse_rad", "min_complex_correlation",
+                                       "max_geometry_rmse_m"}},
+    "raw_focusing": {"capability": "raw_focusing", "stage": "raw_focusing", "input": "RAW",
+                     "output": "SLC", "minimum_acquisitions": 1, "stages": ("raw_focusing",),
+                     "thresholds": {"min_overlap_fraction", "max_abs_phase_bias_rad",
+                                    "max_phase_rmse_rad", "min_complex_correlation",
+                                    "max_relative_complex_error_median"}},
+}
 
 
 def _canonical(value):
@@ -79,6 +103,85 @@ def _require(condition, code, message):
 
 def _is_sha(value):
     return isinstance(value, str) and _SHA.fullmatch(value) is not None
+
+
+def validate_reference_comparison_scope(reference, candidate):
+    """Bind a matrix row to typed acquisition, capability, stage and output scope.
+
+    The tool comparison is intentionally narrower than full qualification. This
+    policy prevents labels from claiming another mission/workflow and requires
+    the compared output hash to be the output of the declared final stage.
+    """
+    _require(isinstance(reference, dict) and isinstance(candidate, dict),
+             "REFERENCE_SCOPE_INVALID", "Reference and candidate scope must be objects")
+    workflow = reference.get("workflow")
+    policy = _REFERENCE_MATRIX_POLICIES.get(workflow)
+    _require(policy is not None, "REFERENCE_SCOPE_INVALID", "Workflow has no complex/geometry comparison policy")
+    shared_fields = ("mission", "platform", "workflow", "capability", "input_product_type",
+                     "output_product_type", "scene_ids", "acquisition_ids", "acquisition_count",
+                     "swath_coverage", "burst_ids", "processing_stage", "stage_sequence")
+    for key in shared_fields:
+        _require(reference.get(key) == candidate.get(key), "REFERENCE_SCOPE_MISMATCH",
+                 f"Reference and candidate disagree on typed scope field {key}")
+    mission = reference.get("mission")
+    _require(mission in {"S1A", "S1B", "S1C", "S1D"} and reference.get("platform") == mission,
+             "REFERENCE_MISSION_MISMATCH", "Mission must exactly match the declared platform")
+    _require(reference.get("capability") == policy["capability"], "REFERENCE_CAPABILITY_MISMATCH",
+             "Workflow does not match the declared processing capability")
+    _require(reference.get("input_product_type") == policy["input"]
+             and reference.get("output_product_type") == policy["output"],
+             "REFERENCE_PRODUCT_TYPE_MISMATCH", "Workflow input/output product types do not match its capability")
+    _require(reference.get("processing_stage") == policy["stage"], "REFERENCE_STAGE_MISMATCH",
+             "Workflow does not match the declared processing stage")
+    scene_ids = reference.get("scene_ids")
+    acquisition_ids = reference.get("acquisition_ids")
+    count = reference.get("acquisition_count")
+    _require(isinstance(scene_ids, list) and scene_ids and all(isinstance(x, str) and x for x in scene_ids)
+             and len(set(scene_ids)) == len(scene_ids), "REFERENCE_ACQUISITIONS_INVALID",
+             "Scene identifiers must be nonempty and unique")
+    _require(acquisition_ids == scene_ids and type(count) is int and count == len(scene_ids)
+             and count >= policy["minimum_acquisitions"], "REFERENCE_ACQUISITIONS_INVALID",
+             "Acquisition identities/count do not satisfy the workflow scope")
+    swaths = reference.get("swath_coverage")
+    _require(isinstance(swaths, list) and swaths and all(isinstance(item, str) for item in swaths)
+             and len(set(swaths)) == len(swaths)
+             and set(swaths) <= {"IW1", "IW2", "IW3"}, "REFERENCE_SWATH_SCOPE_INVALID",
+             "Swath coverage must list unique IW swaths")
+    if workflow == "three_swath_scene":
+        _require(set(swaths) == {"IW1", "IW2", "IW3"}, "REFERENCE_SWATH_SCOPE_INVALID",
+                 "Three-swath capability requires IW1, IW2 and IW3 evidence")
+    bursts = reference.get("burst_ids")
+    _require(isinstance(bursts, list) and bursts and len(set(map(str, bursts))) == len(bursts)
+             and all((type(item) is int and item >= 0) or (isinstance(item, str) and item.strip())
+                     for item in bursts), "REFERENCE_BURST_SCOPE_INVALID",
+             "Burst coverage must list unique nonnegative IDs")
+    stages = reference.get("stage_sequence")
+    _require(isinstance(stages, list) and stages == list(policy["stages"]),
+             "REFERENCE_STAGE_INVENTORY_INVALID", "Required processing stages are missing or out of order")
+    for item in (reference, candidate):
+        run_id = item.get("run_id")
+        _require(isinstance(run_id, str) and run_id.strip(), "REFERENCE_RUN_BINDING_INVALID",
+                 "Each side must identify its exact producing run")
+        stage_hashes = item.get("stage_hashes")
+        output_hashes = item.get("output_hashes")
+        _require(isinstance(stage_hashes, dict) and set(stage_hashes) == set(stages)
+                 and all(_is_sha(value) for value in stage_hashes.values()),
+                 "REFERENCE_STAGE_BINDING_INVALID", "Every required stage must have a SHA-256 output binding")
+        _require(isinstance(output_hashes, dict) and set(output_hashes) == {"complex_sha256", "mask_sha256"}
+                 and all(_is_sha(value) for value in output_hashes.values()),
+                 "REFERENCE_OUTPUT_BINDING_INVALID", "Compared complex/mask outputs must be hash-bound")
+        _require(stage_hashes[stages[-1]] == output_hashes["complex_sha256"],
+                 "REFERENCE_STAGE_BINDING_INVALID", "Final stage hash must bind the compared complex output")
+    _require(reference["run_id"] != candidate["run_id"], "REFERENCE_RUN_BINDING_INVALID",
+             "Reference and candidate must identify distinct producing runs")
+    _require(reference.get("input_hashes") == candidate.get("input_hashes"),
+             "REFERENCE_INPUT_IDENTITY_MISMATCH", "Reference and candidate must use the same acquisition inputs")
+    return {"mission": mission, "platform": mission, "workflow": workflow,
+            "capability": policy["capability"], "input_product_type": policy["input"],
+            "output_product_type": policy["output"], "acquisition_count": count,
+            "acquisition_ids": acquisition_ids, "swath_coverage": swaths,
+            "burst_ids": bursts, "processing_stage": policy["stage"],
+            "stage_sequence": stages, "required_thresholds": sorted(policy["thresholds"])}
 
 
 def _time(value, label):

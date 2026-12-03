@@ -101,7 +101,10 @@ def _overlap_constraints(a, b, graph, *, minimum_samples, tolerance, counters,
                          maximum_pairs, cancelled):
     ay0, ay1, ax0, ax1 = a['extent']
     by0, by1, bx0, bx1 = b['extent']
-    y0, y1, x0, x1 = max(ay0, by0), min(ay1, by1), max(ax0, bx0), min(ax1, bx1)
+    # Only b's owned core is assembled into the output. Its halo is temporary
+    # context and must not veto a gauge using phase samples that will be dropped.
+    cy0, cy1, cx0, cx1 = b['core']
+    y0, y1, x0, x1 = max(ay0, cy0), min(ay1, cy1), max(ax0, cx0), min(ax1, cx1)
     if y0 >= y1 or x0 >= x1 or not a['components'] or not b['components']:
         return
     check_cancelled(cancelled)
@@ -237,7 +240,9 @@ def icu_unwrap_tiled(phase, coherence, output_directory, *, valid=None,
     Returns a TiledICUResult with float64 phase, uint32 gauge components and
     Boolean cuts backed by NPY memmaps. Call ``result.close()`` in a finally
     block after consuming/copying them. The caller owns the output directory.
-    No algorithm fallback, phase averaging or real-scene acceptance is implied.
+    Gauge constraints use the owned core of the newly added tile against prior
+    tile extents; temporary halo samples are excluded. No algorithm fallback,
+    phase averaging or real-scene acceptance is implied.
     """
     check_cancelled(cancelled)
     p, q = np.asarray(phase), np.asarray(coherence)
@@ -444,6 +449,7 @@ def icu_unwrap_tiled(phase, coherence, output_directory, *, valid=None,
             tile_branch_cut_pixel_count_sum=native_branch_cuts,
             tile_shape=list(tile_shape), owned_core_shape=list(core_shape), overlap=overlap,
             minimum_overlap_samples=minimum_overlap_samples, overlap_tolerance_rad=tolerance,
+            overlap_constraint_region='new_tile_owned_core_intersect_prior_tile_extent',
             phase_dtype='float64', per_tile_phase_dtype='float32',
             gauge='integer-aligned overlap-component graph; disconnected roots retain independent native tile anchors',
             component_semantics='gauge-connected tile components, possibly separated spatially by excluded ownership cuts',

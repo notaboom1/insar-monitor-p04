@@ -32,11 +32,18 @@ def _tile(ids, *, shift=0., velocity_shift=0., height_shift=0., labels=None, qua
     h = h + height_shift
     labels = np.zeros(len(ids), dtype=np.int64) if labels is None else np.asarray(labels, dtype=np.int64)
     references = np.array([ids[np.flatnonzero(labels == label)[0]] for label in labels], dtype=np.int64)
+    v = v + velocity_shift
+    for label in np.unique(labels):
+        members = labels == label
+        reference = int(np.flatnonzero(members)[0])
+        d[members] -= d[reference].copy()
+        v[members] -= v[reference]
+        h[members] -= h[reference]
     factor = .056 * 1000 / (4 * np.pi)
     arrays = dict(point_ids=ids, dates=np.datetime64("2024-01-01") + np.arange(len(years)) * np.timedelta64(30, "D"),
         xy_m=np.column_stack([ids.astype(float) * 5, np.zeros(len(ids))]),
         component_labels=labels, reference_point_ids=references, displacement_mm=d,
-        velocity_mm_year=v + velocity_shift, dem_error_m=h, topo_phase_per_m=g,
+        velocity_mm_year=v, dem_error_m=h, topo_phase_per_m=g,
         unwrapped_phase_rad=d / factor + g * h[:, None], fit_ok=np.ones(len(ids), bool),
         velocity_std_mm_year=np.full(len(ids), .2), dem_error_std_m=np.full(len(ids), .3),
         residual_rms_rad=np.full(len(ids), .01), temporal_coherence=np.full(len(ids), quality),
@@ -45,7 +52,8 @@ def _tile(ids, *, shift=0., velocity_shift=0., height_shift=0., labels=None, qua
         orbital_ramp_phase_rad=np.zeros_like(d), selection_dem_error_m=h.copy(),
         valid_observations=np.full(len(ids), len(years) - 1, dtype=np.int64),
         fit_condition_number=np.full(len(ids), 2.0))
-    return Result(arrays, {"reference_epoch": 0, "wavelength_m": .056,
+    return Result(arrays, {"reference_epoch": 0, "reference_date": "2024-01-01",
+                           "wavelength_m": .056, "year_days": 365.25,
                            "phase_convention": "secondary_minus_reference", "los_positive": "towards_satellite",
                            "displacement_units": "mm", "velocity_units": "mm/year", "coordinates_units": "m",
                            "reference_point_ids": {str(label): str(int(references[np.flatnonzero(labels == label)[0]]))
@@ -245,7 +253,55 @@ def test_same_point_geometry_and_metadata_must_match():
     with pytest.raises(InputError, match="different topographic sensitivity"):
         merge_tile_results([a, b])
     b.metadata["phase_convention"] = "reference_minus_secondary"
-    with pytest.raises(InputError, match="do not share"):
+    with pytest.raises(InputError, match="phase_convention must explicitly equal"):
+        merge_tile_results([a, b])
+
+
+@pytest.mark.parametrize("field,value", [
+    ("displacement_units", "m"), ("velocity_units", "m/year"),
+    ("los_positive", "away_from_satellite"),
+    ("phase_convention", "reference_minus_secondary"),
+    ("year_days", 360), ("coordinates_units", "degrees"),
+    ("reference_date", "2024-01-02"),
+])
+def test_merge_rejects_noncanonical_result_and_streamed_hdf5_contracts(tmp_path, field, value):
+    import h5py
+
+    base = _tile(range(8))
+    for key in ("displacement_mm", "velocity_mm_year", "dem_error_m", "unwrapped_phase_rad"):
+        base.arrays[key] -= base.arrays[key][0].copy()
+    changed = _tile(range(8))
+    changed.metadata[field] = value
+    with pytest.raises(InputError):
+        merge_tile_results([changed])
+
+    path = tmp_path / f"{field.replace('/', '_')}.h5"
+    write_result(path, base)
+    with h5py.File(path, "r+") as handle:
+        manifest = json.loads(handle.attrs["manifest_json"])
+        manifest[field] = value
+        handle.attrs["manifest_json"] = json.dumps(manifest)
+    with pytest.raises(InputError):
+        merge_tile_results([path])
+    with pytest.raises(InputError):
+        read_result(path)
+
+
+def test_merge_rejects_partial_parent_provenance_and_reference_metadata_mismatch():
+    a, b = _tile(range(8)), _tile(range(4, 12))
+    a.metadata["input_provenance"] = {"tiled_parent_input_sha256": "a" * 64}
+    with pytest.raises(InputError, match="provenance is incomplete"):
+        merge_tile_results([a, b])
+    b.metadata["input_provenance"] = {"tiled_parent_input_sha256": "a" * 64}
+    b.metadata["reference_point_ids"] = {"0": "999"}
+    with pytest.raises(InputError, match="reference metadata disagrees"):
+        merge_tile_results([b])
+
+
+def test_merge_rejects_mixed_wavelengths_even_when_each_is_valid():
+    a, b = _tile(range(8)), _tile(range(4, 12))
+    b.metadata["wavelength_m"] = .028
+    with pytest.raises(InputError, match="wavelength"):
         merge_tile_results([a, b])
 
 
@@ -263,15 +319,15 @@ def test_tile_parent_provenance_and_signed_reference_id_domain_are_checked():
     with pytest.raises(InputError, match="different parent input stacks"):
         merge_tile_results([a, b])
     a.arrays["reference_point_ids"] = np.full(8, 2 ** 63, dtype=np.uint64)
-    with pytest.raises(InputError, match="reference IDs must fit"):
+    with pytest.raises(InputError, match="reference_point_ids must fit signed 64-bit"):
         merge_tile_results([a])
 
 
 def test_robust_offset_is_not_pulled_to_a_single_low_quality_duplicate():
     a = _tile(range(10), shift=4)
     b = _tile(range(4, 14), shift=-2, quality=.8)
-    b.arrays["displacement_mm"][0, 4] += .5
-    b.arrays["velocity_mm_year"][0] += .1
+    b.arrays["displacement_mm"][1, 4] += .5
+    b.arrays["velocity_mm_year"][1] += .1
     result = merge_tile_results([a, b], tile_config=TileConfig(min_shared_points=4))
     _assert_physical(result)
     assert result.metadata["tiling"]["accepted_overlap_count"] == 1
@@ -282,6 +338,7 @@ def test_int64_ids_stay_exact_in_metadata_and_arrays():
     shift = 2 ** 53 + 123
     a.arrays["point_ids"] += shift
     a.arrays["reference_point_ids"] += shift
+    a.metadata["reference_point_ids"] = {"0": str(shift)}
     result = merge_tile_results([a], reference_point_id=shift)
     assert result.metadata["reference_point_ids"] == {"0": str(shift)}
     assert result.point_ids.dtype == np.int64
@@ -290,7 +347,8 @@ def test_int64_ids_stay_exact_in_metadata_and_arrays():
 
 def test_merged_reference_requires_representable_dem_geometry():
     a = _tile(range(8), height_shift=2)
-    a.arrays["topo_phase_per_m"][1] += .2 * np.sin(np.arange(12) * .3)
+    a.arrays["dem_phase_rad"] = a.arrays["topo_phase_per_m"] * a.arrays["dem_error_m"][:, None]
+    a.arrays["dem_phase_rad"][1] += .2 * np.sin(np.arange(12) * .3)
     with pytest.raises(InputError, match="Merged DEM reference geometry"):
         merge_tile_results([a], reference_point_id=0, max_geometry_model_error_rad=.001)
 

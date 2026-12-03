@@ -8,7 +8,7 @@ Completion records computational products; scientific acceptance stays false.
 from __future__ import annotations
 
 from dataclasses import asdict
-from datetime import datetime
+from datetime import datetime, timezone
 import hashlib
 import json
 import math
@@ -196,6 +196,7 @@ def validate_native_job(spec: dict[str, Any]) -> dict[str, Any]:
                 _fail("INPUT_FORMAT_INVALID", "PS input must be canonical HDF5, NPZ or stack.json")
             if "stable_control_ids" in spec:
                 result["stable_control_ids"] = _ids(spec["stable_control_ids"], "stable_control_ids")
+            _prepared_ps_temporal_preflight(result["input"], result["parameters"])
         return result
     _object(spec, common | {"acquisitions", "dem", "reference_date", "pair_config", "bursts", "pairs", "connections"},
             ("acquisitions", "dem", "reference_date", "pair_config", "bursts"), "SAFE job")
@@ -211,6 +212,12 @@ def validate_native_job(spec: dict[str, Any]) -> dict[str, Any]:
         result["acquisitions"].append(normalized)
     if len({x["safe"] for x in result["acquisitions"]}) != len(acquisitions):
         _fail("ACQUISITIONS_INVALID", "SAFE input directories must be distinct")
+    acquisition_dates = []
+    if kind == "safe_ps":
+        acquisition_dates = [_safe_epoch_date(item["safe"]) for item in result["acquisitions"]]
+    if kind == "safe_ps" and len(set(acquisition_dates)) != len(acquisition_dates):
+        _fail("ACQUISITION_EPOCH_DUPLICATE",
+              "SAFE inputs contain duplicate YYYYMMDD acquisition epochs; slices of one date are not independent observations")
     result["dem"] = _input_path(spec["dem"])
     result["reference_date"] = _date(spec["reference_date"])
     try:
@@ -259,6 +266,10 @@ def validate_native_job(spec: dict[str, Any]) -> dict[str, Any]:
         result["bursts"][key] = entry
     if selected is not None and set(map(str, selected)) != set(bursts):
         _fail("BURSTS_INVALID", "selected_bursts and per-burst configurations must match exactly")
+    if kind == "safe_ps":
+        for burst, entry in result["bursts"].items():
+            _ps_temporal_support(acquisition_dates, result["reference_date"], entry["parameters"],
+                                source=f"safe_ps burst {burst}")
     if "pairs" in spec:
         if "connections" in spec:
             _fail("NETWORK_INVALID", "supply pairs or connections, not both")
@@ -369,6 +380,157 @@ def _npy_header(stream):
     if version == (2, 0):
         return np.lib.format.read_array_header_2_0(stream)
     _fail("PS_INPUT_INVALID", "supported numeric NPY headers are versions 1 and 2")
+
+
+def _epoch_axis(values):
+    values = np.asarray(values)
+    if values.ndim != 1 or values.dtype.kind not in "SU" or values.dtype.hasobject:
+        _fail("PS_INPUT_INVALID", "PS dates must be a one-dimensional string array")
+    dates = []
+    for value in values:
+        try:
+            value = value.decode("ascii") if isinstance(value, bytes) else str(value)
+        except UnicodeDecodeError as exc:
+            raise NativePipelineError("DATE_INVALID", "PS dates must use ASCII YYYYMMDD or YYYY-MM-DD") from exc
+        compact = value.replace("-", "") if len(value) == 10 and value[4] == value[7] == "-" else value
+        dates.append(_date(compact))
+    if len(set(dates)) != len(dates):
+        _fail("ACQUISITION_EPOCH_DUPLICATE", "PS input has duplicate calendar-date epochs")
+    if dates != sorted(dates):
+        _fail("DATE_INVALID", "PS epochs must be in strictly increasing date order")
+    return dates
+
+
+def _ps_temporal_support(dates, reference_date, parameters, *, source):
+    """Reject impossible temporal fits before SLC or PS sample processing."""
+    config = _pipeline_config(parameters)
+    selection_min = config.selection.min_observations
+    estimation_min = config.estimation.min_observations
+    design_columns = (2 + int(config.estimation.estimate_dem)
+                      + 2 * int(config.estimation.annual_motion))
+    required_nonreference = max(selection_min, estimation_min, design_columns + 2)
+    reference_date = _date(reference_date)
+    if reference_date not in dates:
+        _fail("REFERENCE_DATE", f"PS reference date {reference_date} is not present in {source}")
+    available_nonreference = len(dates) - 1
+    if available_nonreference < required_nonreference:
+        _fail("PS_TEMPORAL_SUPPORT_INSUFFICIENT",
+              f"{source} requires {required_nonreference + 1} unique dates for this model "
+              f"({required_nonreference} non-reference observations; selection minimum={selection_min}, "
+              f"estimator minimum={estimation_min}, design columns={design_columns}); "
+              f"{len(dates)} supplied ({available_nonreference} non-reference available). "
+              "Missing/nonfinite samples or per-point rank checks can require more; the reference phase is not an observation.")
+    if config.estimation.annual_motion:
+        day_numbers = np.asarray([(datetime.strptime(date, "%Y%m%d")
+                                   - datetime.strptime(reference_date, "%Y%m%d")).days
+                                  for date in dates], dtype=float)
+        years = day_numbers / 365.25
+        nonreference = np.asarray(dates) != reference_date
+        columns = [np.ones(np.count_nonzero(nonreference)), years[nonreference]]
+        columns.extend((np.sin(2 * np.pi * years[nonreference]),
+                        np.cos(2 * np.pi * years[nonreference])))
+        temporal_design = np.column_stack(columns)
+        if np.linalg.matrix_rank(temporal_design) < temporal_design.shape[1]:
+            _fail("PS_TEMPORAL_RANK_DEFICIENT",
+                  f"{source} annual-motion dates do not provide full rank for intercept, velocity and annual terms")
+
+
+def _safe_epoch_date(directory):
+    """Read only one bounded SAFE annotation timestamp; never open measurement samples."""
+    annotations = sorted((Path(directory) / "annotation").glob("*.xml"))
+    if not annotations:
+        _fail("ACQUISITION_IDENTITY_UNAVAILABLE", f"SAFE has no annotation XML: {Path(directory).name}")
+    try:
+        from isce2_s1.safe import _text, _utc, _xml
+        root = _xml(annotations[0])
+        timestamp = _utc(_text(root, "adsHeader/startTime"))
+        return datetime.fromtimestamp(timestamp, timezone.utc).strftime("%Y%m%d")
+    except Exception as exc:
+        if isinstance(exc, NativePipelineError):
+            raise
+        _fail("ACQUISITION_IDENTITY_INVALID",
+              f"Cannot read the SAFE acquisition date from {Path(directory).name}: {exc}")
+
+
+def _prepared_ps_temporal_preflight(path, parameters):
+    """Inspect bounded array headers and the small date axis, not phase samples."""
+    source = Path(path)
+    config = _pipeline_config(parameters)
+    headers, attrs, dates = {}, None, None
+    if source.suffix.lower() in (".h5", ".hdf5"):
+        import h5py
+        with h5py.File(source, "r") as handle:
+            raw = handle.attrs.get("manifest_json")
+            if not isinstance(raw, (str, bytes)) or len(raw) > _MAX_JSON_BYTES:
+                _fail("PS_INPUT_INVALID", "bounded manifest_json is required")
+            attrs = _parse_json(raw)
+            for name in _PS_ARRAYS:
+                if name not in handle:
+                    continue
+                if not isinstance(handle.get(name, getlink=True), h5py.HardLink):
+                    _fail("PS_INPUT_UNSAFE", "PS datasets must be local hard links")
+                ds = handle[name]
+                if not isinstance(ds, h5py.Dataset) or ds.is_virtual or ds.external:
+                    _fail("PS_INPUT_UNSAFE", "virtual/external PS datasets are unsupported")
+                headers[name] = (tuple(ds.shape), ds.dtype)
+            _ps_headers(headers, config)
+            date_ds = handle["dates"]
+            if math.prod(date_ds.shape) * date_ds.dtype.itemsize > _MAX_JSON_BYTES:
+                _fail("PS_INPUT_INVALID", "PS date axis exceeds its 1 MiB metadata budget")
+            properties = date_ds.id.get_create_plist()
+            if any(properties.get_filter(i)[0] not in (1, 2, 3, 32000)
+                   for i in range(properties.get_nfilters())):
+                _fail("PS_INPUT_UNSAFE", "unsupported or lossy HDF5 date-axis filter")
+            dates = date_ds[...]
+    elif source.suffix.lower() == ".npz":
+        with zipfile.ZipFile(source) as archive:
+            entries = archive.infolist()
+            names = [entry.filename for entry in entries]
+            if (len(set(names)) != len(names)
+                    or set(names) - {f"{name}.npy" for name in (*_PS_ARRAYS, "manifest_json")}
+                    or "manifest_json.npy" not in names
+                    or sum(entry.file_size for entry in entries) > config.max_working_memory_mb * 1024**2):
+                _fail("PS_INPUT_INVALID", "NPZ fields, duplicate entries or uncompressed byte budget are invalid")
+            for name in _PS_ARRAYS:
+                if name + ".npy" in names:
+                    with archive.open(name + ".npy") as stream:
+                        shape, _, dtype = _npy_header(stream)
+                    headers[name] = (tuple(shape), dtype)
+            _ps_headers(headers, config)
+            if archive.getinfo("dates.npy").file_size > _MAX_JSON_BYTES + 1024:
+                _fail("PS_INPUT_INVALID", "PS date axis exceeds its 1 MiB metadata budget")
+        with np.load(source, allow_pickle=False) as handle:
+            attrs = _parse_json(str(handle["manifest_json"]))
+            dates = handle["dates"]
+    else:
+        attrs = _read_json(source)
+        paths = attrs.get("arrays")
+        if type(paths) is not dict or set(paths) - set(_PS_ARRAYS):
+            _fail("PS_INPUT_INVALID", "PS manifest requires canonical array path fields")
+        mapped = {}
+        for name, relative in paths.items():
+            array_path = _owned(source.parent, relative)
+            if array_path.suffix.lower() != ".npy":
+                _fail("PS_INPUT_INVALID", "PS array files must be .npy")
+            with array_path.open("rb") as stream:
+                shape, _, dtype = _npy_header(stream)
+            headers[name] = (tuple(shape), dtype)
+            mapped[name] = array_path
+        _ps_headers(headers, config)
+        date_path = mapped["dates"]
+        if date_path.stat().st_size > _MAX_JSON_BYTES:
+            _fail("PS_INPUT_INVALID", "PS date axis exceeds its 1 MiB metadata budget")
+        dates = np.load(date_path, mmap_mode="r", allow_pickle=False)
+    _object(attrs, ("schema", "wavelength_m", "reference_epoch", "phase_convention", "metadata", "arrays"),
+            ("schema", "wavelength_m", "reference_epoch", "phase_convention"), "PS manifest")
+    if attrs["schema"] != "psinsar.stack/1":
+        _fail("PS_INPUT_INVALID", "unsupported PS input schema")
+    reference_epoch = attrs["reference_epoch"]
+    if type(reference_epoch) is not int or not 0 <= reference_epoch < len(dates):
+        _fail("PS_INPUT_INVALID", "PS reference_epoch is outside the date axis")
+    epoch_dates = _epoch_axis(dates)
+    reference_date = epoch_dates[reference_epoch]
+    _ps_temporal_support(epoch_dates, reference_date, parameters, source="prepared PS stack")
 
 
 def _ps_headers(headers, config):

@@ -142,6 +142,14 @@ does not generate an oracle. Export a reference from the pinned ISCE2 commit,
 keep its command/configuration and input hashes, and put reference and candidate
 arrays on the exact same grid and processing stage.
 
+For `data_kind=real_scene`, both sides must also declare matching mission,
+platform, workflow, input/output product types, acquisition IDs/count, swaths,
+bursts, and ordered processing stages. Each side needs a distinct `run_id`, a
+SHA-256 for every required stage, and hashes for its compared complex and mask
+files. The final-stage hash must equal that side's complex-file hash. The matrix
+runner supports only `slc_pair`, `three_swath_scene`, `multidate_stack`, and
+`raw_focusing`; it compares each outer coverage row to this typed inner scope.
+
 The manifest has the following shape. Replace every example value and digest
 with the actual values; the literal strings shown below are not accepted hashes.
 
@@ -154,21 +162,49 @@ with the actual values; the literal strings shown below are not accepted hashes.
     "engine": "ISCE2",
     "commit": "b7702cfbd571681a133ebc5c3b23a10c78d52706",
     "reference_tag": "ISCE2_PINNED_REAL_OUTPUT",
+    "mission": "S1A",
+    "platform": "S1A",
+    "workflow": "slc_pair",
+    "capability": "interferogram",
+    "input_product_type": "SLC",
+    "output_product_type": "IFG",
     "scene_ids": ["actual_reference_scene", "actual_secondary_scene"],
+    "acquisition_ids": ["actual_reference_scene", "actual_secondary_scene"],
+    "acquisition_count": 2,
+    "swath_coverage": ["IW1"],
+    "burst_ids": [0],
+    "run_id": "pinned-reference-run-id",
+    "stage_sequence": ["coregistration", "flattened_ifg"],
+    "stage_hashes": {"coregistration": "actual_sha256", "flattened_ifg": "actual_sha256"},
+    "output_hashes": {"complex_sha256": "actual_sha256", "mask_sha256": "actual_sha256"},
     "input_hashes": {"reference_safe": "actual_sha256", "secondary_safe": "actual_sha256", "dem": "actual_sha256"},
     "grid_id": "actual_common_grid_identifier",
     "phase_convention": "reference_times_conjugate_secondary",
-    "processing_stage": "flattened_interferogram",
+    "processing_stage": "flattened_ifg",
     "height_datum": "ELLIPSOIDAL_H"
   },
   "candidate": {
     "engine": "isce2-s1",
     "version": "0.4.0",
+    "mission": "S1A",
+    "platform": "S1A",
+    "workflow": "slc_pair",
+    "capability": "interferogram",
+    "input_product_type": "SLC",
+    "output_product_type": "IFG",
     "scene_ids": ["actual_reference_scene", "actual_secondary_scene"],
+    "acquisition_ids": ["actual_reference_scene", "actual_secondary_scene"],
+    "acquisition_count": 2,
+    "swath_coverage": ["IW1"],
+    "burst_ids": [0],
+    "run_id": "native-candidate-run-id",
+    "stage_sequence": ["coregistration", "flattened_ifg"],
+    "stage_hashes": {"coregistration": "actual_sha256", "flattened_ifg": "actual_sha256"},
+    "output_hashes": {"complex_sha256": "actual_sha256", "mask_sha256": "actual_sha256"},
     "input_hashes": {"reference_safe": "actual_sha256", "secondary_safe": "actual_sha256", "dem": "actual_sha256"},
     "grid_id": "actual_common_grid_identifier",
     "phase_convention": "reference_times_conjugate_secondary",
-    "processing_stage": "flattened_interferogram",
+    "processing_stage": "flattened_ifg",
     "height_datum": "ELLIPSOIDAL_H"
   },
   "files": {
@@ -182,9 +218,17 @@ with the actual values; the literal strings shown below are not accepted hashes.
 }
 ```
 
-Geometry arrays are optional as a pair. Masks must be Boolean and rasters must
-be 2-D complex arrays. Geometry is `(rows, columns, 3)` ECEF metres; latitude and
-longitude are not compared as metre coordinates.
+Every `actual_sha256` placeholder must be replaced with a lowercase 64-digit
+SHA-256. Each `stage_hashes.flattened_ifg` must match its corresponding complex
+array descriptor, and each `output_hashes` value must match the corresponding
+complex or mask descriptor. `run_id` values must differ between the two sides.
+
+Geometry arrays are optional as a pair for `slc_pair` and `raw_focusing`, and
+required for `three_swath_scene` and `multidate_stack`. Masks must be Boolean.
+Single-image workflows use 2-D complex arrays; a multidate stack uses one
+complex plane per acquisition. Geometry is `(rows, columns, 3)` ECEF metres, or
+`(epochs, rows, columns, 3)` for a stack; latitude and longitude are not
+compared as metre coordinates.
 
 ```powershell
 python tools/compare_reference.py --manifest validation/comparison.json --output validation/result.json
@@ -197,8 +241,9 @@ that a supplied reference was actually produced by ISCE2.
 
 An optional `--thresholds limits.json` evaluates limits that the project has
 explicitly chosen. Supported keys are `min_overlap_fraction`,
-`max_abs_phase_bias_rad`, `max_phase_rmse_rad`, `min_complex_correlation`, and
-`max_geometry_rmse_m`. No default scientific tolerances are invented. Failed
+`max_abs_phase_bias_rad`, `max_phase_rmse_rad`, `min_complex_correlation`,
+`max_relative_complex_error_median`, and `max_geometry_rmse_m`. The selected
+workflow requires its complete metric set; no default scientific tolerances are invented. Failed
 numerical thresholds return exit code 1; invalid input returns 2. Reports always
 keep `scientific_acceptance: false`, since scene equivalence, reference validity,
 DEM/orbit quality and independent physical validation remain separate decisions.
