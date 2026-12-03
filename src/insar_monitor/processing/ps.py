@@ -65,8 +65,49 @@ def _star_epoch_map(dates: list[str], pairs: list[tuple[str, str]], reference: s
     return {pair[0] if pair[1] == reference else pair[1]: i for i, pair in enumerate(pairs)}
 
 
+def _validate_geographic_scene_grid(contract, height, width, latitude, longitude, components, *, tile_rows, cancelled):
+    grid = contract.get("grid") if isinstance(contract, dict) else None
+    if (not isinstance(grid, dict) or grid.get("kind") != "geographic"
+            or grid.get("coordinate_reference") != "EPSG:4326"
+            or grid.get("pixel_coordinate_convention") != "centre"
+            or grid.get("product_shape") != [height, width]
+            or grid.get("width") != width or grid.get("height") != height):
+        raise PSStackAdapterError("PS_GEOMETRY_GRID", "PS scene input must declare its exact geographic pixel-centre grid")
+    try:
+        west, north = float(grid["west"]), float(grid["north"])
+        x_step, y_step = float(grid["x_step"]), float(grid["y_step"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise PSStackAdapterError("PS_GEOMETRY_GRID", "Geographic grid transform is incomplete") from exc
+    if (not all(math.isfinite(value) for value in (west, north, x_step, y_step))
+            or x_step <= 0 or y_step >= 0
+            or not -180 <= west <= west + (width - 1) * x_step <= 180
+            or not -90 <= north + (height - 1) * y_step <= north <= 90
+            or components.ndim != 3 or components.shape[1:] != (height, width)):
+        raise PSStackAdapterError("PS_GEOMETRY_GRID", "Geographic grid bounds or IFG support shape are invalid")
+    tolerance = max(1e-10, abs(x_step) * 1e-7, abs(y_step) * 1e-7)
+    columns = west + np.arange(width, dtype=np.float64) * x_step
+    for start in range(0, height, tile_rows):
+        if cancelled and cancelled():
+            raise PSStackAdapterError("CANCELLED", "Geographic grid validation was cancelled")
+        stop = min(height, start + tile_rows)
+        rows = north + np.arange(start, stop, dtype=np.float64) * y_step
+        actual_latitude = np.asarray(latitude[start:stop], dtype=np.float64)
+        actual_longitude = np.asarray(longitude[start:stop], dtype=np.float64)
+        finite_latitude, finite_longitude = np.isfinite(actual_latitude), np.isfinite(actual_longitude)
+        if (np.any(np.isinf(actual_latitude)) or np.any(np.isinf(actual_longitude))
+                or np.any(finite_latitude != finite_longitude)
+                or np.any(finite_latitude & (np.abs(actual_latitude - rows[:, None]) > tolerance))
+                or np.any(finite_longitude & (np.abs(actual_longitude - columns[None, :]) > tolerance))):
+            raise PSStackAdapterError("PS_GEOMETRY_GRID", "Measured WGS84 lookup arrays differ from the frozen grid")
+        support = np.zeros((stop - start, width), dtype=bool)
+        for pair_index in range(components.shape[0]):
+            support |= np.asarray(components[pair_index, start:stop, :]) > 0
+        if np.any(support & ~finite_latitude):
+            raise PSStackAdapterError("PS_GEOMETRY_GRID", "Observed PS scene pixels lack finite geographic coordinates")
+
+
 def build_ps_stack_from_scene_export(paths, output_directory: Path, *,
-                                     tile_rows: int = 128, cancelled=None,
+                                     tile_rows: int = 128, points=None, cancelled=None,
                                      progress=None) -> dict:
     """Create an internal NPY stack from one completed, verified scene export.
 
@@ -103,6 +144,17 @@ def build_ps_stack_from_scene_export(paths, output_directory: Path, *,
         with h5py.File(resolved["ifgramStack"], "r") as stack, h5py.File(resolved["geometryRadar"], "r") as geom:
             raw_reference=stack.attrs.get("REFERENCE_DATE",geom.attrs.get("REFERENCE_DATE"))
             reference=_date(_as_text(raw_reference))
+            raw_geometry_contract = stack.attrs.get("NATIVE_GEOMETRY_TIME_CONTRACT_JSON")
+            geometry_time_contract = None
+            if raw_geometry_contract is not None:
+                try:
+                    geometry_time_contract = json.loads(_as_text(raw_geometry_contract))
+                except (TypeError, ValueError, RecursionError) as exc:
+                    raise PSStackAdapterError("PS_GEOMETRY_TIME_CONTRACT", "Scene geometry/time contract is invalid") from exc
+                if (not isinstance(geometry_time_contract, dict)
+                        or geometry_time_contract.get("schema_version") != "insar-geometry-time-contract/1"
+                        or geometry_time_contract != manifest.get("geometry_time_contract")):
+                    raise PSStackAdapterError("PS_GEOMETRY_TIME_CONTRACT", "Scene HDF5 and manifest geometry/time contracts disagree")
             geometry_metadata={}
             for key,value in geom.attrs.items():
                 if isinstance(value,bytes): value=value.decode("utf-8",errors="strict")
@@ -121,6 +173,27 @@ def build_ps_stack_from_scene_export(paths, output_directory: Path, *,
             if any(value is None for value in required):
                 raise PSStackAdapterError("PS_REQUIRED_OBSERVABLE_MISSING", "Export is missing spatial baseline, SLC amplitude dispersion, slant range or geometry")
             height, width = phase_ds.shape[1:]
+            _validate_geographic_scene_grid(geometry_time_contract, height, width,
+                lat_ds, lon_ds, components_ds, tile_rows=tile_rows, cancelled=cancelled)
+            if points is None:
+                points = {"window": None, "stride": [1, 1]}
+            if (not isinstance(points, dict) or set(points) != {"window", "stride"}
+                    or not isinstance(points["stride"], list) or len(points["stride"]) != 2
+                    or any(type(value) is not int or value < 1 for value in points["stride"])):
+                raise PSStackAdapterError("PS_POINT_SELECTION", "PS point selection requires an explicit window and positive two-axis stride")
+            window = points["window"]
+            if window is None:
+                y0, y1, x0, x1 = 0, height, 0, width
+            elif (not isinstance(window, list) or len(window) != 4
+                    or any(type(value) is not int or value < 0 for value in window)):
+                raise PSStackAdapterError("PS_POINT_SELECTION", "PS point selection window is invalid")
+            else:
+                y0, y1, x0, x1 = window
+                if y0 >= y1 or x0 >= x1 or y1 > height or x1 > width:
+                    raise PSStackAdapterError("PS_POINT_SELECTION", "PS point selection window is outside the geographic grid")
+            normalized_points = {"window": None if points["window"] is None else [y0, y1, x0, x1],
+                                 "stride": list(points["stride"])}
+            dy, dx = normalized_points["stride"]
             if phase_ds.shape != (len(pairs), height, width) or any(
                     ds.shape != (height, width) for ds in (amplitude_ds, range_ds, incidence_ds, lon_ds, lat_ds)):
                 raise PSStackAdapterError("PS_SHAPE_MISMATCH", "IFG and PS geometry arrays do not share one grid")
@@ -146,31 +219,35 @@ def build_ps_stack_from_scene_export(paths, output_directory: Path, *,
                 raise PSStackAdapterError("PS_PHASE_CONVENTION", "Only the explicitly audited upstream reference-times-conjugate-secondary convention is supported")
 
             def candidate_block(start, stop):
-                lon = np.asarray(lon_ds[start:stop], dtype=np.float64)
-                lat = np.asarray(lat_ds[start:stop], dtype=np.float64)
-                amplitude = np.asarray(amplitude_ds[start:stop], dtype=np.float64)
-                slant_range = np.asarray(range_ds[start:stop], dtype=np.float64)
-                incidence = np.deg2rad(np.asarray(incidence_ds[start:stop], dtype=np.float64))
+                lon = np.asarray(lon_ds[start:stop, x0:x1], dtype=np.float64)
+                lat = np.asarray(lat_ds[start:stop, x0:x1], dtype=np.float64)
+                amplitude = np.asarray(amplitude_ds[start:stop, x0:x1], dtype=np.float64)
+                slant_range = np.asarray(range_ds[start:stop, x0:x1], dtype=np.float64)
+                incidence = np.deg2rad(np.asarray(incidence_ds[start:stop, x0:x1], dtype=np.float64))
                 valid = (np.isfinite(lon) & np.isfinite(lat) & np.isfinite(amplitude) & (amplitude >= 0)
                          & np.isfinite(slant_range) & (slant_range > 0)
                          & np.isfinite(incidence) & (incidence > 0) & (incidence < np.pi / 2))
                 observations = np.zeros(valid.shape, dtype=np.uint8)
                 for pair_index in epoch_by_date.values():
-                    component = np.asarray(components_ds[pair_index, start:stop], dtype=np.int64)
-                    phase = np.asarray(phase_ds[pair_index, start:stop], dtype=np.float64)
-                    coherence = np.asarray(coherence_ds[pair_index, start:stop], dtype=np.float64)
+                    component = np.asarray(components_ds[pair_index, start:stop, x0:x1], dtype=np.int64)
+                    phase = np.asarray(phase_ds[pair_index, start:stop, x0:x1], dtype=np.float64)
+                    coherence = np.asarray(coherence_ds[pair_index, start:stop, x0:x1], dtype=np.float64)
                     observations += ((component > 0) & np.isfinite(phase) & np.isfinite(coherence)).astype(np.uint8)
-                return lon, lat, valid & (observations >= 3)
+                global_rows = np.arange(start, stop)
+                global_columns = np.arange(x0, x1)
+                selected = (((global_rows - y0) % dy == 0)[:, None]
+                    & ((global_columns - x0) % dx == 0)[None, :])
+                return lon, lat, valid & (observations >= 3) & selected
 
             # First pass counts the source-supported points and derives the
             # local UTM CRS centre without retaining a scene-sized index list.
             n_points = 0
             lon_sum = lat_sum = 0.0
             longitude_min, longitude_max = math.inf, -math.inf
-            for start in range(0, height, tile_rows):
+            for start in range(y0, y1, tile_rows):
                 if cancelled and cancelled():
                     raise PSStackAdapterError("CANCELLED", "PS stack preparation was cancelled")
-                stop = min(height, start + tile_rows)
+                stop = min(y1, start + tile_rows)
                 lon, lat, valid = candidate_block(start, stop)
                 count = int(np.count_nonzero(valid))
                 n_points += count
@@ -207,15 +284,16 @@ def build_ps_stack_from_scene_export(paths, output_directory: Path, *,
                 arrays["phase_rad"][:, reference_epoch] = 0.0
                 arrays["topo_phase_per_m"][:, reference_epoch] = 0.0
                 cursor = 0
-                for start in range(0, height, tile_rows):
+                for start in range(y0, y1, tile_rows):
                     if cancelled and cancelled():
                         raise PSStackAdapterError("CANCELLED", "PS stack preparation was cancelled")
-                    stop_row = min(height, start + tile_rows)
+                    stop_row = min(y1, start + tile_rows)
                     lon, lat, valid = candidate_block(start, stop_row)
                     rows, cols = np.nonzero(valid)
                     if not len(rows):
                         continue
                     global_rows = start + rows
+                    global_columns = x0 + cols
                     lon_values, lat_values = lon[rows, cols], lat[rows, cols]
                     stop = cursor + len(global_rows)
                     x, y = transformer.transform(lon_values, lat_values)
@@ -223,13 +301,13 @@ def build_ps_stack_from_scene_export(paths, output_directory: Path, *,
                     arrays["xy_m"][cursor:stop, 1] = y
                     arrays["lonlat_deg"][cursor:stop, 0] = lon_values
                     arrays["lonlat_deg"][cursor:stop, 1] = lat_values
-                    arrays["point_ids"][cursor:stop] = global_rows.astype(np.int64) * width + cols.astype(np.int64)
+                    arrays["point_ids"][cursor:stop] = global_rows.astype(np.int64) * width + global_columns.astype(np.int64)
                     local_rows = rows
                     arrays["amplitude_dispersion"][cursor:stop] = np.asarray(
-                        amplitude_ds[start:stop_row, :], dtype=np.float64)[local_rows, cols]
-                    slant_range = np.asarray(range_ds[start:stop_row, :], dtype=np.float64)[local_rows, cols]
+                        amplitude_ds[start:stop_row, x0:x1], dtype=np.float64)[local_rows, cols]
+                    slant_range = np.asarray(range_ds[start:stop_row, x0:x1], dtype=np.float64)[local_rows, cols]
                     incidence = np.deg2rad(np.asarray(
-                        incidence_ds[start:stop_row, :], dtype=np.float64)[local_rows, cols])
+                        incidence_ds[start:stop_row, x0:x1], dtype=np.float64)[local_rows, cols])
                     denominator = wavelength * slant_range * np.sin(incidence)
                     if np.any(~np.isfinite(denominator)) or np.any(denominator <= 0):
                         raise PSStackAdapterError("PS_GEOMETRY_INVALID", "Range/incidence geometry produced an invalid phase derivative")
@@ -237,14 +315,14 @@ def build_ps_stack_from_scene_export(paths, output_directory: Path, *,
                         pair = pairs[pair_index]
                         phase_multiplier = 1.0 if pair[1] == reference else -1.0
                         baseline_multiplier = -phase_multiplier
-                        raw_phase = np.asarray(phase_ds[pair_index, start:stop_row, :], dtype=np.float64)[local_rows, cols]
-                        component = np.asarray(components_ds[pair_index, start:stop_row, :])[local_rows, cols]
-                        coherence = np.asarray(coherence_ds[pair_index, start:stop_row, :], dtype=np.float64)[local_rows, cols]
+                        raw_phase = np.asarray(phase_ds[pair_index, start:stop_row, x0:x1], dtype=np.float64)[local_rows, cols]
+                        component = np.asarray(components_ds[pair_index, start:stop_row, x0:x1])[local_rows, cols]
+                        coherence = np.asarray(coherence_ds[pair_index, start:stop_row, x0:x1], dtype=np.float64)[local_rows, cols]
                         observed = (component > 0) & np.isfinite(raw_phase) & np.isfinite(coherence)
                         epoch_index = dates.index(date)
                         wrapped = np.angle(np.exp(1j * raw_phase))
                         arrays["phase_rad"][cursor:stop, epoch_index] = np.where(observed, phase_multiplier * wrapped, np.nan)
-                        baseline = np.asarray(baseline_ds[pair_index, start:stop_row, :], dtype=np.float64)[local_rows, cols]
+                        baseline = np.asarray(baseline_ds[pair_index, start:stop_row, x0:x1], dtype=np.float64)[local_rows, cols]
                         derivative = -4.0 * np.pi * baseline_multiplier * baseline / denominator
                         # Missing phase stays NaN. Its derivative is unused by
                         # the engine's masked observations; zero here is only
@@ -263,6 +341,8 @@ def build_ps_stack_from_scene_export(paths, output_directory: Path, *,
                     "source_manifest_sha256": hashlib.sha256(resolved["manifest"].read_bytes()).hexdigest(),
                     "metric_crs": metric_crs,
                     "source_grid": geometry_metadata,
+                    "point_selection": normalized_points,
+                    **({"geometry_time_contract": geometry_time_contract} if geometry_time_contract is not None else {}),
                     "phase_sign_conversion": "reference_times_conjugate_secondary_to_secondary_minus_reference",
                     "baseline_derivative": "-4*pi*Bperp/(wavelength*slantRangeDistance*sin(incidenceAngle)) with star-edge epoch orientation",
                     "amplitude_dispersion_source": "temporal coefficient of variation of looked true complex-SLC amplitudes",

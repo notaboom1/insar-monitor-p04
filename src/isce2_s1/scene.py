@@ -292,7 +292,8 @@ def _finish_mosaic(record, config, *, cancelled=None):
     return record
 
 
-def _export_scene(root, mosaics, dates, pairs, reference, reference_date, grid, *, cancelled=None):
+def _export_scene(root, mosaics, dates, pairs, reference, reference_date, grid, *,
+                  acquisition_instants_utc=None, cancelled=None):
     from .export import write_mintpy_inputs_streaming
     geometry = {}
     # These arrays describe the target DEM and reference orbit throughout the
@@ -334,9 +335,28 @@ def _export_scene(root, mosaics, dates, pairs, reference, reference_date, grid, 
         if "amplitudeDispersion" in geometry:
             metadata.update(PS_AMPLITUDE_DISPERSION_SOURCE="temporal_cv_of_coregistered_complex_slc_amplitudes",
                            PS_AMPLITUDE_DISPERSION_DATES=",".join(dates))
+        geometry_contract = {
+            "grid": {"kind": "geographic", "coordinate_reference": "EPSG:4326",
+                "product_shape": list(grid.shape), "width": grid.width, "height": grid.height,
+                "pixel_coordinate_convention": "centre",
+                "west": grid.west, "north": grid.north, "x_step": grid.x_step, "y_step": grid.y_step},
+            "geometry_fields": {"height": {"dataset": "height", "unit": "m"},
+                "latitude": {"dataset": "latitude", "unit": "degree"},
+                "longitude": {"dataset": "longitude", "unit": "degree"},
+                "incidenceAngle": {"dataset": "incidenceAngle", "unit": "degree"},
+                "azimuthAngle": {"dataset": "azimuthAngle", "unit": "degree",
+                    "convention": "ground_to_satellite_LOS_anticlockwise_from_north_degrees"}},
+            "los": {"positive": "toward_satellite", "incidence_dataset": "incidenceAngle",
+                "azimuth_dataset": "azimuthAngle", "vector_status": "measured angle lookups preserved"},
+            "units": {"displacement": "m", "velocity": "m/year", "longitude_latitude": "degree"},
+            "mask_semantics": {"valid": "finite scene observations and positive native component label",
+                "component_datum": "measured_overlap_ties; disconnected components retain separate labels"},
+            "phase_convention": "earlier_times_conjugate_later; geometric_difference_subtracted_once"}
         return {key: str(path) for key, path in write_mintpy_inputs_streaming(
             Path(root) / "inputs", dates, pairs, [m["paths"] for m in mosaics], geometry,
-            reference.bursts[0].wavelength, metadata=metadata, cancelled=cancelled).items()}
+            reference.bursts[0].wavelength, metadata=metadata,
+            acquisition_instants_utc=acquisition_instants_utc,
+            geometry_contract=geometry_contract, cancelled=cancelled).items()}
     finally:
         close_memmaps(geometry)
 
@@ -411,7 +431,7 @@ def process_scene_pair(reference_safe, secondary_safe, dem, output_directory, *,
     deadline = Deadline(cancelled, config.timeout_seconds)
     check_cancelled(deadline)
     references, first, reference_id = _prepare_scene(reference_safe, reference_orbit, swaths, config)
-    _, second, _ = _prepare_scene(secondary_safe, secondary_orbit, swaths, config)
+    second_references, second, _ = _prepare_scene(secondary_safe, secondary_orbit, swaths, config)
     if first >= second:
         raise ProcessingError("SCENE_PAIR_ORDER", "Scene pairs require an earlier reference and a later secondary UTC date")
     inputs = [reference_safe, secondary_safe, *[p for p in (reference_orbit, secondary_orbit, dem_path) if p is not None]]
@@ -423,7 +443,13 @@ def process_scene_pair(reference_safe, secondary_safe, dem, output_directory, *,
     root = reserve_output(output_directory, inputs)
     started = time.monotonic()
     record = _start_record("ISCE2_S1_GEOGRAPHIC_SCENE_PAIR", root, config, mosaic_config, grid, swaths, terrain, qualification)
+    acquisition_instants = [references[swaths[0]].acquisition_instant_utc,
+                            second_references[swaths[0]].acquisition_instant_utc]
+    swath_instants = {name: [references[name].acquisition_instant_utc,
+                             second_references[name].acquisition_instant_utc] for name in swaths}
     record.update(pair=[first, second], reference_date=first, reference_id=reference_id,
+                  time_reference_swath=swaths[0], acquisition_instants_utc=acquisition_instants,
+                  swath_acquisition_instants_utc=swath_instants,
                   phase_convention="earlier_times_conjugate_later; geometric_difference_subtracted_once")
     try:
         if dem_path is not None:
@@ -451,7 +477,7 @@ def process_scene_pair(reference_safe, secondary_safe, dem, output_directory, *,
         record["mosaic"] = _finish_mosaic(combined, config, cancelled=deadline)
         if export_mintpy:
             record["exports"] = _export_scene(root, [combined], [first, second], [(first, second)],
-                                               references[swaths[0]], first, grid, cancelled=deadline)
+                references[swaths[0]], first, grid, acquisition_instants_utc=acquisition_instants, cancelled=deadline)
         record.update(status="COMPLETED", elapsed_seconds=time.monotonic() - started,
                       artifacts=_artifacts(root, cancelled=deadline))
         from .acceptance import finalize_qualification
@@ -493,8 +519,13 @@ def process_scene_stack(acquisitions, dem, output_directory, *, grid, swaths=("I
     root = reserve_output(output_directory, inputs)
     started = time.monotonic()
     record = _start_record("ISCE2_S1_GEOGRAPHIC_SCENE_STACK", root, config, mosaic_config, grid, swaths, terrain, qualification)
+    acquisition_instants = [by_swath[swaths[0]][date][1].acquisition_instant_utc for date in dates]
+    swath_instants = {name: [by_swath[name][date][1].acquisition_instant_utc for date in dates] for name in swaths}
     record.update(dates=dates, pairs=[list(edge) for edge in edges], reference_date=reference_date,
-                  reference_id=reference_id, mosaics={}, phase_convention="earlier_times_conjugate_later; geometric_difference_subtracted_once")
+                  reference_id=reference_id, time_reference_swath=swaths[0],
+                  acquisition_instants_utc=acquisition_instants,
+                  swath_acquisition_instants_utc=swath_instants, mosaics={},
+                  phase_convention="earlier_times_conjugate_later; geometric_difference_subtracted_once")
     try:
         if dem_path is not None:
             _merge_inputs(record, input_fingerprints([dem_path], cancelled=deadline))
@@ -550,7 +581,7 @@ def process_scene_stack(acquisitions, dem, output_directory, *, grid, swaths=("I
             raise ProcessingError("PS_EXPORT_REQUIRES_GEOGRAPHIC_STACK","PS candidate support requires the validated geographic HDF5 export")
         if export_mintpy:
             record["exports"] = _export_scene(root, mosaics, dates, edges, references[swaths[0]],
-                                               reference_date, grid, cancelled=deadline)
+                reference_date, grid, acquisition_instants_utc=acquisition_instants, cancelled=deadline)
         record.update(status="COMPLETED", elapsed_seconds=time.monotonic() - started,
                       artifacts=_artifacts(root, cancelled=deadline))
         from .acceptance import finalize_qualification

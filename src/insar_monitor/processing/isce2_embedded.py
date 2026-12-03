@@ -244,7 +244,8 @@ def _match_safe(acquisition, entry, root, cache, config, cancelled):
     if actual != declared:
         _reject("SAFE_METADATA_MISMATCH", "SAFE satellite/mode/orbit/pass/subswath/polarization differs from preparation")
     start, stop = _utc(acquisition.get("start_utc")), _utc(acquisition.get("stop_utc"))
-    if stop <= start or start.strftime("%Y%m%dT%H%M%S") != swath.acquisition_id:
+    if (stop <= start or start.strftime("%Y%m%dT%H%M%S") != swath.acquisition_id
+            or _utc(swath.acquisition_instant_utc) != start):
         _reject("SAFE_TIME_MISMATCH", "SAFE acquisition time differs from the prepared epoch")
     if any(b.sensing_start < start.timestamp() - b.azimuth_interval or b.sensing_stop > stop.timestamp() + b.azimuth_interval for b in swath.bursts):
         _reject("SAFE_TIME_MISMATCH", "Prepared acquisition interval does not contain the selected SAFE burst grid")

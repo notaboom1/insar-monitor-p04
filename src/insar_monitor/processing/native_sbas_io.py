@@ -596,6 +596,56 @@ class StackReader:
                                     or geometry_dataset.shape != tuple(product_shape)
                                     or _text(geometry_dataset.attrs.get("UNIT", "")) != unit):
                                 raise ValueError(f"geometry field {name}")
+                        if grid.get("kind") == "geographic":
+                            height, width = product_shape
+                            west, north = float(grid["west"]), float(grid["north"])
+                            x_step, y_step = float(grid["x_step"]), float(grid["y_step"])
+                            if (grid.get("coordinate_reference") != "EPSG:4326"
+                                    or grid.get("pixel_coordinate_convention") != "centre"
+                                    or grid.get("width") != width or grid.get("height") != height
+                                    or not all(math.isfinite(value) for value in (west, north, x_step, y_step))
+                                    or x_step <= 0 or y_step >= 0
+                                    or not -180 <= west <= west + (width - 1) * x_step <= 180
+                                    or not -90 <= north + (height - 1) * y_step <= north <= 90):
+                                raise ValueError("geographic grid definition")
+                            for key, expected_value in (("CRS", "EPSG:4326"), ("COORDINATE_SYSTEM", "geographic")):
+                                if _text(geometry_handle.attrs.get(key, "")) != expected_value:
+                                    raise ValueError(f"geographic geometry attribute {key}")
+                            for key, expected_value in (("X_FIRST", west), ("Y_FIRST", north),
+                                                        ("X_STEP", x_step), ("Y_STEP", y_step)):
+                                observed = float(geometry_handle.attrs.get(key, math.nan))
+                                if not math.isfinite(observed) or not math.isclose(observed, expected_value, rel_tol=0, abs_tol=1e-12):
+                                    raise ValueError(f"geographic geometry attribute {key}")
+                            latitude_dataset = geometry_handle["latitude"]
+                            longitude_dataset = geometry_handle["longitude"]
+                            tolerance = max(1e-10, abs(x_step) * 1e-7, abs(y_step) * 1e-7)
+                            with h5py.File(self.path, "r") as stack_handle:
+                                components = stack_handle.get("connectComponent")
+                                if (not isinstance(components, h5py.Dataset) or components.is_virtual
+                                        or components.external or components.ndim != 3
+                                        or components.shape[1:] != (height, width)):
+                                    raise ValueError("geographic component support")
+                                columns = west + np.arange(width, dtype=np.float64) * x_step
+                                for start in range(0, height, 128):
+                                    stop = min(height, start + 128)
+                                    rows = north + np.arange(start, stop, dtype=np.float64) * y_step
+                                    expected_latitude = rows[:, None]
+                                    expected_longitude = columns[None, :]
+                                    actual_latitude = np.asarray(latitude_dataset[start:stop], dtype=np.float64)
+                                    actual_longitude = np.asarray(longitude_dataset[start:stop], dtype=np.float64)
+                                    finite_latitude, finite_longitude = np.isfinite(actual_latitude), np.isfinite(actual_longitude)
+                                    if (np.any(np.isinf(actual_latitude)) or np.any(np.isinf(actual_longitude))
+                                            or np.any(finite_latitude != finite_longitude)):
+                                        raise ValueError("geographic lookup NoData semantics")
+                                    finite = finite_latitude & finite_longitude
+                                    if (np.any(finite & (np.abs(actual_latitude - expected_latitude) > tolerance))
+                                            or np.any(finite & (np.abs(actual_longitude - expected_longitude) > tolerance))):
+                                        raise ValueError("geographic lookup differs from the frozen pixel-centre grid")
+                                    support = np.zeros((stop - start, width), dtype=bool)
+                                    for pair_index in range(components.shape[0]):
+                                        support |= np.asarray(components[pair_index, start:stop, :]) > 0
+                                    if np.any(support & ~finite):
+                                        raise ValueError("observed geographic pixels lack finite coordinate lookups")
                 except (OSError, KeyError, TypeError, ValueError) as exc:
                     raise NativeSBASIOError("GEOMETRY_GRID_MISMATCH", "measured geometry datasets disagree with the frozen grid") from exc
                 current_geometry = geometry_path.stat()

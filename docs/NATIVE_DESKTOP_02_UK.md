@@ -16,7 +16,7 @@
 | 256 епох / 512 IFG | Динамічні byte/index budgets, sparse LSMR, точні вибрані дисперсії | Пам'ять, диск, чисельна обумовленість і заданий обсяг роботи залишаються обмеженими ресурсами |
 | Імпорт до 2 млн IFG×піксель | Потоковий імпорт усієї сітки ISCE та читання/запис 2D блоками | Неприпустимо великий HDF5 storage chunk відхиляється до декомпресії |
 | Продуктивність повної сцени не виміряна | Повна prepared-IFG сітка Fernandina 102×450×600 розрахована і перевірена | Це один реальний набір, не оцінка всіх повнорозмірних Sentinel-1 SLC стеків |
-| Немає GUI/черги/installer wiring | Локальний UI, worker jobs, cancel, журнал, карта/часовий ряд; Windows packaging і launcher | Фактичне приймання інсталяції та роботи на чистій Windows має окремий статус у build/validation reports |
+| Немає GUI/черги/installer wiring | Локальний UI, worker jobs, cancel/resume, журнал, карта/часовий ряд; per-burst SAFE і зведені geographic scene → SBAS/PS jobs; Windows packaging | Реальний multi-burst scene та Windows package acceptance ще мають бути виконані на даних і точному commit |
 
 ## Запуск користувачем
 
@@ -24,7 +24,7 @@
 
 1. Натиснути **Відкрити приклад Fernandina · справжні дані**, щоб заповнити форму фактичним bundled crop. Дані мають CC-BY attribution. Це підготовлені вимірювання, а не генератор синтетичної сцени.
 2. Натиснути **Додати до черги**. Після завершення відкрити результат.
-3. Натиснути піксель на карті для часового ряду. Карта показує LOS у мм/рік; додатний знак означає рух до супутника. Для SBAS це радарна сітка рядок/стовпець, без вигаданих географічних координат.
+3. Натиснути піксель на карті для часового ряду. Карта показує LOS у мм/рік; додатний знак означає рух до супутника. Для per-burst SBAS це радарна сітка; scene SBAS використовує спільну WGS84 сітку та перевірений geometry lookup.
 4. Для своїх даних вибрати потрібний маршрут і локальні файли. Файли не надсилаються в інтернет.
 5. Для завершення застосунку натиснути **Завершити роботу**. Закриття вкладки саме по собі не є командою скасувати обчислення.
 
@@ -153,6 +153,45 @@ SAFE має бути розпакованою директорією. Для о�
 
 `point_id=row*full_width+column` належить **повній common-reference SLC сітці**, до multilooking. Указаний reference мусить потрапити до явного window/stride і мати потрібні спостереження. Жодного прихованого thinning немає. Вхід PS створюється з фактичних coregistered SLC, геометричної фази, signed baseline, range/incidence і координат WGS84. Правильність знака перевірена окремою геометричною похідною та тестами відомих зміщень.
 
+### Зведений geographic scene → SBAS або PS
+
+Для кількох bursts/swaths виберіть `scene_sbas` або `scene_ps` та вставте повний job JSON у розділ **Повний опис задачі**. Кожний swath має власний preparation manifest і exact map шляхів `{acquisition_id: {safe, orbit}}`; `asset_root` може бути спільним або окремим каталогом на swath. Одна сцена вимагає однакових UTC дат, master, DEM, datum і mask semantics на всіх swaths. Точний instant кожного swath зв'язується з SAFE; вісь зведеного продукту використовує instant першого swath у впорядкованому списку (`IW1`, `IW2`, `IW3`), а інші instants залишаються в замороженому scene request. `grid` є явним `isce2_s1.mosaic.GeoGrid` із WGS84 pixel centres; задайте його так, щоб він охоплював потрібне зведене AOI, бо застосунок не виводить AOI автоматично.
+
+Перед створенням manifests отримайте точний digest цього desktop build із `/api/capabilities.scene_preparation.engine_build_digest` і запишіть його у кожний manifest як `engine.build_digest`. Preflight перевірить digest, конфігурації, дату/мережу, grid і ресурсний бюджет; сам worker повторно перевірить фактичні SAFE, EOF, DEM, masks та source hashes. Example нижче показує форму `scene_sbas`; шляхи, reference та grid треба замінити своїми:
+
+```json
+{
+  "schema_version": "insar-native-job/1",
+  "kind": "scene_sbas",
+  "timeout_seconds": 86400,
+  "preparation_manifests": {
+    "IW1": "C:\\data\\prep\\IW1.json",
+    "IW2": "C:\\data\\prep\\IW2.json"
+  },
+  "acquisition_paths": {
+    "IW1": {
+      "acq-20240101": {"safe": "C:\\data\\IW1\\20240101.SAFE", "orbit": "C:\\data\\20240101.EOF"},
+      "acq-20240113": {"safe": "C:\\data\\IW1\\20240113.SAFE", "orbit": "C:\\data\\20240113.EOF"}
+    },
+    "IW2": {
+      "acq-20240101": {"safe": "C:\\data\\IW2\\20240101.SAFE", "orbit": "C:\\data\\20240101.EOF"},
+      "acq-20240113": {"safe": "C:\\data\\IW2\\20240113.SAFE", "orbit": "C:\\data\\20240113.EOF"}
+    }
+  },
+  "asset_root": "C:\\data\\prepared-assets",
+  "dem": "C:\\data\\prepared-assets\\dem.tif",
+  "pair_config": {"swath": "IW1", "polarization": "VV", "coregistration": "geometry", "unwrap": true},
+  "grid": {"west": 30.0, "north": 50.0, "x_step": 0.0003, "y_step": -0.0003, "width": 1000, "height": 1000},
+  "mosaic_config": {"memory_limit_mb": 2048, "minimum_overlap_samples": 64},
+  "connections": 2,
+  "parameters": {"reference_pixel": [500, 500], "reference_epoch": "20240101", "uncertainty_mode": "residual_iid"}
+}
+```
+
+For `scene_ps`, use `kind="scene_ps"`, at least four dates, PS `parameters.reference_point_id` (global common-grid ID), `ps_execution`, and `ps_points` in the top-level request. `ps_points` is `{"window": [row_start,row_stop,column_start,column_stop] or null, "stride": [dy,dx]}`; window limits are half-open. Window and stride are part of the frozen scene request and resource estimate. `scene_sbas` and `scene_ps` both export one common geographic grid; the scene processor measures cross-burst/swath phase ties and preserves disconnected component labels rather than inventing a gauge.
+
+Scene export carries exact SAFE UTC instants, measured WGS84 lookup arrays, LOS-angle geometry, NoData/masks and component datum into native products. For `scene_sbas`, `parameters.reference_epoch` may be a `YYYYMMDD` label or an exact UTC instant; preflight resolves it to the exact instant stored in the geometry/time contract. SBAS map clicks and CSV exports resolve the selected row/column through the hash-bound geometry asset. `scene_ps` stores the same WGS84 coordinates with global grid point IDs and uses bound exact UTC instants when calculating elapsed years; stacks without an exact-time contract retain calendar-day timing. Resume may reuse a complete verified scene stage; an interruption before its commit requires a new job.
+
 ## Поправки
 
 Докладні формули, вхідний manifest та незалежні чисельні перевірки наведено в `NATIVE_SBAS_CORRECTIONS_UK.md`.
@@ -223,3 +262,5 @@ python -m pytest -q
 `python scripts/check_native_desktop_windows.py --bundle-dir C:\\PATH_TO_PAYLOAD --output-dir C:\\NEW_ACCEPTANCE_REPORT`.
 
 Для source-level перевірок браузера є `scripts/browser_native_desktop_smoke.py`. Поточне середовище не дозволило запустити Chromium: системна відмова socket(), а cloud browser не мав доступу до loopback сервера. Візуальний/browser acceptance не заявляється. API/child-process/job/result checks виконуються окремо й наведені у validation report.
+
+Workflow `.github/workflows/native-desktop-acceptance.yml` збирає та приймає пакети з точного commit SHA на `main`/`release/**`/`v*`; ручний запуск може задати `candidate_sha`. Build artifact, Windows checkout і evidence artifact використовують SHA, реально checkout-нутий build job. Це package/runtime acceptance, а не реальна multi-burst наукова валідація.

@@ -189,13 +189,130 @@ def validate_native_job(spec: dict[str, Any], *, allow_missing_esd_prior: bool =
     if type(spec) is not dict or spec.get("schema_version") != SCHEMA_VERSION:
         _fail("JOB_SCHEMA_INVALID", f"schema_version must be {SCHEMA_VERSION}")
     kind = spec.get("kind")
-    if kind not in ("sbas", "ps", "safe_sbas", "safe_ps"):
-        _fail("JOB_KIND_INVALID", "choose sbas, ps, safe_sbas or safe_ps")
+    if kind not in ("sbas", "ps", "safe_sbas", "safe_ps", "scene_sbas", "scene_ps"):
+        _fail("JOB_KIND_INVALID", "choose sbas, ps, safe_sbas, safe_ps, scene_sbas or scene_ps")
     seconds = spec.get("timeout_seconds", 3600.0)
     if type(seconds) not in (int, float) or not 0 < seconds <= 7 * 86400:
         _fail("TIMEOUT_INVALID", "timeout_seconds must be positive and at most seven days")
     result = {"schema_version": SCHEMA_VERSION, "kind": kind, "timeout_seconds": float(seconds)}
     common = {"schema_version", "kind", "timeout_seconds"}
+    if kind in ("scene_sbas", "scene_ps"):
+        allowed = common | {"preparation_manifests", "acquisition_paths", "asset_root", "dem",
+            "pair_config", "grid", "mosaic_config", "pairs", "connections", "atmospheric_files",
+            "qualification_policy", "qualification_evidence", "parameters", "ps_execution", "ps_points",
+            "stable_control_ids", "scene_request", "scene_build_digest"}
+        _object(spec, allowed, ("preparation_manifests", "acquisition_paths", "asset_root", "dem",
+            "pair_config", "grid", "mosaic_config", "parameters"), "scene job")
+        preparations = spec["preparation_manifests"]
+        if (type(preparations) is not dict or not preparations
+                or any(name not in {"IW1", "IW2", "IW3"} for name in preparations)):
+            _fail("SCENE_PREPARATIONS", "preparation_manifests must map selected IW names to verified manifest paths")
+        result["preparation_manifests"] = {name: _input_path(path) for name, path in sorted(preparations.items())}
+        acquisition_paths = spec["acquisition_paths"]
+        if type(acquisition_paths) is not dict or set(acquisition_paths) != set(preparations):
+            _fail("SCENE_ACQUISITION_PATHS", "acquisition_paths must map exactly the prepared subswaths")
+        result["acquisition_paths"] = {}
+        for swath, acquisitions in sorted(acquisition_paths.items()):
+            if type(acquisitions) is not dict or not acquisitions:
+                _fail("SCENE_ACQUISITION_PATHS", "Each prepared subswath needs acquisition paths")
+            result["acquisition_paths"][swath] = {}
+            for acquisition_id, paths in sorted(acquisitions.items()):
+                _object(paths, {"safe", "orbit"}, ("safe",), "scene acquisition path")
+                normalized_paths = {"safe": _input_path(paths["safe"], directory=True)}
+                if "orbit" in paths:
+                    normalized_paths["orbit"] = _input_path(paths["orbit"])
+                result["acquisition_paths"][swath][acquisition_id] = normalized_paths
+        roots = spec["asset_root"]
+        if isinstance(roots, str):
+            result["asset_root"] = _input_path(roots, directory=True)
+        elif type(roots) is dict and set(roots) == set(preparations):
+            result["asset_root"] = {name: _input_path(path, directory=True) for name, path in sorted(roots.items())}
+        else:
+            _fail("ASSET_ROOT_INVALID", "asset_root must be one directory or an exact mapping of prepared subswaths")
+        result["dem"] = _input_path(spec["dem"])
+        try:
+            from isce2_s1.mosaic import GeoGrid, MosaicConfig
+            from isce2_s1.pipeline import PairConfig
+            if type(spec["pair_config"]) is not dict:
+                _fail("CONFIG_INVALID", "pair_config must be a JSON object")
+            pair = PairConfig(**spec["pair_config"])
+            pair.validate()
+            if pair.selected_bursts is not None:
+                _fail("PREPARED_SCOPE_MISMATCH", "Scene jobs require complete prepared burst layouts")
+            if not pair.unwrap:
+                _fail("UNWRAPPING_REQUIRED", "Scene SBAS and PS exports require unwrap=true")
+            result["pair_config"] = _json_copy(asdict(pair))
+            if pair.esd_prior is not None:
+                from isce2_s1.esd_prior import normalize_esd_prior
+                result["pair_config"]["esd_prior"] = normalize_esd_prior(pair.esd_prior)
+                evidence_path = result["pair_config"]["esd_prior"].get("source", {}).get("evidence_path")
+                if evidence_path:
+                    result["pair_config"]["esd_prior"]["source"]["evidence_path"] = _input_path(evidence_path)
+            if type(spec["grid"]) is not dict:
+                _fail("SCENE_GRID_INVALID", "grid must be an explicit WGS84 GeoGrid object")
+            grid = GeoGrid(**spec["grid"])
+            grid.validate()
+            result["grid"] = _json_copy(asdict(grid))
+            if kind == "scene_ps":
+                from .isce2_scene_embedded import _scene_ps_points
+                result["ps_points"] = _scene_ps_points(spec.get("ps_points"), grid)
+            elif "ps_points" in spec:
+                _fail("PS_POINT_SELECTION", "ps_points is supported only for scene_ps jobs")
+            if type(spec["mosaic_config"]) is not dict:
+                _fail("SCENE_CONFIG", "mosaic_config must be a JSON object")
+            mosaic = MosaicConfig(**spec["mosaic_config"])
+            mosaic.validate(grid)
+            result["mosaic_config"] = _json_copy(asdict(mosaic))
+        except (TypeError, ValueError, AttributeError) as exc:
+            if isinstance(exc, NativePipelineError):
+                raise
+            raise NativePipelineError(getattr(exc, "code", "SCENE_CONFIG"), str(exc)) from exc
+        kind_method = "sbas" if kind == "scene_sbas" else "ps"
+        result["parameters"] = _parameters(spec["parameters"], kind_method)
+        if kind == "scene_ps":
+            if result["parameters"].get("reference_point_id") is None:
+                _fail("REFERENCE_REQUIRED", "Scene PS requires an explicit reference_point_id in the common grid")
+            result["ps_execution"] = _ps_execution(spec.get("ps_execution"))
+            if "stable_control_ids" in spec:
+                result["stable_control_ids"] = _ids(spec["stable_control_ids"], "stable_control_ids")
+            if "connections" in spec:
+                _fail("NETWORK_INVALID", "scene_ps always builds its measured reference-star network; omit connections")
+        elif "ps_execution" in spec or "stable_control_ids" in spec:
+            _fail("PS_CONFIG_INVALID", "ps_execution and stable_control_ids are supported only for scene_ps")
+        result["pairs"] = None
+        if "pairs" in spec:
+            if "connections" in spec or type(spec["pairs"]) is not list or not spec["pairs"]:
+                _fail("NETWORK_INVALID", "Supply a nonempty pairs list or connections, not both")
+            pairs = []
+            for edge in spec["pairs"]:
+                if type(edge) is not list or len(edge) != 2:
+                    _fail("NETWORK_INVALID", "Every scene pair needs two YYYYMMDD dates")
+                edge = [_date(value) for value in edge]
+                if edge[0] >= edge[1] or edge in pairs:
+                    _fail("NETWORK_INVALID", "Scene pairs must be unique and chronological")
+                pairs.append(edge)
+            result["pairs"] = pairs
+        else:
+            connections = spec.get("connections", 2)
+            if type(connections) is not int or connections < 1:
+                _fail("NETWORK_INVALID", "connections must be a positive integer")
+            result["connections"] = connections
+        if "atmospheric_files" in spec:
+            if type(spec["atmospheric_files"]) is not dict:
+                _fail("SCENE_ATMOSPHERE_SCOPE", "atmospheric_files must map dates to local files")
+            result["atmospheric_files"] = {date: _input_path(path) for date, path in sorted(spec["atmospheric_files"].items())}
+        for name in ("qualification_policy", "qualification_evidence"):
+            if name in spec:
+                result[name] = _input_path(spec[name])
+        if "scene_request" in spec:
+            if type(spec["scene_request"]) is not dict:
+                _fail("SCENE_PREPARATION_INVALID", "scene_request must be a JSON object generated by this installed host")
+            result["scene_request"] = _json_copy(spec["scene_request"])
+        if "scene_build_digest" in spec:
+            if type(spec["scene_build_digest"]) is not str or not re.fullmatch(r"[0-9a-f]{64}", spec["scene_build_digest"]):
+                _fail("ENGINE_BUILD_MISMATCH", "scene_build_digest must be a SHA-256 string")
+            result["scene_build_digest"] = spec["scene_build_digest"]
+        return result
     if kind in ("sbas", "ps"):
         allowed = common | {"input", "parameters", "input_format" if kind == "sbas" else "stable_control_ids"}
         if kind == "ps":
@@ -350,12 +467,120 @@ def validate_native_job(spec: dict[str, Any], *, allow_missing_esd_prior: bool =
     return result
 
 
+def _scene_reference_instant(scene_request, requested):
+    dates = scene_request["dates"]
+    instants = scene_request["acquisition_instants_utc"]
+    if not isinstance(instants, list) or len(instants) != len(dates):
+        _fail("SCENE_TIME_CONTRACT_INVALID", "Scene request has no exact UTC instant for every epoch")
+    by_date = dict(zip(dates, instants))
+    if type(requested) is int:
+        if not 0 <= requested < len(instants):
+            _fail("REFERENCE_EPOCH_UNKNOWN", "SBAS reference epoch index is outside the scene date axis")
+        return instants[requested]
+    if isinstance(requested, str):
+        label = requested.strip()
+        date_label = label.replace("-", "")
+        if date_label in by_date:
+            return by_date[date_label]
+        try:
+            parsed = datetime.fromisoformat(label.replace("Z", "+00:00"))
+            if parsed.tzinfo is None or parsed.utcoffset() is None:
+                raise ValueError("UTC offset required")
+            canonical = parsed.astimezone(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
+        except (ValueError, OverflowError):
+            canonical = None
+        if canonical in instants:
+            return canonical
+    _fail("REFERENCE_EPOCH_UNKNOWN", "SBAS reference epoch must identify a scene date or its exact UTC instant")
+
+
+def _preflight_scene_job(normalized, plan):
+    try:
+        from isce2_s1.mosaic import GeoGrid, MosaicConfig
+        from isce2_s1.pipeline import PairConfig
+        from .isce2_scene_embedded import installed_scene_build_digest, prepare_scene_request
+
+        manifests = {name: _read_json(path) for name, path in normalized["preparation_manifests"].items()}
+        build_digest = installed_scene_build_digest()
+        if normalized.get("scene_build_digest") not in (None, build_digest):
+            _fail("ENGINE_BUILD_MISMATCH", "Scene request was prepared for a different installed processor/runtime")
+        scene_request = prepare_scene_request(manifests, config=PairConfig(**normalized["pair_config"]),
+            grid=GeoGrid(**normalized["grid"]), mosaic_config=MosaicConfig(**normalized["mosaic_config"]),
+            expected_build_digest=build_digest, export_mintpy=True,
+            export_ps_candidates=normalized["kind"] == "scene_ps", pairs=normalized.get("pairs"),
+            ps_points=normalized.get("ps_points"),
+            atmospheric_files=normalized.get("atmospheric_files"),
+            qualification_policy=normalized.get("qualification_policy"))
+        if (normalized["kind"] == "scene_sbas" and normalized.get("pairs") is None
+                and normalized.get("connections") != scene_request["parameters"]["connections"]):
+            _fail("SCENE_NETWORK_MISMATCH", "Requested connections differ from the verified per-swath preparations")
+        if normalized.get("scene_request") not in (None, scene_request):
+            _fail("SCENE_PARAMETERS_MISMATCH", "Submitted scene request differs from the installed host's canonical parameters")
+        normalized["scene_request"] = scene_request
+        normalized["scene_build_digest"] = build_digest
+        if normalized["kind"] == "scene_sbas":
+            normalized["parameters"]["reference_epoch"] = _scene_reference_instant(
+                scene_request, normalized["parameters"]["reference_epoch"])
+        plan["inventory"] = {"mode": "one_geographic_scene_job", "swaths": scene_request["swaths"],
+            "acquisition_dates": scene_request["dates"], "reference_date": scene_request["reference_date"],
+            "acquisition_instants_utc": scene_request["acquisition_instants_utc"],
+            "grid": scene_request["parameters"]["grid"], "scene_preparation_id": scene_request["scene_preparation_id"],
+            "export": "geographic_mintpy_inputs" if normalized["kind"] == "scene_sbas" else "geographic_ps_candidates"}
+        pixels = normalized["grid"]["width"] * normalized["grid"]["height"]
+        plan["resource_estimate"] = {"method": "common_geographic_scene_grid_upper_bound",
+            "grid_pixels": pixels, "grid_shape": [normalized["grid"]["height"], normalized["grid"]["width"]],
+            "memory_limit_mb": normalized["mosaic_config"]["memory_limit_mb"],
+            "max_output_pixels": normalized["mosaic_config"]["max_output_pixels"]}
+        if normalized["kind"] == "scene_ps":
+            dates = scene_request["dates"]
+            points = normalized["ps_points"]
+            y0, y1, x0, x1 = points["window"] or [0, normalized["grid"]["height"], 0, normalized["grid"]["width"]]
+            dy, dx = points["stride"]
+            candidate_upper_bound = len(range(y0, y1, dy)) * len(range(x0, x1, dx))
+            reference_point = int(normalized["parameters"]["reference_point_id"])
+            if reference_point < 0 or reference_point >= pixels:
+                _fail("REFERENCE_ID_RANGE", "Scene PS reference_point_id must be a zero-based cell ID in the common geographic grid")
+            reference_row, reference_column = divmod(reference_point, normalized["grid"]["width"])
+            if (not y0 <= reference_row < y1 or not x0 <= reference_column < x1
+                    or (reference_row - y0) % dy or (reference_column - x0) % dx):
+                _fail("REFERENCE_NOT_SAMPLED", "Scene PS reference point must fall inside the selected window and stride")
+            model = _pipeline_config(normalized["parameters"])
+            support = _ps_temporal_support(dates, scene_request["reference_date"], normalized["parameters"],
+                                           source="scene_ps common geographic grid")
+            execution = normalized["ps_execution"]
+            if execution["mode"] == "standard":
+                _ps_budget(candidate_upper_bound, len(dates), model,
+                           candidate_upper_bound * (len(dates) * 32 + 256))
+                estimated_result = candidate_upper_bound * (512 + 64 * len(dates))
+                plan["resource_estimate"].update(ps_execution=execution, candidate_upper_bound=candidate_upper_bound,
+                    estimated_ps_result_bytes=estimated_result, temporal_support=support)
+            else:
+                tile = execution["tile_config"]
+                bytes_per_point = len(dates) * 8 * 18 + model.network_neighbors * 128
+                capacity = min(tile["max_tile_points"], model.max_working_memory_mb * 1024**2 // max(1, bytes_per_point))
+                if capacity < model.min_selected_points:
+                    _fail("PS_TILE_MEMORY_LIMIT", "Configured memory cannot hold the minimum scene PS tile")
+                merge_minimum = (candidate_upper_bound * (len(dates) * 8 * 8 + 192)
+                    + 2 * min(tile["max_tile_points"], candidate_upper_bound) * (len(dates) * 8 * 9 + 256))
+                if merge_minimum > tile["max_merge_memory_mb"] * 1024**2:
+                    _fail("PS_TILE_MERGE_MEMORY_LIMIT", "Upper-bound scene PS merge exceeds max_merge_memory_mb; reduce AOI/grid or increase the explicit merge budget")
+                plan["resource_estimate"].update(ps_execution=execution, candidate_upper_bound=candidate_upper_bound,
+                    tile_point_capacity=int(capacity), estimated_minimum_merge_bytes=int(merge_minimum),
+                    estimated_ps_result_bytes=candidate_upper_bound * (512 + 64 * len(dates)), temporal_support=support)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        plan["ready"] = False
+        plan["blocking_issues"].append({"code": getattr(exc, "code", "SCENE_PREFLIGHT_FAILED"), "message": str(exc)})
+    return plan
+
+
 def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
     """Inventory a local job before queueing; SAFE mode reads metadata, never SLC pixels."""
     normalized = validate_native_job(spec, allow_missing_esd_prior=True)
     plan = {"schema_version": "insar-native-preflight/1", "kind": normalized["kind"],
             "ready": True, "blocking_issues": [], "warnings": [],
             "normalized_specification": normalized}
+    if normalized["kind"] in ("scene_sbas", "scene_ps"):
+        return _preflight_scene_job(normalized, plan)
     if not normalized["kind"].startswith("safe_"):
         plan["inventory"] = {"input": normalized["input"], "mode": "prepared_product_header"}
         if normalized["kind"] == "ps":
@@ -1549,7 +1774,24 @@ def _safe_ps_stack(root, manifest, burst, settings, job, *, working_directory,
 
 
 def _input_paths(spec):
-    if spec["kind"].startswith("safe_"):
+    if spec["kind"].startswith("scene_"):
+        paths = [Path(spec["dem"]), *[Path(value) for value in spec["preparation_manifests"].values()]]
+        if isinstance(spec["asset_root"], dict):
+            paths.extend(Path(path) for path in spec["asset_root"].values())
+        else:
+            paths.append(Path(spec["asset_root"]))
+        for acquisitions in spec["acquisition_paths"].values():
+            for item in acquisitions.values():
+                paths.extend(Path(value) for value in item.values())
+        paths.extend(Path(value) for value in spec.get("atmospheric_files", {}).values())
+        for name in ("qualification_policy", "qualification_evidence"):
+            if spec.get(name):
+                paths.append(Path(spec[name]))
+        prior = spec.get("pair_config", {}).get("esd_prior")
+        if prior and prior.get("source", {}).get("evidence_path"):
+            paths.append(Path(prior["source"]["evidence_path"]))
+        parameters = [spec["parameters"]]
+    elif spec["kind"].startswith("safe_"):
         paths = [Path(spec["dem"])]
         for item in spec["acquisitions"]:
             paths.extend(Path(value) for value in item.values())
@@ -1574,10 +1816,10 @@ def _input_paths(spec):
 def _native_resume_engine_fingerprint(spec):
     digest = hashlib.sha256()
     roots = [Path(__file__).parent, Path(__file__).parents[1]]
-    if spec["kind"].startswith("safe_"):
+    if spec["kind"].startswith(("safe_", "scene_")):
         import isce2_s1
         roots.append(Path(isce2_s1.__file__).parent)
-    if spec["kind"] in ("ps", "safe_ps"):
+    if spec["kind"] in ("ps", "safe_ps", "scene_ps"):
         import psinsar
         roots.append(Path(psinsar.__file__).parent)
     for root in roots:
@@ -1587,10 +1829,10 @@ def _native_resume_engine_fingerprint(spec):
             with path.open("rb") as stream:
                 while block := stream.read(1024 * 1024):
                     digest.update(block)
-    if spec["kind"] in ("ps", "safe_ps"):
+    if spec["kind"] in ("ps", "safe_ps", "scene_ps"):
         from psinsar.pipeline import _engine_digest
         digest.update(_engine_digest().encode("ascii"))
-    if spec["kind"].startswith("safe_"):
+    if spec["kind"].startswith(("safe_", "scene_")):
         from isce2_s1.acceptance import engine_fingerprint
         digest.update(engine_fingerprint().encode("ascii"))
     return digest.hexdigest()
@@ -1638,6 +1880,215 @@ def _verify_safe_stack_checkpoint(safe_root, spec, job):
     if manifest.get("engine_fingerprint") != engine_fingerprint():
         _fail("RESUME_ENGINE_CHANGED", "SAFE engine source/runtime changed since the committed stage")
     return manifest, sha256_file(manifest_path)
+
+
+def _verify_scene_checkpoint(scene_root, spec, job):
+    """Reuse only a fully committed geographic scene with intact source/artifact hashes."""
+    scene_root = Path(scene_root)
+    execution_path = scene_root / "embedded-scene-host-execution.json"
+    manifest_path = scene_root / "manifest.json"
+    try:
+        execution = _read_json(execution_path)
+        manifest = _read_json(manifest_path)
+    except (OSError, ValueError) as exc:
+        raise NativePipelineError("RESUME_RESTART_REQUIRED", "Scene processing stopped before a committed manifest") from exc
+    if (execution.get("status") != "COMPLETED"
+            or execution.get("scene_preparation_id") != spec["scene_request"]["scene_preparation_id"]
+            or execution.get("scene_request") != spec["scene_request"]
+            or type(execution.get("scientific_acceptance")) is not bool
+            or manifest.get("status") != "COMPLETED"
+            or manifest.get("kind") != "ISCE2_S1_GEOGRAPHIC_SCENE_STACK"
+            or execution.get("embedded_result") != manifest):
+        _fail("RESUME_IDENTITY_CHANGED", "Retained scene output does not match the immutable scene request")
+    artifacts = manifest.get("artifacts")
+    if not isinstance(artifacts, dict) or not artifacts:
+        _fail("RESUME_CHECKPOINT_INVALID", "Completed scene has no hash-bound artifact inventory")
+    for relative, expected in artifacts.items():
+        if not isinstance(relative, str) or Path(relative).is_absolute() or ".." in Path(relative).parts:
+            _fail("RESUME_CHECKPOINT_INVALID", "Scene artifact inventory contains an unsafe path")
+        path = _owned(scene_root, relative)
+        current = _record(path, job)
+        if current["sha256"] != expected.get("sha256") or current["bytes"] != expected.get("bytes"):
+            _fail("RESUME_CHECKPOINT_CORRUPT", f"Committed scene artifact changed: {relative}")
+    for source in execution.get("source_fingerprints", []):
+        if not isinstance(source, dict) or not isinstance(source.get("path"), str):
+            _fail("RESUME_CHECKPOINT_INVALID", "Scene source fingerprint inventory is invalid")
+        current = _record(source["path"], job)
+        if current["sha256"] != source.get("sha256") or current["bytes"] != source.get("size_bytes"):
+            _fail("RESUME_INPUT_CHANGED", "A SAFE, orbit, DEM, mask, atmosphere or evidence source changed")
+    exports = execution.get("exports")
+    if not isinstance(exports, dict) or not exports:
+        _fail("RESUME_CHECKPOINT_INVALID", "Completed scene has no geographic export")
+    from isce2_s1.export import inspect_mintpy_inputs
+    inspected = inspect_mintpy_inputs(exports, cancelled=job.cancelled)
+    if inspected.get("schema_valid") is not True:
+        _fail("RESUME_CHECKPOINT_CORRUPT", "Retained geographic scene export no longer passes schema/hash inspection")
+    if spec["kind"] == "scene_ps":
+        _verify_scene_ps_stack(scene_root, execution.get("ps_stack_input"), job)
+    return execution, sha256_file(manifest_path), sha256_file(execution_path)
+
+
+def _verify_scene_ps_stack(scene_root, prepared, job):
+    if (not isinstance(prepared, dict) or not isinstance(prepared.get("stack_path"), str)
+            or not isinstance(prepared.get("artifacts"), dict)):
+        _fail("SCENE_PS_INPUT_MISSING", "Scene PS checkpoint has no hash-bound canonical stack")
+    scene_root = Path(scene_root)
+    stack_path = Path(prepared["stack_path"])
+    if scene_root.is_symlink() or stack_path.is_symlink():
+        _fail("SCENE_PS_INPUT_INVALID", "Scene and prepared PS stack directories must not be symlinks")
+    try:
+        scene_root = scene_root.resolve(strict=True)
+        stack_root = stack_path.resolve(strict=True)
+    except OSError as exc:
+        raise NativePipelineError("SCENE_PS_INPUT_INVALID", "Scene or prepared PS stack directory is missing") from exc
+    try:
+        relative = stack_root.relative_to(scene_root).as_posix()
+    except ValueError as exc:
+        raise NativePipelineError("SCENE_PS_INPUT_INVALID", "Prepared PS stack is outside its scene checkpoint") from exc
+    if relative != "psinsar-input" or not stack_root.is_dir():
+        _fail("SCENE_PS_INPUT_INVALID", "Prepared PS stack path is not the owned scene input directory")
+    try:
+        entries = list(stack_root.iterdir())
+    except OSError as exc:
+        raise NativePipelineError("SCENE_PS_INPUT_INVALID", "Prepared PS stack directory cannot be read") from exc
+    expected = prepared["artifacts"]
+    if (not expected or set(expected) != {path.name for path in entries}
+            or any(path.is_symlink() or not path.is_file() for path in entries)
+            or "stack.json" not in expected):
+        _fail("RESUME_CHECKPOINT_CORRUPT", "Prepared PS stack artifact inventory changed")
+    for path in entries:
+        descriptor = expected.get(path.name)
+        if not isinstance(descriptor, dict):
+            _fail("RESUME_CHECKPOINT_CORRUPT", "Prepared PS stack artifact receipt is invalid")
+        current = _record(path, job)
+        if current["sha256"] != descriptor.get("sha256") or current["bytes"] != descriptor.get("bytes"):
+            _fail("RESUME_CHECKPOINT_CORRUPT", f"Prepared PS stack artifact changed: {path.name}")
+
+
+def _track_scene_record(records, path, job):
+    current = _record(path, job)
+    for item in records:
+        if item.get("path") == current["path"]:
+            if item.get("sha256") != current["sha256"] or item.get("bytes") != current["bytes"]:
+                _fail("INPUT_CHANGED", "A scene processing input changed between stages")
+            return current
+    records.append(current)
+    return current
+
+
+def _run_scene_job(spec, target, job, *, resume, state, commit_stage, records, products):
+    from .isce2_scene_embedded import execute_embedded_scene_stack
+
+    scene_root = target / "scene"
+    for path in spec["preparation_manifests"].values():
+        _track_scene_record(records, path, job)
+    preparation_manifests = {name: _read_json(path) for name, path in spec["preparation_manifests"].items()}
+    for path in spec["preparation_manifests"].values():
+        _track_scene_record(records, path, job)
+    if scene_root.exists():
+        stage = state["completed_stages"].get("scene")
+        if not resume or stage is None:
+            _fail("RESUME_RESTART_REQUIRED", "Geographic scene processing has no committed resumable checkpoint; start a new job")
+        execution, manifest_hash, execution_hash = _verify_scene_checkpoint(scene_root, spec, job)
+        if (stage.get("manifest_sha256") != manifest_hash
+                or stage.get("execution_sha256") != execution_hash):
+            _fail("RESUME_CHECKPOINT_CORRUPT", "Committed scene receipt changed")
+    else:
+        if resume and "scene" in state["completed_stages"]:
+            _fail("RESUME_CHECKPOINT_CORRUPT", "Committed scene directory is missing")
+        execution = execute_embedded_scene_stack(spec["scene_request"],
+            preparation_manifests=preparation_manifests, acquisition_paths=spec["acquisition_paths"],
+            asset_root=spec["asset_root"], dem_file=spec["dem"], work_directory=scene_root,
+            expected_build_digest=spec["scene_build_digest"],
+            atmospheric_files=spec.get("atmospheric_files"),
+            qualification_policy=spec.get("qualification_policy"),
+            qualification_evidence=spec.get("qualification_evidence"),
+            progress=lambda event: job.emit(event, component="scene"), cancelled=job.cancelled)
+        if execution.get("status") != "COMPLETED":
+            _fail("SCENE_RESULT_INVALID", "Embedded scene worker did not return a completed execution record")
+        if spec["kind"] == "scene_ps":
+            _verify_scene_ps_stack(scene_root, execution.get("ps_stack_input"), job)
+        manifest_hash = sha256_file(scene_root / "manifest.json")
+        execution_hash = sha256_file(scene_root / "embedded-scene-host-execution.json")
+        commit_stage("scene", manifest_sha256=manifest_hash, execution_sha256=execution_hash)
+    for source in execution.get("source_fingerprints", []):
+        current = _track_scene_record(records, source["path"], job)
+        if current["sha256"] != source.get("sha256") or current["bytes"] != source.get("size_bytes"):
+            _fail("INPUT_CHANGED", "A scene source changed after its verified mosaic stage")
+
+    if spec["kind"] == "scene_sbas":
+        from .native_sbas_workflow import NativeSBASConfig, run_native_sbas
+        exports = execution.get("exports", {})
+        from isce2_s1.export import inspect_mintpy_inputs
+        if inspect_mintpy_inputs(exports, cancelled=job.cancelled).get("schema_valid") is not True:
+            _fail("SCENE_EXPORT_INVALID", "Geographic scene export did not pass its schema/hash checks")
+        exchange = Path(exports["ifgramStack"]).resolve(strict=True)
+        geometry = Path(exports["geometryRadar"]).resolve(strict=True)
+        for path in (exchange, geometry, Path(exports["manifest"]).resolve(strict=True)):
+            _track_scene_record(records, path, job)
+        directory = target / "sbas" / "geographic_scene"
+        if resume and directory.exists():
+            stage = state["completed_stages"].get("sbas")
+            if stage is None:
+                _fail("RESUME_RESTART_REQUIRED", "Native scene SBAS solver has no committed checkpoint")
+            from .native_sbas_workflow import verify_native_sbas_output
+            sbas_report = verify_native_sbas_output(directory)["run"]
+            if (sha256_file(directory / "run.json") != stage.get("receipt_sha256")
+                    or sha256_file(directory / "native_sbas.h5") != stage.get("data_sha256")):
+                _fail("RESUME_CHECKPOINT_CORRUPT", "Committed geographic scene SBAS product changed")
+            _verify_sbas_resume_inputs(sbas_report, exchange, "mintpy",
+                spec["parameters"].get("correction_files", []), job)
+            contract_record = stage.get("contract_descriptor")
+            if contract_record is not None:
+                item = _record(directory / contract_record["file"], job)
+                if item["sha256"] != contract_record.get("sha256") or item["bytes"] != contract_record.get("bytes"):
+                    _fail("RESUME_CHECKPOINT_CORRUPT", "Committed scene geometry/time contract changed")
+        else:
+            sbas_report = run_native_sbas(exchange, directory, config=NativeSBASConfig(**spec["parameters"]),
+                input_format="mintpy", progress=lambda event: job.emit(event, component="sbas", grid="geographic"),
+                cancel=job.cancelled)
+            contract_record = None
+            contract = sbas_report.get("geometry_time_contract")
+            if contract is not None:
+                contract = json.loads(json.dumps(contract, allow_nan=False))
+                asset = contract.get("geometry_asset")
+                if not isinstance(asset, dict) or asset.get("sha256") != sha256_file(geometry):
+                    _fail("GEOMETRY_ASSET_HASH_MISMATCH", "Scene geometry asset differs from the SBAS input contract")
+                asset["path_relative_to_job"] = geometry.relative_to(target.resolve()).as_posix()
+                contract_record = _persist_geometry_time_contract(directory, contract, job, resume=resume)
+            commit_stage("sbas", receipt_sha256=sha256_file(directory / "run.json"),
+                data_sha256=sha256_file(directory / "native_sbas.h5"), contract_descriptor=contract_record)
+        product = {"kind": "sbas", "directory": "sbas/geographic_scene",
+            "scientific_readiness": "NOT_VALIDATED", "scientific_acceptance": False}
+        if contract_record is not None:
+            product["geometry_time_contract"] = contract_record
+        products.append(product)
+    else:
+        prepared = execution.get("ps_stack_input")
+        if not isinstance(prepared, dict) or not isinstance(prepared.get("stack_path"), str):
+            _fail("SCENE_PS_INPUT_MISSING", "Scene did not return a verified geographic PS stack")
+        stack, used = _load_ps(prepared["stack_path"], _pipeline_config(spec["parameters"]), job,
+            spec["ps_execution"], target / "ps_inputs" / "input_cache")
+        records.extend(used)
+        contract = stack.metadata.get("geometry_time_contract")
+        if contract is not None:
+            contract = json.loads(json.dumps(contract, allow_nan=False))
+            asset = contract.get("geometry_asset")
+            if isinstance(asset, dict) and isinstance(asset.get("name"), str):
+                geometry = scene_root / "inputs" / asset["name"]
+                if not geometry.is_file() or sha256_file(geometry) != asset.get("sha256"):
+                    _fail("GEOMETRY_ASSET_HASH_MISMATCH", "Scene PS stack geometry differs from its exported grid")
+                asset["path_relative_to_job"] = geometry.resolve().relative_to(target.resolve()).as_posix()
+                stack.metadata["geometry_time_contract"] = contract
+        product = _run_ps(stack, spec, target / "ps", job,
+            execution=spec["ps_execution"], resume=resume)
+        contract_record = _persist_geometry_time_contract(target / "ps", contract, job, resume=resume)
+        commit_stage("ps", receipt_sha256=sha256_file(target / "ps" / (
+            "tiled_run_state.json" if spec["ps_execution"]["mode"] == "tiled" else "run_state.json")),
+            data_sha256=sha256_file(target / "ps" / "result.h5"), contract_descriptor=contract_record)
+        if contract_record is not None:
+            product["geometry_time_contract"] = contract_record
+        products.append({**product, "directory": "ps"})
 
 
 def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
@@ -1771,6 +2222,9 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
             if contract_record is not None:
                 product["geometry_time_contract"] = contract_record
             products.append({**product, "directory": "ps"})
+        elif kind in ("scene_sbas", "scene_ps"):
+            _run_scene_job(spec, target, job, resume=resume, state=state, commit_stage=commit_stage,
+                           records=records, products=products)
         else:
             from isce2_s1.pipeline import PairConfig
             from isce2_s1.stack import process_stack

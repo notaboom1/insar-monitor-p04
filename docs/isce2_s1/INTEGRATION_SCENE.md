@@ -1,11 +1,11 @@
 # Вбудований scene worker для insar-monitor
 
-Новий адаптер знаходиться в `integration/isce2_scene_embedded.py`. Його слід
-додати поруч із `integration/isce2_embedded.py` до
-`insar_monitor/processing/`. Він використовує перевірки вже підготовлених
-single-swath input manifests і викликає **один** `process_scene_stack` для
-спільного географічного результату. Наявний ISCE2 adapter та попередній embedded
-adapter не змінюються.
+Адаптер знаходиться в `src/insar_monitor/processing/isce2_scene_embedded.py`.
+Desktop worker викликає його через `scene_sbas` або `scene_ps`: один app job
+перевіряє підготовлені manifests, запускає один `process_scene_stack` для
+спільного WGS84 grid, а тоді передає географічний HDF5 у native SBAS або
+спільний geographic PS stack у native PS. Per-burst SAFE маршрути залишаються
+доступними окремо.
 
 ## Дані, які передає host
 
@@ -17,8 +17,10 @@ adapter не змінюються.
   і не переписує перевірені файли.
 - `asset_root`: один каталог перевірених assets або `{ swath: root }`.
 - `dem_file`: фактичний підготовлений еліпсоїдальний GeoTIFF.
-- `expected_build_digest`: pin із довіреної release-конфігурації host, а не
-  значення, автоматично скопійоване з вхідного manifest.
+- `expected_build_digest`: app обчислює локально за встановленим ISCE2-S1
+  fingerprint, PS engine та критичними desktop host-модулями. Його значення доступне в
+  `/api/capabilities` як `scene_preparation.engine_build_digest`; prep manifests
+  мають бути створені для цього digest у `engine.build_digest`.
 - Явні `PairConfig`, `GeoGrid`, `MosaicConfig` для створення scene request.
 
 Параметри `isce2_s1` у кожному старому preparation мають відповідати спільному
@@ -121,8 +123,28 @@ qualification evaluator. Вона потребує явних exact-run evidence
 не переносить цей висновок на старий ISCE2 adapter, інші сцени чи невказані
 можливості.
 
-Новий результат слід передавати host SBAS-шару через `result["exports"]`.
-Старий `verify_stack_outputs`, який очікує файлову структуру topsStack, не
-повинен автоматично приймати цей новий контракт за іменами файлів. GUI/job
-виклик нового worker та приймання його HDF5-контракту залишаються точками
-інтеграції host; runtime-модуль і перевірки входів уже реалізовані.
+Scene HDF5 тепер містить точний UTC instant кожної SAFE епохи та hash-bound
+географічний `geometry_time_contract`: pixel-centre transform, measured
+latitude/longitude, LOS angles, units, NoData/mask semantics і component datum.
+Кожен subswath звіряє власний instant із SAFE; спільна часова вісь використовує
+точний instant першого вибраного swath, а per-swath instants лишаються у scene
+manifest/request. Native SBAS нормалізує календарний reference epoch до цього
+instant; PS використовує exact elapsed seconds, якщо контракт їх містить.
+Native SBAS повторно перевіряє цю геометрію проти grid, а observation CSV бере
+координати з прив'язаного `geometryRadar.h5`. PS використовує той самий контракт,
+WGS84 координати і стабільні global pixel IDs.
+
+Для `scene_ps` поле `ps_points` явно обмежує AOI/window та stride до створення
+PS stack. Це зменшує дисковий обсяг та дозволяє спільно з PS tiling оцінити
+ресурсний бюджет до запуску. Reference ID має бути в межах вибраної grid і
+stride; engine ще перевіряє, що ця точка фактично має необхідні вимірювання.
+
+Resume повторно використовує лише повністю committed scene manifest та
+hash-перевірені артефакти/джерела. Перерваний до commit scene етап вимагає нового
+job, бо процесор не має внутрішнього resumable checkpoint. Native SBAS/PS
+зберігають свої чинні окремі checkpoint правила.
+
+`COMPLETED` означає структурне завершення computation. Scientific readiness
+залишається `NOT_VALIDATED`; передача до валідатора окремо потребує реального
+SAFE набору з двома чи більше bursts, AOI/grid, перевірених контрольних точок і
+точного Windows package/commit acceptance evidence.

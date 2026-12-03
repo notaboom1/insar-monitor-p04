@@ -101,10 +101,10 @@ def main(argv=None):
             from .processing.native_sbas_workflow import run_native_sbas as _run_native_sbas
         elif kind == "ps":
             from psinsar.pipeline import run as _run_ps_pipeline
-        elif kind in ("safe_sbas", "safe_ps"):
+        elif kind in ("safe_sbas", "safe_ps", "scene_sbas", "scene_ps"):
             from isce2_s1.pipeline import PairConfig as _PairConfig
             from isce2_s1.stack import process_stack as _process_stack
-            if kind == "safe_sbas":
+            if kind in ("safe_sbas", "scene_sbas"):
                 from .processing.native_sbas_workflow import run_native_sbas as _run_native_sbas
             else:
                 from psinsar.pipeline import run as _run_ps_pipeline

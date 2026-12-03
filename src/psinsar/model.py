@@ -1,14 +1,15 @@
 """Explicit data contracts for an embeddable, single-reference PS processor.
 
 The canonical convention is angle(secondary * conj(reference)), with positive
-LOS displacement towards the satellite. All numerical phases are radians,
-coordinates/metres and dates/UTC calendar days. No vertical displacement is
+LOS displacement towards the satellite. All numerical phases are radians and
+coordinates/metres. A hash-bound geometry/time contract may supply exact UTC
+instants; other inputs use UTC calendar days. No vertical displacement is
 inferred by this package.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 import hashlib
 import json
 from typing import Any
@@ -51,6 +52,46 @@ def parse_dates(values) -> np.ndarray:
             raise InputError("Acquisition dates must fit the canonical YYYY-MM-DD calendar format")
         parsed.append(day)
     return np.asarray(parsed, dtype="datetime64[D]")
+
+
+def _exact_utc_instants(metadata, dates):
+    contract = metadata.get("geometry_time_contract")
+    if contract is None:
+        return None
+    if not isinstance(contract, dict) or contract.get("schema_version") != "insar-geometry-time-contract/1":
+        raise InputError("geometry_time_contract is invalid")
+    time_contract = contract.get("time")
+    if not isinstance(time_contract, dict):
+        raise InputError("geometry_time_contract has no time axis")
+    expected_labels = [str(value).replace("-", "") for value in dates]
+    if time_contract.get("date_labels") != expected_labels:
+        raise InputError("geometry_time_contract dates disagree with the PS acquisition axis")
+    basis = time_contract.get("axis_time_basis")
+    instants = time_contract.get("acquisition_instants_utc")
+    if basis == "UTC_DATE":
+        if instants is not None:
+            raise InputError("UTC_DATE contracts must not declare exact acquisition instants")
+        return None
+    if basis != "UTC_INSTANT" or not isinstance(instants, list) or len(instants) != len(dates):
+        raise InputError("UTC_INSTANT contracts must declare one instant per acquisition")
+    parsed = []
+    for expected_date, value in zip(dates, instants):
+        if not isinstance(value, str) or len(value) > 40:
+            raise InputError("Exact acquisition instants must be bounded ISO-8601 UTC strings")
+        try:
+            instant = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            if instant.tzinfo is None or instant.utcoffset() != timezone.utc.utcoffset(instant):
+                raise ValueError("UTC offset required")
+            instant = instant.astimezone(timezone.utc)
+            canonical = instant.isoformat(timespec="microseconds").replace("+00:00", "Z")
+            if canonical != value or instant.date().isoformat() != str(expected_date):
+                raise ValueError("instant does not match its calendar date")
+        except (ValueError, OverflowError) as exc:
+            raise InputError("Exact acquisition instant is invalid or disagrees with its date axis") from exc
+        parsed.append(instant)
+    if any(later <= earlier for earlier, later in zip(parsed, parsed[1:])):
+        raise InputError("Exact acquisition instants must be strictly increasing")
+    return parsed
 
 
 def topo_sensitivity(bperp_m, slant_range_m, incidence_rad, wavelength_m):
@@ -126,6 +167,7 @@ class Stack:
         self.dates = parse_dates(self.dates)
         if self.dates.shape != (t,) or np.any(np.diff(self.dates).astype(int) <= 0):
             raise InputError("Acquisition dates must be unique, sorted, and match epochs")
+        _exact_utc_instants(self.metadata, self.dates)
         if isinstance(self.reference_epoch, bool) or not isinstance(self.reference_epoch, (int, np.integer)):
             raise InputError("reference_epoch must be an integer")
         if not 0 <= self.reference_epoch < t:
@@ -211,6 +253,11 @@ class Stack:
 
     @property
     def years(self):
+        instants = _exact_utc_instants(self.metadata, self.dates)
+        if instants is not None:
+            reference = instants[self.reference_epoch]
+            return np.asarray([(instant - reference).total_seconds() / (365.25 * 86400.0)
+                               for instant in instants], dtype=np.float64)
         return (self.dates - self.dates[self.reference_epoch]).astype(float) / 365.25
 
     @property

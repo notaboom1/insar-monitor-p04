@@ -277,6 +277,7 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                      "input_format": "native", "reference_pixel": [16, 16], "reference_epoch": "2014-12-13",
                      "uncertainty_mode": "residual_iid", "coherence_min": .3}]
         from .processing.native_sbas_workflow import ENGINE_VERSION
+        from .processing.isce2_scene_embedded import installed_scene_build_digest
         versions = {name: _distribution_version(name) for name in ("numpy", "scipy", "h5py", "pyTMD")}
         tide_available = versions["pyTMD"] == "3.1.0"
         corrections = ["troposphere", "ionosphere", "dem_error", "orbital_ramp"]
@@ -285,6 +286,8 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         return {"profile": "local_desktop", "version": "0.2.0", "queue": "one_local_worker", "queue_status": queue.health(),
             "examples": examples,
             "engines": {"sbas": ENGINE_VERSION, "sentinel1": backend_info(), "ps": native_status()},
+            "scene_preparation": {"engine_build_digest": installed_scene_build_digest(),
+                "required_manifest_field": "engine.build_digest"},
             "jobs_directory": str(queue.root), "scientific_readiness": "NOT_VALIDATED",
             "corrections": corrections,
             "correction_backends": {"solid_earth_tide": {"package": "pyTMD", "required_version": "3.1.0",
@@ -361,10 +364,10 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
             raise ValueError("Supply exactly one local evidence_path")
         request = queue.request(job_id)
         policy_path = request.get("qualification_policy")
-        if not policy_path or not request.get("kind", "").startswith("safe_"):
-            raise HTTPException(409, "This SAFE job has no hash-bound pre-run qualification policy")
+        if not policy_path or not request.get("kind", "").startswith(("safe_", "scene_")):
+            raise HTTPException(409, "This SAFE/scene job has no hash-bound pre-run qualification policy")
         output = Path(record["output_directory"]).resolve(strict=True)
-        run_path = output / "safe_stack"
+        run_path = output / ("scene" if request.get("kind", "").startswith("scene_") else "safe_stack")
         if run_path.is_symlink() or not run_path.is_dir():
             raise HTTPException(409, "The completed job has no native SAFE stack to qualify")
         from .processing.native_pipeline import _input_path
@@ -454,9 +457,16 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                 values = handle["velocity"][::step,::step]*1000
                 status = handle["status"][::step,::step]
                 values[status != 1] = np.nan
+                contract = metadata.get("geometry_time_contract")
+                grid = contract.get("grid", {}) if isinstance(contract, dict) else {}
+                geographic = grid.get("kind") == "geographic"
                 payload = {"kind": "raster", "values_mm_year": values, "step": step,
                     "full_shape": [height,width], "dates": metadata["dates"], "reference": metadata["reference"],
-                    "coordinates": "radar_grid_row_column", "scientific_readiness": "NOT_VALIDATED"}
+                    "coordinates": "geographic_grid" if geographic else "radar_grid_row_column",
+                    "coordinate_reference": grid.get("coordinate_reference") if geographic else None,
+                    "grid_transform": ({key: grid[key] for key in ("west", "north", "x_step", "y_step")}
+                        if geographic and all(key in grid for key in ("west", "north", "x_step", "y_step")) else None),
+                    "scientific_readiness": "NOT_VALIDATED"}
             else:
                 count = len(handle["point_ids"])
                 step = max(1, math.ceil(count/20000))

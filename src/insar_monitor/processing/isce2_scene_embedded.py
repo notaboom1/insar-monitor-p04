@@ -24,6 +24,31 @@ from .isce2_embedded import (EmbeddedAdapterError, _asset, _fingerprint, _json_v
 IMPLEMENTED = True
 
 
+def installed_scene_build_digest():
+    """Return the trusted fingerprint a scene preparation must target.
+
+    The value is computed from the installed processor files and runtime, so a
+    submitted job cannot select its own expected engine identity.
+    """
+    from isce2_s1.acceptance import engine_fingerprint
+    from psinsar.pipeline import _engine_digest
+    host_root = Path(__file__).resolve().parents[1]
+    host_paths = (
+        Path(__file__).resolve(), Path(__file__).with_name("isce2_embedded.py").resolve(strict=True),
+        host_root / "processing" / "native_pipeline.py", host_root / "processing" / "native_sbas_io.py",
+        host_root / "processing" / "native_sbas_workflow.py", host_root / "processing" / "ps.py",
+        host_root / "desktop_worker.py", host_root / "desktop.py")
+    host_files = {}
+    for path in host_paths:
+        path = path.resolve(strict=True)
+        host_files[path.relative_to(host_root).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+    body = {"schema_version": "insar-scene-host-build/1",
+        "processor_fingerprint": engine_fingerprint()["sha256"],
+        "ps_engine_fingerprint": _engine_digest(), "host_adapter_files": host_files}
+    raw = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
+
+
 def scene_preparation_digest(record):
     try:
         body = {key: value for key, value in record.items() if key != "scene_preparation_id"}
@@ -63,8 +88,9 @@ def _contracts(preparations, config, export_mintpy, expected_build_digest):
             export_mintpy=export_mintpy, expected_build_digest=expected_build_digest)
         if any(acquisition.get("swath") != name for acquisition in acquisitions):
             _reject("SCENE_PREPARATION_SWATH", "Each preparation must describe its named subswath")
-        dates = {acquisition["acquisition_id"]: _utc(acquisition.get("start_utc")).strftime("%Y%m%d")
-                 for acquisition in acquisitions}
+        instants = {acquisition["acquisition_id"]: _utc(acquisition.get("start_utc"))
+                    for acquisition in acquisitions}
+        dates = {acquisition_id: instant.strftime("%Y%m%d") for acquisition_id, instant in instants.items()}
         if len(set(dates.values())) != len(dates):
             _reject("DATE_DUPLICATE", "Each prepared subswath requires unique acquisition dates")
         this_terrain = _terrain_identity(manifest)
@@ -77,13 +103,18 @@ def _contracts(preparations, config, export_mintpy, expected_build_digest):
             _reject("SCENE_EPOCH_MISMATCH", "All preparations must describe the same epoch dates and selected master date")
         if count != connections:
             _reject("SCENE_NETWORK_MISMATCH", "Temporal connections must agree across prepared subswaths")
-        records[name] = {"acquisitions": acquisitions, "master": master, "dates": dates}
+        records[name] = {"acquisitions": acquisitions, "master": master, "dates": dates,
+            "instants_utc_by_date": {dates[aid]: instant.isoformat(timespec="microseconds").replace("+00:00", "Z")
+                for aid, instant in instants.items()}}
     # Metadata agreement is checked both here and against actual SAFE/EOF
     # content immediately before execution.
     signatures = {}
     for name, record in records.items():
         for acquisition in record["acquisitions"]:
             date = record["dates"][acquisition["acquisition_id"]]
+            # Swath annotations may have slightly different sensing start
+            # instants for the same acquisition. The host records all of them,
+            # while the shared output axis is anchored to the first swath.
             signature = tuple(acquisition.get(key) for key in ("platform", "mode", "direction", "relative_orbit", "polarization"))
             if date in signatures and signatures[date] != signature:
                 _reject("SCENE_METADATA_MISMATCH", "Prepared per-date platform, mode, orbit, pass and polarization differ")
@@ -123,9 +154,26 @@ def _policy_identity(path, cache, cancelled):
     return {key: item[key] for key in ("sha256", "size_bytes")}
 
 
+def _scene_ps_points(value, grid):
+    if value is None:
+        value = {"window": None, "stride": [1, 1]}
+    if not isinstance(value, dict) or set(value) != {"window", "stride"}:
+        _reject("PS_POINT_SELECTION", "Scene PS points need window and stride fields")
+    window, stride = value["window"], value["stride"]
+    if window is not None and (not isinstance(window, list) or len(window) != 4
+            or any(type(v) is not int or v < 0 for v in window)
+            or window[0] >= window[1] or window[2] >= window[3]
+            or window[1] > grid.height or window[3] > grid.width):
+        _reject("PS_POINT_SELECTION", "Scene PS window must be [row_start,row_stop,column_start,column_stop] inside the common grid")
+    if not isinstance(stride, list) or len(stride) != 2 or any(type(v) is not int or v < 1 for v in stride):
+        _reject("PS_POINT_SELECTION", "Scene PS stride must contain two positive integers")
+    return {"window": window, "stride": list(stride)}
+
+
 def prepare_scene_request(preparation_manifests, *, config: PairConfig, grid: GeoGrid,
                           expected_build_digest: str, mosaic_config=None,
-                          export_mintpy=False, export_ps_candidates=False, pairs=None, atmospheric_files=None,
+                          export_mintpy=False, export_ps_candidates=False, ps_points=None,
+                          pairs=None, atmospheric_files=None,
                           qualification_policy=None, cancelled=None):
     """Bind scene-specific controls to intact existing preparation identifiers.
 
@@ -149,6 +197,7 @@ def prepare_scene_request(preparation_manifests, *, config: PairConfig, grid: Ge
     deadline = Deadline(cancelled, config.timeout_seconds)
     swaths, records, dates, reference_date, connections, terrain = _contracts(
         preparation_manifests, config, export_mintpy, expected_build_digest)
+    ps_points = _scene_ps_points(ps_points, grid) if export_ps_candidates else None
     from isce2_s1.stack import _network
     if export_ps_candidates:
         if len(dates) < 4:
@@ -164,12 +213,17 @@ def prepare_scene_request(preparation_manifests, *, config: PairConfig, grid: Ge
             raise EmbeddedAdapterError("SCENE_NETWORK", "pairs must be chronological date pairs") from exc
     edges=_network(dates,pairs,connections)
     cache = {}
+    instants_by_swath = {name: {date: records[name]["instants_utc_by_date"][date] for date in dates}
+                         for name in swaths}
     body = {"schema_version": "1.0", "kind": "ISCE2_S1_SCENE_PREPARATION_REQUEST_NOT_PROCESSED",
         "status": "PARAMETERS_BOUND", "processing_executed": False,
         "scientific_readiness": "NOT_VALIDATED", "scientific_acceptance": False,
         "engine": dict(preparation_manifests[swaths[0]]["engine"]),
         "preparations": {name: preparation_manifests[name]["preparation_id"] for name in swaths},
         "swaths": list(swaths), "dates": dates, "reference_date": reference_date,
+        "time_reference_swath": swaths[0],
+        "acquisition_instants_utc": [instants_by_swath[swaths[0]][date] for date in dates],
+        "swath_acquisition_instants_utc": instants_by_swath,
         "master_acquisition_ids": {name: records[name]["master"] for name in swaths},
         "acquisition_dates": {name: records[name]["dates"] for name in swaths},
         "parameters": {"config": _json_value(asdict(config)), "grid": _json_value(asdict(grid)),
@@ -180,6 +234,10 @@ def prepare_scene_request(preparation_manifests, *, config: PairConfig, grid: Ge
         "atmosphere": _atmosphere_identity(atmospheric_files, dates, cache, deadline),
         "qualification_policy": _policy_identity(qualification_policy, cache, deadline)}
     body["scene_preparation_id"] = scene_preparation_digest(body)
+    if ps_points is not None:
+        # Include point selection before hashing the canonical request.
+        body["parameters"]["ps_points"] = ps_points
+        body["scene_preparation_id"] = scene_preparation_digest(body)
     return body
 
 
@@ -200,9 +258,10 @@ def _read_request(request):
         exported = parameters["export_mintpy"]
         ps_candidates = parameters["export_ps_candidates"]
         pairs = [tuple(pair) for pair in parameters["pairs"]]
+        ps_points = parameters.get("ps_points")
     except (KeyError, TypeError, ValueError) as exc:
         raise EmbeddedAdapterError("SCENE_CONFIG", "Scene request has unsupported processing parameters") from exc
-    return config, grid, mosaic, exported, ps_candidates, pairs
+    return config, grid, mosaic, exported, ps_candidates, pairs, ps_points
 
 
 def _root(value):
@@ -272,9 +331,10 @@ def execute_embedded_scene_stack(scene_request, *, preparation_manifests,
     The request itself carries config/grid/mosaic settings; no reinterpretation
     of existing single-swath preparations is required in the worker.
     """
-    config, grid, mosaic, exported, ps_candidates, pairs = _read_request(scene_request)
+    config, grid, mosaic, exported, ps_candidates, pairs, ps_points = _read_request(scene_request)
     expected = prepare_scene_request(preparation_manifests, config=config, grid=grid,
-        mosaic_config=mosaic, export_mintpy=exported, export_ps_candidates=ps_candidates, pairs=pairs,
+        mosaic_config=mosaic, export_mintpy=exported, export_ps_candidates=ps_candidates,
+        ps_points=ps_points, pairs=pairs,
         expected_build_digest=expected_build_digest,
         atmospheric_files=atmospheric_files, qualification_policy=qualification_policy, cancelled=cancelled)
     if expected != scene_request:
@@ -344,13 +404,36 @@ def execute_embedded_scene_stack(scene_request, *, preparation_manifests,
                 or result.get("reference_date") != scene_request["reference_date"]
                 or result.get("dates") != scene_request["dates"]):
             _reject("ENGINE_RESULT_INVALID", "Scene engine did not return the exact requested completed stack")
+        if exported:
+            exports = result.get("exports")
+            manifest_path = exports.get("manifest") if isinstance(exports, dict) else None
+            try:
+                export_manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+                exported_instants = export_manifest["geometry_time_contract"]["time"]["acquisition_instants_utc"]
+            except (OSError, TypeError, ValueError, KeyError, AttributeError) as exc:
+                raise EmbeddedAdapterError("SCENE_TIME_CONTRACT_MISSING", "Scene export lacks its exact acquisition-time contract") from exc
+            if (scene_request.get("time_reference_swath") != swaths[0]
+                    or exported_instants != scene_request.get("acquisition_instants_utc")):
+                _reject("SCENE_TIME_CONTRACT_MISMATCH", "Exported UTC instants differ from the frozen reference-swath times")
         if result["scientific_acceptance"] and qualification_evidence is None:
             _reject("ENGINE_ACCEPTANCE_UNEXPECTED", "Scientific acceptance requires explicit exact-run qualification evidence")
         ps_stack_input=None
         if ps_candidates:
             from .ps import build_ps_stack_from_scene_export
             ps_stack_input=build_ps_stack_from_scene_export(result.get("exports",{}),
-                work/"psinsar-input",cancelled=deadline,progress=progress)
+                work/"psinsar-input",points=ps_points,cancelled=deadline,progress=progress)
+            stack_root = Path(ps_stack_input["stack_path"]).resolve(strict=True)
+            if stack_root != (work / "psinsar-input").resolve():
+                _reject("SCENE_PS_INPUT_INVALID", "Prepared PS stack escaped the owned scene directory")
+            artifacts = {}
+            for path in sorted(stack_root.iterdir()):
+                if path.is_symlink() or not path.is_file():
+                    _reject("SCENE_PS_INPUT_INVALID", "Prepared PS stack contains a non-file artifact")
+                artifacts[path.name] = {"sha256": sha256_file(path, cancelled=deadline),
+                    "bytes": path.stat().st_size}
+            if "stack.json" not in artifacts:
+                _reject("SCENE_PS_INPUT_INVALID", "Prepared PS stack has no canonical manifest")
+            ps_stack_input["artifacts"] = artifacts
         for item in cache.values():
             check_cancelled(deadline)
             path = Path(item["path"])
