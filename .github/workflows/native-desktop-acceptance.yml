@@ -2,6 +2,8 @@ name: Native desktop package and Windows acceptance
 
 on:
   workflow_dispatch:
+  push:
+    branches: [codex/audit-stabilization-20261202]
 
 permissions:
   contents: read
