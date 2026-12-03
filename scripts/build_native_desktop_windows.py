@@ -465,8 +465,11 @@ def build(args):
     # uninstall retains both its registration and a useful payload inventory.
     uninstall_files = [path for path in payload_files if path.name != "payload-manifest.json"]
     uninstall_files.append(payload / "payload-manifest.json")
-    directories = sorted({parent for path in payload_files for parent in path.relative_to(payload).parents
-                          if str(parent) != "."}, key=lambda p: (len(p.parts), str(p)), reverse=True)
+    # File-derived parents miss empty directories that NSIS /r may still
+    # create. Include every staged directory so a successful uninstall can
+    # remove the installation root without touching external user data.
+    directories = sorted((path.relative_to(payload) for path in payload.rglob("*") if path.is_dir()),
+                         key=lambda p: (len(p.parts), str(p)), reverse=True)
     with uninstall.open("x", encoding="utf-8") as stream:
         for path in uninstall_files:
             relative = nsis_escape(str(path.relative_to(payload)).replace("/", "\\"))

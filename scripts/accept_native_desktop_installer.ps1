@@ -39,6 +39,7 @@ $report = [ordered]@{
     runtime_acceptance = $null
     browser_two_job_check = $null
     uninstall_exit_code = $null
+    uninstall_cleanup = $null
     user_data_preserved_after_uninstall = $false
     user_data_marker_sha256 = $null
     scientific_readiness = 'NOT_VALIDATED'
@@ -309,8 +310,25 @@ try {
     $uninstaller = Join-Path $installDirectory 'Uninstall.exe'
     Start-HiddenAndWait $uninstaller @('/S') $env:TEMP 600 | Out-Null
     $report.uninstall_exit_code = 0
-    if ((Test-Path -LiteralPath $installDirectory) -or (Test-Path -LiteralPath $uninstallKey)) {
-        throw 'Silent uninstall left application files or its Windows Apps registration.'
+    $installDirectoryExists = Test-Path -LiteralPath $installDirectory
+    $uninstallRegistrationExists = Test-Path -LiteralPath $uninstallKey
+    $remainingInstallEntries = @()
+    if ($installDirectoryExists) {
+        $remainingInstallEntries = @(Get-ChildItem -LiteralPath $installDirectory -Force -Recurse -ErrorAction Stop |
+            Select-Object -First 40 | ForEach-Object {
+                [ordered]@{
+                    path = [IO.Path]::GetRelativePath($installDirectory, $_.FullName)
+                    kind = if ($_.PSIsContainer) { 'directory' } else { 'file' }
+                }
+            })
+    }
+    $report.uninstall_cleanup = [ordered]@{
+        install_directory_exists = $installDirectoryExists
+        uninstall_registration_exists = $uninstallRegistrationExists
+        remaining_install_entries = $remainingInstallEntries
+    }
+    if ($installDirectoryExists -or $uninstallRegistrationExists) {
+        throw "Silent uninstall left application files or its Windows Apps registration (directory=$installDirectoryExists; registration=$uninstallRegistrationExists)."
     }
     if (-not (Test-Path -LiteralPath $markerPath) -or (Get-Sha256 $markerPath) -ne $markerHash) {
         throw 'Uninstall removed or modified user data under LocalAppData.'
