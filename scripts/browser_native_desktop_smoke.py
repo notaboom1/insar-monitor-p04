@@ -15,11 +15,19 @@ def main():
     parser.add_argument('--chromium',type=Path)
     parser.add_argument('--external-connection-file',type=Path,
         help='Exercise an already running local desktop; the caller owns its lifecycle.')
+    parser.add_argument('--external-session-file',type=Path,
+        help='Use an already bootstrapped local desktop session; the caller owns its lifecycle.')
     args=parser.parse_args()
+    if args.external_connection_file is not None and args.external_session_file is not None:
+        parser.error('Choose one external connection or session file.')
     output=args.output.absolute();output.mkdir(parents=True,exist_ok=False)
-    external_server=args.external_connection_file is not None
-    if external_server:
+    external_server=args.external_connection_file is not None or args.external_session_file is not None
+    session_cookie=None
+    if args.external_connection_file is not None:
         connection=args.external_connection_file.resolve(strict=True)
+        log=None;process=None
+    elif args.external_session_file is not None:
+        connection=args.external_session_file.resolve(strict=True)
         log=None;process=None
     else:
         connection=output/'private-connection.json'
@@ -38,14 +46,23 @@ def main():
                 if process.poll() is not None:raise RuntimeError('Local server exited; see server.log')
                 time.sleep(.05)
         details=json.loads(connection.read_text())
-        if (not re.fullmatch(r'http://127\.0\.0\.1:\d+',str(details.get('origin','')))
-                or not str(details.get('bootstrap_url','')).startswith(details['origin']+'/bootstrap?token=')):
-            raise ValueError('The desktop connection must be a tokenized loopback URL')
+        if not re.fullmatch(r'http://127\.0\.0\.1:\d+',str(details.get('origin',''))):
+            raise ValueError('The desktop connection must use a loopback origin')
+        if args.external_session_file is not None:
+            session_cookie=details.get('session_cookie')
+            if (not isinstance(session_cookie,str) or not session_cookie.isascii()
+                    or len(session_cookie)<24 or not re.fullmatch(r'[A-Za-z0-9_-]+',session_cookie)):
+                raise ValueError('The external browser session cookie is missing or invalid')
+        elif not str(details.get('bootstrap_url','')).startswith(details['origin']+'/bootstrap?token='):
+            raise ValueError('The desktop connection must contain its tokenized bootstrap URL')
         from playwright.sync_api import sync_playwright
         with sync_playwright() as playwright:
             executable=str(args.chromium) if args.chromium else shutil.which('chromium')
             browser=playwright.chromium.launch(headless=True,executable_path=executable,args=['--no-sandbox'])
             page=browser.new_page(viewport={'width':1450,'height':1150},device_scale_factor=1)
+            if session_cookie is not None:
+                page.context.add_cookies([{'name':'insar_session','value':session_cookie,
+                    'url':details['origin'],'httpOnly':True,'sameSite':'Strict'}])
             page.on('pageerror',lambda error:errors.append(str(error)))
             api_job_requests=[]
             page.on('request',lambda request:api_job_requests.append(request.url)
@@ -56,7 +73,8 @@ def main():
                 else:
                     external.append(request.request.url.split('?',1)[0]);request.abort()
             page.route('**/*',route)
-            page.goto(details['bootstrap_url'],wait_until='networkidle')
+            page.goto(details['origin']+'/' if session_cookie is not None else details['bootstrap_url'],
+                wait_until='networkidle')
             page.locator('#engine-state').filter(has_text='Рушії готові').wait_for(timeout=15000)
             report['js_exact_point_id_contract']=page.evaluate("""() => {
                 let unsafeRejected=false;try{exactPointId(9007199254740992)}catch{unsafeRejected=true}

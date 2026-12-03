@@ -136,6 +136,7 @@ function Invoke-InstalledBrowserAcceptance {
     $serverProcess = $null
     $browserProcess = $null
     $origin = $null
+    $browserSessionFile = $null
     try {
         $arguments = @('--connection-file', ('"' + $connectionFile + '"'))
         if ($null -ne $browserPython) { $arguments = @('--no-browser') + $arguments }
@@ -150,8 +151,8 @@ function Invoke-InstalledBrowserAcceptance {
             throw 'Installed desktop did not report its loopback connection within 60 seconds.'
         }
         $connection = Get-Content -LiteralPath $connectionFile -Raw -Encoding UTF8 | ConvertFrom-Json
-        # Keep the tokenized connection file until the external browser driver
-        # has read it; this function's finally block removes it after shutdown.
+        # PowerShell consumes the one-time bootstrap token; the browser receives
+        # only its short-lived session cookie through a separate temp file.
         $origin = [string]$connection.origin
         if ($origin -notmatch '^http://127\.0\.0\.1:\d+$' -or
             -not $connection.bootstrap_url.StartsWith($origin + '/bootstrap?token=')) {
@@ -170,8 +171,15 @@ function Invoke-InstalledBrowserAcceptance {
             $browserOutput = Join-Path $evidence 'browser-acceptance'
             $browserStdout = Join-Path $evidence 'browser-driver.stdout.log'
             $browserStderr = Join-Path $evidence 'browser-driver.stderr.log'
+            $sessionCookie = @($session.Cookies.GetCookies([Uri]$origin) | Where-Object { $_.Name -eq 'insar_session' } | Select-Object -First 1)
+            if ($sessionCookie.Count -ne 1 -or [string]::IsNullOrEmpty($sessionCookie[0].Value)) {
+                throw 'The installed local session cookie was not retained for the browser driver.'
+            }
+            $browserSessionFile = Join-Path $env:TEMP ('insar-browser-session-' + [Guid]::NewGuid().ToString('N') + '.json')
+            $browserSession = [ordered]@{ origin = $origin; session_cookie = [string]$sessionCookie[0].Value }
+            [IO.File]::WriteAllText($browserSessionFile, ($browserSession | ConvertTo-Json -Compress), [Text.UTF8Encoding]::new($false))
             $browserArguments = @('-I','-B','-u',('"' + $browserScript + '"'), '--output',
-                ('"' + $browserOutput + '"'), '--external-connection-file',('"' + $connectionFile + '"'))
+                ('"' + $browserOutput + '"'), '--external-session-file',('"' + $browserSessionFile + '"'))
             $browserProcess = Start-Process -FilePath $browserPython -ArgumentList $browserArguments `
                 -WorkingDirectory $sourceRoot -WindowStyle Hidden -PassThru `
                 -RedirectStandardOutput $browserStdout -RedirectStandardError $browserStderr
@@ -250,6 +258,9 @@ function Invoke-InstalledBrowserAcceptance {
                     $serverProcess.WaitForExit(10000) | Out-Null
                 }
             } catch { }
+        }
+        if ($null -ne $browserSessionFile -and (Test-Path -LiteralPath $browserSessionFile)) {
+            Remove-Item -LiteralPath $browserSessionFile -Force
         }
         if (Test-Path -LiteralPath $connectionFile) { Remove-Item -LiteralPath $connectionFile -Force }
     }
