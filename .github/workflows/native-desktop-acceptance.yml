@@ -125,20 +125,7 @@ jobs:
               -not (Test-Path -LiteralPath $installer -PathType Leaf)) {
             throw 'The downloaded package files do not match build-report.json.'
           }
-          $bundleRoot = Join-Path $env:RUNNER_TEMP 'native-desktop-portable-extracted'
-          Expand-Archive -LiteralPath $portable -DestinationPath $bundleRoot
-          $bundleDirectories = @(Get-ChildItem -LiteralPath $bundleRoot -Directory)
-          if ($bundleDirectories.Count -ne 1) { throw 'Portable ZIP must contain one top-level bundle directory.' }
-          $portableEvidence = Join-Path $evidenceRoot 'portable-runtime'
-          python scripts/check_native_desktop_windows.py --bundle-dir $bundleDirectories[0].FullName `
-            --output-dir $portableEvidence --timeout-seconds 600
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $portableReport = Get-Content -LiteralPath (Join-Path $portableEvidence 'acceptance.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-          if ($portableReport.status -ne 'WINDOWS_BUNDLE_RUNTIME_ACCEPTANCE_PASSED' -or
-              -not $portableReport.native_launcher_automated_execution) {
-            throw 'Portable runtime acceptance did not execute the bundled launcher and worker successfully.'
-          }
-          Write-Output ("PORTABLE_ACCEPTANCE=" + $portableReport.status)
+          # Run the installer acceptance first: its preflight intentionally requires a clean LocalAppData.
           $python = (Get-Command python).Source
           $installerEvidence = Join-Path $evidenceRoot 'installer'
           & .\scripts\accept_native_desktop_installer.ps1 `
@@ -158,6 +145,20 @@ jobs:
             throw 'Installer/browser/uninstall acceptance did not complete all required checks.'
           }
           Write-Output ('INSTALLER_ACCEPTANCE=' + ($installerReport | ConvertTo-Json -Depth 5 -Compress))
+          $bundleRoot = Join-Path $env:RUNNER_TEMP 'native-desktop-portable-extracted'
+          Expand-Archive -LiteralPath $portable -DestinationPath $bundleRoot
+          $bundleDirectories = @(Get-ChildItem -LiteralPath $bundleRoot -Directory)
+          if ($bundleDirectories.Count -ne 1) { throw 'Portable ZIP must contain one top-level bundle directory.' }
+          $portableEvidence = Join-Path $evidenceRoot 'portable-runtime'
+          python scripts/check_native_desktop_windows.py --bundle-dir $bundleDirectories[0].FullName `
+            --output-dir $portableEvidence --timeout-seconds 600
+          if ($LASTEXITCODE -ne 0) { throw "Portable Windows runtime acceptance exited with code $LASTEXITCODE." }
+          $portableReport = Get-Content -LiteralPath (Join-Path $portableEvidence 'acceptance.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($portableReport.status -ne 'WINDOWS_BUNDLE_RUNTIME_ACCEPTANCE_PASSED' -or
+              -not $portableReport.native_launcher_automated_execution) {
+            throw 'Portable runtime acceptance did not execute the bundled launcher and worker successfully.'
+          }
+          Write-Output ("PORTABLE_ACCEPTANCE=" + $portableReport.status)
       - name: Retain Windows acceptance evidence
         if: always()
         uses: actions/upload-artifact@v7.0.0
