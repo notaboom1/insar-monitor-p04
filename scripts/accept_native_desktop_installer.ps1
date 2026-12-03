@@ -308,7 +308,11 @@ try {
     $report.user_data_marker_sha256 = $markerHash
 
     $uninstaller = Join-Path $installDirectory 'Uninstall.exe'
-    Start-HiddenAndWait $uninstaller @('/S') $env:TEMP 600 | Out-Null
+    # NSIS otherwise copies itself to %TEMP% and exits while the copied
+    # uninstaller continues asynchronously. _?= disables that handoff so the
+    # acceptance waits for the real uninstall to finish before checking state.
+    $uninstallArguments = @('/S', ("_?=" + $installDirectory))
+    Start-HiddenAndWait $uninstaller $uninstallArguments $env:TEMP 600 | Out-Null
     $report.uninstall_exit_code = 0
     $installDirectoryExists = Test-Path -LiteralPath $installDirectory
     $uninstallRegistrationExists = Test-Path -LiteralPath $uninstallKey
