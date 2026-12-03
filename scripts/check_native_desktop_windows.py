@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+from http.cookiejar import CookieJar
 import hashlib
-import http.cookiejar
 import importlib
 import importlib.metadata
 import importlib.util
@@ -257,7 +257,7 @@ def accept(args,report,output):
         if not details["bootstrap_url"].startswith(origin+"/bootstrap?token="):
             raise ValueError("Unexpected bootstrap location")
         opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),
-            urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()),LocalRedirectOnly(origin))
+            urllib.request.HTTPCookieProcessor(CookieJar()),LocalRedirectOnly(origin))
         http(opener,origin,details["bootstrap_url"][len(origin):])
         capabilities=http(opener,origin,"/api/capabilities")
         if capabilities["queue_status"]["state"]!="RUNNING":raise ValueError("Actual desktop worker queue is not running")
