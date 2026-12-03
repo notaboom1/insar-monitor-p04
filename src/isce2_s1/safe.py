@@ -99,6 +99,20 @@ def _utc(value: str) -> float:
         raise ProcessingError("TIME_INVALID", "Expected an ISO-8601 UTC timestamp") from exc
 
 
+def _utc_iso(value: str) -> str:
+    """Normalize a SAFE UTC instant without reducing it to a calendar date."""
+    value = value.removeprefix("UTC=")
+    try:
+        instant = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if instant.tzinfo is None:
+            instant = instant.replace(tzinfo=timezone.utc)
+        if instant.utcoffset() != timezone.utc.utcoffset(instant):
+            raise ValueError("Expected UTC")
+        return instant.astimezone(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
+    except (ValueError, OverflowError) as exc:
+        raise ProcessingError("TIME_INVALID", "Expected an ISO-8601 UTC timestamp") from exc
+
+
 def _count(node: ET.Element, children: list[ET.Element], label: str) -> None:
     try:
         count = int(node.attrib["count"])
@@ -348,11 +362,13 @@ def read_safe(path: str | Path, swath: str = "IW2", polarization: str = "VV",
         source = file_type + ":" + Path(orbit_file).name
     # Orbit.interpolate enforces its finite time domain and available stencil.
     orbit.interpolate(np.array([bursts[0].sensing_start, max(b.sensing_stop for b in bursts)]))
-    start = _utc(_text(root, "adsHeader/startTime"))
+    start_text = _text(root, "adsHeader/startTime")
+    start = _utc(start_text)
+    acquisition_instant_utc = _utc_iso(start_text)
     acquisition_id = datetime.fromtimestamp(start, timezone.utc).strftime("%Y%m%dT%H%M%S")
     return Swath(root_path, annotation_path, acquisition_id, mission, "IW", swath,
                  polarization, relative_orbit, direction, orbit, tuple(bursts), source, version,
-                 absolute_orbit=absolute_orbit)
+                 absolute_orbit=absolute_orbit, acquisition_instant_utc=acquisition_instant_utc)
 
 
 def read_burst(burst: Burst, row_start: int = 0, row_stop: int | None = None) -> tuple[np.ndarray, np.ndarray]:

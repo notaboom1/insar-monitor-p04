@@ -12,6 +12,7 @@ application does not require the optional native-sbas dependency.
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
+import hashlib
 import json
 import math
 import os
@@ -175,6 +176,21 @@ def _metadata(document: Any) -> tuple[dict, str]:
         if isinstance(exc, NativeSBASIOError):
             raise
         raise NativeSBASIOError("METADATA_INVALID", "metadata is not finite canonical JSON") from exc
+
+
+def _sha256_regular(path: Path) -> str:
+    if path.is_symlink() or not path.is_file():
+        _fail("GEOMETRY_ASSET_INVALID", "geometry lookup must be a local regular sibling asset")
+    before = path.stat()
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        while block := stream.read(4 * 1024 * 1024):
+            digest.update(block)
+    after = path.stat()
+    if path.is_symlink() or (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns) != (
+            before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns):
+        _fail("GEOMETRY_ASSET_CHANGED", "geometry lookup changed while verifying its hash")
+    return digest.hexdigest()
 
 
 def _dates(values, time_basis, maximum):
@@ -382,7 +398,7 @@ class StackReader:
         if isinstance(value, np.generic):
             value = value.item()
         if isinstance(value, (str, bytes)):
-            return _text(value, name, MAX_METADATA_BYTES if name == "METADATA_JSON" else 4096)
+            return _text(value, name, MAX_METADATA_BYTES if name in {"METADATA_JSON", "NATIVE_GEOMETRY_TIME_CONTRACT_JSON"} else 4096)
         if value is None or isinstance(value, (bool, int, float)):
             if isinstance(value, float) and not math.isfinite(value):
                 _fail("METADATA_INVALID", f"attribute {name} must be finite")
@@ -507,10 +523,109 @@ class StackReader:
                     except ValueError as exc:
                         raise NativeSBASIOError("DATES_INVALID", "invalid MintPy YYYYMMDD date") from exc
                 mapped.append(pair)
-            self.time_basis = "UTC_DATE"
-            self.dates = _dates(sorted({d for pair in mapped for d in pair}), self.time_basis, self.max_epochs)
+            date_labels = sorted({d for pair in mapped for d in pair})
+            instant_ds = self._dataset("NATIVE_ACQUISITION_INSTANTS_UTC", required=False, kinds="S", dimensions=1)
+            raw_contract = self._attr("NATIVE_GEOMETRY_TIME_CONTRACT_JSON")
+            geometry_time_contract = None
+            if raw_contract is not None:
+                try:
+                    geometry_time_contract = json.loads(raw_contract)
+                except (ValueError, RecursionError) as exc:
+                    raise NativeSBASIOError("GEOMETRY_TIME_CONTRACT_INVALID", "geometry/time contract is invalid JSON") from exc
+                if (not isinstance(geometry_time_contract, dict)
+                        or geometry_time_contract.get("schema_version") != "insar-geometry-time-contract/1"):
+                    _fail("GEOMETRY_TIME_CONTRACT_INVALID", "unsupported geometry/time contract")
+                asset = geometry_time_contract.get("geometry_asset")
+                if (not isinstance(asset, dict) or asset.get("name") != "geometryRadar.h5"
+                        or not isinstance(asset.get("sha256"), str) or not re.fullmatch(r"[0-9a-f]{64}", asset["sha256"])):
+                    _fail("GEOMETRY_TIME_CONTRACT_INVALID", "geometry asset name and SHA-256 are required")
+                geometry_path = self.path.parent / asset["name"]
+                if _sha256_regular(geometry_path) != asset["sha256"]:
+                    _fail("GEOMETRY_ASSET_HASH_MISMATCH", "geometry lookup does not match the product grid contract")
+                geometry_identity = geometry_path.stat()
+                geometry_identity = (geometry_identity.st_dev, geometry_identity.st_ino, geometry_identity.st_size,
+                                     geometry_identity.st_mtime_ns, geometry_identity.st_ctime_ns)
+                contract_time = geometry_time_contract.get("time")
+                declared_dates = contract_time.get("date_labels") if isinstance(contract_time, dict) else None
+                if (not isinstance(declared_dates, list)
+                        or [str(value).replace("-", "") for value in declared_dates]
+                        != [value.replace("-", "") for value in date_labels]):
+                    _fail("GEOMETRY_TIME_CONTRACT_INVALID", "geometry/time contract date labels disagree with the input network")
+                grid = geometry_time_contract.get("grid")
+                fields = geometry_time_contract.get("geometry_fields")
+                datasets = asset.get("datasets")
+                if (not isinstance(grid, dict) or not isinstance(fields, dict)
+                        or set(fields) != {"height", "latitude", "longitude", "incidenceAngle", "azimuthAngle"}
+                        or not isinstance(datasets, dict) or set(datasets) != set(fields)):
+                    _fail("GEOMETRY_TIME_CONTRACT_INVALID", "grid or measured geometry field inventory is incomplete")
+                identity = json.dumps({"grid": grid, "geometry_sha256": asset["sha256"],
+                    "dates": declared_dates, "acquisition_instants_utc": contract_time.get("acquisition_instants_utc")},
+                    sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+                if (geometry_time_contract.get("grid_id") != hashlib.sha256(identity.encode("utf-8")).hexdigest()
+                        or not isinstance(geometry_time_contract.get("los"), dict)
+                        or geometry_time_contract["los"].get("positive") != "toward_satellite"
+                        or not isinstance(geometry_time_contract.get("units"), dict)
+                        or geometry_time_contract["units"].get("displacement") != "m"
+                        or geometry_time_contract["units"].get("velocity") != "m/year"
+                        or not isinstance(geometry_time_contract.get("phase_convention"), str)
+                        or not geometry_time_contract["phase_convention"]
+                        or (grid.get("kind") == "radar" and (
+                            geometry_time_contract["los"].get("incidence_dataset") != "incidenceAngle"
+                            or geometry_time_contract["los"].get("azimuth_dataset") != "azimuthAngle"))
+                        or not isinstance(geometry_time_contract.get("mask_semantics"), dict)
+                        or not isinstance(geometry_time_contract["mask_semantics"].get("component_datum"), str)
+                        or not geometry_time_contract["mask_semantics"]["component_datum"]):
+                    _fail("GEOMETRY_TIME_CONTRACT_INVALID", "grid identity, LOS sign, units or component datum is invalid")
+                expected_units = {"height": "m", "latitude": "degree", "longitude": "degree",
+                                  "incidenceAngle": "degree", "azimuthAngle": "degree"}
+                try:
+                    with h5py.File(geometry_path, "r") as geometry_handle:
+                        product_shape = grid.get("product_shape")
+                        if not isinstance(product_shape, list) or len(product_shape) != 2:
+                            raise ValueError("grid dimensions")
+                        for name, unit in expected_units.items():
+                            field, descriptor = fields[name], datasets[name]
+                            link = geometry_handle.get(name, getlink=True)
+                            geometry_dataset = geometry_handle.get(name)
+                            if (not isinstance(field, dict) or field.get("dataset") != name or field.get("unit") != unit
+                                    or not isinstance(descriptor, dict) or descriptor.get("shape") != product_shape
+                                    or descriptor.get("unit") != unit
+                                    or not isinstance(link, h5py.HardLink)
+                                    or not isinstance(geometry_dataset, h5py.Dataset)
+                                    or geometry_dataset.is_virtual or geometry_dataset.external
+                                    or geometry_dataset.shape != tuple(product_shape)
+                                    or _text(geometry_dataset.attrs.get("UNIT", "")) != unit):
+                                raise ValueError(f"geometry field {name}")
+                except (OSError, KeyError, TypeError, ValueError) as exc:
+                    raise NativeSBASIOError("GEOMETRY_GRID_MISMATCH", "measured geometry datasets disagree with the frozen grid") from exc
+                current_geometry = geometry_path.stat()
+                if (geometry_path.is_symlink() or (current_geometry.st_dev, current_geometry.st_ino,
+                        current_geometry.st_size, current_geometry.st_mtime_ns, current_geometry.st_ctime_ns)
+                        != geometry_identity):
+                    _fail("GEOMETRY_ASSET_CHANGED", "geometry lookup changed while opening the frozen contract")
+            if instant_ds is not None:
+                if geometry_time_contract is None:
+                    _fail("TIME_CONTRACT_UNBOUND", "exact acquisition instants require a hash-bound geometry/time contract")
+                raw_instants = _dates(instant_ds[:].tolist(), "UTC_INSTANT", self.max_epochs)
+                contract_time = geometry_time_contract["time"]
+                if (contract_time.get("axis_time_basis") != "UTC_INSTANT"
+                        or contract_time.get("acquisition_instants_utc") != list(raw_instants)):
+                    _fail("TIME_CONTRACT_MISMATCH", "exact acquisition instants differ from their frozen contract")
+                instant_by_date = {value[:10]: value for value in raw_instants}
+                if set(instant_by_date) != set(date_labels) or len(instant_by_date) != len(raw_instants):
+                    _fail("TIME_CONTRACT_MISMATCH", "exact acquisition instants do not map one-to-one to the MintPy date axis")
+                self.time_basis = "UTC_INSTANT"
+                self.dates = tuple(instant_by_date[value] for value in date_labels)
+            else:
+                if geometry_time_contract is not None:
+                    contract_time = geometry_time_contract["time"]
+                    if (contract_time.get("axis_time_basis") != "UTC_DATE"
+                            or contract_time.get("acquisition_instants_utc") is not None):
+                        _fail("TIME_CONTRACT_MISMATCH", "exact-time contract is missing its instant dataset")
+                self.time_basis = "UTC_DATE"
+                self.dates = _dates(date_labels, self.time_basis, self.max_epochs)
             validate_header_limits(len(self.dates), len(mapped), max_header_bytes=self.max_header_bytes, max_index=self.max_index)
-            indexes = {d: i for i, d in enumerate(self.dates)}
+            indexes = {d[:10]: i for i, d in enumerate(self.dates)}
             self.pairs = _pairs([[indexes[a], indexes[b]] for a, b in mapped], len(self.dates), self.max_ifgrams)
             self._values = self._dataset("unwrapPhase", dimensions=3)
             self._valid = self._dataset("validMask", required=False, kinds="b", dimensions=3)
@@ -523,6 +638,12 @@ class StackReader:
                 value = self._attr(name)
                 if value is not None:
                     self.metadata[name] = value
+            if geometry_time_contract is not None:
+                expected_shape = [self._values.shape[1], self._values.shape[2]]
+                grid = geometry_time_contract.get("grid")
+                if not isinstance(grid, dict) or grid.get("product_shape") != expected_shape:
+                    _fail("GEOMETRY_GRID_MISMATCH", "geometry lookup grid differs from the interferogram raster")
+                self.metadata["geometry_time_contract"] = geometry_time_contract
 
         self.shape = tuple(self._values.shape)
         m, height, width = self.shape

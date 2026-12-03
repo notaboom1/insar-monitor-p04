@@ -285,7 +285,7 @@ def _look_reference_geometry(source,config,*,diagnostic_sources=None,cancelled=N
 @managed_memmaps
 def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
                   pairs=None, connections=2, config=None, export_mintpy=False,
-                  export_ps_candidates=False,
+                  export_ps_candidates=False, ps_only=False,
                   atmospheric_files=None, qualification_policy=None, qualification_evidence=None,
                   qualification_request=None,
                   progress=None, cancelled=None):
@@ -297,6 +297,11 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
     """
     config=PairConfig() if config is None else config
     config.validate()
+    if type(ps_only) is not bool:
+        raise ProcessingError('CONFIG_INVALID','ps_only must be boolean')
+    if ps_only and (export_mintpy or export_ps_candidates):
+        raise ProcessingError('PS_ONLY_EXPORT_CONFLICT',
+            'common-reference PS preparation cannot export SBAS or network PS-candidate products')
     if export_mintpy and not config.unwrap:
         raise ProcessingError('UNWRAPPING_REQUIRED','MintPy inputs require explicit successful phase unwrapping')
     if not isinstance(acquisitions,(list,tuple)) or len(acquisitions)<2:
@@ -315,6 +320,9 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
             raise ProcessingError('DATE_DUPLICATE','Assemble same-date slices before stack processing')
         by_date[date]=(item,swath)
     dates=sorted(by_date)
+    acquisition_instants_utc={date:by_date[date][1].acquisition_instant_utc for date in dates}
+    if any(value is None for value in acquisition_instants_utc.values()):
+        raise ProcessingError('TIME_CONTRACT_MISSING','SAFE acquisition instants must be retained from the source annotations')
     deadline=Deadline(cancelled,config.timeout_seconds)
     _,atmosphere_paths=_atmospheric_inputs(atmospheric_files,dates,deadline)
     if reference_date is None:
@@ -336,8 +344,10 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
     for date,(_,swath) in by_date.items():
         if date!=reference_date:
             validate_pair(reference,swath)
-    edges=_network(dates,pairs,connections)
-    capabilities=processing_capabilities(config,atmospheric_files,cycle_count=len(edges)-len(dates)+1)
+    requested_edges=_network(dates,pairs,connections)
+    edges=[] if ps_only else requested_edges
+    capabilities=processing_capabilities(config,atmospheric_files,
+        cycle_count=0 if ps_only else len(edges)-len(dates)+1)
     if qualification_evidence is not None and qualification_policy is None:
         raise ProcessingError('QUALIFICATION_POLICY_MISSING','Evidence requires an independently supplied pre-run policy')
     qualification=(prepare_qualification(qualification_policy,capabilities) if qualification_policy is not None else None)
@@ -368,7 +378,10 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
     record={'schema_version':'2.0','kind':'ISCE2_S1_COMMON_REFERENCE_STACK',
         'status':'IN_PROGRESS','engine':{'name':'isce2-s1','version':__version__,'upstream_commit':UPSTREAM_COMMIT},
         'reference_date':reference_date,'dates':dates,'pairs':[list(pair) for pair in edges],
-        'network':{'connected':True,'cycle_count':len(edges)-len(dates)+1},
+        'date_axis_time_basis':'UTC_DATE','acquisition_time_basis':'UTC_INSTANT',
+        'acquisition_instants_utc':acquisition_instants_utc,
+        'network':({'mode':'common_reference_only','ifgram_pairs_generated':False,'cycle_count':0}
+                   if ps_only else {'mode':'network','connected':True,'cycle_count':len(edges)-len(dates)+1}),
         'scientific_readiness':'NOT_VALIDATED','scientific_acceptance':False,'config':asdict(config),
         'started_utc':datetime.now(timezone.utc).isoformat(),'engine_fingerprint':engine_identity,
         'qualification_request':qualification,'required_capabilities':capabilities,
@@ -397,15 +410,18 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
             files.append(Path(config.esd_prior['source']['evidence_path']))
         files.extend(atmosphere_paths)
         record['inputs']=input_fingerprints(files,cancelled=deadline)
-        # Include full edge intermediates and looked products; check before
-        # starting, then individual pair calls check their own work directories.
+        # In PS-only mode retain the common-reference SLC/geometric inputs but
+        # skip network IFGs, looked products, closure and unwrap work arrays.
         pixels=sum(b.lines*b.samples for b in bursts)
         looked=sum((b.lines//config.looks[0])*(b.samples//config.looks[1]) for b in bursts)
         product_bytes=_product_disk_bytes(config)
-        needed=(pixels*(102+118*(len(dates)-1+len(edges)))+
-                looked*(66*(len(dates)-1)+product_bytes*len(edges)+9*max(0,len(edges)-len(dates)+1)))
-        needed+=max((_unwrap_work_disk_bytes(config,(b.lines//config.looks[0],b.samples//config.looks[1]))
-                     for b in bursts),default=0)
+        if ps_only:
+            needed=pixels*(100+49*(len(dates)-1))
+        else:
+            needed=(pixels*(102+118*(len(dates)-1+len(edges)))+
+                    looked*(66*(len(dates)-1)+product_bytes*len(edges)+9*max(0,len(edges)-len(dates)+1)))
+            needed+=max((_unwrap_work_disk_bytes(config,(b.lines//config.looks[0],b.samples//config.looks[1]))
+                         for b in bursts),default=0)
         if export_mintpy:
             needed += looked*(16*len(edges)+64)
         if export_ps_candidates:
@@ -434,7 +450,8 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
                 emit(event)
             result=process_pair(ref_item['safe'],item['safe'],terrain,pair_dir,
                 reference_orbit=ref_item.get('orbit'),secondary_orbit=item.get('orbit'),
-                config=coreg_config,atmospheric_files=atmospheric_files,progress=pair_progress,cancelled=deadline)
+                config=coreg_config,atmospheric_files=atmospheric_files,progress=pair_progress,
+                cancelled=deadline,coregistration_only=ps_only)
             if {b['reference_burst'] for b in result['bursts']}!={b.index for b in bursts}:
                 raise ProcessingError('COMMON_GRID_MISMATCH','Epochs do not cover identical reference bursts')
             epoch_sources[date]={}
@@ -473,9 +490,10 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
                 burst_record.append({'pair':[first,second], 'products':{**products,'paths':{
                     key:str(Path(value).relative_to(root)) for key,value in products['paths'].items()}}})
             record['bursts'][str(rb.index)]=burst_record
-            record['temporal_closure'][str(rb.index)]=build_closure_products(
-                root/'bursts'/f'burst_{rb.index:04d}'/'closure',dates,edges,product_paths,
-                tile_rows=config.tile_rows,cancelled=deadline)
+            if not ps_only:
+                record['temporal_closure'][str(rb.index)]=build_closure_products(
+                    root/'bursts'/f'burst_{rb.index:04d}'/'closure',dates,edges,product_paths,
+                    tile_rows=config.tile_rows,cancelled=deadline)
             if export_mintpy:
                 from .export import write_mintpy_inputs_streaming
                 emit({'stage':'hdf5_export','burst':rb.index})
@@ -504,14 +522,35 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
                     'LAYOVER_MASK_CONVENTION':'true_means_excluded',
                     'TERRAIN_VISIBILITY_APPLIED':str(config.terrain_visibility),
                     'SCIENTIFIC_READINESS':'NOT_VALIDATED'}
+                geometry_contract={'grid':{'kind':'radar','coordinate_reference':'Sentinel-1 reference radar grid; not geocoded',
+                    'reference_burst':rb.index,'reference_date':reference_date,
+                    'full_resolution_shape':[rb.lines,rb.samples],'product_shape':list(geo['latitude'].shape),
+                    'looks':list(config.looks),'coordinate_mapping':'per-cell measured longitude/latitude lookup after validity-weighted multilooking',
+                    'lookup_pixel_identity':'zero-based row,column on the product grid',
+                    'range_mapping':'RANGE_PIXEL_SIZE and STARTING_RANGE describe the looked-cell centres',
+                    'azimuth_mapping':'AZIMUTH_TIME_INTERVAL and CENTER_LINE_UTC describe looked-line spacing and centre'},
+                'geometry_fields':{'height':{'dataset':'height','unit':'m'},
+                    'longitude':{'dataset':'longitude','unit':'degree'},
+                        'latitude':{'dataset':'latitude','unit':'degree'},
+                        'incidenceAngle':{'dataset':'incidenceAngle','unit':'degree'},
+                        'azimuthAngle':{'dataset':'azimuthAngle','unit':'degree','convention':'ground_to_satellite_LOS_anticlockwise_from_north_degrees'}},
+                    'los':{'positive':'toward_satellite','incidence_dataset':'incidenceAngle',
+                        'azimuth_dataset':'azimuthAngle','vector_status':'angle lookup preserved; no ECEF vector fabricated'},
+                    'units':{'displacement':'m','velocity':'m/year','longitude_latitude':'degree'},
+                    'mask_semantics':{'valid':'finite observations and native status==VALID',
+                        'component_datum':'input connected-component labels gate admission; output is relative to selected reference pixel and epoch'},
+                    'phase_convention':record['phase_convention']}
                 bundle=write_mintpy_inputs_streaming(root/'bursts'/f'burst_{rb.index:04d}'/'inputs',
-                    dates,edges,product_paths,geo,rb.wavelength,metadata=metadata,cancelled=deadline)
+                    dates,edges,product_paths,geo,rb.wavelength,metadata=metadata,
+                    acquisition_instants_utc=[acquisition_instants_utc[date] for date in dates],
+                    geometry_contract=geometry_contract,cancelled=deadline)
                 record['exports'][str(rb.index)]={key:str(Path(value).relative_to(root)) for key,value in bundle.items()}
                 close_memmaps(geo)
             write_json(root/'manifest.json',record)
         assert_inputs_unchanged(record['inputs'])
         record['artifacts']={p.relative_to(root).as_posix():{'sha256':sha256_file(p,cancelled=deadline),'bytes':p.stat().st_size}
-                             for p in sorted(root.rglob('*')) if p.is_file() and p.suffix in {'.npy','.h5'}}
+                             for p in sorted(root.rglob('*')) if p.is_file() and p != root/'manifest.json'
+                             and p.suffix in {'.npy','.h5','.json'}}
         record['status']='COMPLETED'
         record['elapsed_seconds']=time.monotonic()-started
         record['manifest_path']=str(root/'manifest.json')

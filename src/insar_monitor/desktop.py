@@ -6,9 +6,11 @@ No WSL, MATLAB, conda, Docker, MintPy executable or remote service is required.
 from __future__ import annotations
 
 import argparse
+import csv
 from contextlib import asynccontextmanager, contextmanager
-from datetime import date
+from datetime import date, datetime, timezone
 import importlib.metadata
+import io
 import math
 import os
 from pathlib import Path
@@ -21,7 +23,7 @@ import webbrowser
 
 import numpy as np
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .desktop_jobs import (LocalJobQueue, QueueUnavailableError, atomic_json, file_identity,
@@ -162,9 +164,11 @@ def _desktop_streams(data_directory):
         stream.close()
 
 
-def _verify_ps_product(directory, expected_hash):
+def _verify_ps_product(directory, expected_hash, receipt_name="run_state.json"):
     """Verify every dataset the desktop reads, including formal uncertainty."""
-    receipt = read_json(directory / "run_state.json")
+    if receipt_name not in ("run_state.json", "tiled_run_state.json"):
+        raise ValueError("Unsupported PS engine receipt")
+    receipt = read_json(directory / receipt_name)
     expected = receipt.get("artifacts", {}).get("result_h5", {})
     if (receipt.get("status") != "COMPLETED" or expected.get("filename") != "result.h5"
             or expected.get("sha256") != expected_hash):
@@ -376,6 +380,14 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         get_job(job_id)
         return queue.cancel(job_id)
 
+    @app.post("/api/jobs/{job_id}/resume")
+    def resume_job(job_id: str):
+        get_job(job_id)
+        try:
+            return queue.resume(job_id)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+
     def product(job_id, index):
         record = get_job(job_id)
         if record["state"] != "COMPLETED":
@@ -391,7 +403,8 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         if selected["kind"] == "sbas":
             receipt_path, data_path = directory / "run.json", directory / "native_sbas.h5"
         elif selected["kind"] == "ps":
-            receipt_path, data_path = directory / "run_state.json", directory / "result.h5"
+            receipt_name = "tiled_run_state.json" if selected.get("execution", {}).get("mode") == "tiled" else "run_state.json"
+            receipt_path, data_path = directory / receipt_name, directory / "result.h5"
         else:
             raise ValueError("Unsupported product kind")
         if (expected.get("receipt") != receipt_path.name or expected.get("data") != data_path.name
@@ -413,7 +426,7 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
             else:
                 if sha256_file(data_path) != expected["data_sha256"]:
                     raise ValueError("OUTPUT_VERIFICATION_FAILED: completed PS data changed")
-                metadata = _verify_ps_product(directory, expected["data_sha256"])
+                metadata = _verify_ps_product(directory, expected["data_sha256"], expected.get("receipt", "run_state.json"))
             if tuple(file_identity(p) for p in (receipt_path, data_path)) != identity:
                 raise ValueError("Completed artifact changed during verification")
             with cache_lock:
@@ -425,7 +438,8 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         return selected, directory, data_path, metadata, identity
 
     def unchanged_product(selected, directory, path, identity):
-        receipt = directory / ("run.json" if selected["kind"] == "sbas" else "run_state.json")
+        receipt = directory / ("run.json" if selected["kind"] == "sbas" else
+            "tiled_run_state.json" if selected.get("execution", {}).get("mode") == "tiled" else "run_state.json")
         if tuple(file_identity(p) for p in (receipt, path)) != identity:
             raise ValueError("Completed artifact changed while reading the preview")
 
@@ -483,10 +497,165 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         unchanged_product(selected, directory, path, identity)
         return _json_safe(payload)
 
+    @app.get("/api/jobs/{job_id}/observations.csv")
+    def export_observation(job_id: str, product_index: int = 0, row: int | None = None,
+                           column: int | None = None, point_index: int | None = None):
+        """Export one selected time series with its grid, time, mask and datum."""
+        selected, directory, path, metadata, identity = product(job_id, product_index)
+        if (selected["kind"] == "sbas" and (row is None or column is None or point_index is not None)
+                or selected["kind"] == "ps" and (point_index is None or row is not None or column is not None)):
+            raise ValueError("Select exactly one radar pixel or PS point")
+        import h5py
+        with h5py.File(path, "r") as handle:
+            if selected["kind"] == "sbas":
+                height, width = handle["timeseries"].shape[1:]
+                if not 0 <= row < height or not 0 <= column < width:
+                    raise ValueError("Pixel is outside the product")
+                labels = metadata["dates"]
+                displacement = np.asarray(handle["timeseries"][:, row, column], dtype=float) * 1000
+                standard = np.asarray(handle["timeseriesStd"][:, row, column], dtype=float) * 1000
+                valid = int(handle["status"][row, column]) == 1
+                location = {"row": row, "column": column, "point_id": "", "x_m": "", "y_m": "",
+                            "latitude_deg": "", "longitude_deg": ""}
+                time_basis = metadata.get("time_basis", "UTC_DATE")
+                contract = metadata.get("geometry_time_contract")
+                reference = metadata.get("reference", {})
+            else:
+                if not 0 <= point_index < len(handle["point_ids"]):
+                    raise ValueError("Point is outside the product")
+                labels = [value.decode("ascii") for value in handle["dates"][:]]
+                displacement = np.asarray(handle["displacement_mm"][point_index], dtype=float)
+                standard = None
+                valid = True
+                xy = handle["xy_m"][point_index]
+                lonlat = handle["lonlat_deg"][point_index] if "lonlat_deg" in handle else (np.nan, np.nan)
+                longitude, latitude = float(lonlat[0]), float(lonlat[1])
+                location = {"row": "", "column": "", "point_id": str(int(handle["point_ids"][point_index])),
+                            "x_m": float(xy[0]), "y_m": float(xy[1]),
+                            "longitude_deg": longitude if np.isfinite(longitude) else "",
+                            "latitude_deg": latitude if np.isfinite(latitude) else ""}
+                provenance = metadata.get("input_provenance", {})
+                contract = provenance.get("geometry_time_contract") if isinstance(provenance, dict) else None
+                contract_axis = contract.get("time") if isinstance(contract, dict) else None
+                time_basis = contract_axis.get("axis_time_basis", "UTC_DATE") if isinstance(contract_axis, dict) else "UTC_DATE"
+                reference = {"epoch": metadata.get("reference_date"), "point_ids": metadata.get("reference_point_ids")}
+        geometry_identity = None
+        if selected["kind"] == "sbas" and isinstance(contract, dict):
+            asset = contract.get("geometry_asset")
+            if isinstance(asset, dict) and isinstance(asset.get("sha256"), str):
+                relative = asset.get("path_relative_to_job")
+                if isinstance(relative, str):
+                    if Path(relative).is_absolute() or ".." in Path(relative).parts:
+                        raise ValueError("Geometry asset path is invalid")
+                    root = Path(get_job(job_id)["output_directory"])
+                    geometry_path = root
+                    for part in Path(relative).parts:
+                        geometry_path /= part
+                        if geometry_path.is_symlink():
+                            raise ValueError("Geometry asset path follows a symbolic link")
+                else:
+                    request = queue.request(job_id)
+                    source = Path(request["input"]).resolve(strict=True)
+                    asset_name = asset.get("name")
+                    if not isinstance(asset_name, str) or Path(asset_name).name != asset_name:
+                        raise ValueError("Geometry asset name is invalid")
+                    geometry_path = source.parent / asset_name
+                geometry_identity = file_identity(geometry_path)
+                if sha256_file(geometry_path) != asset["sha256"]:
+                    raise ValueError("Geometry asset changed after job completion")
+                with h5py.File(geometry_path, "r") as geometry_handle:
+                    latitude_dataset = geometry_handle.get("latitude")
+                    longitude_dataset = geometry_handle.get("longitude")
+                    if (not isinstance(geometry_handle.get("latitude", getlink=True), h5py.HardLink)
+                            or not isinstance(geometry_handle.get("longitude", getlink=True), h5py.HardLink)
+                            or not isinstance(latitude_dataset, h5py.Dataset) or latitude_dataset.is_virtual
+                            or latitude_dataset.external or not isinstance(longitude_dataset, h5py.Dataset)
+                            or longitude_dataset.is_virtual or longitude_dataset.external):
+                        raise ValueError("Geometry asset lacks local latitude/longitude lookup datasets")
+                    if latitude_dataset.shape != (height, width) or longitude_dataset.shape != (height, width):
+                        raise ValueError("Geometry lookup shape differs from selected observation grid")
+                    latitude = float(latitude_dataset[row, column])
+                    longitude = float(longitude_dataset[row, column])
+                    location["latitude_deg"] = latitude if np.isfinite(latitude) else ""
+                    location["longitude_deg"] = longitude if np.isfinite(longitude) else ""
+        exact_instants = []
+        contract_time = contract.get("time", {}) if isinstance(contract, dict) else {}
+        declared_instants = contract_time.get("acquisition_instants_utc", []) if isinstance(contract_time, dict) else []
+        declared_labels = contract_time.get("date_labels", []) if isinstance(contract_time, dict) else []
+        if isinstance(declared_instants, list) and declared_instants:
+            if (not isinstance(declared_labels, list) or len(declared_labels) != len(declared_instants)
+                    or len(set(str(value) for value in declared_labels)) != len(declared_labels)):
+                raise ValueError("Geometry/time contract has an invalid date-to-instant mapping")
+            by_day = {}
+            for label, instant in zip(declared_labels, declared_instants):
+                try:
+                    day = date.fromisoformat(str(label)[:10]) if len(str(label)) >= 10 else date.fromisoformat(
+                        f"{str(label)[:4]}-{str(label)[4:6]}-{str(label)[6:8]}")
+                    parsed = datetime.fromisoformat(str(instant).replace("Z", "+00:00"))
+                    if parsed.tzinfo is None or parsed.utcoffset() != timezone.utc.utcoffset(parsed):
+                        raise ValueError("UTC offset required")
+                    canonical = parsed.astimezone(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
+                    if canonical[:10] != day.isoformat():
+                        raise ValueError("date and acquisition instant disagree")
+                except (TypeError, ValueError, OverflowError) as exc:
+                    raise ValueError("Geometry/time contract contains an invalid UTC instant") from exc
+                if day in by_day:
+                    raise ValueError("Geometry/time contract maps multiple acquisitions to one date")
+                by_day[day] = canonical
+            exact_instants = []
+            for label in labels:
+                try:
+                    value = str(label)
+                    day = (date.fromisoformat(value[:10]) if len(value) >= 10 and value[4:5] == "-"
+                           else date.fromisoformat(f"{value[:4]}-{value[4:6]}-{value[6:8]}"))
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("Observation date label is invalid") from exc
+                if day not in by_day:
+                    raise ValueError("Geometry/time contract does not cover the selected date axis")
+                exact_instants.append(by_day[day])
+        elif time_basis == "UTC_INSTANT" and len(labels) > 0:
+            exact_instants = labels
+        else:
+            exact_instants = [""] * len(labels)
+        grid = contract.get("grid", {}) if isinstance(contract, dict) else {}
+        mask = contract.get("mask_semantics", {}) if isinstance(contract, dict) else {}
+        component_datum = mask.get("component_datum", "") if isinstance(mask, dict) else ""
+        grid_id = contract.get("grid_id", "") if isinstance(contract, dict) else ""
+        output = io.StringIO(newline="")
+        writer = csv.writer(output, lineterminator="\n")
+        writer.writerow(["job_id", "product", "point_id", "row", "column", "x_m", "y_m",
+            "latitude_deg", "longitude_deg",
+            "date_label", "axis_time_basis", "acquisition_time_utc", "displacement_mm",
+            "standard_deviation_mm", "valid", "los_positive", "reference", "grid_id",
+            "component_datum", "mask_semantics", "scientific_readiness"])
+        for index, label in enumerate(labels):
+            value = float(displacement[index])
+            sigma = None if standard is None else float(standard[index])
+            row_valid = valid and np.isfinite(value)
+            exact = exact_instants[index] if index < len(exact_instants) else ""
+            writer.writerow([job_id, selected["directory"], location["point_id"], location["row"], location["column"],
+                location["x_m"], location["y_m"], location["latitude_deg"], location["longitude_deg"],
+                label, time_basis, exact,
+                value if row_valid else "",
+                sigma if sigma is not None and np.isfinite(sigma) and row_valid else "",
+                "VALID" if row_valid else "EXCLUDED", "toward_satellite", json.dumps(reference, ensure_ascii=False),
+                grid_id, component_datum, json.dumps(mask, ensure_ascii=False), "NOT_VALIDATED"])
+        unchanged_product(selected, directory, path, identity)
+        if geometry_identity is not None and file_identity(geometry_path) != geometry_identity:
+            raise ValueError("Geometry asset changed while exporting the observation")
+        return Response(output.getvalue().encode("utf-8-sig"), media_type="text/csv; charset=utf-8",
+            headers={"content-disposition": f'attachment; filename="insar-observation-{job_id}.csv"'})
+
     @app.get("/api/jobs/{job_id}/log")
     def log_tail(job_id: str):
         record = get_job(job_id)
-        path = Path(record["output_directory"]).parent / "worker.log"
+        root = Path(record["output_directory"]).parent
+        relative = record.get("worker_log_path", "worker.log")
+        if not isinstance(relative, str) or Path(relative).is_absolute() or ".." in Path(relative).parts:
+            raise ValueError("Job log path is invalid")
+        path = root / relative
+        if path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
+            raise ValueError("Job log escapes its local journal")
         if not path.is_file():
             return {"text": ""}
         file_identity(path)

@@ -19,6 +19,7 @@ def main(argv=None):
     parser.add_argument("--job-directory", type=Path, required=True)
     parser.add_argument("--launch-token", required=True)
     parser.add_argument("--orphan-grace-seconds", type=float, default=10)
+    parser.add_argument("--resume", action="store_true")
     args = parser.parse_args(argv)
     if (not re.fullmatch(r"[0-9a-f]{32}", args.launch_token)
             or not math.isfinite(args.orphan_grace_seconds) or args.orphan_grace_seconds <= 0):
@@ -113,7 +114,8 @@ def main(argv=None):
         if cancelled():
             raise InterruptedError("Processing cancelled before launch")
         print("Native processing started", flush=True)
-        result = run_native_job(specification, directory / "output", progress=progress, cancel=cancelled)
+        result = run_native_job(specification, directory / "output", progress=progress,
+                                cancel=cancelled, resume=args.resume)
         if result.get("state") != "COMPLETED":
             raise RuntimeError("Pipeline did not return a completed receipt")
         print("Native processing completed", flush=True)

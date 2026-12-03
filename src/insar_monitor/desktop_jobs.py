@@ -293,8 +293,11 @@ def _completion_inventory(directory, record, result):
         if str(product) in names:
             raise ValueError("Completed product directories are duplicated")
         names.add(str(product))
-        receipt_name, data_name = (("run.json", "native_sbas.h5") if item["kind"] == "sbas"
-                                    else ("run_state.json", "result.h5"))
+        if item["kind"] == "sbas":
+            receipt_name, data_name = "run.json", "native_sbas.h5"
+        else:
+            tiled = item.get("execution", {}).get("mode") == "tiled"
+            receipt_name, data_name = ("tiled_run_state.json" if tiled else "run_state.json"), "result.h5"
         receipt = read_json(product / receipt_name)
         digest = sha256_file(product / data_name)
         if item["kind"] == "sbas":
@@ -307,9 +310,138 @@ def _completion_inventory(directory, record, result):
                     and expected.get("sha256") == digest)
         if not good:
             raise ValueError("Completed product does not match its engine receipt")
+        contract_descriptor = item.get("geometry_time_contract")
+        if contract_descriptor is not None:
+            if (not isinstance(contract_descriptor, dict)
+                    or set(contract_descriptor) != {"file", "bytes", "sha256"}
+                    or contract_descriptor.get("file") != "geometry_time_contract.json"
+                    or type(contract_descriptor.get("bytes")) is not int
+                    or not isinstance(contract_descriptor.get("sha256"), str)):
+                raise ValueError("Product geometry/time contract descriptor is invalid")
+            contract_path = product / contract_descriptor["file"]
+            if (contract_path.is_symlink() or not contract_path.is_file()
+                    or file_identity(contract_path)[2] != contract_descriptor["bytes"]
+                    or sha256_file(contract_path) != contract_descriptor["sha256"]):
+                raise ValueError("Product geometry/time contract failed its hash check")
+            contract = read_json(contract_path, limit=65536)
+            if (contract.get("schema_version") != "insar-geometry-time-contract/1"
+                    or not re.fullmatch(r"[0-9a-f]{64}", str(contract.get("grid_id", "")))):
+                raise ValueError("Product geometry/time contract schema is invalid")
+            time_contract = contract.get("time")
+            if (not isinstance(time_contract, dict)
+                    or time_contract.get("axis_time_basis") not in {"UTC_DATE", "UTC_INSTANT"}
+                    or not isinstance(time_contract.get("date_labels"), list)
+                    or not time_contract["date_labels"]):
+                raise ValueError("Product time axis contract is invalid")
+            labels = time_contract["date_labels"]
+            label_days = []
+            for label in labels:
+                try:
+                    text_label = str(label)
+                    if "T" in text_label:
+                        label_time = datetime.fromisoformat(text_label.replace("Z", "+00:00"))
+                        if label_time.tzinfo is None or label_time.utcoffset() != timezone.utc.utcoffset(label_time):
+                            raise ValueError("UTC offset required")
+                        label_days.append(label_time.astimezone(timezone.utc).date())
+                    else:
+                        label_days.append(datetime.strptime(text_label.replace("-", ""), "%Y%m%d").date())
+                except (TypeError, ValueError, OverflowError) as exc:
+                    raise ValueError("Product date label is invalid") from exc
+            if label_days != sorted(label_days) or len(set(label_days)) != len(label_days):
+                raise ValueError("Product date labels are not unique and chronological")
+            instants = time_contract.get("acquisition_instants_utc")
+            if time_contract["axis_time_basis"] == "UTC_INSTANT" and not isinstance(instants, list):
+                raise ValueError("Exact-time axis has no UTC acquisition instants")
+            if instants is not None:
+                if not isinstance(instants, list) or len(instants) != len(labels):
+                    raise ValueError("Acquisition instants do not match the declared date axis")
+                normalized = []
+                for label, value in zip(labels, instants):
+                    try:
+                        text_label, text_value = str(label), str(value)
+                        if "T" in text_label:
+                            label_time = datetime.fromisoformat(text_label.replace("Z", "+00:00"))
+                            if label_time.tzinfo is None or label_time.utcoffset() != timezone.utc.utcoffset(label_time):
+                                raise ValueError("UTC offset required")
+                            day = label_time.astimezone(timezone.utc).date()
+                        else:
+                            day = datetime.strptime(text_label.replace("-", ""), "%Y%m%d").date()
+                        instant = datetime.fromisoformat(text_value.replace("Z", "+00:00"))
+                        if instant.tzinfo is None or instant.utcoffset() != timezone.utc.utcoffset(instant):
+                            raise ValueError("UTC offset required")
+                        canonical = instant.astimezone(timezone.utc)
+                        if canonical.date() != day:
+                            raise ValueError("date mismatch")
+                        normalized.append(canonical)
+                    except (TypeError, ValueError, OverflowError) as exc:
+                        raise ValueError("Acquisition instant does not match its date label") from exc
+                if normalized != sorted(normalized) or len(set(normalized)) != len(normalized):
+                    raise ValueError("Acquisition instants are not unique and chronological")
+            los, units, mask = contract.get("los"), contract.get("units"), contract.get("mask_semantics")
+            if (not isinstance(los, dict) or los.get("positive") != "toward_satellite"
+                    or not isinstance(units, dict) or units.get("displacement") not in {"m", "mm"}
+                    or units.get("velocity") not in {"m/year", "mm/year"}
+                    or not isinstance(mask, dict) or not isinstance(mask.get("component_datum"), str)
+                    or not mask["component_datum"]):
+                raise ValueError("Product sign, units or component datum are missing")
+            asset_entries = []
+            if isinstance(contract.get("geometry_asset"), dict):
+                asset_entries.append(contract["geometry_asset"])
+            geometry_assets = contract.get("geometry_assets", [])
+            if not isinstance(geometry_assets, list):
+                raise ValueError("Geometry asset inventory is invalid")
+            asset_entries.extend(geometry_assets)
+            if not asset_entries:
+                raise ValueError("Geometry/time contract does not bind any measured geometry asset")
+            grid = contract.get("grid")
+            if isinstance(grid, dict) and grid.get("kind") == "radar_sparse_points":
+                identity = json.dumps({"shape": grid.get("full_resolution_shape"),
+                    "burst": grid.get("reference_burst"), "geometry_assets": geometry_assets},
+                    sort_keys=True, separators=(",", ":"), allow_nan=False)
+                if hashlib.sha256(identity.encode("utf-8")).hexdigest() != contract["grid_id"]:
+                    raise ValueError("Sparse radar grid identifier does not bind its measured geometry assets")
+                fields = contract.get("geometry_fields")
+                by_role = {entry.get("role"): entry for entry in geometry_assets if isinstance(entry, dict)}
+                units_by_role = {"height": "m", "latitude": "degree", "longitude": "degree",
+                                 "incidenceAngle": "degree", "azimuthAngle": "degree"}
+                if (not isinstance(fields, dict) or set(fields) != set(units_by_role)
+                        or set(by_role) != set(units_by_role) or len(by_role) != len(geometry_assets)):
+                    raise ValueError("Sparse radar grid does not declare all measured geometry fields")
+                for role, unit in units_by_role.items():
+                    field, asset = fields[role], by_role[role]
+                    if (not isinstance(field, dict) or field.get("sha256") != asset.get("sha256")
+                            or field.get("path_relative_to_job") != asset.get("path_relative_to_job")
+                            or field.get("unit") != unit):
+                        raise ValueError(f"Sparse radar geometry field {role} is not bound to its asset")
+            request = read_json(directory / "request.json")
+            for asset in asset_entries:
+                relative = asset.get("path_relative_to_job") if isinstance(asset, dict) else None
+                if isinstance(relative, str):
+                    if Path(relative).is_absolute() or ".." in Path(relative).parts:
+                        raise ValueError("Geometry asset path must remain within the output job")
+                    candidate = directory / "output"
+                    for part in Path(relative).parts:
+                        candidate /= part
+                        if candidate.is_symlink():
+                            raise ValueError("Geometry asset path follows a symbolic link")
+                    asset_path = candidate.resolve(strict=True)
+                    if not asset_path.is_relative_to((directory / "output").resolve()):
+                        raise ValueError("Geometry asset escapes the output job")
+                elif (item["kind"] == "sbas" and request.get("kind") == "sbas"
+                      and isinstance(asset, dict) and isinstance(asset.get("name"), str)
+                      and Path(asset["name"]).name == asset["name"]):
+                    source = Path(request["input"]).resolve(strict=True)
+                    asset_path = source.parent / asset["name"]
+                else:
+                    raise ValueError("Geometry asset has no verifiable path")
+                if (asset_path.is_symlink() or not asset_path.is_file()
+                        or not re.fullmatch(r"[0-9a-f]{64}", str(asset.get("sha256", "")))
+                        or sha256_file(asset_path) != asset.get("sha256")):
+                    raise ValueError("Hash-bound geometry asset is missing or changed")
         products.append({"kind": item["kind"], "directory": item["directory"],
             "receipt": receipt_name, "receipt_sha256": sha256_file(product / receipt_name),
-            "data": data_name, "data_sha256": digest, "data_bytes": file_identity(product / data_name)[2]})
+            "data": data_name, "data_sha256": digest, "data_bytes": file_identity(product / data_name)[2],
+            **({"geometry_time_contract": contract_descriptor} if contract_descriptor is not None else {})})
     return {"result_sha256": sha256_file(directory / "result.json"),
             "pipeline_receipt_sha256": sha256_file(directory / "output" / "job.json"), "products": products}
 
@@ -369,6 +501,9 @@ class LocalJobQueue:
                                 pass
                         item.update(state="CANCELLING" if busy else "INTERRUPTED", finished_utc=None if busy else utc_now(),
                             error={"code": "DESKTOP_RESTARTED", "message": "Previous worker ownership was lost; retained outputs are not promoted."})
+                        attempts = item.get("attempts", [])
+                        if not busy and attempts and attempts[-1].get("state") == "RUNNING":
+                            attempts[-1].update(state="INTERRUPTED", finished_utc=item["finished_utc"], error=item["error"])
                         atomic_json(directory / "job.json", item)
                 self._stop.clear()
                 atomic_json(self.root / "queue_status.json", {"state": "RUNNING", "updated_utc": utc_now()})
@@ -419,6 +554,7 @@ class LocalJobQueue:
             record = {"id": job_id, "label": label.strip() or specification["kind"].upper(),
                 "kind": specification["kind"], "state": "QUEUED", "created_utc": utc_now(),
                 "started_utc": None, "finished_utc": None, "scientific_readiness": "NOT_VALIDATED",
+                "attempt": 0, "attempts": [],
                 "request_sha256": sha256_file(directory / "request.json"),
                 "preflight_sha256": sha256_file(directory / "preflight.json")}
             atomic_json(directory / "job.json", record)
@@ -429,6 +565,11 @@ class LocalJobQueue:
         with self._mutex:
             directory, record = self._directory(job_id), self._record(job_id)
             record["output_directory"] = str(directory / "output")
+            record["resume_available"] = (record["state"] in {"FAILED", "CANCELLED", "INTERRUPTED"}
+                and (record.get("error") or {}).get("code") != "RESUME_RESTART_REQUIRED")
+            attempts = record.get("attempts", [])
+            if attempts:
+                record["worker_log_path"] = attempts[-1].get("worker_log")
             if (directory / "progress.json").exists():
                 try:
                     record["progress"] = read_json(directory / "progress.json")
@@ -482,6 +623,34 @@ class LocalJobQueue:
             self._wake.set()
             return self.get(job_id)
 
+    def resume(self, job_id):
+        """Queue a retained terminal job for a verified native resume attempt."""
+        with self._mutex:
+            self._require_running()
+            directory, record = self._directory(job_id), self._record(job_id)
+            if record["state"] not in {"FAILED", "CANCELLED", "INTERRUPTED"}:
+                raise ValueError("Only failed, cancelled, or interrupted jobs can resume")
+            if (record.get("error") or {}).get("code") == "RESUME_RESTART_REQUIRED":
+                raise ValueError("This processing stage has no safe checkpoint; submit a new job to restart it")
+            if worker_lease_busy(directory):
+                raise ValueError("A previous worker still owns this job")
+            request_path = directory / "request.json"
+            if sha256_file(request_path) != record.get("request_sha256"):
+                raise ValueError("Immutable local job request changed")
+            cancel_path = directory / "cancel.request"
+            if cancel_path.is_symlink() or (cancel_path.exists() and not cancel_path.is_file()):
+                raise ValueError("Cancellation marker is not a regular file")
+            cancel_path.unlink(missing_ok=True)
+            owner_lost = directory / "owner_lost.json"
+            if owner_lost.is_symlink() or (owner_lost.exists() and not owner_lost.is_file()):
+                raise ValueError("Previous worker marker is not a regular file")
+            owner_lost.unlink(missing_ok=True)
+            record.update(state="QUEUED", finished_utc=None, resume_requested=True,
+                          resumed_from_attempt=record.get("attempt", 0), error=None)
+            atomic_json(directory / "job.json", record)
+            self._wake.set()
+            return self.get(job_id)
+
     def _launch(self, record):
         directory = self._directory(record["id"])
         try:
@@ -489,15 +658,26 @@ class LocalJobQueue:
                 raise ValueError("Queued request has changed")
             if worker_lease_busy(directory):
                 raise ValueError("A previous worker still owns this job")
-            record.update(state="RUNNING", started_utc=utc_now(), launch_token=uuid.uuid4().hex)
+            number = int(record.get("attempt", 0)) + 1
+            log_relative = f"attempts/{number:04d}/worker.log"
+            log_path = directory / log_relative
+            log_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            resume = bool(record.pop("resume_requested", False))
+            record.update(state="RUNNING", started_utc=utc_now(), finished_utc=None,
+                          launch_token=uuid.uuid4().hex, attempt=number)
+            record.setdefault("attempts", []).append({"number": number, "state": "RUNNING",
+                "resume": resume, "started_utc": record["started_utc"], "worker_log": log_relative})
             atomic_json(directory / "job.json", record)
-            self._log_stream = (directory / "worker.log").open("xb")
+            self._log_stream = log_path.open("xb")
             environment = dict(os.environ)
             environment.update(OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1",
                                PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
-            self._process = subprocess.Popen([_worker_python(sys.executable), "-B", "-u", "-X", "utf8", "-m", "insar_monitor.desktop_worker",
+            command = [_worker_python(sys.executable), "-B", "-u", "-X", "utf8", "-m", "insar_monitor.desktop_worker",
                 "--job-directory", str(directory), "--launch-token", record["launch_token"],
-                "--orphan-grace-seconds", str(self.cancellation_grace_seconds)], stdin=subprocess.PIPE,
+                "--orphan-grace-seconds", str(self.cancellation_grace_seconds)]
+            if resume:
+                command.append("--resume")
+            self._process = subprocess.Popen(command, stdin=subprocess.PIPE,
                 stdout=self._log_stream, stderr=subprocess.STDOUT, cwd=directory, env=environment,
                 creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
             self._active_id = record["id"]
@@ -506,6 +686,9 @@ class LocalJobQueue:
         except (OSError, ValueError) as exc:
             self._release_active()
             record.update(state="FAILED", finished_utc=utc_now(), error={"code": "WORKER_START_FAILED", "message": str(exc)})
+            attempts = record.get("attempts", [])
+            if attempts and attempts[-1].get("state") == "RUNNING":
+                attempts[-1].update(state="FAILED", finished_utc=record["finished_utc"], error=record["error"])
             atomic_json(directory / "job.json", record)
 
     def _release_active(self):
@@ -525,6 +708,10 @@ class LocalJobQueue:
             if not worker_lease_busy(directory):
                 record = self._record(job_id)
                 record.update(state="INTERRUPTED", finished_utc=utc_now())
+                attempts = record.get("attempts", [])
+                if attempts and attempts[-1].get("state") in {"RUNNING", "CANCELLING"}:
+                    attempts[-1].update(state="INTERRUPTED", finished_utc=record["finished_utc"],
+                                        error=record.get("error"))
                 atomic_json(directory / "job.json", record)
                 self._orphans.remove(job_id)
         if self._process is not None:
@@ -571,6 +758,10 @@ class LocalJobQueue:
             except (OSError, ValueError, KeyError, TypeError) as exc:
                 record.update(state="FAILED", error={"code": "RESULT_INVALID", "message": str(exc)})
             record.update(finished_utc=utc_now(), exit_code=code)
+            attempts = record.get("attempts", [])
+            if attempts:
+                attempts[-1].update(state=record["state"], finished_utc=record["finished_utc"],
+                    exit_code=code, error=record.get("error"))
             atomic_json(directory / "job.json", record)
             self._release_active()
         if not self._stop.is_set() and not self._orphans:

@@ -14,6 +14,7 @@ import json
 import math
 from pathlib import Path
 import re
+import shutil
 import time
 from typing import Any, Callable
 import zipfile
@@ -156,6 +157,24 @@ def _parameters(value, kind):
         raise NativePipelineError("CONFIG_INVALID", str(exc)) from exc
 
 
+def _ps_execution(value=None):
+    """Normalize the host's standard or memory-bounded tiled PS execution."""
+    from psinsar.tiling import TileConfig
+    raw = {"mode": "standard"} if value is None else value
+    _object(raw, {"mode", "tile_config"}, {"mode"}, "ps_execution")
+    if raw["mode"] not in ("standard", "tiled"):
+        _fail("PS_EXECUTION_INVALID", "ps_execution.mode must be standard or tiled")
+    if raw["mode"] == "standard":
+        if "tile_config" in raw:
+            _fail("PS_EXECUTION_INVALID", "tile_config is supported only for tiled PS execution")
+        return {"mode": "standard"}
+    try:
+        tile = TileConfig.from_dict(raw.get("tile_config", {}))
+    except (TypeError, ValueError) as exc:
+        raise NativePipelineError("PS_TILE_CONFIG_INVALID", str(exc)) from exc
+    return {"mode": "tiled", "tile_config": _json_copy(asdict(tile))}
+
+
 def validate_native_job(spec: dict[str, Any], *, allow_missing_esd_prior: bool = False) -> dict[str, Any]:
     """Validate/normalize a local ``insar-native-job/1`` without processing data.
 
@@ -179,6 +198,8 @@ def validate_native_job(spec: dict[str, Any], *, allow_missing_esd_prior: bool =
     common = {"schema_version", "kind", "timeout_seconds"}
     if kind in ("sbas", "ps"):
         allowed = common | {"input", "parameters", "input_format" if kind == "sbas" else "stable_control_ids"}
+        if kind == "ps":
+            allowed.add("ps_execution")
         _object(spec, allowed, ("input", "parameters"), "prepared job")
         input_value = spec["input"]
         # A canonical PS directory is represented by its explicit manifest.
@@ -192,14 +213,20 @@ def validate_native_job(spec: dict[str, Any], *, allow_missing_esd_prior: bool =
                 _fail("INPUT_FORMAT_INVALID", "choose native or mintpy")
             result["input_format"] = fmt
         else:
+            result["ps_execution"] = _ps_execution(spec.get("ps_execution"))
             if Path(result["input"]).suffix.lower() not in (".h5", ".hdf5", ".npz", ".json"):
                 _fail("INPUT_FORMAT_INVALID", "PS input must be canonical HDF5, NPZ or stack.json")
             if "stable_control_ids" in spec:
                 result["stable_control_ids"] = _ids(spec["stable_control_ids"], "stable_control_ids")
-            _prepared_ps_temporal_preflight(result["input"], result["parameters"])
+            _prepared_ps_temporal_preflight(result["input"], result["parameters"], result["ps_execution"])
         return result
-    _object(spec, common | {"acquisitions", "dem", "reference_date", "pair_config", "bursts", "pairs", "connections", "qualification_policy", "qualification_request"},
+    allowed_safe = common | {"acquisitions", "dem", "reference_date", "pair_config", "bursts", "pairs", "connections", "qualification_policy", "qualification_request"}
+    if kind == "safe_ps":
+        allowed_safe.add("ps_execution")
+    _object(spec, allowed_safe,
             ("acquisitions", "dem", "reference_date", "pair_config", "bursts"), "SAFE job")
+    if kind == "safe_ps":
+        result["ps_execution"] = _ps_execution(spec.get("ps_execution"))
     acquisitions = spec["acquisitions"]
     if type(acquisitions) is not list or len(acquisitions) < (4 if kind == "safe_ps" else 2):
         _fail("ACQUISITIONS_INVALID", "SAFE SBAS needs at least two acquisitions; SAFE PS needs at least four")
@@ -331,6 +358,29 @@ def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
             "normalized_specification": normalized}
     if not normalized["kind"].startswith("safe_"):
         plan["inventory"] = {"input": normalized["input"], "mode": "prepared_product_header"}
+        if normalized["kind"] == "ps":
+            summary = _prepared_ps_temporal_preflight(normalized["input"], normalized["parameters"],
+                                                       normalized["ps_execution"])
+            execution = normalized["ps_execution"]
+            cache_bytes = summary["input_array_bytes"] if (execution["mode"] == "tiled"
+                and Path(normalized["input"]).suffix.lower() in (".h5", ".hdf5", ".npz")) else 0
+            output_bytes = summary["point_count"] * (512 + summary["epoch_count"] * 64)
+            merge_bytes = 0
+            if execution["mode"] == "tiled":
+                tile = execution["tile_config"]
+                epochs = summary["epoch_count"]
+                merge_bytes = (summary["point_count"] * (epochs * 8 * 8 + 192)
+                    + 2 * min(tile["max_tile_points"], summary["point_count"]) * (epochs * 8 * 9 + 256))
+                if merge_bytes > tile["max_merge_memory_mb"] * 1024**2:
+                    _fail("PS_TILE_MERGE_MEMORY_LIMIT", "minimum merged-result memory exceeds max_merge_memory_mb")
+            plan["inventory"].update(summary, ps_execution=execution)
+            plan["resource_estimate"] = {"method": "bounded_tile_execution" if execution["mode"] == "tiled"
+                    else "standard_ps_working_set",
+                "estimated_cache_bytes": int(cache_bytes), "estimated_result_bytes": int(output_bytes),
+                "estimated_minimum_merge_bytes": int(merge_bytes),
+                "max_working_memory_mb": normalized["parameters"]["max_working_memory_mb"],
+                "max_tile_points": execution.get("tile_config", {}).get("max_tile_points"),
+                "max_merge_memory_mb": execution.get("tile_config", {}).get("max_merge_memory_mb")}
         return plan
 
     from isce2_s1.coregistration import match_bursts, validate_pair
@@ -446,14 +496,57 @@ def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
     looked_pixels = sum((reference_bursts[index].lines // pair.looks[0]) *
                         (reference_bursts[index].samples // pair.looks[1]) for index in selected)
     product_bytes = _product_disk_bytes(pair)
-    estimated_bytes = (burst_pixels * (102 + 118 * (len(dates)-1 + len(edges))) +
-                       looked_pixels * (66 * (len(dates)-1) + product_bytes * len(edges) +
-                                        9 * max(0, len(edges)-len(dates)+1)))
-    estimated_bytes += max((_unwrap_work_disk_bytes(pair,
-        (reference_bursts[index].lines // pair.looks[0], reference_bursts[index].samples // pair.looks[1]))
-        for index in selected), default=0)
+    ps_result_bytes = 0
+    if normalized["kind"] == "safe_ps":
+        sparse_points = 0
+        execution = normalized["ps_execution"]
+        for key, entry in normalized["bursts"].items():
+            grid = reference_bursts[int(key)]
+            y0, y1, x0, x1 = entry["points"]["window"] or [0, grid.lines, 0, grid.samples]
+            dy, dx = entry["points"]["stride"]
+            selected_count = len(range(y0, y1, dy)) * len(range(x0, x1, dx))
+            sparse_points += selected_count
+            ps_result_bytes += selected_count * (512 + 64 * len(dates))
+            model = _pipeline_config(entry["parameters"])
+            if execution["mode"] == "standard":
+                try:
+                    _ps_budget(selected_count, len(dates), model,
+                               selected_count * (len(dates) * 32 + 256))
+                except NativePipelineError as exc:
+                    plan["ready"] = False
+                    plan["blocking_issues"].append({"code": exc.code, "message": str(exc)})
+            else:
+                tile = execution["tile_config"]
+                bytes_per_point = len(dates) * 8 * 18 + model.network_neighbors * 128
+                tile_capacity = min(tile["max_tile_points"],
+                    model.max_working_memory_mb * 1024**2 // max(1, bytes_per_point))
+                if tile_capacity < model.min_selected_points:
+                    plan["ready"] = False
+                    plan["blocking_issues"].append({"code": "PS_TILE_MEMORY_LIMIT",
+                        "message": f"Burst {key} cannot hold the minimum three-point tile in max_working_memory_mb"})
+                merge_minimum = (selected_count * (len(dates) * 8 * 8 + 192)
+                    + 2 * min(tile["max_tile_points"], selected_count) * (len(dates) * 8 * 9 + 256))
+                if merge_minimum > tile["max_merge_memory_mb"] * 1024**2:
+                    plan["ready"] = False
+                    plan["blocking_issues"].append({"code": "PS_TILE_MERGE_MEMORY_LIMIT",
+                        "message": f"Burst {key} minimum merge estimate exceeds max_merge_memory_mb"})
+        # Common-reference coregistration plus the admitted disk-backed PS
+        # arrays. There are no pair IFGs, looked network products or closure.
+        estimated_bytes = burst_pixels * (100 + 49 * (len(dates)-1))
+        estimated_bytes += sparse_points * (1 + 40 + 24 * len(dates))
+        estimated_bytes += ps_result_bytes
+        method = "common_reference_coregistration_plus_disk_backed_ps_stack"
+    else:
+        estimated_bytes = (burst_pixels * (102 + 118 * (len(dates)-1 + len(edges))) +
+                           looked_pixels * (66 * (len(dates)-1) + product_bytes * len(edges) +
+                                            9 * max(0, len(edges)-len(dates)+1)))
+        estimated_bytes += max((_unwrap_work_disk_bytes(pair,
+            (reference_bursts[index].lines // pair.looks[0], reference_bursts[index].samples // pair.looks[1]))
+            for index in selected), default=0)
+        method = "current_process_stack_conservative_disk_formula"
     if normalized["kind"] == "safe_sbas":
         estimated_bytes += looked_pixels * (16 * len(edges) + 64)
+        method = "current_process_stack_conservative_disk_formula_plus_mintpy_export"
 
     temporal_support = None
     if normalized["kind"] == "safe_ps":
@@ -481,12 +574,20 @@ def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
                          "sensing_start_utc_seconds": burst.sensing_start} for burst in swath.bursts]}
         for _, swath in acquisitions], "reference_date": reference_date,
         "selected_reference_bursts": selected, "burst_mapping": common_mapping,
-        "network_pairs": [list(edge) for edge in edges],
+        "network_pairs": [] if normalized["kind"] == "safe_ps" else [list(edge) for edge in edges],
         "looks": list(pair.looks), "temporal_support": {"epoch_dates": sorted(dates),
             "ps_support_by_burst": temporal_support} if normalized["kind"] == "safe_ps" else None}
-    plan["resource_estimate"] = {"method": "current process_stack conservative disk formula",
+    plan["resource_estimate"] = {"method": method,
         "estimated_stack_bytes": int(estimated_bytes), "estimated_stack_gib": float(estimated_bytes / 1024**3),
         "memory_limit_mb": pair.memory_limit_mb, "esd_maximum_samples": pair.esd_maximum_samples}
+    if normalized["kind"] == "safe_ps":
+        execution = normalized["ps_execution"]
+        plan["resource_estimate"].update(ps_execution=execution,
+            estimated_ps_result_bytes=int(ps_result_bytes),
+            max_working_memory_mb=max(settings["parameters"]["max_working_memory_mb"]
+                for settings in normalized["bursts"].values()),
+            max_tile_points=execution.get("tile_config", {}).get("max_tile_points"),
+            max_merge_memory_mb=execution.get("tile_config", {}).get("max_merge_memory_mb"))
     plan["ready"] = not plan["blocking_issues"]
     return plan
 
@@ -548,6 +649,38 @@ def _record(path, job):
             "identity": list(identity(after))}
 
 
+def _verify_sbas_resume_inputs(report, input_path, input_format, correction_paths, job):
+    current_input = _record(input_path, job)
+    recorded_input = report.get("input", {})
+    if (recorded_input.get("path") != current_input["path"]
+            or recorded_input.get("sha256") != current_input["sha256"]
+            or recorded_input.get("format") != input_format):
+        _fail("RESUME_INPUT_CHANGED", "SBAS checkpoint was produced from a different input stack")
+    requested = {}
+    for path in correction_paths:
+        item = _record(path, job)
+        requested[item["path"]] = item["sha256"]
+    recorded = {str(Path(item.get("path", "")).resolve()): item.get("sha256")
+                for item in report.get("corrections_applied_by_engine", [])}
+    if recorded != requested:
+        _fail("RESUME_INPUT_CHANGED", "SBAS correction inputs differ from the committed checkpoint")
+
+
+def _persist_geometry_time_contract(product_directory, contract, job, *, resume=False):
+    if contract is None:
+        return None
+    if not isinstance(contract, dict) or contract.get("schema_version") != "insar-geometry-time-contract/1":
+        _fail("GEOMETRY_TIME_CONTRACT_INVALID", "native product has an unsupported geometry/time contract")
+    path = Path(product_directory) / "geometry_time_contract.json"
+    if path.exists() or path.is_symlink():
+        if not resume or path.is_symlink() or not path.is_file() or _read_json(path) != contract:
+            _fail("GEOMETRY_TIME_CONTRACT_CHANGED", "retained geometry/time contract does not match this run")
+    else:
+        new_json(path, contract)
+    record = _record(path, job)
+    return {"file": path.name, "bytes": record["bytes"], "sha256": record["sha256"]}
+
+
 def _unchanged(records):
     for record in records:
         value = Path(record["path"]).stat()
@@ -558,8 +691,16 @@ def _unchanged(records):
 def _owned(root, value):
     if type(value) is not str or not value or "\0" in value or Path(value).is_absolute():
         _fail("ARTIFACT_PATH_INVALID", "artifact paths must be relative")
-    path = (root / value).resolve(strict=True)
-    if not path.is_relative_to(root.resolve()) or not path.is_file():
+    parts = Path(value).parts
+    if not parts or any(part in {".", ".."} for part in parts):
+        _fail("ARTIFACT_PATH_INVALID", "artifact path contains an unsafe component")
+    candidate = Path(root)
+    for part in parts:
+        candidate /= part
+        if candidate.is_symlink():
+            _fail("ARTIFACT_PATH_INVALID", "artifact path cannot follow symbolic links")
+    path = candidate.resolve(strict=True)
+    if not path.is_relative_to(Path(root).resolve()) or not path.is_file():
         _fail("ARTIFACT_PATH_INVALID", "artifact escapes its owning directory")
     return path
 
@@ -570,6 +711,18 @@ def _ps_budget(n, t, config, extra_bytes=0):
     if estimate > config.max_working_memory_mb * 1024**2:
         _fail("PS_MEMORY_LIMIT", "PS working set exceeds max_working_memory_mb; select an explicit window/stride or raise the budget")
     return estimate
+
+
+def _require_free_space(path, required_bytes, code, message):
+    parent = Path(path)
+    while not parent.exists():
+        parent = parent.parent
+    try:
+        available = shutil.disk_usage(parent).free
+    except OSError as exc:
+        raise NativePipelineError(code, message) from exc
+    if available < required_bytes:
+        _fail(code, message)
 
 
 def _npy_header(stream):
@@ -651,10 +804,11 @@ def _safe_epoch_date(directory):
               f"Cannot read the SAFE acquisition date from {Path(directory).name}: {exc}")
 
 
-def _prepared_ps_temporal_preflight(path, parameters):
+def _prepared_ps_temporal_preflight(path, parameters, execution=None):
     """Inspect bounded array headers and the small date axis, not phase samples."""
     source = Path(path)
     config = _pipeline_config(parameters)
+    execution = _ps_execution(execution)
     headers, attrs, dates = {}, None, None
     if source.suffix.lower() in (".h5", ".hdf5"):
         import h5py
@@ -672,7 +826,7 @@ def _prepared_ps_temporal_preflight(path, parameters):
                 if not isinstance(ds, h5py.Dataset) or ds.is_virtual or ds.external:
                     _fail("PS_INPUT_UNSAFE", "virtual/external PS datasets are unsupported")
                 headers[name] = (tuple(ds.shape), ds.dtype)
-            _ps_headers(headers, config)
+            _ps_headers(headers, config, execution)
             date_ds = handle["dates"]
             if math.prod(date_ds.shape) * date_ds.dtype.itemsize > _MAX_JSON_BYTES:
                 _fail("PS_INPUT_INVALID", "PS date axis exceeds its 1 MiB metadata budget")
@@ -688,14 +842,15 @@ def _prepared_ps_temporal_preflight(path, parameters):
             if (len(set(names)) != len(names)
                     or set(names) - {f"{name}.npy" for name in (*_PS_ARRAYS, "manifest_json")}
                     or "manifest_json.npy" not in names
-                    or sum(entry.file_size for entry in entries) > config.max_working_memory_mb * 1024**2):
+                    or (execution["mode"] == "standard" and
+                        sum(entry.file_size for entry in entries) > config.max_working_memory_mb * 1024**2)):
                 _fail("PS_INPUT_INVALID", "NPZ fields, duplicate entries or uncompressed byte budget are invalid")
             for name in _PS_ARRAYS:
                 if name + ".npy" in names:
                     with archive.open(name + ".npy") as stream:
                         shape, _, dtype = _npy_header(stream)
                     headers[name] = (tuple(shape), dtype)
-            _ps_headers(headers, config)
+            _ps_headers(headers, config, execution)
             if archive.getinfo("dates.npy").file_size > _MAX_JSON_BYTES + 1024:
                 _fail("PS_INPUT_INVALID", "PS date axis exceeds its 1 MiB metadata budget")
         with np.load(source, allow_pickle=False) as handle:
@@ -715,7 +870,7 @@ def _prepared_ps_temporal_preflight(path, parameters):
                 shape, _, dtype = _npy_header(stream)
             headers[name] = (tuple(shape), dtype)
             mapped[name] = array_path
-        _ps_headers(headers, config)
+        _ps_headers(headers, config, execution)
         date_path = mapped["dates"]
         if date_path.stat().st_size > _MAX_JSON_BYTES:
             _fail("PS_INPUT_INVALID", "PS date axis exceeds its 1 MiB metadata budget")
@@ -730,9 +885,12 @@ def _prepared_ps_temporal_preflight(path, parameters):
     epoch_dates = _epoch_axis(dates)
     reference_date = epoch_dates[reference_epoch]
     _ps_temporal_support(epoch_dates, reference_date, parameters, source="prepared PS stack")
+    n, t = headers["phase_rad"][0]
+    input_bytes = sum(math.prod(shape) * dtype.itemsize for shape, dtype in headers.values())
+    return {"point_count": int(n), "epoch_count": int(t), "input_array_bytes": int(input_bytes)}
 
 
-def _ps_headers(headers, config):
+def _ps_headers(headers, config, execution=None):
     if any(name not in headers for name in ("phase_rad", "xy_m", "dates", "topo_phase_per_m")):
         _fail("PS_INPUT_INVALID", "required canonical PS arrays are missing")
     shape = headers["phase_rad"][0]
@@ -748,13 +906,23 @@ def _ps_headers(headers, config):
         if dimensions not in shapes[name] or dtype.kind not in allowed or dtype.hasobject or dtype.itemsize > 256:
             _fail("PS_INPUT_INVALID", f"invalid shape or dtype for {name}")
         total += math.prod(dimensions) * dtype.itemsize
-    _ps_budget(n, t, config, total)
+    execution = _ps_execution(execution)
+    if execution["mode"] == "standard":
+        _ps_budget(n, t, config, total)
+    else:
+        tile = execution["tile_config"]
+        bytes_per_point = t * 8 * 18 + config.network_neighbors * 128
+        tile_capacity = min(tile["max_tile_points"],
+                            config.max_working_memory_mb * 1024**2 // max(1, bytes_per_point))
+        if tile_capacity < config.min_selected_points:
+            _fail("PS_TILE_MEMORY_LIMIT", "the memory budget cannot hold min_selected_points in one tile")
 
 
-def _load_ps(path, config, job):
+def _load_ps(path, config, job, execution=None, cache_directory=None):
     """Bounded canonical loader. HDF5 external/VDS/filter access is rejected."""
     from psinsar.model import Stack
     source = Path(path)
+    execution = _ps_execution(execution)
     records = [_record(source, job)]
     arrays, headers = {}, {}
     if source.suffix.lower() in (".h5", ".hdf5"):
@@ -776,16 +944,21 @@ def _load_ps(path, config, job):
                 if any(props.get_filter(i)[0] not in (1, 2, 3, 32000) for i in range(props.get_nfilters())):
                     _fail("PS_INPUT_UNSAFE", "unsupported or lossy HDF5 filter")
                 headers[name] = (tuple(ds.shape), ds.dtype)
-            _ps_headers(headers, config)
-            for name in headers:
-                job.check()
-                arrays[name] = handle[name][...]
+            _ps_headers(headers, config, execution)
+            if execution["mode"] == "tiled":
+                arrays["dates"] = handle["dates"][...]
+            else:
+                for name in headers:
+                    job.check()
+                    arrays[name] = handle[name][...]
     elif source.suffix.lower() == ".npz":
         with zipfile.ZipFile(source) as archive:
             entries = archive.infolist()
             names = [entry.filename for entry in entries]
             if (len(set(names)) != len(names) or set(names) - {f"{name}.npy" for name in (*_PS_ARRAYS, "manifest_json")}
-                    or "manifest_json.npy" not in names or sum(entry.file_size for entry in entries) > config.max_working_memory_mb * 1024**2):
+                    or "manifest_json.npy" not in names
+                    or (execution["mode"] == "standard" and
+                        sum(entry.file_size for entry in entries) > config.max_working_memory_mb * 1024**2)):
                 _fail("PS_INPUT_INVALID", "NPZ fields, duplicate entries or uncompressed byte budget are invalid")
             for name in _PS_ARRAYS:
                 if name + ".npy" in names:
@@ -794,12 +967,15 @@ def _load_ps(path, config, job):
                     headers[name] = (tuple(shape), dtype)
             if archive.getinfo("manifest_json.npy").file_size > _MAX_JSON_BYTES:
                 _fail("PS_INPUT_INVALID", "manifest_json exceeds its byte budget")
-            _ps_headers(headers, config)
+            _ps_headers(headers, config, execution)
         with np.load(source, allow_pickle=False) as handle:
             attrs = _parse_json(str(handle["manifest_json"]))
-            for name in headers:
-                job.check()
-                arrays[name] = handle[name]
+            if execution["mode"] == "tiled":
+                arrays["dates"] = handle["dates"]
+            else:
+                for name in headers:
+                    job.check()
+                    arrays[name] = handle[name]
     else:
         attrs = _read_json(source)
         paths = attrs.pop("arrays", None)
@@ -814,10 +990,10 @@ def _load_ps(path, config, job):
                 shape, _, dtype = _npy_header(stream)
             headers[name] = (tuple(shape), dtype)
             mapped[name] = path
-        _ps_headers(headers, config)
+        _ps_headers(headers, config, execution)
         for name, path in mapped.items():
             records.append(_record(path, job))
-            arrays[name] = np.load(path, allow_pickle=False)
+            arrays[name] = np.load(path, mmap_mode="r", allow_pickle=False)
     _object(attrs, ("schema", "wavelength_m", "reference_epoch", "phase_convention", "metadata"),
             ("schema", "wavelength_m", "reference_epoch", "phase_convention"), "PS manifest")
     if attrs["schema"] != "psinsar.stack/1":
@@ -827,8 +1003,18 @@ def _load_ps(path, config, job):
         compact = value.replace("-", "") if len(value) == 10 and value[4] == value[7] == "-" else value
         _date(compact)
     _unchanged(records)
-    stack = Stack(**arrays, wavelength_m=attrs["wavelength_m"], reference_epoch=attrs["reference_epoch"],
-                  phase_convention=attrs["phase_convention"], metadata=attrs.get("metadata", {}))
+    if execution["mode"] == "tiled" and source.suffix.lower() in (".h5", ".hdf5", ".npz"):
+        if cache_directory is None:
+            _fail("PS_CACHE_REQUIRED", "tiled HDF5/NPZ input requires an owned memory-mapped cache directory")
+        from psinsar.io import read_stack
+        stack = read_stack(source, mmap_directory=cache_directory,
+                           max_memory_mb=config.max_working_memory_mb,
+                           progress=lambda stage, fraction: job.emit({"stage": stage, "fraction": fraction}, component="ps"),
+                           cancel=job.cancelled)
+        _unchanged(records)
+    else:
+        stack = Stack(**arrays, wavelength_m=attrs["wavelength_m"], reference_epoch=attrs["reference_epoch"],
+                      phase_convention=attrs["phase_convention"], metadata=attrs.get("metadata", {}))
     return stack, records
 
 
@@ -837,9 +1023,10 @@ def _stable_controls(stack, settings):
     if ids is None:
         return None
     numeric_ids = [int(value) for value in ids]
-    if not set(numeric_ids).issubset(set(stack.point_ids.tolist())):
+    requested = np.asarray(numeric_ids, dtype=np.int64)
+    if len(requested) and not np.all(np.isin(requested, stack.point_ids)):
         _fail("CONTROL_IDS_INVALID", "stable_control_ids include absent or excluded point IDs")
-    return np.isin(stack.point_ids, numeric_ids)
+    return np.isin(stack.point_ids, requested)
 
 
 def _pipeline_config(parameters):
@@ -850,21 +1037,45 @@ def _pipeline_config(parameters):
     return PipelineConfig.from_dict(values)
 
 
-def _run_ps(stack, settings, directory, job, burst=None):
-    from psinsar.pipeline import run
-    if directory.exists() or directory.is_symlink():
+def _run_ps(stack, settings, directory, job, burst=None, *, execution=None, resume=False):
+    execution = _ps_execution(execution)
+    if directory.is_symlink() or (directory.exists() and not resume):
         _fail("OUTPUT_NOT_NEW", "PS product directory already exists")
+    state_name = "tiled_run_state.json" if execution["mode"] == "tiled" else "run_state.json"
+    if resume and directory.exists():
+        state_path = directory / state_name
+        if state_path.is_symlink() or (not state_path.is_file() and any(directory.iterdir())):
+            _fail("RESUME_RESTART_REQUIRED", "PS stage has no valid native run-state checkpoint")
     config = _pipeline_config(settings["parameters"])
-    result = run(stack, config, output_dir=directory, resume=False,
-                 stable_control_mask=_stable_controls(stack, settings), cancel=job.cancelled,
-                 progress=lambda stage, fraction: job.emit({"stage": stage, "fraction": float(fraction)}, component="ps", burst=burst))
+    if not directory.exists():
+        output_points = stack.shape[0]
+        if execution["mode"] == "tiled":
+            from psinsar.tiling import TileConfig, _plan_tiles
+            tile_config = TileConfig.from_dict(execution["tile_config"])
+            tile_plan = _plan_tiles(stack, config, tile_config, job.cancelled)
+            output_points += sum(tile.input_point_count for tile in tile_plan)
+        estimated_output = output_points * (512 + 64 * stack.shape[1]) + 64 * 1024**2
+        _require_free_space(directory.parent, estimated_output, "PS_DISK_LIMIT",
+                            "insufficient disk for PS tile intermediates and merged result")
+    progress = lambda stage, fraction: job.emit({"stage": stage, "fraction": float(fraction)}, component="ps", burst=burst)
+    controls = _stable_controls(stack, settings)
+    if execution["mode"] == "tiled":
+        from psinsar.tiling import TileConfig, run_tiled
+        result = run_tiled(stack, config, TileConfig.from_dict(execution["tile_config"]),
+            output_dir=directory, resume=resume, stable_control_mask=controls,
+            cancel=job.cancelled, progress=progress)
+    else:
+        from psinsar.pipeline import run
+        result = run(stack, config, output_dir=directory, resume=resume,
+                     stable_control_mask=controls, cancel=job.cancelled, progress=progress)
     records = [_record(Path(path), job) for path in result.artifacts.values()]
     return {"kind": "ps", "scientific_readiness": "NOT_VALIDATED", "scientific_acceptance": False,
             "stamps_parity": "NOT_ESTABLISHED", "input_points": stack.shape[0], "epochs": stack.shape[1],
+            "execution": execution,
             "artifacts": [{"filename": Path(item["path"]).name, "sha256": item["sha256"], "bytes": item["bytes"]} for item in records]}
 
 
-def _safe_ps_stack(root, manifest, burst, settings, job):
+def _safe_ps_stack_legacy(root, manifest, burst, settings, job):
     """Use actual common-grid SLC, flatten phase, signed baseline and WGS84 geometry.
 
     The right-looking Sentinel-1 signed baseline has height sensitivity
@@ -982,6 +1193,43 @@ def _safe_ps_stack(root, manifest, burst, settings, job):
         east = np.array([-np.sin(lam), np.cos(lam), 0.0])
         north = np.array([-np.sin(phi)*np.cos(lam), -np.sin(phi)*np.sin(lam), np.cos(phi)])
         xy = np.column_stack((delta @ east, delta @ north))
+        geometry_record_by_path = {Path(item["path"]): item for item in records}
+        geometry_assets = []
+        for name, path in geometry_paths.items():
+            identity = geometry_record_by_path.get(path.resolve())
+            if identity is None:
+                _fail("SAFE_STACK_INVALID", f"measured geometry asset {name} was not fingerprinted")
+            geometry_assets.append({"role": name, "path_relative_to_job": path.resolve().relative_to(root.parent.resolve()).as_posix(),
+                "sha256": identity["sha256"], "bytes": identity["bytes"]})
+        instant_map = manifest.get("acquisition_instants_utc", {})
+        acquisition_instants = [instant_map.get(date) for date in dates]
+        if any(value is None for value in acquisition_instants):
+            _fail("TIME_CONTRACT_MISSING", "SAFE stack manifest has no exact acquisition instant for every date")
+        geometry_time_contract = {"schema_version": "insar-geometry-time-contract/1",
+            "grid_id": hashlib.sha256(json.dumps({"shape": [h, w], "burst": burst,
+                "geometry_assets": geometry_assets}, sort_keys=True, separators=(",", ":"),
+                allow_nan=False).encode("utf-8")).hexdigest(),
+            "grid": {"kind": "radar_sparse_points", "reference_burst": burst,
+                "reference_date": ref_date, "full_resolution_shape": [h, w],
+                "point_count": int(admitted.sum()), "looks": [1, 1],
+                "point_id_formula": "row * full_grid_width + column",
+                "point_selection": settings["points"],
+                "coordinate_reference": "measured WGS84 geodetic lon/lat plus local ENU metres; not a map affine"},
+            "geometry_assets": geometry_assets,
+            "geometry_fields": {name: {"path_relative_to_job": item["path_relative_to_job"],
+                "sha256": item["sha256"], "unit": "degree" if name in {"latitude", "longitude", "incidenceAngle"} else "m"}
+                for name, item in ((entry["role"], entry) for entry in geometry_assets)},
+            "time": {"date_labels": dates, "axis_time_basis": "UTC_DATE",
+                "acquisition_time_basis": "UTC_INSTANT", "acquisition_instants_utc": acquisition_instants,
+                "source": "SAFE adsHeader/startTime"},
+            "los": {"positive": "toward_satellite", "incidence_deg": "measured per-point reference geometry",
+                "phase_convention": "secondary_minus_reference", "vertical_conversion": "not_applied"},
+            "spatial_reference": {"point_id": int(config.reference_point_id), "epoch_index": int(ref_index),
+                "epoch_date": ref_date, "physically_stable": "NOT_ESTABLISHED"},
+            "mask_semantics": {"support": "common finite measured geometry and valid reference signal at every epoch",
+                "component_datum": "PS engine output is relative to the selected reference point; independent phase components are not merged"},
+            "units": {"coordinates": "degree and local ENU metre", "displacement": "mm in result.h5",
+                "velocity": "mm/year in result.h5"}}
         metadata = {"source_kind": "actual_common_reference_safe_stack", "reference_date": ref_date,
             "burst": burst, "full_grid_shape": [h, w], "point_id_formula": "row * full_grid_width + column",
             "point_selection": settings["points"], "requested_points": count, "admitted_points": int(admitted.sum()),
@@ -991,7 +1239,9 @@ def _safe_ps_stack(root, manifest, burst, settings, job):
             "topo_formula": "-4*pi*signed_bperp/(wavelength*reference_slant_range*sin(reference_incidence))",
             "look_side": "right", "coordinates": "local WGS84 ENU, east/north metres",
             "enu_origin_lat_lon_ellipsoidal_height": origin,
-            "time_basis": "UTC_DATE", "scientific_readiness": "NOT_VALIDATED", "scientific_acceptance": False,
+            "time_basis": "UTC_DATE", "acquisition_instants_utc": acquisition_instants,
+            "geometry_time_contract": geometry_time_contract,
+            "scientific_readiness": "NOT_VALIDATED", "scientific_acceptance": False,
             "sources": [{key: item[key] for key in ("path", "bytes", "sha256")} for item in records]}
         stack = Stack(phase_rad=phase[admitted], xy_m=xy, dates=dates,
             topo_phase_per_m=sensitivity[admitted], wavelength_m=wavelength, reference_epoch=ref_index,
@@ -999,6 +1249,303 @@ def _safe_ps_stack(root, manifest, burst, settings, job):
             lonlat_deg=np.column_stack((lon[admitted], lat[admitted])), point_ids=ids[admitted], metadata=metadata)
     _unchanged(records)
     return stack, records
+
+
+def _safe_ps_stack(root, manifest, burst, settings, job, *, working_directory,
+                   host_request_sha256=None, execution=None):
+    """Create the canonical common-reference PS stack in bounded mmap blocks."""
+    from isce2_s1.geometry import llh_to_ecef
+    from psinsar.model import Stack, wrap_phase
+    config = _pipeline_config(settings["parameters"])
+    execution = _ps_execution(execution)
+    dates, ref_date = manifest["dates"], manifest["reference_date"]
+    reference = root / "reference" / f"burst_{burst:04d}"
+    geometry_paths = {name: reference / (name + ".npy") for name in
+                      ("latitude", "longitude", "height", "incidenceAngle", "azimuthAngle")}
+    sources = {ref_date: {key: reference / (key + ".npy")
+                          for key in ("slc", "valid", "geometric_phase", "bperp")}}
+    records, record_by_path = [], {}
+    root_manifest = root / "manifest.json"
+    if _read_json(root_manifest) != manifest:
+        _fail("SAFE_STACK_INVALID", "in-memory SAFE manifest differs from its committed file")
+    def track(path):
+        candidate = Path(path)
+        try:
+            relative = candidate.relative_to(root).as_posix()
+        except ValueError as exc:
+            raise NativePipelineError("SAFE_STACK_INVALID", "a SAFE stack source escaped its root") from exc
+        path = _owned(root, relative)
+        key = str(path)
+        if key not in record_by_path:
+            record_by_path[key] = _record(path, job)
+            if path != root_manifest.resolve():
+                try:
+                    relative = path.relative_to(root.resolve()).as_posix()
+                except ValueError as exc:
+                    raise NativePipelineError("SAFE_STACK_INVALID", "a SAFE stack source escaped its root") from exc
+                declared = manifest.get("artifacts", {}).get(relative)
+                if (not isinstance(declared, dict)
+                        or declared.get("sha256") != record_by_path[key]["sha256"]
+                        or declared.get("bytes") != record_by_path[key]["bytes"]):
+                    _fail("SAFE_STACK_INVALID", "SAFE stack source does not match its committed artifact inventory")
+        return record_by_path[key]
+    track(root_manifest)
+    geometry_info = None
+    for epoch in dates:
+        if epoch == ref_date:
+            continue
+        pair_manifest = _owned(root, manifest["coregistered"][epoch]["manifest"])
+        track(pair_manifest)
+        receipt = _read_json(pair_manifest)
+        if receipt.get("status") != "COMPLETED":
+            _fail("SAFE_STACK_INVALID", "coregistration receipt is not completed")
+        entries = [item for item in receipt.get("bursts", []) if item.get("reference_burst") == burst]
+        if len(entries) != 1:
+            _fail("SAFE_STACK_INVALID", "common-reference burst is absent or duplicated")
+        entry = entries[0]
+        current = {key: entry[key] for key in ("full_shape", "wavelength", "starting_range", "range_pixel_spacing")}
+        if geometry_info is None:
+            geometry_info = current
+        elif current != geometry_info:
+            _fail("SAFE_STACK_INVALID", "epoch reference-grid metadata disagrees")
+        full = pair_manifest.parent / entry["full_directory"]
+        sources[epoch] = {}
+        for key, filename in (("slc", "secondary"), ("valid", "valid"),
+                              ("geometric_phase", "geometric_phase"), ("bperp", "bperp")):
+            relative = (full / (filename + ".npy")).relative_to(pair_manifest.parent).as_posix()
+            path = _owned(pair_manifest.parent, relative)
+            fingerprint = track(path)
+            declared = receipt.get("artifacts", {}).get(relative)
+            if (not isinstance(declared, dict) or declared.get("sha256") != fingerprint["sha256"]
+                    or declared.get("bytes") != fingerprint["bytes"]):
+                _fail("SAFE_STACK_INVALID", "coregistered array hash does not match its receipt")
+            sources[epoch][key] = path
+    if geometry_info is None:
+        _fail("SAFE_STACK_INVALID", "secondary acquisition geometry is missing")
+    h, w = geometry_info["full_shape"]
+    y0, y1, x0, x1 = settings["points"]["window"] or [0, h, 0, w]
+    dy, dx = settings["points"]["stride"]
+    if y1 > h or x1 > w or h * w >= 2**63:
+        _fail("POINT_WINDOW_INVALID", "point window exceeds the actual reference grid")
+    row_count, column_count = len(range(y0, y1, dy)), len(range(x0, x1, dx))
+    count = row_count * column_count
+    if count < 3:
+        _fail("PS_SUPPORT_INSUFFICIENT", "point window and stride select fewer than three candidate points")
+    if execution["mode"] == "standard":
+        _ps_budget(count, len(dates), config, count * (len(dates) * 32 + 256))
+    candidate_capacity = min(count, 16384,
+        max(3, int(config.max_working_memory_mb * 1024**2 // max(1, len(dates) * 96))))
+    reference_id = config.reference_point_id
+    if reference_id is None or not 0 <= reference_id < h * w:
+        _fail("REFERENCE_NOT_SAMPLED", "reference_point_id is outside the common reference grid")
+    anchor_row, anchor_col = divmod(reference_id, w)
+    if (anchor_row < y0 or anchor_row >= y1 or anchor_col < x0 or anchor_col >= x1
+            or (anchor_row-y0) % dy or (anchor_col-x0) % dx):
+        _fail("REFERENCE_NOT_SAMPLED", "reference_point_id is outside the requested point window/stride")
+    anchor_candidate = ((anchor_row-y0)//dy)*column_count + (anchor_col-x0)//dx
+    work = Path(working_directory).absolute()
+    if work.is_symlink() or work.exists():
+        _fail("OUTPUT_NOT_NEW", "prepared SAFE PS stack directory already exists")
+    _require_free_space(work.parent, count * (1 + 40 + 24 * len(dates)) + 64 * 1024**2,
+                        "PS_DISK_LIMIT", "insufficient disk for the disk-backed SAFE PS stack")
+    work.mkdir(parents=True)
+    opened, maps = [], {}
+    out = {}
+    for epoch, items in sources.items():
+        maps[epoch] = {}
+        for key, path in items.items():
+            track(path)
+            array = np.load(path, mmap_mode="r", allow_pickle=False)
+            opened.append(array)
+            if array.shape != (h, w):
+                _fail("SAFE_STACK_INVALID", "coregistered array shape disagrees with reference-grid metadata")
+            maps[epoch][key] = array
+    maps["geometry"] = {}
+    for name, path in geometry_paths.items():
+        track(path)
+        array = np.load(path, mmap_mode="r", allow_pickle=False)
+        opened.append(array)
+        if array.shape != (h, w) or array.dtype.kind != "f":
+            _fail("SAFE_STACK_INVALID", "measured geometry shape/dtype disagrees with reference-grid metadata")
+        maps["geometry"][name] = array
+    for epoch, items in maps.items():
+        for key, array in items.items():
+            expected = "f" if key in ("geometric_phase", "bperp") else "c" if key == "slc" else "bui"
+            if key in ("latitude", "longitude", "height", "incidenceAngle", "azimuthAngle"):
+                continue
+            if array.dtype.kind not in expected:
+                _fail("SAFE_STACK_INVALID", "coregistered array dtype is invalid")
+
+    def sample(array, rows, cols, kinds):
+        if array.dtype.kind not in kinds:
+            _fail("SAFE_STACK_INVALID", "sampled array dtype is invalid")
+        return np.asarray(array[rows, cols])
+
+    admission_path = work / "admitted.npy"
+    admitted = np.lib.format.open_memmap(admission_path, mode="w+", dtype="|u1", shape=(count,))
+    admitted[:] = 0
+    origin = None
+    try:
+        for start in range(0, count, candidate_capacity):
+            job.check()
+            stop = min(count, start + candidate_capacity)
+            index = np.arange(start, stop, dtype=np.int64)
+            rows = y0 + (index // column_count) * dy
+            cols = x0 + (index % column_count) * dx
+            lat = sample(maps["geometry"]["latitude"], rows, cols, "f")
+            lon = sample(maps["geometry"]["longitude"], rows, cols, "f")
+            height = sample(maps["geometry"]["height"], rows, cols, "f")
+            inc = sample(maps["geometry"]["incidenceAngle"], rows, cols, "f")
+            azi = sample(maps["geometry"]["azimuthAngle"], rows, cols, "f")
+            ref = sample(maps[ref_date]["slc"], rows, cols, "c")
+            ref_valid = sample(maps[ref_date]["valid"], rows, cols, "bui").astype(bool)
+            good = (ref_valid & np.isfinite(ref) & (np.abs(ref) > 0) & np.isfinite(lat) & (np.abs(lat) <= 90)
+                & np.isfinite(lon) & (np.abs(lon) <= 180) & np.isfinite(height)
+                & np.isfinite(inc) & (inc > 0) & (inc < 90) & np.isfinite(azi))
+            for epoch in dates:
+                flatten = sample(maps[epoch]["geometric_phase"], rows, cols, "f")
+                baseline = sample(maps[epoch]["bperp"], rows, cols, "f")
+                good &= np.isfinite(flatten) & np.isfinite(baseline)
+            admitted[start:stop] = good
+            if start <= anchor_candidate < stop and good[anchor_candidate-start]:
+                idx = anchor_candidate-start
+                origin = [float(lat[idx]), float(lon[idx]), float(height[idx])]
+        admitted.flush()
+        point_count = int(np.count_nonzero(admitted))
+        if origin is None:
+            _fail("REFERENCE_GEOMETRY_INVALID", "chosen reference point lacks valid actual geometry in every epoch")
+        if point_count < 3:
+            _fail("PS_SUPPORT_INSUFFICIENT", "fewer than three points have common valid geometry")
+        wavelength = geometry_info["wavelength"]
+        if type(wavelength) not in (float, int) or not 0 < wavelength < 10:
+            _fail("SAFE_STACK_INVALID", "actual radar wavelength is invalid")
+        ref_index = dates.index(ref_date)
+        out = {
+            "phase_rad": np.lib.format.open_memmap(work/"phase_rad.npy", mode="w+", dtype="<f8", shape=(point_count,len(dates))),
+            "amplitude": np.lib.format.open_memmap(work/"amplitude.npy", mode="w+", dtype="<f8", shape=(point_count,len(dates))),
+            "topo_phase_per_m": np.lib.format.open_memmap(work/"topo_phase_per_m.npy", mode="w+", dtype="<f8", shape=(point_count,len(dates))),
+            "xy_m": np.lib.format.open_memmap(work/"xy_m.npy", mode="w+", dtype="<f8", shape=(point_count,2)),
+            "lonlat_deg": np.lib.format.open_memmap(work/"lonlat_deg.npy", mode="w+", dtype="<f8", shape=(point_count,2)),
+            "point_ids": np.lib.format.open_memmap(work/"point_ids.npy", mode="w+", dtype="<i8", shape=(point_count,)),
+        }
+        xyz0 = llh_to_ecef(*origin)
+        phi, lam = np.deg2rad(origin[:2])
+        east = np.array([-np.sin(lam), np.cos(lam), 0.0])
+        north = np.array([-np.sin(phi)*np.cos(lam), -np.sin(phi)*np.sin(lam), np.cos(phi)])
+        offset = 0
+        with np.errstate(invalid="ignore", divide="ignore"):
+            for start in range(0, count, candidate_capacity):
+                job.check()
+                stop = min(count, start + candidate_capacity)
+                keep = np.flatnonzero(admitted[start:stop])
+                if not len(keep):
+                    continue
+                index = start + keep
+                rows = y0 + (index // column_count) * dy
+                cols = x0 + (index % column_count) * dx
+                lat = sample(maps["geometry"]["latitude"], rows, cols, "f")
+                lon = sample(maps["geometry"]["longitude"], rows, cols, "f")
+                height = sample(maps["geometry"]["height"], rows, cols, "f")
+                inc = sample(maps["geometry"]["incidenceAngle"], rows, cols, "f")
+                distance = geometry_info["starting_range"] + cols*geometry_info["range_pixel_spacing"]
+                if not np.all(np.isfinite(distance)) or np.any(distance <= 0):
+                    _fail("SAFE_STACK_INVALID", "actual slant-range geometry is invalid")
+                scale = -4*np.pi/(wavelength*distance*np.sin(np.deg2rad(inc)))
+                delta = llh_to_ecef(lat, lon, height)-xyz0
+                dest = slice(offset, offset+len(keep))
+                out["xy_m"][dest] = np.column_stack((delta@east, delta@north))
+                out["lonlat_deg"][dest] = np.column_stack((lon, lat))
+                out["point_ids"][dest] = rows*w+cols
+                ref = sample(maps[ref_date]["slc"], rows, cols, "c").astype(np.complex128)
+                ref_valid = sample(maps[ref_date]["valid"], rows, cols, "bui").astype(bool)
+                for epoch_index, epoch in enumerate(dates):
+                    job.emit({"stage":"PS_STACK_ADAPTER","epoch":epoch,"completed_epochs":epoch_index,
+                        "total":len(dates),"completed_points":offset,"total_points":point_count},
+                        component="safe_ps",burst=burst)
+                    slc = sample(maps[epoch]["slc"], rows, cols, "c").astype(np.complex128)
+                    valid = sample(maps[epoch]["valid"], rows, cols, "bui").astype(bool)
+                    flatten = sample(maps[epoch]["geometric_phase"], rows, cols, "f")
+                    baseline = sample(maps[epoch]["bperp"], rows, cols, "f")
+                    signal = ref_valid & valid & np.isfinite(slc) & (np.abs(slc)>0) & np.isfinite(flatten)
+                    out["phase_rad"][dest,epoch_index] = np.where(signal,wrap_phase(np.angle(slc*ref.conj())+flatten),np.nan)
+                    out["amplitude"][dest,epoch_index] = np.where(signal,np.abs(slc),np.nan)
+                    out["topo_phase_per_m"][dest,epoch_index] = baseline*scale
+                offset += len(keep)
+        if offset != point_count or np.any(np.abs(out["phase_rad"][:,ref_index])>1e-8) or np.any(np.abs(out["topo_phase_per_m"][:,ref_index])>1e-10):
+            _fail("SAFE_STACK_INVALID", "self-reference phase/baseline or point compaction is invalid")
+        for array in out.values():
+            array.flush()
+        dates_path = work / "dates.npy"
+        np.save(dates_path, np.asarray(dates, dtype="S10"), allow_pickle=False)
+        prepared_artifacts = {}
+        for path in [*(work / (name + ".npy") for name in out), dates_path]:
+            item = _record(path, job)
+            prepared_artifacts[path.name] = {"sha256": item["sha256"], "bytes": item["bytes"]}
+        geometry_assets=[]
+        for name,path in geometry_paths.items():
+            identity=record_by_path[str(path.resolve())]
+            geometry_assets.append({"role":name,"path_relative_to_job":path.resolve().relative_to(root.parent.resolve()).as_posix(),
+                "sha256":identity["sha256"],"bytes":identity["bytes"]})
+        instants=[manifest.get("acquisition_instants_utc",{}).get(date) for date in dates]
+        if any(value is None for value in instants):
+            _fail("TIME_CONTRACT_MISSING", "SAFE stack manifest has no exact acquisition instant for every date")
+        contract={"schema_version":"insar-geometry-time-contract/1",
+            "grid_id":hashlib.sha256(json.dumps({"shape":[h,w],"burst":burst,"geometry_assets":geometry_assets},
+                sort_keys=True,separators=(",",":"),allow_nan=False).encode()).hexdigest(),
+            "grid":{"kind":"radar_sparse_points","reference_burst":burst,"reference_date":ref_date,
+                "full_resolution_shape":[h,w],"point_count":point_count,"looks":[1,1],
+                "point_id_formula":"row * full_grid_width + column","point_selection":settings["points"],
+                "coordinate_reference":"measured WGS84 lon/lat and local ENU metres; not a map affine"},
+            "geometry_assets":geometry_assets,
+            "geometry_fields":{item["role"]:{"path_relative_to_job":item["path_relative_to_job"],
+                "sha256":item["sha256"],"unit":"degree" if item["role"] in {"latitude","longitude","incidenceAngle","azimuthAngle"} else "m"}
+                for item in geometry_assets},
+            "time":{"date_labels":dates,"axis_time_basis":"UTC_DATE","acquisition_time_basis":"UTC_INSTANT",
+                "acquisition_instants_utc":instants,"source":"SAFE adsHeader/startTime"},
+            "los":{"positive":"toward_satellite","incidence_deg":"measured per-point reference geometry",
+                "azimuth_deg":"measured per-point reference geometry","phase_convention":"secondary_minus_reference",
+                "vertical_conversion":"not_applied"},
+            "spatial_reference":{"point_id":int(config.reference_point_id),"epoch_index":int(ref_index),
+                "epoch_date":ref_date,"physically_stable":"NOT_ESTABLISHED"},
+            "mask_semantics":{"support":"finite measured geometry in every epoch and valid reference signal",
+                "component_datum":"PS output relative to selected reference point; independent components not merged"},
+            "units":{"coordinates":"degree and local ENU metre","displacement":"mm in result.h5","velocity":"mm/year in result.h5"}}
+        metadata={"source_kind":"actual_common_reference_safe_stack","reference_date":ref_date,"burst":burst,
+            "full_grid_shape":[h,w],"point_id_formula":"row * full_grid_width + column","point_selection":settings["points"],
+            "requested_points":count,"admitted_points":point_count,"excluded_points_missing_common_geometry":count-point_count,
+            "phase_formula":"wrap(angle(secondary * conj(reference)) + geometric_phase)",
+            "topo_formula":"-4*pi*signed_bperp/(wavelength*reference_slant_range*sin(reference_incidence))",
+            "look_side":"right","coordinates":"local WGS84 ENU, east/north metres","enu_origin_lat_lon_ellipsoidal_height":origin,
+            "time_basis":"UTC_DATE","acquisition_instants_utc":instants,"geometry_time_contract":contract,
+            "prepared_stack_artifacts":prepared_artifacts,
+            "safe_stack_manifest_sha256":hashlib.sha256(root_manifest.read_bytes()).hexdigest(),
+            "host_request_sha256":host_request_sha256,"scientific_readiness":"NOT_VALIDATED","scientific_acceptance":False,
+            "sources":[{key:value[key] for key in ("path","bytes","sha256")} for value in record_by_path.values()]}
+        attrs={"schema":"psinsar.stack/1","wavelength_m":wavelength,"reference_epoch":int(ref_index),
+            "phase_convention":"secondary_minus_reference","metadata":metadata,
+            "arrays":{name:name+".npy" for name in (*out.keys(),"dates")}}
+        new_json(work/"stack.json",attrs)
+        stack=Stack(phase_rad=out["phase_rad"],xy_m=out["xy_m"],dates=np.load(work/"dates.npy",mmap_mode="r",allow_pickle=False),
+            topo_phase_per_m=out["topo_phase_per_m"],wavelength_m=wavelength,reference_epoch=ref_index,
+            phase_convention="secondary_minus_reference",amplitude=out["amplitude"],lonlat_deg=out["lonlat_deg"],
+            point_ids=out["point_ids"],metadata=metadata)
+        admitted._mmap.close()
+        admission_path.unlink(missing_ok=True)
+        _unchanged(list(record_by_path.values()))
+        for array in opened:
+            if isinstance(array,np.memmap) and getattr(array,"_mmap",None) is not None:
+                array._mmap.close()
+        return stack, list(record_by_path.values())
+    except BaseException:
+        for array in out.values():
+            if isinstance(array, np.memmap) and getattr(array, "_mmap", None) is not None:
+                array._mmap.close()
+        if getattr(admitted, "_mmap", None) is not None:
+            admitted._mmap.close()
+        for array in opened:
+            if isinstance(array,np.memmap) and getattr(array,"_mmap",None) is not None:
+                array._mmap.close()
+        raise
 
 
 def _input_paths(spec):
@@ -1024,55 +1571,226 @@ def _input_paths(spec):
     return paths
 
 
+def _native_resume_engine_fingerprint(spec):
+    digest = hashlib.sha256()
+    roots = [Path(__file__).parent, Path(__file__).parents[1]]
+    if spec["kind"].startswith("safe_"):
+        import isce2_s1
+        roots.append(Path(isce2_s1.__file__).parent)
+    if spec["kind"] in ("ps", "safe_ps"):
+        import psinsar
+        roots.append(Path(psinsar.__file__).parent)
+    for root in roots:
+        digest.update(str(root.name).encode("utf-8"))
+        for path in sorted(root.glob("*.py")):
+            digest.update(path.name.encode("utf-8"))
+            with path.open("rb") as stream:
+                while block := stream.read(1024 * 1024):
+                    digest.update(block)
+    if spec["kind"] in ("ps", "safe_ps"):
+        from psinsar.pipeline import _engine_digest
+        digest.update(_engine_digest().encode("ascii"))
+    if spec["kind"].startswith("safe_"):
+        from isce2_s1.acceptance import engine_fingerprint
+        digest.update(engine_fingerprint().encode("ascii"))
+    return digest.hexdigest()
+
+
+def _verify_safe_stack_checkpoint(safe_root, spec, job):
+    """Verify a completed shared SAFE stack before a host job reuses it."""
+    safe_root = Path(safe_root)
+    if safe_root.is_symlink() or not safe_root.is_dir():
+        _fail("RESUME_RESTART_REQUIRED", "SAFE preprocessing has no committed stack to resume")
+    manifest_path = safe_root / "manifest.json"
+    try:
+        manifest = _read_json(manifest_path)
+    except (OSError, ValueError) as exc:
+        raise NativePipelineError("RESUME_RESTART_REQUIRED", "SAFE preprocessing stopped before its manifest was committed") from exc
+    if manifest.get("status") != "COMPLETED":
+        _fail("RESUME_RESTART_REQUIRED", "SAFE preprocessing was interrupted before a committed stage; start a new job")
+    expected_dates = sorted(_safe_epoch_date(item["safe"]) for item in spec["acquisitions"])
+    from isce2_s1.pipeline import PairConfig
+    pair = PairConfig(**spec["pair_config"])
+    expected_kind = "common_reference_only" if spec["kind"] == "safe_ps" else None
+    if (manifest.get("dates") != expected_dates or manifest.get("reference_date") != spec["reference_date"]
+            or manifest.get("config") != asdict(pair)
+            or (expected_kind is not None and manifest.get("network", {}).get("mode") != expected_kind)):
+        _fail("RESUME_IDENTITY_CHANGED", "SAFE checkpoint does not match this request/configuration")
+    inputs = manifest.get("inputs")
+    artifacts = manifest.get("artifacts")
+    if not isinstance(inputs, list) or not isinstance(artifacts, dict) or not artifacts:
+        _fail("RESUME_CHECKPOINT_INVALID", "SAFE checkpoint lacks its input or artifact hash inventory")
+    for item in inputs:
+        if not isinstance(item, dict) or not isinstance(item.get("path"), str):
+            _fail("RESUME_CHECKPOINT_INVALID", "SAFE input hash inventory is invalid")
+        current = _record(item["path"], job)
+        if current["sha256"] != item.get("sha256") or current["bytes"] != item.get("size"):
+            _fail("RESUME_INPUT_CHANGED", "A SAFE, orbit, DEM, or policy input changed since the committed stage")
+    for relative, expected in artifacts.items():
+        if (not isinstance(relative, str) or Path(relative).is_absolute() or ".." in Path(relative).parts
+                or not isinstance(expected, dict)):
+            _fail("RESUME_CHECKPOINT_INVALID", "SAFE artifact inventory contains an unsafe path")
+        path = _owned(safe_root, relative)
+        current = _record(path, job)
+        if current["sha256"] != expected.get("sha256") or current["bytes"] != expected.get("bytes"):
+            _fail("RESUME_CHECKPOINT_CORRUPT", f"Committed SAFE artifact changed: {relative}")
+    from isce2_s1.acceptance import engine_fingerprint
+    if manifest.get("engine_fingerprint") != engine_fingerprint():
+        _fail("RESUME_ENGINE_CHANGED", "SAFE engine source/runtime changed since the committed stage")
+    return manifest, sha256_file(manifest_path)
+
+
 def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
                    progress: Callable[[dict[str, Any]], None] | None = None,
-                   cancel: Callable[[], bool] | None = None) -> dict[str, Any]:
-    """Execute one validated job in a new directory, without shells or servers.
+                   cancel: Callable[[], bool] | None = None,
+                   resume: bool = False) -> dict[str, Any]:
+    """Execute or safely resume one local job, without shells or servers.
 
     All callbacks are cooperative and run in the caller's worker. A deadline
-    is checked at I/O and numerical stage boundaries. Partial files after a
-    failure are retained with failure.json; only job.json publishes completion.
+    is checked at I/O and numerical stage boundaries. Failed attempt records
+    are retained; only job.json publishes completion.
     """
     preflight = preflight_native_job(spec)
     if not preflight["ready"]:
         reasons = "; ".join(f"{item['code']}: {item['message']}" for item in preflight["blocking_issues"])
         _fail("JOB_PREFLIGHT_BLOCKED", reasons)
     spec = preflight["normalized_specification"]
+    if type(resume) is not bool:
+        _fail("RESUME_INVALID", "resume must be boolean")
     job = _Job(spec["timeout_seconds"], progress, cancel)
     job.check()
     target = Path(output_directory).absolute()
     sources = _input_paths(spec)
     protect_output(target, sources, new_file=False)
-    if (target.exists() or target.is_symlink()
-            or any(target.resolve() in source.resolve().parents for source in sources)):
-        _fail("OUTPUT_NOT_NEW", "use a new output directory outside every input")
-    target.mkdir(parents=True, exist_ok=False)
+    if target.is_symlink() or any(target.resolve() in source.resolve().parents for source in sources):
+        _fail("OUTPUT_NOT_NEW", "output directory cannot be a link or inside an input")
+    if spec["kind"] == "safe_ps" and not resume and not target.exists():
+        _require_free_space(target.parent, preflight["resource_estimate"]["estimated_stack_bytes"] + 64 * 1024**2,
+                            "PS_DISK_LIMIT", "insufficient disk for SAFE common-reference and PS outputs")
+    from .provenance import atomic_json
+    state_path = target / "native_resume.json"
+    request_path = target / "request.json"
+    engine_identity = _native_resume_engine_fingerprint(spec)
+    if target.exists():
+        if not resume:
+            _fail("OUTPUT_NOT_NEW", "use resume=True only for a matching retained native job")
+        if not request_path.is_file() or request_path.is_symlink():
+            _fail("RESUME_RESTART_REQUIRED", "retained output has no immutable native request")
+        request_hash = sha256_file(request_path)
+        if request_hash != hashlib.sha256(json.dumps(spec, sort_keys=True, ensure_ascii=True,
+                separators=(",", ":"), allow_nan=False).encode("ascii")).hexdigest():
+            # The request writer uses deterministic sorted JSON with indentation;
+            # compare parsed content as well as its retained byte hash below.
+            if _read_json(request_path) != spec:
+                _fail("RESUME_IDENTITY_CHANGED", "retained output belongs to a different normalized request")
+        if not state_path.is_file() or state_path.is_symlink():
+            _fail("RESUME_RESTART_REQUIRED", "retained output predates durable resume lineage; use a new job")
+        try:
+            state = _read_json(state_path)
+        except (OSError, ValueError) as exc:
+            raise NativePipelineError("RESUME_CHECKPOINT_INVALID", "native resume state is unreadable") from exc
+        if (state.get("schema") != "insar-native-resume/1"
+                or state.get("request_sha256") != request_hash
+                or state.get("engine_fingerprint") != engine_identity
+                or not isinstance(state.get("completed_stages"), dict)
+                or not isinstance(state.get("attempts"), list)):
+            _fail("RESUME_IDENTITY_CHANGED", "request, configuration, or processing engine changed")
+        if state.get("status") == "COMPLETED":
+            receipt_path = target / "job.json"
+            if (not receipt_path.is_file() or receipt_path.is_symlink()
+                    or sha256_file(receipt_path) != state.get("receipt_sha256")):
+                _fail("RESUME_CHECKPOINT_CORRUPT", "completed native job receipt changed")
+            return _read_json(receipt_path)
+        if resume and state.get("status") == "RUNNING":
+            active_number = state.get("active_attempt")
+            for previous in reversed(state["attempts"]):
+                if previous.get("number") == active_number and previous.get("state") == "RUNNING":
+                    previous.update(state="INTERRUPTED", finished_utc=datetime.now(timezone.utc).isoformat(),
+                        error={"code": "WORKER_INTERRUPTED", "message": "Previous native worker ended before recording its attempt result"})
+                    break
+    else:
+        target.mkdir(parents=True, exist_ok=False)
+        new_json(request_path, spec)
+        request_hash = sha256_file(request_path)
+        state = {"schema": "insar-native-resume/1", "status": "READY",
+            "request_sha256": request_hash, "engine_fingerprint": engine_identity,
+            "completed_stages": {}, "attempts": []}
     started = time.monotonic()
     records, products = [], []
-    new_json(target / "request.json", spec)
+    attempt = {"number": len(state["attempts"])+1, "started_utc": datetime.now(timezone.utc).isoformat(),
+        "resume": bool(resume), "state": "RUNNING"}
+    state["attempts"].append(attempt)
+    state.update(status="RUNNING", active_attempt=attempt["number"], updated_utc=datetime.now(timezone.utc).isoformat())
+    atomic_json(state_path, state)
+
+    def commit_stage(name, **details):
+        state["completed_stages"][name] = {"committed_utc": datetime.now(timezone.utc).isoformat(), **details}
+        state["updated_utc"] = datetime.now(timezone.utc).isoformat()
+        atomic_json(state_path, state)
     try:
         kind = spec["kind"]
         job.emit({"stage": "STARTING", "kind": kind})
         if kind == "sbas":
             from .native_sbas_workflow import NativeSBASConfig, run_native_sbas
             directory = target / "sbas"
-            run_native_sbas(spec["input"], directory, config=NativeSBASConfig(**spec["parameters"]),
-                input_format=spec["input_format"], progress=lambda event: job.emit(event, component="sbas"), cancel=job.cancelled)
-            products.append({"kind": "sbas", "directory": "sbas", "scientific_readiness": "NOT_VALIDATED", "scientific_acceptance": False})
+            if resume and directory.exists():
+                if "sbas" not in state["completed_stages"]:
+                    _fail("RESUME_RESTART_REQUIRED", "native SBAS solver has no resumable checkpoint for this partial attempt")
+                from .native_sbas_workflow import verify_native_sbas_output
+                verified = verify_native_sbas_output(directory)
+                stage = state["completed_stages"]["sbas"]
+                receipt_path = directory / "run.json"
+                data_path = directory / "native_sbas.h5"
+                if (sha256_file(receipt_path) != stage.get("receipt_sha256")
+                        or sha256_file(data_path) != stage.get("data_sha256")):
+                    _fail("RESUME_CHECKPOINT_CORRUPT", "committed SBAS product changed")
+                sbas_report = verified["run"]
+                _verify_sbas_resume_inputs(sbas_report, spec["input"], spec["input_format"],
+                    spec["parameters"].get("correction_files", []), job)
+            else:
+                sbas_report = run_native_sbas(spec["input"], directory, config=NativeSBASConfig(**spec["parameters"]),
+                    input_format=spec["input_format"], progress=lambda event: job.emit(event, component="sbas"), cancel=job.cancelled)
+            contract_record = _persist_geometry_time_contract(directory,
+                sbas_report.get("geometry_time_contract"), job, resume=resume)
+            commit_stage("sbas", receipt_sha256=sha256_file(directory / "run.json"),
+                         data_sha256=sha256_file(directory / "native_sbas.h5"))
+            product = {"kind": "sbas", "directory": "sbas", "scientific_readiness": "NOT_VALIDATED", "scientific_acceptance": False}
+            if contract_record is not None:
+                product["geometry_time_contract"] = contract_record
+            products.append(product)
         elif kind == "ps":
-            stack, records = _load_ps(spec["input"], _pipeline_config(spec["parameters"]), job)
-            product = _run_ps(stack, spec, target / "ps", job)
+            stack, records = _load_ps(spec["input"], _pipeline_config(spec["parameters"]), job,
+                spec["ps_execution"], target / "ps_inputs" / "input_cache")
+            product = _run_ps(stack, spec, target / "ps", job,
+                execution=spec["ps_execution"], resume=resume)
+            contract_record = _persist_geometry_time_contract(target / "ps",
+                stack.metadata.get("geometry_time_contract"), job, resume=resume)
+            commit_stage("ps", receipt_sha256=sha256_file(target / "ps" / ("tiled_run_state.json"
+                         if spec["ps_execution"]["mode"] == "tiled" else "run_state.json")),
+                         data_sha256=sha256_file(target / "ps" / "result.h5"))
+            if contract_record is not None:
+                product["geometry_time_contract"] = contract_record
             products.append({**product, "directory": "ps"})
         else:
             from isce2_s1.pipeline import PairConfig
             from isce2_s1.stack import process_stack
             safe_root = target / "safe_stack"
-            manifest = process_stack(spec["acquisitions"], spec["dem"], safe_root,
-                reference_date=spec["reference_date"], pairs=spec.get("pairs"), connections=spec.get("connections", 2),
-                config=PairConfig(**spec["pair_config"]), export_mintpy=(kind == "safe_sbas"),
-                qualification_policy=spec.get("qualification_policy"),
-                qualification_request=spec.get("qualification_request"),
-                progress=lambda event: job.emit(event, component="safe"), cancelled=job.cancelled)
+            if resume and safe_root.exists():
+                manifest, safe_manifest_hash = _verify_safe_stack_checkpoint(safe_root, spec, job)
+                committed = state["completed_stages"].get("safe_stack")
+                if committed is not None and committed.get("manifest_sha256") != safe_manifest_hash:
+                    _fail("RESUME_CHECKPOINT_CORRUPT", "committed SAFE stack manifest changed")
+                commit_stage("safe_stack", manifest_sha256=safe_manifest_hash)
+            else:
+                manifest = process_stack(spec["acquisitions"], spec["dem"], safe_root,
+                    reference_date=spec["reference_date"], pairs=spec.get("pairs"), connections=spec.get("connections", 2),
+                    config=PairConfig(**spec["pair_config"]), export_mintpy=(kind == "safe_sbas"),
+                    ps_only=(kind == "safe_ps"),
+                    qualification_policy=spec.get("qualification_policy"),
+                    qualification_request=spec.get("qualification_request"),
+                    progress=lambda event: job.emit(event, component="safe"), cancelled=job.cancelled)
+                safe_manifest_hash = sha256_file(safe_root / "manifest.json")
+                commit_stage("safe_stack", manifest_sha256=safe_manifest_hash)
             if manifest.get("status") != "COMPLETED" or set(manifest["bursts"]) != set(spec["bursts"]):
                 _fail("BURSTS_MISMATCH", "every processed burst must have exactly one explicit configuration")
             records.append(_record(safe_root / "manifest.json", job))
@@ -1090,38 +1808,160 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
                     if not inspection.get("schema_valid"):
                         _fail("SAFE_EXPORT_INVALID", "export did not pass its structural/hash checks")
                     directory = target / "sbas" / f"burst_{burst:04d}"
-                    run_native_sbas(exchange, directory, config=NativeSBASConfig(**settings["parameters"]),
-                        input_format="mintpy", progress=lambda event, b=burst: job.emit(event, component="sbas", burst=b), cancel=job.cancelled)
-                    products.append({"kind": "sbas", "directory": str(directory.relative_to(target)), "burst": burst,
-                                     "scientific_readiness": "NOT_VALIDATED", "scientific_acceptance": False})
+                    stage_key = f"sbas:{burst}"
+                    if resume and directory.exists():
+                        stage = state["completed_stages"].get(stage_key)
+                        if stage is None:
+                            _fail("RESUME_RESTART_REQUIRED", "native SBAS burst solver has no resumable checkpoint for this partial attempt")
+                        from .native_sbas_workflow import verify_native_sbas_output
+                        sbas_report = verify_native_sbas_output(directory)["run"]
+                        if (sha256_file(directory/"run.json") != stage.get("receipt_sha256")
+                                or sha256_file(directory/"native_sbas.h5") != stage.get("data_sha256")):
+                            _fail("RESUME_CHECKPOINT_CORRUPT", "committed native SBAS burst changed")
+                        _verify_sbas_resume_inputs(sbas_report, exchange, "mintpy",
+                            settings["parameters"].get("correction_files", []), job)
+                        contract_path = directory / "geometry_time_contract.json"
+                        contract_record = stage.get("contract_descriptor")
+                        if contract_record is not None:
+                            item = _record(contract_path, job)
+                            if item["sha256"] != contract_record.get("sha256") or item["bytes"] != contract_record.get("bytes"):
+                                _fail("RESUME_CHECKPOINT_CORRUPT", "committed geometry/time contract changed")
+                    else:
+                        sbas_report = run_native_sbas(exchange, directory, config=NativeSBASConfig(**settings["parameters"]),
+                            input_format="mintpy", progress=lambda event, b=burst: job.emit(event, component="sbas", burst=b), cancel=job.cancelled)
+                        contract = sbas_report.get("geometry_time_contract")
+                        if contract is not None:
+                            geometry_asset = _owned(safe_root, bundle["geometryRadar"])
+                            geometry_record = _record(geometry_asset, job)
+                            if geometry_record["sha256"] != contract.get("geometry_asset", {}).get("sha256"):
+                                _fail("GEOMETRY_ASSET_HASH_MISMATCH", "SAFE geometry asset changed after export")
+                            contract = {**contract, "geometry_asset": {**contract["geometry_asset"],
+                                "path_relative_to_job": geometry_asset.relative_to(target).as_posix()}}
+                        contract_record = _persist_geometry_time_contract(directory, contract, job, resume=resume)
+                        commit_stage(stage_key, receipt_sha256=sha256_file(directory / "run.json"),
+                            data_sha256=sha256_file(directory / "native_sbas.h5"), contract_descriptor=contract_record)
+                    product = {"kind": "sbas", "directory": str(directory.relative_to(target)), "burst": burst,
+                        "scientific_readiness": "NOT_VALIDATED", "scientific_acceptance": False}
+                    if contract_record is not None:
+                        product["geometry_time_contract"] = contract_record
+                    products.append(product)
                 else:
-                    from psinsar.io import write_stack
-                    stack, used = _safe_ps_stack(safe_root, manifest, burst, settings, job)
+                    prepared = target / "ps_inputs" / f"burst_{burst:04d}"
+                    if resume and prepared.exists():
+                        if (prepared.is_symlink() or not prepared.is_dir()
+                                or (prepared / "stack.json").is_symlink()
+                                or not (prepared / "stack.json").is_file()):
+                            _fail("RESUME_RESTART_REQUIRED", "prepared SAFE PS stack was interrupted before its manifest commit")
+                        stack, _ = _load_ps(prepared / "stack.json", _pipeline_config(settings["parameters"]), job,
+                            spec["ps_execution"], target / "ps_inputs" / "input_cache" / f"burst_{burst:04d}")
+                    elif prepared.exists() or prepared.is_symlink():
+                        _fail("OUTPUT_NOT_NEW", "prepared PS stack already exists")
+                    else:
+                        stack, _ = _safe_ps_stack(safe_root, manifest, burst, settings, job,
+                            working_directory=prepared, host_request_sha256=request_hash,
+                            execution=spec["ps_execution"])
+                    prepared_metadata = stack.metadata
+                    if (prepared_metadata.get("host_request_sha256") != request_hash
+                            or prepared_metadata.get("safe_stack_manifest_sha256") != safe_manifest_hash):
+                        _fail("RESUME_IDENTITY_CHANGED", "prepared PS stack belongs to a different request or SAFE stack")
+                    prepared_artifacts = prepared_metadata.get("prepared_stack_artifacts")
+                    if not isinstance(prepared_artifacts, dict) or set(prepared_artifacts) != {
+                            "phase_rad.npy", "amplitude.npy", "topo_phase_per_m.npy", "xy_m.npy",
+                            "lonlat_deg.npy", "point_ids.npy", "dates.npy"}:
+                        _fail("RESUME_CHECKPOINT_INVALID", "prepared PS stack has no complete artifact hash inventory")
+                    for filename, expected in prepared_artifacts.items():
+                        artifact_path = prepared / filename
+                        if artifact_path.is_symlink() or not artifact_path.is_file():
+                            _fail("RESUME_CHECKPOINT_CORRUPT", f"prepared PS artifact is missing or linked: {filename}")
+                        current = _record(artifact_path, job)
+                        if current["sha256"] != expected.get("sha256") or current["bytes"] != expected.get("bytes"):
+                            _fail("RESUME_CHECKPOINT_CORRUPT", f"prepared PS artifact changed: {filename}")
+                    used = []
+                    for source_record in prepared_metadata.get("sources", []):
+                        current = _record(source_record.get("path", ""), job)
+                        if current["sha256"] != source_record.get("sha256") or current["bytes"] != source_record.get("bytes"):
+                            _fail("RESUME_INPUT_CHANGED", "a source of the prepared PS stack changed")
+                        used.append(current)
+                    used.append(_record(prepared / "stack.json", job))
+                    used.extend(_record(prepared / filename, job) for filename in sorted(prepared_artifacts))
+                    stack_manifest_sha256 = sha256_file(prepared / "stack.json")
+                    prepared_stage = state["completed_stages"].get(f"ps_inputs:{burst}")
+                    if (prepared_stage is not None
+                            and prepared_stage.get("stack_manifest_sha256") != stack_manifest_sha256):
+                        _fail("RESUME_CHECKPOINT_CORRUPT", "prepared PS stack manifest changed")
+                    commit_stage(f"ps_inputs:{burst}", stack_manifest_sha256=stack_manifest_sha256,
+                        artifacts=prepared_metadata.get("prepared_stack_artifacts", {}))
                     records.extend(used)
-                    prepared = target / "ps_inputs" / f"burst_{burst:04d}.h5"
-                    # The parent directory is exclusively owned by this new
-                    # job, so the peer writer cannot replace an input product.
-                    if prepared.exists() or prepared.is_symlink():
-                        _fail("OUTPUT_NOT_NEW", "prepared PS output already exists")
-                    write_stack(prepared, stack)
-                    product = _run_ps(stack, settings, target / "ps" / f"burst_{burst:04d}", job, burst)
+                    product_directory = target / "ps" / f"burst_{burst:04d}"
+                    product = _run_ps(stack, settings, product_directory, job, burst,
+                        execution=spec["ps_execution"], resume=resume)
+                    contract_record = _persist_geometry_time_contract(target / "ps" / f"burst_{burst:04d}",
+                        stack.metadata.get("geometry_time_contract"), job, resume=resume)
+                    commit_stage(f"ps:{burst}", receipt_sha256=sha256_file(product_directory / ("tiled_run_state.json"
+                        if spec["ps_execution"]["mode"] == "tiled" else "run_state.json")),
+                        data_sha256=sha256_file(product_directory / "result.h5"))
+                    if contract_record is not None:
+                        product["geometry_time_contract"] = contract_record
                     products.append({**product, "directory": f"ps/burst_{burst:04d}", "burst": burst,
-                                     "prepared_stack": str(prepared.relative_to(target))})
+                                     "prepared_stack": str((prepared / "stack.json").relative_to(target))})
+        for product in products:
+            descriptor = product.get("geometry_time_contract")
+            if descriptor is not None:
+                contract_path = _owned(target, str(Path(product["directory"]) / descriptor["file"]))
+                contract_record = _record(contract_path, job)
+                if contract_record["sha256"] != descriptor["sha256"] or contract_record["bytes"] != descriptor["bytes"]:
+                    _fail("GEOMETRY_TIME_CONTRACT_CHANGED", "product geometry/time contract changed before publication")
         _unchanged(records)
         job.emit({"stage": "FINALIZING", "products": len(products)})
         receipt = {"schema_version": RESULT_SCHEMA_VERSION, "state": "COMPLETED", "kind": kind,
             "products": products, "elapsed_seconds": time.monotonic() - started,
             "scientific_readiness": "NOT_VALIDATED", "scientific_acceptance": False,
             "sources": [{key: item[key] for key in ("path", "bytes", "sha256")} for item in records]}
-        new_json(target / "job.json", receipt)
+        receipt_path = target / "job.json"
+        if receipt_path.exists() or receipt_path.is_symlink():
+            if not resume or receipt_path.is_symlink() or not receipt_path.is_file():
+                _fail("RESUME_CHECKPOINT_CORRUPT", "retained native job receipt conflicts with this attempt")
+            retained_receipt = _read_json(receipt_path)
+            if not isinstance(retained_receipt, dict):
+                _fail("RESUME_CHECKPOINT_CORRUPT", "retained native job receipt is invalid")
+            expected_identity, retained_identity = dict(receipt), dict(retained_receipt)
+            expected_identity.pop("elapsed_seconds", None)
+            retained_identity.pop("elapsed_seconds", None)
+            if retained_identity != expected_identity:
+                _fail("RESUME_CHECKPOINT_CORRUPT", "retained native job receipt conflicts with this attempt")
+            receipt = retained_receipt
+        else:
+            new_json(receipt_path, receipt)
+        attempt.update(state="COMPLETED", finished_utc=datetime.now(timezone.utc).isoformat())
+        state.update(status="COMPLETED", active_attempt=None, receipt_sha256=sha256_file(receipt_path),
+                     updated_utc=datetime.now(timezone.utc).isoformat())
+        atomic_json(state_path, state)
         return receipt
     except BaseException as exc:
-        state = "CANCELLED" if isinstance(exc, KeyboardInterrupt) or getattr(exc, "code", None) == "CANCELLED" else "FAILED"
+        state_name = "CANCELLED" if isinstance(exc, KeyboardInterrupt) or getattr(exc, "code", None) == "CANCELLED" else "FAILED"
+        attempt.update(state=state_name, finished_utc=datetime.now(timezone.utc).isoformat(),
+            error={"code": getattr(exc, "code", type(exc).__name__), "message": str(exc)})
+        # Keep a compact lineage for every native attempt, including failures.
         try:
-            new_json(target / "failure.json", {"schema_version": RESULT_SCHEMA_VERSION, "state": state,
-                "kind": spec["kind"], "elapsed_seconds": time.monotonic() - started, "products": products,
-                "error": {"code": getattr(exc, "code", type(exc).__name__), "message": str(exc)},
-                "scientific_readiness": "NOT_VALIDATED", "scientific_acceptance": False})
-        except OSError:
+            durable = _read_json(state_path)
+            durable["attempts"][-1] = attempt
+            durable.update(status=state_name, active_attempt=None, updated_utc=datetime.now(timezone.utc).isoformat(),
+                           last_error=attempt["error"])
+            atomic_json(state_path, durable)
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        failure_record = {"schema_version": RESULT_SCHEMA_VERSION, "state": state_name,
+            "kind": spec["kind"], "attempt": attempt["number"],
+            "elapsed_seconds": time.monotonic() - started, "products": products,
+            "error": {"code": getattr(exc, "code", type(exc).__name__), "message": str(exc)},
+            "scientific_readiness": "NOT_VALIDATED", "scientific_acceptance": False}
+        try:
+            new_json(target / f"failure.attempt-{attempt['number']:04d}.json", failure_record)
+        except (OSError, ValueError):
+            pass
+        try:
+            if not (target / "failure.json").exists():
+                new_json(target / "failure.json", failure_record)
+        except (OSError, ValueError):
             pass
         raise

@@ -9,7 +9,7 @@ Primary-source provenance and conventions are in docs/SOURCE_AUDIT.md.
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from contextlib import contextmanager
 import hashlib
 import json
@@ -304,6 +304,30 @@ def _sha256(path, cancelled=None):
     return digest.hexdigest()
 
 
+def _normalize_acquisition_instants(dates, values):
+    if values is None:
+        return None
+    if isinstance(values, (str, bytes)) or not isinstance(values, (list, tuple)) or len(values) != len(dates):
+        raise ProcessingError("EXPORT_TIME_CONTRACT", "Provide one exact UTC instant for each acquisition date")
+    normalized = []
+    for date, value in zip(dates, values):
+        if not isinstance(value, str) or len(value) > 40:
+            raise ProcessingError("EXPORT_TIME_CONTRACT", "Acquisition instants must be bounded ISO-8601 strings")
+        try:
+            instant = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            if instant.tzinfo is None or instant.utcoffset() != timezone.utc.utcoffset(instant):
+                raise ValueError("UTC offset required")
+            canonical = instant.astimezone(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
+            if canonical[:10].replace("-", "") != date:
+                raise ValueError("date disagrees")
+        except (ValueError, OverflowError) as exc:
+            raise ProcessingError("EXPORT_TIME_CONTRACT", "Each UTC instant must match its YYYYMMDD date label") from exc
+        normalized.append(canonical)
+    if normalized != sorted(normalized) or len(set(normalized)) != len(normalized):
+        raise ProcessingError("EXPORT_TIME_CONTRACT", "Acquisition instants must be unique and strictly increasing")
+    return normalized
+
+
 def write_mintpy_inputs(
     output_dir, dates, pairs, unwrap_phase, coherence, connect_component,
     geometry, wavelength, *, bperp=None, metadata=None,
@@ -479,7 +503,8 @@ def _stream_pair(stack, index, arrays, geometry, shape, *, cancelled=None):
 
 
 def write_mintpy_inputs_streaming(
-    output_dir, dates, pairs, products, geometry, wavelength, *, metadata=None, cancelled=None,
+    output_dir, dates, pairs, products, geometry, wavelength, *, metadata=None,
+    acquisition_instants_utc=None, geometry_contract=None, cancelled=None,
 ) -> dict[str, Path]:
     """Export an actual stack without allocating a full observation cube.
 
@@ -525,6 +550,12 @@ def write_mintpy_inputs_streaming(
     check_cancelled(cancelled)
     metadata = _metadata_dict(metadata)
     attrs = _attributes(metadata, shape, wavelength, dates)
+    acquisition_instants_utc = _normalize_acquisition_instants(dates, acquisition_instants_utc)
+    if geometry_contract is not None and (not isinstance(geometry_contract, Mapping)
+            or not isinstance(geometry_contract.get("grid"), Mapping)):
+        raise ProcessingError("EXPORT_GEOMETRY_CONTRACT", "geometry_contract must declare a grid object")
+    if acquisition_instants_utc is not None and geometry_contract is None:
+        raise ProcessingError("EXPORT_GEOMETRY_CONTRACT", "exact SAFE instants require an explicit radar-grid contract")
     destination = Path(output_dir).resolve()
     if destination.exists():
         raise ProcessingError("EXPORT_EXISTS", f"Output directory already exists: {destination}")
@@ -565,6 +596,38 @@ def write_mintpy_inputs_streaming(
         check_cancelled(cancelled)
         stack_partial.rename(staging / names["ifgramStack"])
         geometry_partial.rename(staging / names["geometryRadar"])
+        native_contract = None
+        if acquisition_instants_utc is not None or geometry_contract is not None:
+            geometry_sha = _sha256(staging / names["geometryRadar"], cancelled=cancelled)
+            grid = None if geometry_contract is None else dict(geometry_contract["grid"])
+            fields = {} if geometry_contract is None else dict(geometry_contract.get("geometry_fields", {}))
+            los = {} if geometry_contract is None else dict(geometry_contract.get("los", {}))
+            payload = {"schema_version": "insar-geometry-time-contract/1",
+                "grid": grid, "geometry_fields": fields, "los": los,
+                "geometry_asset": {"name": names["geometryRadar"], "sha256": geometry_sha,
+                    "datasets": {name: {"shape": list(shape), "unit": fields.get(name, {}).get("unit")}
+                                  for name in fields}},
+                "time": {"date_labels": list(dates),
+                    "axis_time_basis": "UTC_INSTANT" if acquisition_instants_utc is not None else "UTC_DATE",
+                    "acquisition_instants_utc": acquisition_instants_utc},
+                "units": {} if geometry_contract is None else dict(geometry_contract.get("units", {})),
+                "mask_semantics": {} if geometry_contract is None else dict(geometry_contract.get("mask_semantics", {})),
+                "phase_convention": None if geometry_contract is None else geometry_contract.get("phase_convention")}
+            grid_identity = json.dumps({"grid": grid, "geometry_sha256": geometry_sha,
+                "dates": dates, "acquisition_instants_utc": acquisition_instants_utc},
+                sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+            payload["grid_id"] = hashlib.sha256(grid_identity.encode("utf-8")).hexdigest()
+            native_contract = payload
+            encoded_contract = json.dumps(native_contract, sort_keys=True, separators=(",", ":"),
+                                          ensure_ascii=False, allow_nan=False)
+            if len(encoded_contract.encode("utf-8")) > 48 * 1024:
+                raise ProcessingError("EXPORT_GEOMETRY_CONTRACT", "geometry/time contract exceeds its metadata budget")
+            with _h5py().File(staging / names["ifgramStack"], "r+") as stack:
+                stack.attrs["NATIVE_GEOMETRY_TIME_CONTRACT_JSON"] = encoded_contract
+                if acquisition_instants_utc is not None:
+                    stack.create_dataset("NATIVE_ACQUISITION_INSTANTS_UTC",
+                        data=np.asarray(acquisition_instants_utc, dtype="S40"))
+                stack.flush()
         limitations = [
             "Schema validation does not establish scientific accuracy or real-scene equivalence.",
             "Graph connectivity is global; per-pixel temporal connectivity must be checked during inversion.",
@@ -585,6 +648,7 @@ def write_mintpy_inputs_streaming(
             "valid_pixels_per_pair": valid_counts, "limitations": limitations,
             "streaming": {"max_block_rows": 256, "full_stack_materialized": False},
             "source_products": source_records,
+            "geometry_time_contract": native_contract,
             "files": {key: {"name": names[key], "sha256": _sha256(staging / names[key],cancelled=cancelled)}
                       for key in ("ifgramStack", "geometryRadar")},
         }
@@ -637,11 +701,18 @@ def inspect_mintpy_inputs(paths, *, cancelled=None) -> dict:
     dates, pairs = _date_network(manifest.get("dates", []), manifest.get("pairs", []))
     if manifest.get("phase_convention") != PHASE_CONVENTION or manifest.get("phase_sign_multiplier") != 1:
         raise ProcessingError("EXPORT_PHASE_SIGN", "Unexpected phase convention or sign conversion")
+    verified_files = {}
     for key in ("ifgramStack", "geometryRadar"):
         check_cancelled(cancelled)
         record = manifest.get("files", {}).get(key, {})
-        if record.get("name") != resolved[key].name or record.get("sha256") != _sha256(resolved[key],cancelled=cancelled):
+        before = resolved[key].stat()
+        digest = _sha256(resolved[key], cancelled=cancelled)
+        after = resolved[key].stat()
+        file_identity = lambda value: (value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns, value.st_ctime_ns)
+        if (file_identity(before) != file_identity(after) or record.get("name") != resolved[key].name
+                or record.get("sha256") != digest):
             raise ProcessingError("EXPORT_INTEGRITY", f"{key} does not match its final manifest")
+        verified_files[key] = file_identity(after)
     h5py = _h5py()
     try:
         check_cancelled(cancelled)
@@ -667,6 +738,85 @@ def inspect_mintpy_inputs(paths, *, cancelled=None) -> dict:
             stored_pairs = tuple(tuple(_as_text(x) for x in pair) for pair in stack["date"][:])
             if stored_pairs != pairs:
                 raise ProcessingError("EXPORT_SCHEMA", "Stored pair order differs from manifest")
+            declared_contract = manifest.get("geometry_time_contract")
+            raw_contract = stack.attrs.get("NATIVE_GEOMETRY_TIME_CONTRACT_JSON")
+            instant_dataset = stack.get("NATIVE_ACQUISITION_INSTANTS_UTC")
+            if declared_contract is None:
+                if raw_contract is not None or instant_dataset is not None:
+                    raise ProcessingError("EXPORT_GEOMETRY_CONTRACT", "HDF5 contains an unbound geometry/time contract")
+            else:
+                if not isinstance(raw_contract, (str, bytes)):
+                    raise ProcessingError("EXPORT_GEOMETRY_CONTRACT", "HDF5 geometry/time contract is missing")
+                try:
+                    parsed_contract = json.loads(_as_text(raw_contract))
+                except (ValueError, TypeError) as exc:
+                    raise ProcessingError("EXPORT_GEOMETRY_CONTRACT", "HDF5 geometry/time contract is invalid JSON") from exc
+                if parsed_contract != declared_contract or declared_contract.get("schema_version") != "insar-geometry-time-contract/1":
+                    raise ProcessingError("EXPORT_GEOMETRY_CONTRACT", "HDF5 geometry/time contract differs from the bundle manifest")
+                geometry_record = manifest.get("files", {}).get("geometryRadar", {})
+                asset = declared_contract.get("geometry_asset", {})
+                if (not isinstance(asset, dict) or asset.get("name") != resolved["geometryRadar"].name
+                        or asset.get("sha256") != geometry_record.get("sha256")):
+                    raise ProcessingError("EXPORT_GEOMETRY_CONTRACT", "Geometry asset identity is not bound to the final HDF5 hash")
+                grid = declared_contract.get("grid")
+                if not isinstance(grid, dict) or grid.get("product_shape") != list(shape[1:]):
+                    raise ProcessingError("EXPORT_GEOMETRY_CONTRACT", "Grid dimensions disagree with the exported product")
+                time_contract = declared_contract.get("time")
+                if not isinstance(time_contract, dict):
+                    raise ProcessingError("EXPORT_TIME_CONTRACT", "Geometry/time contract has no time axis")
+                grid_identity = json.dumps({"grid": grid, "geometry_sha256": geometry_record["sha256"],
+                    "dates": list(dates), "acquisition_instants_utc": time_contract.get(
+                        "acquisition_instants_utc")}, sort_keys=True, separators=(",", ":"),
+                    ensure_ascii=False, allow_nan=False)
+                if declared_contract.get("grid_id") != hashlib.sha256(grid_identity.encode("utf-8")).hexdigest():
+                    raise ProcessingError("EXPORT_GEOMETRY_CONTRACT", "Grid identifier is not bound to geometry and time")
+                fields = declared_contract.get("geometry_fields")
+                datasets = asset.get("datasets")
+                if (not isinstance(fields, dict) or set(fields) != set(_GEOMETRY_FIELDS)
+                        or not isinstance(datasets, dict) or set(datasets) != set(_GEOMETRY_FIELDS)):
+                    raise ProcessingError("EXPORT_GEOMETRY_CONTRACT", "Every measured geometry field must be declared")
+                expected_units = {"height": "m", "latitude": "degree", "longitude": "degree",
+                                  "incidenceAngle": "degree", "azimuthAngle": "degree"}
+                for name in _GEOMETRY_FIELDS:
+                    field, descriptor = fields[name], datasets[name]
+                    geometry_link = geom.get(name, getlink=True)
+                    geometry_dataset = geom.get(name)
+                    if (not isinstance(field, dict) or field.get("dataset") != name
+                            or field.get("unit") != expected_units[name]
+                            or not isinstance(descriptor, dict)
+                            or descriptor.get("shape") != list(shape[1:])
+                            or descriptor.get("unit") != expected_units[name]
+                            or not isinstance(geometry_link, h5py.HardLink)
+                            or not isinstance(geometry_dataset, h5py.Dataset)
+                            or geometry_dataset.is_virtual or geometry_dataset.external
+                            or geometry_dataset.shape != shape[1:]
+                            or _as_text(geometry_dataset.attrs.get("UNIT", "")) != expected_units[name]):
+                        raise ProcessingError("EXPORT_GEOMETRY_CONTRACT", f"Geometry dataset {name} disagrees with its contract")
+                los = declared_contract.get("los")
+                units = declared_contract.get("units")
+                mask = declared_contract.get("mask_semantics")
+                if (not isinstance(los, dict) or los.get("positive") != "toward_satellite"
+                        or los.get("incidence_dataset") != "incidenceAngle"
+                        or los.get("azimuth_dataset") != "azimuthAngle"
+                        or not isinstance(declared_contract.get("phase_convention"), str)
+                        or not declared_contract["phase_convention"]
+                        or not isinstance(units, dict) or units.get("displacement") != "m"
+                        or units.get("velocity") != "m/year"
+                        or not isinstance(mask, dict) or not isinstance(mask.get("component_datum"), str)
+                        or not mask["component_datum"]):
+                    raise ProcessingError("EXPORT_GEOMETRY_CONTRACT", "LOS sign, physical units or component datum are missing")
+                if time_contract.get("date_labels") != list(dates):
+                    raise ProcessingError("EXPORT_TIME_CONTRACT", "Geometry/time contract dates disagree with the bundle")
+                instants = time_contract.get("acquisition_instants_utc")
+                basis = time_contract.get("axis_time_basis")
+                if basis == "UTC_INSTANT":
+                    if instant_dataset is None or instant_dataset.shape != (len(dates),) or instant_dataset.dtype.kind != "S":
+                        raise ProcessingError("EXPORT_TIME_CONTRACT", "Exact UTC instants require a matching HDF5 dataset")
+                    values = [_as_text(value) for value in instant_dataset[:].tolist()]
+                    if values != _normalize_acquisition_instants(dates, instants):
+                        raise ProcessingError("EXPORT_TIME_CONTRACT", "Exact UTC instants differ from the HDF5 extension dataset")
+                elif basis != "UTC_DATE" or instants is not None or instant_dataset is not None:
+                    raise ProcessingError("EXPORT_TIME_CONTRACT", "Date-only products must not claim or store exact acquisition instants")
             if stack["dropIfgram"].shape != (len(pairs),) or stack["dropIfgram"].dtype.kind != "b" or not stack["dropIfgram"][:].all():
                 raise ProcessingError("EXPORT_SCHEMA", "New bundles must keep all pairs using boolean dropIfgram=True")
             if stack["bperp"].shape != (len(pairs),) or not np.isfinite(stack["bperp"][:]).all():
@@ -716,6 +866,13 @@ def inspect_mintpy_inputs(paths, *, cancelled=None) -> dict:
     except OSError as exc:
         raise ProcessingError("EXPORT_HDF5", "Cannot read the exported HDF5 files") from exc
     check_cancelled(cancelled)
+    for key, expected_identity in verified_files.items():
+        try:
+            current = resolved[key].stat()
+            if (current.st_dev, current.st_ino, current.st_size, current.st_mtime_ns, current.st_ctime_ns) != expected_identity:
+                raise ProcessingError("EXPORT_INTEGRITY", f"{key} changed while its geometry/time contract was inspected")
+        except OSError as exc:
+            raise ProcessingError("EXPORT_INTEGRITY", f"{key} disappeared while it was inspected") from exc
     return {"schema_valid": True, "scientific_validation": "not_established_by_schema_check",
             "dates": list(dates), "pairs": [list(pair) for pair in pairs], "shape": list(shape),
             "valid_pixels_per_pair": valid_counts.tolist(), "phase_sign_multiplier": 1,

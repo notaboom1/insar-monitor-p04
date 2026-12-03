@@ -402,7 +402,7 @@ def processing_capabilities(config, atmospheric_files, *, cycle_count=0):
 def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
                  reference_orbit=None, secondary_orbit=None, config=None,
                  atmospheric_files=None, qualification_policy=None, qualification_evidence=None,
-                 progress=None, cancelled=None):
+                 progress=None, cancelled=None, coregistration_only=False):
     """Run a local pair inside the calling Python process and return a manifest.
 
     All outputs use separate explicit masks. Status COMPLETED means execution
@@ -413,6 +413,11 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
     if not isinstance(config,PairConfig):
         raise ProcessingError('CONFIG_TYPE','config must be PairConfig')
     config.validate()
+    if type(coregistration_only) is not bool:
+        raise ProcessingError('CONFIG_INVALID','coregistration_only must be boolean')
+    if coregistration_only and atmospheric_files is not None:
+        raise ProcessingError('COREG_ONLY_ATMOSPHERE_UNSUPPORTED',
+            'Common-reference PS preparation does not apply atmospheric corrections')
     capabilities=processing_capabilities(config,atmospheric_files)
     if qualification_evidence is not None and qualification_policy is None:
         raise ProcessingError('QUALIFICATION_POLICY_MISSING','Evidence requires an independently supplied pre-run policy')
@@ -448,7 +453,7 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
     dem_identity = _dem_identity(terrain)
     root = reserve_output(output_directory,inputs)
     started = time.monotonic()
-    record = {'schema_version':'2.0','kind':'ISCE2_S1_PAIR',
+    record = {'schema_version':'2.0','kind':'ISCE2_S1_COREGISTRATION' if coregistration_only else 'ISCE2_S1_PAIR',
         'status':'IN_PROGRESS','engine':{'name':'isce2-s1','version':__version__,'upstream_commit':UPSTREAM_COMMIT},
         'reference':reference.acquisition_id,'secondary':secondary.acquisition_id,
         'reference_date':reference.acquisition_id[:8],'secondary_date':secondary.acquisition_id[:8],
@@ -486,11 +491,17 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
         if esd_prior and esd_prior['source'].get('evidence_path'):
             files.append(Path(esd_prior['source']['evidence_path']))
         record['inputs'] = input_fingerprints(files,cancelled=deadline)
-        product_bytes=_product_disk_bytes(config)
-        needed = sum(rb.lines*rb.samples*118+(rb.lines//config.looks[0])*(rb.samples//config.looks[1])*product_bytes
-                     for rb,_ in matches)
-        needed += max((_unwrap_work_disk_bytes(config,(rb.lines//config.looks[0],rb.samples//config.looks[1]))
-                       for rb,_ in matches),default=0)
+        if coregistration_only:
+            # Persist only the common-grid SLC, validity, measured phase and
+            # geometry consumed by the PS stack adapter. Skip IFGs, coherence,
+            # multilooked pair products and unwrapping work arrays.
+            needed = sum(rb.lines * rb.samples * 49 for rb, _ in matches)
+        else:
+            product_bytes=_product_disk_bytes(config)
+            needed = sum(rb.lines*rb.samples*118+(rb.lines//config.looks[0])*(rb.samples//config.looks[1])*product_bytes
+                         for rb,_ in matches)
+            needed += max((_unwrap_work_disk_bytes(config,(rb.lines//config.looks[0],rb.samples//config.looks[1]))
+                           for rb,_ in matches),default=0)
         if shutil.disk_usage(root).free < needed+64*1024**2:
             raise ProcessingError('DISK_BUDGET', 'Insufficient disk for explicit full-resolution products')
         shift = esd_prior['center_pixels'] if esd_prior else 0.
@@ -541,14 +552,16 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
             full = directory/'full'
             full.mkdir(parents=True)
             shape=(rb.lines,rb.samples)
-            out = {name:_mmap(full/(name+'.npy'),shape,dtype,fill) for name,dtype,fill in [
-                ('reference','<c8',0),('secondary','<c8',0),('interferogram','<c8',0),('valid','|u1',0),
-                ('geometric_phase','<f8',np.nan),
-                ('flattening_phase','<f8',np.nan),('atmospheric_phase','<f8',np.nan),
-                ('shadowMask','|u1',0),('layoverMask','|u1',0),('visibilityUnknown','|u1',0),
-                ('visibilityReason','<u2',0),('localIncidenceAngle','<f4',np.nan),
-                *[(name,'<f8' if name in {'latitude','longitude'} else '<f4',np.nan) for name in GEOMETRY_KEYS]]}
-            out['ecef']=_mmap(full/'ecef.npy',(*shape,3),'<f8',np.nan)
+            fields = ([('secondary','<c8',0),('valid','|u1',0),('geometric_phase','<f8',np.nan)] +
+                [(name,'<f8' if name in {'latitude','longitude'} else '<f4',np.nan) for name in GEOMETRY_KEYS])
+            if not coregistration_only:
+                fields += [('reference','<c8',0),('interferogram','<c8',0),
+                    ('flattening_phase','<f8',np.nan),('atmospheric_phase','<f8',np.nan),
+                    ('shadowMask','|u1',0),('layoverMask','|u1',0),('visibilityUnknown','|u1',0),
+                    ('visibilityReason','<u2',0),('localIncidenceAngle','<f4',np.nan)]
+            out = {name:_mmap(full/(name+'.npy'),shape,dtype,fill) for name,dtype,fill in fields}
+            if not coregistration_only:
+                out['ecef']=_mmap(full/'ecef.npy',(*shape,3),'<f8',np.nan)
             tile = _tile_rows(config,rb.samples)
             source_pixels = max(1,config.memory_limit_mb*1024**2//64)
             for start in range(0,rb.lines,tile):
@@ -567,13 +580,14 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
                 if config.terrain_visibility:
                     vis_ref=_visibility(reference.orbit,mapping.reference_times,mapping.xyz,terrain,config,deadline)
                     vis_sec=_visibility(secondary.orbit,mapping.secondary_times,mapping.xyz,terrain,config,deadline)
-                    out['shadowMask'][start:stop]=vis_ref.shadow|vis_sec.shadow
-                    out['layoverMask'][start:stop]=vis_ref.layover|vis_sec.layover
-                    out['visibilityUnknown'][start:stop]=vis_ref.unknown|vis_sec.unknown
-                    out['visibilityReason'][start:stop]=vis_ref.reason_codes|vis_sec.reason_codes
-                    out['localIncidenceAngle'][start:stop]=vis_ref.local_incidence_angle
+                    if not coregistration_only:
+                        out['shadowMask'][start:stop]=vis_ref.shadow|vis_sec.shadow
+                        out['layoverMask'][start:stop]=vis_ref.layover|vis_sec.layover
+                        out['visibilityUnknown'][start:stop]=vis_ref.unknown|vis_sec.unknown
+                        out['visibilityReason'][start:stop]=vis_ref.reason_codes|vis_sec.reason_codes
+                        out['localIncidenceAngle'][start:stop]=vis_ref.local_incidence_angle
                     good &= vis_ref.usable & vis_sec.usable
-                else:
+                elif not coregistration_only:
                     out['shadowMask'][start:stop]=0;out['layoverMask'][start:stop]=0
                     out['visibilityUnknown'][start:stop]=1;out['visibilityReason'][start:stop]=0
                     out['localIncidenceAngle'][start:stop]=np.nan
@@ -595,15 +609,18 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
                     coverage['valid']+=int(correction.metadata['coverage']['valid'])
                     coverage['total']+=int(correction.metadata['coverage']['total'])
                 flatten=mapping.flatten_phase+atmospheric_phase
-                ifg,good=interferogram(ref,sec,valid=good,flatten_phase=flatten)
-                out['reference'][start:stop]=np.where(good,ref,0)
+                if coregistration_only:
+                    good &= np.isfinite(ref) & np.isfinite(sec)
+                else:
+                    ifg,good=interferogram(ref,sec,valid=good,flatten_phase=flatten)
+                    out['reference'][start:stop]=np.where(good,ref,0)
+                    out['interferogram'][start:stop]=ifg
+                    out['flattening_phase'][start:stop]=np.where(good,flatten,np.nan)
+                    out['atmospheric_phase'][start:stop]=np.where(good,atmospheric_phase,np.nan)
+                    out['ecef'][start:stop]=np.where(good[...,None],mapping.xyz,np.nan)
                 out['secondary'][start:stop]=np.where(good,sec,0)
-                out['interferogram'][start:stop]=ifg
                 out['valid'][start:stop]=good
-                out['ecef'][start:stop]=np.where(good[...,None],mapping.xyz,np.nan)
                 out['geometric_phase'][start:stop]=np.where(good,mapping.flatten_phase,np.nan)
-                out['flattening_phase'][start:stop]=np.where(good,flatten,np.nan)
-                out['atmospheric_phase'][start:stop]=np.where(good,atmospheric_phase,np.nan)
                 for key in GEOMETRY_KEYS:
                     out[key][start:stop]=np.where(good,geo[key],np.nan)
                 emit({'stage':'resampling','burst':rb.index,'completed_rows':stop,'total_rows':rb.lines})
@@ -612,15 +629,17 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
             if fraction<config.minimum_output_fraction:
                 raise ProcessingError('INSUFFICIENT_VALID_GEOMETRY', f'Burst {rb.index} has only {fraction:.6f} valid support')
             close_memmaps(out)
-            emit({'stage':'pair_products','burst':rb.index})
-            products=build_pair_products(full,directory/'products',config,cancelled=deadline)
-            products['paths']={key:str(Path(path).relative_to(root)) for key,path in products['paths'].items()}
+            products=None
+            if not coregistration_only:
+                emit({'stage':'pair_products','burst':rb.index})
+                products=build_pair_products(full,directory/'products',config,cancelled=deadline)
+                products['paths']={key:str(Path(path).relative_to(root)) for key,path in products['paths'].items()}
             record['bursts'].append({'reference_burst':rb.index,'secondary_burst':sb.index,
                 'full_directory':str(full.relative_to(root)),'full_shape':list(shape),
                 'full_valid_fraction':fraction,'wavelength':rb.wavelength,
                 'sensing_start':rb.sensing_start,'azimuth_interval':rb.azimuth_interval,
                 'starting_range':rb.starting_range,'range_pixel_spacing':rb.range_pixel_spacing,
-                'products':products})
+                'coregistration_only':coregistration_only,'products':products})
             write_json(root/'manifest.json',record)
         assert_inputs_unchanged(record['inputs'])
         emit({'stage':'output_fingerprints'})

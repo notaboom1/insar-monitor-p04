@@ -308,6 +308,16 @@ def run_native_sbas(input_path: Path | str, output_directory: Path | str, *,
                 raise ValueError("index")
         except (ValueError, IndexError) as exc:
             raise NativeSBASWorkflowError("REFERENCE_EPOCH_UNKNOWN", "reference epoch is absent from the input") from exc
+        geometry_time_contract = reader.metadata.get("geometry_time_contract")
+        if geometry_time_contract is not None:
+            geometry_time_contract = {**geometry_time_contract,
+                "spatial_reference": {"pixel_row_column": [ry, rx],
+                    "epoch_index": int(reference_index), "epoch": reader.dates[reference_index],
+                    "physically_stable": "NOT_ESTABLISHED"},
+                "output_contract": {"displacement_unit": "m", "velocity_unit": "m/year",
+                    "los_positive": "toward_satellite", "phase_sign_conversion": "away_positive_phase_to_toward_positive_LOS",
+                    "mask": "native output status==VALID and finite values",
+                    "component_datum": "input connected components gate IFG support; output is relative to selected spatial and temporal reference"}}
         times = epoch_times_years(reader.dates, reader.time_basis)
         if not _connected(reader.pairs, reader.keep, n):
             raise NativeSBASWorkflowError("GLOBAL_NETWORK_DISCONNECTED", "retained IFGs do not connect every input epoch")
@@ -397,6 +407,10 @@ def run_native_sbas(input_path: Path | str, output_directory: Path | str, *,
                     "CROSS_PIXEL_COVARIANCE": "NOT_PROVIDED",
                     "CORRECTIONS_APPLIED_BY_ENGINE": json.dumps(correction_records, sort_keys=True),
                     "COMPLETED": False})
+                if geometry_time_contract is not None:
+                    output.attrs["NATIVE_GEOMETRY_TIME_CONTRACT_JSON"] = json.dumps(
+                        geometry_time_contract, sort_keys=True, separators=(",", ":"),
+                        ensure_ascii=False, allow_nan=False)
                 output.create_dataset("dates", data=np.asarray(reader.dates, dtype="S40"))
                 output.create_dataset("pairs", data=reader.pairs)
                 output.create_dataset("keepIfgram", data=reader.keep)
@@ -568,6 +582,7 @@ def run_native_sbas(input_path: Path | str, output_directory: Path | str, *,
                               "epoch": reader.dates[reference_index], "physically_stable": "NOT_ESTABLISHED"},
                 "retained_ifgrams": int(reader.keep.sum()), "pixel_counts": counts,
                 "input_metadata": reader.metadata,
+                "geometry_time_contract": geometry_time_contract,
                 "resources": {"tile_shape": [rows,columns], "tile_buffer_estimate_bytes": tile_estimate,
                     "logical_output_estimate_bytes": estimate, "solver_condition_kinds": sorted(solver_kinds)},
                 "software": {"python": platform.python_version(), "platform": platform.platform(),

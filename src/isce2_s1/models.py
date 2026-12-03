@@ -84,3 +84,4 @@ class Swath:
     orbit_source: str = "annotation"
     processing_version: str | None = None
     absolute_orbit: int | None = None
+    acquisition_instant_utc: str | None = None
