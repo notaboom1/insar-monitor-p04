@@ -59,6 +59,71 @@ def _field(value, shape, name, dtype=float):
         raise ProcessingError("ESD_INPUT", f"{name} cannot broadcast to {shape}") from exc
 
 
+def _eligible_samples(top_ifg, bottom_ifg, sensitivity_rad_per_pixel, valid, coherence,
+                      minimum_coherence):
+    """Apply the exact ESD admission mask and return bounded diagnostics."""
+    if not math.isfinite(float(minimum_coherence)) or not 0 <= minimum_coherence <= 1:
+        raise ProcessingError("ESD_INPUT", "minimum_coherence must be in [0, 1]")
+    try:
+        top, bottom = np.asarray(top_ifg), np.asarray(bottom_ifg)
+    except (ValueError, TypeError) as exc:
+        raise ProcessingError("ESD_INPUT", "Interferograms must be complex arrays") from exc
+    if (top.shape != bottom.shape or top.ndim == 0 or not top.size or
+            not np.iscomplexobj(top) or not np.iscomplexobj(bottom)):
+        raise ProcessingError("ESD_INPUT", "Interferograms must be nonempty same-shaped complex arrays")
+    top, bottom = top.astype(np.complex128, copy=False), bottom.astype(np.complex128, copy=False)
+    sensitivity = _field(sensitivity_rad_per_pixel, top.shape, "sensitivity")
+    supplied = np.ones(top.shape, dtype=bool) if valid is None else _field(valid, top.shape, "valid", bool).copy()
+    support_count = int(np.count_nonzero(supplied))
+    top_amp, bottom_amp = np.abs(top), np.abs(bottom)
+    mask = supplied & np.isfinite(top) & np.isfinite(bottom) & (top_amp > 0) & (bottom_amp > 0)
+    signal_count = int(np.count_nonzero(mask))
+    mask &= np.isfinite(sensitivity) & (np.abs(sensitivity) > _MIN_SENSITIVITY)
+    sensitivity_count = int(np.count_nonzero(mask))
+    if coherence is None:
+        weights = np.ones(top.shape)
+    else:
+        coh = _field(coherence, top.shape, "coherence")
+        if np.any(mask & np.isfinite(coh) & ((coh < 0) | (coh > 1))):
+            raise ProcessingError("ESD_INPUT", "Finite coherence must be in [0, 1]")
+        mask &= np.isfinite(coh) & (coh >= minimum_coherence) & (coh > 0)
+        weights = coh**2
+    count = int(np.count_nonzero(mask))
+    eligible_sensitivity = np.abs(sensitivity[mask]).astype(float, copy=False)
+    ambiguity_limit = (float(math.pi / np.max(eligible_sensitivity)) if count else None)
+    distribution = None
+    if count:
+        quantiles = np.quantile(eligible_sensitivity, [0.05, 0.5, 0.95, 0.99])
+        distribution = {"minimum": float(np.min(eligible_sensitivity)), "p05": float(quantiles[0]),
+                        "median": float(quantiles[1]), "p95": float(quantiles[2]),
+                        "p99": float(quantiles[3]), "maximum": float(np.max(eligible_sensitivity))}
+    summary = {"sampled_samples": int(top.size), "valid_support_samples": support_count,
+               "nonzero_finite_interferogram_samples": signal_count,
+               "sensitivity_supported_samples": sensitivity_count, "eligible_samples": count,
+               "minimum_samples": None, "sensitivity_abs_rad_per_pixel": distribution,
+               "ambiguity_limit_pixels": ambiguity_limit}
+    return top, bottom, sensitivity, mask, weights, summary
+
+
+def esd_preflight(top_ifg, bottom_ifg, sensitivity_rad_per_pixel, valid=None, coherence=None,
+                  minimum_coherence=0.3, max_abs_shift=None, min_samples=32):
+    """Return numerical support and alias diagnostics without fitting a shift."""
+    if max_abs_shift is not None and (not math.isfinite(float(max_abs_shift)) or max_abs_shift <= 0):
+        raise ProcessingError("ESD_INPUT", "max_abs_shift must be finite and positive")
+    if isinstance(min_samples, bool) or int(min_samples) != min_samples or min_samples < 3:
+        raise ProcessingError("ESD_INPUT", "min_samples must be an integer >= 3")
+    *_, summary = _eligible_samples(top_ifg, bottom_ifg, sensitivity_rad_per_pixel, valid, coherence,
+                                    minimum_coherence)
+    summary["minimum_samples"] = int(min_samples)
+    summary["support_sufficient"] = summary["eligible_samples"] >= min_samples
+    if max_abs_shift is not None:
+        summary["prior_half_width_pixels"] = float(max_abs_shift)
+        limit = summary["ambiguity_limit_pixels"]
+        summary["ambiguity_clearance_pixels"] = None if limit is None else float(limit - max_abs_shift)
+        summary["prior_unambiguous"] = bool(limit is not None and max_abs_shift < limit * (1.0 - 1.0e-12))
+    return summary
+
+
 def _huber_cost(phase, sensitivity, weight, correction, delta=0.5):
     absolute = np.abs(_wrap(phase + sensitivity * correction))
     loss = np.where(absolute <= delta, 0.5 * absolute**2,
@@ -119,35 +184,13 @@ def estimate_esd(
     of inconsistent samples, or an unresolved bound are rejected. These are
     numerical admission checks, not a scientific-quality claim.
     """
-    if not math.isfinite(float(minimum_coherence)) or not 0 <= minimum_coherence <= 1:
-        raise ProcessingError("ESD_INPUT", "minimum_coherence must be in [0, 1]")
     if not math.isfinite(float(max_abs_shift)) or max_abs_shift <= 0:
         raise ProcessingError("ESD_INPUT", "max_abs_shift must be finite and positive")
     if isinstance(min_samples, bool) or int(min_samples) != min_samples or min_samples < 3:
         raise ProcessingError("ESD_INPUT", "min_samples must be an integer >= 3")
-    try:
-        top = np.asarray(top_ifg)
-        bottom = np.asarray(bottom_ifg)
-    except (ValueError, TypeError) as exc:
-        raise ProcessingError("ESD_INPUT", "Interferograms must be complex arrays") from exc
-    if (top.shape != bottom.shape or top.ndim == 0 or not top.size or
-            not np.iscomplexobj(top) or not np.iscomplexobj(bottom)):
-        raise ProcessingError("ESD_INPUT", "Interferograms must be nonempty same-shaped complex arrays")
-    top = top.astype(np.complex128, copy=False)
-    bottom = bottom.astype(np.complex128, copy=False)
-    sensitivity = _field(sensitivity_rad_per_pixel, top.shape, "sensitivity")
-    mask = np.ones(top.shape, dtype=bool) if valid is None else _field(valid, top.shape, "valid", bool).copy()
+    top, bottom, sensitivity, mask, weights, _ = _eligible_samples(
+        top_ifg, bottom_ifg, sensitivity_rad_per_pixel, valid, coherence, minimum_coherence)
     top_amp, bottom_amp = np.abs(top), np.abs(bottom)
-    mask &= np.isfinite(top) & np.isfinite(bottom) & (top_amp > 0) & (bottom_amp > 0)
-    mask &= np.isfinite(sensitivity) & (np.abs(sensitivity) > _MIN_SENSITIVITY)
-    if coherence is None:
-        weights = np.ones(top.shape)
-    else:
-        coh = _field(coherence, top.shape, "coherence")
-        if np.any(mask & np.isfinite(coh) & ((coh < 0) | (coh > 1))):
-            raise ProcessingError("ESD_INPUT", "Finite coherence must be in [0, 1]")
-        mask &= np.isfinite(coh) & (coh >= minimum_coherence) & (coh > 0)
-        weights = coh**2
     count = int(np.count_nonzero(mask))
     if count < min_samples:
         raise ProcessingError("ESD_SAMPLES", f"Only {count} eligible samples; {min_samples} required")

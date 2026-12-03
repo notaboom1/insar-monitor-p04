@@ -1103,16 +1103,60 @@ def finalize_qualification(record, run_directory, *, policy_path=None, evidence_
     return report
 
 
-def apply_qualification(run_directory, *, policy_path, evidence_path, required_capabilities=None,
+def apply_qualification(run_directory, *, policy_path, evidence_path, sidecar_directory=None,
+                        source_receipt_path=None, required_capabilities=None,
                         require_windows_execution=True, cancelled=None):
-    """Qualify an existing completed run after an independent oracle is prepared."""
+    """Qualify an existing run into a sidecar and return its report object."""
+    result = apply_qualification_sidecar(run_directory, policy_path=policy_path, evidence_path=evidence_path,
+        sidecar_directory=sidecar_directory, source_receipt_path=source_receipt_path,
+        required_capabilities=required_capabilities, require_windows_execution=require_windows_execution,
+        cancelled=cancelled)
+    return result["report"]
+
+
+def apply_qualification_sidecar(run_directory, *, policy_path, evidence_path, sidecar_directory=None,
+                                source_receipt_path=None, required_capabilities=None,
+                                require_windows_execution=True, cancelled=None):
+    """Write a versioned qualification report without changing a completed run.
+
+    The report binds the source manifest and, when supplied by a host job,
+    the immutable outer receipt. It is stored beside the source run so the
+    normal manifest and host receipt hashes remain stable.
+    """
     root = Path(run_directory).resolve(strict=True)
-    record = _read_json(root/"manifest.json", maximum_bytes=64*1024**2)
-    report = finalize_qualification(record, root, policy_path=policy_path, evidence_path=evidence_path,
-        required_capabilities=required_capabilities, require_windows_execution=require_windows_execution, cancelled=cancelled)
-    write_json(root/"manifest.json", record)
-    return report
+    manifest_path = root / "manifest.json"
+    manifest_before = sha256_file(manifest_path, cancelled=cancelled)
+    receipt_path = Path(source_receipt_path).resolve(strict=True) if source_receipt_path is not None else None
+    receipt_before = sha256_file(receipt_path, cancelled=cancelled) if receipt_path else None
+    record = _read_json(manifest_path, maximum_bytes=64*1024**2)
+    report = evaluate_acceptance(record, evidence_path, policy_path=policy_path, run_directory=root,
+        required_capabilities=required_capabilities, require_windows_execution=require_windows_execution,
+        cancelled=cancelled)
+    report["lineage"] = {"source_manifest": manifest_path.name,
+                         "source_manifest_sha256": manifest_before,
+                         "source_job_receipt_sha256": receipt_before}
+    if sha256_file(manifest_path, cancelled=cancelled) != manifest_before:
+        raise ProcessingError("QUALIFICATION_SOURCE_CHANGED", "Source manifest changed while qualification was running")
+    if receipt_path and sha256_file(receipt_path, cancelled=cancelled) != receipt_before:
+        raise ProcessingError("QUALIFICATION_SOURCE_CHANGED", "Source job receipt changed while qualification was running")
+    destination = (Path(sidecar_directory) if sidecar_directory is not None
+                   else root.parent / "qualification-reports")
+    destination = destination.absolute()
+    if destination.is_symlink():
+        raise ProcessingError("QUALIFICATION_SIDECAR_PATH", "Qualification sidecar directory cannot be a symbolic link")
+    destination.mkdir(parents=True, exist_ok=True)
+    resolved_destination = destination.resolve(strict=True)
+    if resolved_destination == root or resolved_destination.is_relative_to(root):
+        raise ProcessingError("QUALIFICATION_SIDECAR_PATH", "Qualification reports must remain outside the immutable source run")
+    path = resolved_destination / f"report-{_digest(report)}.json"
+    if path.exists() or path.is_symlink():
+        if path.is_symlink() or _read_json(path) != report:
+            raise ProcessingError("QUALIFICATION_SIDECAR_COLLISION", "An existing sidecar report has different content")
+    else:
+        write_json(path, report)
+    return {"report": report, "sidecar_path": str(path), "sidecar_sha256": sha256_file(path, cancelled=cancelled)}
 
 
 __all__ = ["engine_fingerprint", "input_fingerprint", "run_fingerprint", "prepare_qualification",
-           "evaluate_acceptance", "finalize_qualification", "apply_qualification", "record_windows_execution", "CAPABILITIES"]
+           "evaluate_acceptance", "finalize_qualification", "apply_qualification", "apply_qualification_sidecar",
+           "record_windows_execution", "CAPABILITIES"]

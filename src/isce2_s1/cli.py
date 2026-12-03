@@ -227,8 +227,8 @@ def main(argv=None):
             from .raw import inspect_raw
             result = inspect_raw(args.path, platform=args.platform, maximum_packets=args.maximum_packets)
         elif args.command == 'qualify':
-            from .acceptance import apply_qualification
-            result=apply_qualification(args.run_directory,policy_path=args.policy,evidence_path=args.evidence)
+            from .acceptance import apply_qualification_sidecar
+            result=apply_qualification_sidecar(args.run_directory,policy_path=args.policy,evidence_path=args.evidence)
         elif args.command == 'windows-evidence':
             from .acceptance import record_windows_execution
             result={'receipt':str(record_windows_execution(args.output_directory,junit_report=args.junit))}
@@ -238,7 +238,7 @@ def main(argv=None):
                                              file=sys.stderr, flush=True)) if args.json_lines else None)
             result = _run_request(args.command, request, base, progress)
         print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
-        return 3 if args.command=='qualify' and not result['scientific_acceptance'] else 0
+        return 3 if args.command=='qualify' and not result['report']['scientific_acceptance'] else 0
     except KeyboardInterrupt:
         print(json.dumps({'status': 'cancelled', 'code': 'CANCELLED'}), file=sys.stderr)
         return 130

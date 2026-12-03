@@ -1,0 +1,43 @@
+{
+  "elapsed_seconds": 0.9060000000172295,
+  "kind": "ps",
+  "products": [
+    {
+      "artifacts": [
+        {
+          "bytes": 105944,
+          "filename": "result.h5",
+          "sha256": "968f4edc57fb4b16afb77629175623a4558b08f1cacc6779c7d5c04e0100428a"
+        },
+        {
+          "bytes": 2053,
+          "filename": "points.csv",
+          "sha256": "a5ccc6b883a4ad4c01725ebeaa5d922a164481e86212640e3949717eb80f564d"
+        },
+        {
+          "bytes": 16147,
+          "filename": "quality.json",
+          "sha256": "94df7ebd6656c0ce9e92827b1e0fa7997407950219256b08f596415948b5e857"
+        }
+      ],
+      "directory": "ps",
+      "epochs": 20,
+      "input_points": 16,
+      "kind": "ps",
+      "scientific_acceptance": false,
+      "scientific_readiness": "NOT_VALIDATED",
+      "stamps_parity": "NOT_ESTABLISHED"
+    }
+  ],
+  "schema_version": "insar-native-job-result/1",
+  "scientific_acceptance": false,
+  "scientific_readiness": "NOT_VALIDATED",
+  "sources": [
+    {
+      "bytes": 2533,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.t\\a2\\f4568e8e6839\\synthetic PS.npz",
+      "sha256": "aa7384ee6b0346a2bfca6135c50e1b65d6def8a62c01a9886f41ce75959606d3"
+    }
+  ],
+  "state": "COMPLETED"
+}

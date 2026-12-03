@@ -1,0 +1,13 @@
+{
+  "elapsed_seconds": 29.15700000000652,
+  "error": {
+    "code": "PermissionError",
+    "message": "[Errno 13] Unable to synchronously create file (unable to open file: name = 'E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.t\\a2\\09e88512707b\\output\\safe_stack\\bursts\\burst_0000\\.inputs.partial-_n5ukoef\\ifgramStack.h5.partial', errno = 13, error message = 'Permission denied', flags = 13, o_flags = 302)"
+  },
+  "kind": "safe_sbas",
+  "products": [],
+  "schema_version": "insar-native-job-result/1",
+  "scientific_acceptance": false,
+  "scientific_readiness": "NOT_VALIDATED",
+  "state": "FAILED"
+}

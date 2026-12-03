@@ -1,0 +1,141 @@
+{
+  "cycle_count": 1,
+  "cycles": [
+    {
+      "edges": [
+        {
+          "index": 2,
+          "pair": [
+            "20240113",
+            "20240125"
+          ],
+          "sign": 1,
+          "source_paths": {
+            "connect_component": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.t\\a2\\09e88512707b\\output\\safe_stack\\bursts\\burst_0000\\pairs\\20240113_20240125\\products\\connect_component.npy",
+            "unwrapped": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.t\\a2\\09e88512707b\\output\\safe_stack\\bursts\\burst_0000\\pairs\\20240113_20240125\\products\\unwrapped.npy",
+            "valid": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.t\\a2\\09e88512707b\\output\\safe_stack\\bursts\\burst_0000\\pairs\\20240113_20240125\\products\\valid.npy"
+          }
+        },
+        {
+          "index": 1,
+          "pair": [
+            "20240101",
+            "20240125"
+          ],
+          "sign": -1,
+          "source_paths": {
+            "connect_component": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.t\\a2\\09e88512707b\\output\\safe_stack\\bursts\\burst_0000\\pairs\\20240101_20240125\\products\\connect_component.npy",
+            "unwrapped": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.t\\a2\\09e88512707b\\output\\safe_stack\\bursts\\burst_0000\\pairs\\20240101_20240125\\products\\unwrapped.npy",
+            "valid": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.t\\a2\\09e88512707b\\output\\safe_stack\\bursts\\burst_0000\\pairs\\20240101_20240125\\products\\valid.npy"
+          }
+        },
+        {
+          "index": 0,
+          "pair": [
+            "20240101",
+            "20240113"
+          ],
+          "sign": 1,
+          "source_paths": {
+            "connect_component": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.t\\a2\\09e88512707b\\output\\safe_stack\\bursts\\burst_0000\\pairs\\20240101_20240113\\products\\connect_component.npy",
+            "unwrapped": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.t\\a2\\09e88512707b\\output\\safe_stack\\bursts\\burst_0000\\pairs\\20240101_20240113\\products\\unwrapped.npy",
+            "valid": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.t\\a2\\09e88512707b\\output\\safe_stack\\bursts\\burst_0000\\pairs\\20240101_20240113\\products\\valid.npy"
+          }
+        }
+      ],
+      "id": "cycle_0000",
+      "max_abs_rad": 3.818422555923462e-08,
+      "paths": {
+        "closure": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.t\\a2\\09e88512707b\\output\\safe_stack\\bursts\\burst_0000\\closure\\cycle_0000_closure.npy",
+        "valid": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.t\\a2\\09e88512707b\\output\\safe_stack\\bursts\\burst_0000\\closure\\cycle_0000_valid.npy"
+      },
+      "rmse_rad": 1.0080376047389512e-08,
+      "sha256": {
+        "closure": "e9dd04de55ef89ac1ffb32eeffdfe3dde3b2ed2bc3955b3d9032675b7363c1b0",
+        "valid": "2acf5b8ef46c24fc75f817f5f80176e8e6ab5ad0d7e6b6f2cc76483b90febb61"
+      },
+      "valid_pixels": 612
+    }
+  ],
+  "dates": [
+    "20240101",
+    "20240113",
+    "20240125"
+  ],
+  "gauge_adjustment_applied": false,
+  "gauge_status": "Independent edge component gauges are retained; an integer-cycle residual is not removed",
+  "inputs": [
+    {
+      "mtime_ns": 1796310657300206800,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.t\\a2\\09e88512707b\\output\\safe_stack\\bursts\\burst_0000\\pairs\\20240101_20240113\\products\\connect_component.npy",
+      "sha256": "bee82ad234daa7633c848bf2ee478329f13a9adc1ea4d185b523931580d7c939",
+      "size": 3008
+    },
+    {
+      "mtime_ns": 1796310657210869500,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.t\\a2\\09e88512707b\\output\\safe_stack\\bursts\\burst_0000\\pairs\\20240101_20240113\\products\\unwrapped.npy",
+      "sha256": "1d54b89e1dc61104c581db56e40e0adb5201b96110f4dc2117d701db22b3c4fd",
+      "size": 5888
+    },
+    {
+      "mtime_ns": 1796310655476755700,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.t\\a2\\09e88512707b\\output\\safe_stack\\bursts\\burst_0000\\pairs\\20240101_20240113\\products\\valid.npy",
+      "sha256": "200e67aa7aa6925a153fad20e95f921b7a51ad437b591fcf10b02e1f198e676f",
+      "size": 848
+    },
+    {
+      "mtime_ns": 1796310661371340600,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.t\\a2\\09e88512707b\\output\\safe_stack\\bursts\\burst_0000\\pairs\\20240101_20240125\\products\\connect_component.npy",
+      "sha256": "bee82ad234daa7633c848bf2ee478329f13a9adc1ea4d185b523931580d7c939",
+      "size": 3008
+    },
+    {
+      "mtime_ns": 1796310661293634400,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.t\\a2\\09e88512707b\\output\\safe_stack\\bursts\\burst_0000\\pairs\\20240101_20240125\\products\\unwrapped.npy",
+      "sha256": "34b87f0e393f6cff78a99668fd38fc531bc6e9070ac6026c449efa3d5e6bd141",
+      "size": 5888
+    },
+    {
+      "mtime_ns": 1796310659425670700,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.t\\a2\\09e88512707b\\output\\safe_stack\\bursts\\burst_0000\\pairs\\20240101_20240125\\products\\valid.npy",
+      "sha256": "200e67aa7aa6925a153fad20e95f921b7a51ad437b591fcf10b02e1f198e676f",
+      "size": 848
+    },
+    {
+      "mtime_ns": 1796310665639838600,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.t\\a2\\09e88512707b\\output\\safe_stack\\bursts\\burst_0000\\pairs\\20240113_20240125\\products\\connect_component.npy",
+      "sha256": "bee82ad234daa7633c848bf2ee478329f13a9adc1ea4d185b523931580d7c939",
+      "size": 3008
+    },
+    {
+      "mtime_ns": 1796310665588503100,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.t\\a2\\09e88512707b\\output\\safe_stack\\bursts\\burst_0000\\pairs\\20240113_20240125\\products\\unwrapped.npy",
+      "sha256": "5944f6c2daca38c539b34a5e50701b8b64c4b91e3ad47ebc5be8c9b90769a192",
+      "size": 5888
+    },
+    {
+      "mtime_ns": 1796310663641240200,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.t\\a2\\09e88512707b\\output\\safe_stack\\bursts\\burst_0000\\pairs\\20240113_20240125\\products\\valid.npy",
+      "sha256": "200e67aa7aa6925a153fad20e95f921b7a51ad437b591fcf10b02e1f198e676f",
+      "size": 848
+    }
+  ],
+  "kind": "FUNDAMENTAL_TEMPORAL_CLOSURE",
+  "pairs": [
+    [
+      "20240101",
+      "20240113"
+    ],
+    [
+      "20240101",
+      "20240125"
+    ],
+    [
+      "20240113",
+      "20240125"
+    ]
+  ],
+  "phase_representation": "unwrapped",
+  "phase_units": "radian",
+  "status": "COMPLETED"
+}

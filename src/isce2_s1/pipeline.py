@@ -32,6 +32,7 @@ from .runtime import (Deadline, assert_inputs_unchanged, check_cancelled,
 from .safe import read_burst, read_safe
 from .unwrap import unwrap_phase
 from .acceptance import engine_fingerprint, prepare_qualification, finalize_qualification
+from .esd_prior import normalize_esd_prior, prior_for_pair, validate_esd_prior_scope
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,7 @@ class PairConfig:
     unwrap_overlap: int = 64
     unwrap_minimum_overlap_samples: int = 16
     esd_maximum_shift: float = .1
+    esd_prior: dict | None = None
     esd_minimum_coherence: float = .3
     esd_minimum_samples: int = 32
     esd_range_step: int = 16
@@ -116,7 +118,11 @@ class PairConfig:
         if self.filter_block_size<8 or self.filter_block_size%2:
             raise ProcessingError('CONFIG_INVALID', 'Filter block size must be even and >=8')
         if not np.isfinite(self.esd_maximum_shift) or self.esd_maximum_shift<=0:
-            raise ProcessingError('CONFIG_INVALID', 'ESD maximum shift must be positive')
+            raise ProcessingError('CONFIG_INVALID', 'ESD outer shift limit must be positive')
+        if self.esd_prior is not None:
+            prior = normalize_esd_prior(self.esd_prior)
+            if any(self.esd_residual_tolerance_pixels >= item['half_width_pixels'] for item in prior['pairs']):
+                raise ProcessingError('CONFIG_INVALID', 'ESD residual tolerance must be smaller than every declared prior half-width')
         if not np.isfinite(self.esd_residual_tolerance_pixels) or not 0<self.esd_residual_tolerance_pixels<self.esd_maximum_shift:
             raise ProcessingError('CONFIG_INVALID','ESD residual tolerance must be positive and smaller than the correction prior')
         if self.timeout_seconds is not None and (not np.isfinite(self.timeout_seconds) or self.timeout_seconds<=0):
@@ -421,11 +427,23 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
     reference = prepare_swath(reference_safe,reference_orbit,config)
     secondary = prepare_swath(secondary_safe,secondary_orbit,config)
     dates=(reference.acquisition_id[:8],secondary.acquisition_id[:8])
+    esd_prior = None
+    if config.coregistration == 'esd':
+        if config.esd_prior is None:
+            raise ProcessingError('ESD_PRIOR_MISSING', 'ESD requires a declared acquisition-bound coarse prior')
+        validate_esd_prior_scope(config.esd_prior,
+                                 [(reference.acquisition_id, secondary.acquisition_id)])
+        esd_prior = prior_for_pair(config.esd_prior, reference.acquisition_id, secondary.acquisition_id,
+                                   config.esd_maximum_shift)
     atmosphere,atmosphere_paths=_atmospheric_inputs(atmospheric_files,dates,deadline)
     matches = match_bursts(reference,secondary,terrain,selected=config.selected_bursts)
     inputs = [Path(reference_safe),Path(secondary_safe),
               *([dem_path] if dem_path else []),
               *[Path(p) for p in (reference_orbit,secondary_orbit) if p is not None],*atmosphere_paths]
+    if qualification_policy is not None:
+        inputs.append(Path(qualification_policy))
+    if esd_prior and esd_prior['source'].get('evidence_path'):
+        inputs.append(Path(esd_prior['source']['evidence_path']))
     environment = environment_record()
     dem_identity = _dem_identity(terrain)
     root = reserve_output(output_directory,inputs)
@@ -452,12 +470,21 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
                        'Scientific qualification requires scope-bound evidence'], 'bursts':[]}
     def emit(event):
         check_cancelled(deadline)
+        if event.get('stage') == 'esd_preflight':
+            diagnostic = {**event, 'prior': esd_prior}
+            record.setdefault('esd_preflight', []).append(diagnostic)
+            write_json(root/'manifest.json',record)
+            event = diagnostic
         if progress:
             progress(event)
     try:
         write_json(root/'manifest.json',record)
         emit({'stage':'input_fingerprints'})
         files = _signal_sources(reference)+_signal_sources(secondary)+[p for p in (dem_path,reference_orbit,secondary_orbit) if p is not None]+atmosphere_paths
+        if qualification_policy is not None:
+            files.append(Path(qualification_policy))
+        if esd_prior and esd_prior['source'].get('evidence_path'):
+            files.append(Path(esd_prior['source']['evidence_path']))
         record['inputs'] = input_fingerprints(files,cancelled=deadline)
         product_bytes=_product_disk_bytes(config)
         needed = sum(rb.lines*rb.samples*118+(rb.lines//config.looks[0])*(rb.samples//config.looks[1])*product_bytes
@@ -466,30 +493,45 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
                        for rb,_ in matches),default=0)
         if shutil.disk_usage(root).free < needed+64*1024**2:
             raise ProcessingError('DISK_BUDGET', 'Insufficient disk for explicit full-resolution products')
-        shift = 0.
+        shift = esd_prior['center_pixels'] if esd_prior else 0.
         if config.coregistration=='esd':
             emit({'stage':'esd'})
             history=[]
             for iteration in range(config.esd_maximum_iterations+1):
                 estimate = refine_esd(reference,secondary,matches,terrain,
-                    maximum_shift=config.esd_maximum_shift,minimum_coherence=config.esd_minimum_coherence,
+                    maximum_shift=esd_prior['half_width_pixels'],minimum_coherence=config.esd_minimum_coherence,
                     min_samples=config.esd_minimum_samples,half_width=config.half_width,backend=config.backend,
                     resampling_kernel=config.resampling_kernel,memory_limit_mb=config.memory_limit_mb,
                     range_step=config.esd_range_step,azimuth_step=config.esd_azimuth_step,
                     max_samples=config.esd_maximum_samples,cancelled=deadline,progress=emit,applied_shift=shift)
-                history.append({'applied_shift_pixels':shift,**asdict(estimate)})
+                estimate_record={'iteration':iteration,'applied_shift_pixels':shift,**asdict(estimate)}
+                history.append(estimate_record)
+                record['esd_progress']={'prior':esd_prior,'history':[dict(value) for value in history],
+                                        'accumulated_shift_pixels':shift}
+                write_json(root/'manifest.json',record)
+                emit({'stage':'esd_estimate',**estimate_record,
+                      'accumulated_shift_pixels':shift,'prior':esd_prior})
                 if iteration>0 and abs(estimate.offset_pixels)<=config.esd_residual_tolerance_pixels:
                     break
                 if iteration==config.esd_maximum_iterations:
                     raise ProcessingError('ESD_RESIDUAL','Corrected overlap residual exceeds the configured pixel tolerance')
                 shift += estimate.offset_pixels
-                if abs(shift)>config.esd_maximum_shift:
-                    raise ProcessingError('ESD_PRIOR_EXCEEDED','Accumulated correction exceeds the caller-supplied coarse-alignment prior')
+                lower = esd_prior['center_pixels'] - esd_prior['half_width_pixels']
+                upper = esd_prior['center_pixels'] + esd_prior['half_width_pixels']
+                record['esd_progress']['accumulated_shift_pixels']=shift
+                record['esd_progress']['within_prior_interval']=lower <= shift <= upper
+                write_json(root/'manifest.json',record)
+                if shift < lower or shift > upper:
+                    raise ProcessingError('ESD_PRIOR_EXCEEDED','Accumulated correction exceeds the declared acquisition-bound prior interval')
             record['esd']={'applied':True,'history':history,'residual_offset_pixels':estimate.offset_pixels,
                 'residual_tolerance_pixels':config.esd_residual_tolerance_pixels,
+                'prior':esd_prior,'accumulated_shift_pixels':shift,
+                'prior_interval_pixels':[esd_prior['center_pixels']-esd_prior['half_width_pixels'],
+                                         esd_prior['center_pixels']+esd_prior['half_width_pixels']],
                 'method':'overlap_circular_fit_with_numerical_resampling_sensitivity',
                 'coherence_estimator':'amplitude_weighted_3x3',
                 'interpretation':'Engineering residual check; not independent geodetic validation'}
+            record.pop('esd_progress',None)
         else:
             record['esd']={'applied':False,'reason':'Explicit geometry-only configuration'}
         record['applied_secondary_azimuth_shift_pixels'] = shift

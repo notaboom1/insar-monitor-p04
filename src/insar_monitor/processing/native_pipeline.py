@@ -156,7 +156,7 @@ def _parameters(value, kind):
         raise NativePipelineError("CONFIG_INVALID", str(exc)) from exc
 
 
-def validate_native_job(spec: dict[str, Any]) -> dict[str, Any]:
+def validate_native_job(spec: dict[str, Any], *, allow_missing_esd_prior: bool = False) -> dict[str, Any]:
     """Validate/normalize a local ``insar-native-job/1`` without processing data.
 
     ``sbas`` and ``ps`` take input + parameters. ``safe_sbas`` and ``safe_ps``
@@ -198,7 +198,7 @@ def validate_native_job(spec: dict[str, Any]) -> dict[str, Any]:
                 result["stable_control_ids"] = _ids(spec["stable_control_ids"], "stable_control_ids")
             _prepared_ps_temporal_preflight(result["input"], result["parameters"])
         return result
-    _object(spec, common | {"acquisitions", "dem", "reference_date", "pair_config", "bursts", "pairs", "connections"},
+    _object(spec, common | {"acquisitions", "dem", "reference_date", "pair_config", "bursts", "pairs", "connections", "qualification_policy", "qualification_request"},
             ("acquisitions", "dem", "reference_date", "pair_config", "bursts"), "SAFE job")
     acquisitions = spec["acquisitions"]
     if type(acquisitions) is not list or len(acquisitions) < (4 if kind == "safe_ps" else 2):
@@ -230,9 +230,36 @@ def validate_native_job(spec: dict[str, Any]) -> dict[str, Any]:
     except (TypeError, ValueError, AttributeError) as exc:
         if isinstance(exc, NativePipelineError):
             raise
+        if getattr(exc, "code", None):
+            raise NativePipelineError(exc.code, str(exc)) from exc
         raise NativePipelineError("CONFIG_INVALID", str(exc)) from exc
     if kind == "safe_sbas" and not pair.unwrap:
         _fail("UNWRAPPING_REQUIRED", "SAFE SBAS requires pair_config.unwrap=true")
+    if pair.coregistration == "esd" and pair.esd_prior is None and not allow_missing_esd_prior:
+        _fail("ESD_PRIOR_MISSING", "ESD jobs require a declared acquisition-bound prior; choose geometry to disable ESD explicitly")
+    if pair.esd_prior is not None:
+        from isce2_s1.esd_prior import normalize_esd_prior
+        result["pair_config"]["esd_prior"] = normalize_esd_prior(pair.esd_prior)
+        evidence_path = result["pair_config"]["esd_prior"]["source"].get("evidence_path")
+        if evidence_path:
+            result["pair_config"]["esd_prior"]["source"]["evidence_path"] = _input_path(evidence_path)
+    if "qualification_policy" in spec:
+        result["qualification_policy"] = _input_path(spec["qualification_policy"])
+    if "qualification_request" in spec:
+        if "qualification_policy" not in result:
+            _fail("QUALIFICATION_POLICY_MISSING", "A frozen qualification_request requires qualification_policy")
+        request = spec["qualification_request"]
+        _object(request, {"schema_version", "policy_id", "policy_sha256", "required_capabilities", "prepared_utc", "scope"},
+                {"schema_version", "policy_id", "policy_sha256", "required_capabilities", "prepared_utc", "scope"},
+                "qualification_request")
+        if (request["schema_version"] != "1.0" or type(request["policy_id"]) is not str
+                or type(request["policy_sha256"]) is not str
+                or not re.fullmatch(r"[0-9a-f]{64}", request["policy_sha256"])
+                or type(request["required_capabilities"]) is not list
+                or not all(type(value) is str for value in request["required_capabilities"])
+                or type(request["prepared_utc"]) is not str or type(request["scope"]) is not dict):
+            _fail("QUALIFICATION_REQUEST_INVALID", "Frozen qualification request has invalid fields")
+        result["qualification_request"] = _json_copy(request)
     selected = result["pair_config"]["selected_bursts"]
     if selected is not None and (not selected or any(type(v) is not int or v < 0 for v in selected)
                                  or len(set(selected)) != len(selected)):
@@ -266,6 +293,10 @@ def validate_native_job(spec: dict[str, Any]) -> dict[str, Any]:
         result["bursts"][key] = entry
     if selected is not None and set(map(str, selected)) != set(bursts):
         _fail("BURSTS_INVALID", "selected_bursts and per-burst configurations must match exactly")
+    if selected is None:
+        # The exact settings map is the user's selection. Freeze it into the
+        # normalized request so preflight and processing consume one contract.
+        result["pair_config"]["selected_bursts"] = sorted(int(key) for key in result["bursts"])
     if kind == "safe_ps":
         for burst, entry in result["bursts"].items():
             _ps_temporal_support(acquisition_dates, result["reference_date"], entry["parameters"],
@@ -290,6 +321,174 @@ def validate_native_job(spec: dict[str, Any]) -> dict[str, Any]:
             _fail("NETWORK_INVALID", "connections must be a positive integer")
         result["connections"] = connections
     return result
+
+
+def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
+    """Inventory a local job before queueing; SAFE mode reads metadata, never SLC pixels."""
+    normalized = validate_native_job(spec, allow_missing_esd_prior=True)
+    plan = {"schema_version": "insar-native-preflight/1", "kind": normalized["kind"],
+            "ready": True, "blocking_issues": [], "warnings": [],
+            "normalized_specification": normalized}
+    if not normalized["kind"].startswith("safe_"):
+        plan["inventory"] = {"input": normalized["input"], "mode": "prepared_product_header"}
+        return plan
+
+    from isce2_s1.coregistration import match_bursts, validate_pair
+    from isce2_s1.esd_prior import prior_for_pair
+    from isce2_s1.geometry import RegularDEM
+    from isce2_s1.pipeline import (PairConfig, _product_disk_bytes, _unwrap_work_disk_bytes,
+                                   processing_capabilities)
+    from isce2_s1.safe import read_safe
+    from isce2_s1.stack import _network
+    from isce2_s1.acceptance import prepare_qualification
+
+    pair = PairConfig(**normalized["pair_config"])
+    acquisitions = []
+    try:
+        for item in normalized["acquisitions"]:
+            swath = read_safe(item["safe"], pair.swath, pair.polarization, item.get("orbit"))
+            acquisitions.append((item, swath))
+    except (OSError, ValueError) as exc:
+        plan["ready"] = False
+        plan["blocking_issues"].append({"code": getattr(exc, "code", "SAFE_PREFLIGHT_FAILED"), "message": str(exc)})
+        return plan
+
+    dates = [swath.acquisition_id[:8] for _, swath in acquisitions]
+    if len(set(dates)) != len(dates):
+        plan["ready"] = False
+        plan["blocking_issues"].append({"code": "ACQUISITION_EPOCH_DUPLICATE", "message": "SAFE inputs must represent distinct YYYYMMDD epochs"})
+        return plan
+    reference_date = normalized["reference_date"]
+    by_date = {swath.acquisition_id[:8]: (item, swath) for item, swath in acquisitions}
+    if reference_date not in by_date:
+        plan["ready"] = False
+        plan["blocking_issues"].append({"code": "REFERENCE_DATE", "message": "Reference date is absent from the SAFE inventory"})
+        return plan
+    reference = by_date[reference_date][1]
+    selected = normalized["pair_config"]["selected_bursts"]
+    settings = set(normalized["bursts"])
+    reference_bursts = {burst.index: burst for burst in reference.bursts}
+    absent = sorted(int(value) for value in settings - {str(index) for index in reference_bursts})
+    if absent or not selected or any(index not in reference_bursts for index in selected):
+        plan["ready"] = False
+        plan["blocking_issues"].append({"code": "BURSTS_INVALID", "message": "Per-burst settings must select existing reference SAFE bursts"})
+        return plan
+
+    try:
+        terrain = RegularDEM.load(normalized["dem"])
+        common_mapping = {}
+        for date, (_, swath) in by_date.items():
+            if date == reference_date:
+                common_mapping[date] = [{"reference_burst": index, "secondary_burst": index,
+                                         "shape": [reference_bursts[index].lines, reference_bursts[index].samples]}
+                                        for index in selected]
+                continue
+            validate_pair(reference, swath)
+            matches = match_bursts(reference, swath, terrain, selected=selected)
+            common_mapping[date] = [{"reference_burst": rb.index, "secondary_burst": sb.index,
+                                     "reference_shape": [rb.lines, rb.samples],
+                                     "secondary_shape": [sb.lines, sb.samples]}
+                                    for rb, sb in matches]
+    except (OSError, ValueError) as exc:
+        plan["ready"] = False
+        plan["blocking_issues"].append({"code": getattr(exc, "code", "SAFE_GEOMETRY_PREFLIGHT_FAILED"), "message": str(exc)})
+        return plan
+
+    if pair.coregistration == "esd":
+        if pair.esd_prior is None:
+            plan["ready"] = False
+            plan["blocking_issues"].append({"code": "ESD_PRIOR_MISSING", "message": "Supply an acquisition-bound ESD prior or explicitly select geometry coregistration"})
+        else:
+            from isce2_s1.esd_prior import validate_esd_prior_scope
+            expected_pairs=[(reference.acquisition_id,swath.acquisition_id)
+                            for date,(_,swath) in by_date.items() if date!=reference_date]
+            try:
+                validate_esd_prior_scope(pair.esd_prior,expected_pairs)
+                for date, (_, swath) in by_date.items():
+                    if date == reference_date:
+                        continue
+                    prior_for_pair(pair.esd_prior, reference.acquisition_id, swath.acquisition_id,
+                                   pair.esd_maximum_shift)
+            except ValueError as exc:
+                plan["ready"] = False
+                plan["blocking_issues"].append({"code": getattr(exc, "code", "ESD_PRIOR_INVALID"), "message": str(exc)})
+
+    try:
+        edges = _network(sorted(dates), normalized.get("pairs"), normalized.get("connections", 2))
+    except ValueError as exc:
+        plan["ready"] = False
+        plan["blocking_issues"].append({"code": getattr(exc, "code", "NETWORK_INVALID"), "message": str(exc)})
+        edges = []
+
+    try:
+        capabilities = processing_capabilities(pair, None, cycle_count=max(0, len(edges)-len(dates)+1))
+        if normalized.get("qualification_policy"):
+            prepared = prepare_qualification(normalized["qualification_policy"], capabilities)
+            frozen = normalized.get("qualification_request")
+            if frozen is not None:
+                identity = ("schema_version", "policy_id", "policy_sha256", "required_capabilities", "scope")
+                if any(frozen.get(key) != prepared.get(key) for key in identity):
+                    plan["ready"] = False
+                    plan["blocking_issues"].append({"code": "QUALIFICATION_POLICY_CHANGED",
+                        "message": "The policy or required capabilities changed after preflight"})
+                else:
+                    plan["qualification_request"] = frozen
+            else:
+                normalized["qualification_request"] = prepared
+                plan["qualification_request"] = prepared
+        else:
+            plan["warnings"].append({"code": "QUALIFICATION_POLICY_MISSING", "message": "Processing can run, but no frozen numerical qualification policy is bound"})
+    except (OSError, ValueError) as exc:
+        plan["ready"] = False
+        plan["blocking_issues"].append({"code": getattr(exc, "code", "QUALIFICATION_POLICY_INVALID"), "message": str(exc)})
+
+    burst_pixels = sum(reference_bursts[index].lines * reference_bursts[index].samples for index in selected)
+    looked_pixels = sum((reference_bursts[index].lines // pair.looks[0]) *
+                        (reference_bursts[index].samples // pair.looks[1]) for index in selected)
+    product_bytes = _product_disk_bytes(pair)
+    estimated_bytes = (burst_pixels * (102 + 118 * (len(dates)-1 + len(edges))) +
+                       looked_pixels * (66 * (len(dates)-1) + product_bytes * len(edges) +
+                                        9 * max(0, len(edges)-len(dates)+1)))
+    estimated_bytes += max((_unwrap_work_disk_bytes(pair,
+        (reference_bursts[index].lines // pair.looks[0], reference_bursts[index].samples // pair.looks[1]))
+        for index in selected), default=0)
+    if normalized["kind"] == "safe_sbas":
+        estimated_bytes += looked_pixels * (16 * len(edges) + 64)
+
+    temporal_support = None
+    if normalized["kind"] == "safe_ps":
+        per_burst = {}
+        for key, settings in normalized["bursts"].items():
+            model = _pipeline_config(settings["parameters"])
+            selection_min = model.selection.min_observations
+            estimation_min = model.estimation.min_observations
+            design_columns = (2 + int(model.estimation.estimate_dem) +
+                              2 * int(model.estimation.annual_motion))
+            required = max(selection_min, estimation_min, design_columns + 2)
+            per_burst[key] = {"available_nonreference_observations": len(dates)-1,
+                "required_nonreference_observations": required,
+                "unique_dates": len(dates), "annual_motion": model.estimation.annual_motion,
+                "dem_error_estimation": model.estimation.estimate_dem,
+                "temporal_rank_preflight": "PASSED"}
+        temporal_support = per_burst
+    plan["inventory"] = {"acquisitions": [{"acquisition_id": swath.acquisition_id,
+        "date": swath.acquisition_id[:8], "platform": swath.platform, "absolute_orbit": swath.absolute_orbit,
+        "relative_orbit": swath.relative_orbit, "direction": swath.direction, "swath": swath.swath,
+        "polarization": swath.polarization, "burst_count": len(swath.bursts),
+        "burst_grids": [{"index": burst.index, "lines": burst.lines, "samples": burst.samples,
+                         "azimuth_interval_seconds": burst.azimuth_interval,
+                         "range_pixel_spacing_m": burst.range_pixel_spacing,
+                         "sensing_start_utc_seconds": burst.sensing_start} for burst in swath.bursts]}
+        for _, swath in acquisitions], "reference_date": reference_date,
+        "selected_reference_bursts": selected, "burst_mapping": common_mapping,
+        "network_pairs": [list(edge) for edge in edges],
+        "looks": list(pair.looks), "temporal_support": {"epoch_dates": sorted(dates),
+            "ps_support_by_burst": temporal_support} if normalized["kind"] == "safe_ps" else None}
+    plan["resource_estimate"] = {"method": "current process_stack conservative disk formula",
+        "estimated_stack_bytes": int(estimated_bytes), "estimated_stack_gib": float(estimated_bytes / 1024**3),
+        "memory_limit_mb": pair.memory_limit_mb, "esd_maximum_samples": pair.esd_maximum_samples}
+    plan["ready"] = not plan["blocking_issues"]
+    return plan
 
 
 class _Job:
@@ -808,6 +1007,11 @@ def _input_paths(spec):
         for item in spec["acquisitions"]:
             paths.extend(Path(value) for value in item.values())
         parameters = [entry["parameters"] for entry in spec["bursts"].values()]
+        if spec.get("qualification_policy"):
+            paths.append(Path(spec["qualification_policy"]))
+        prior = spec.get("pair_config", {}).get("esd_prior")
+        if prior and prior.get("source", {}).get("evidence_path"):
+            paths.append(Path(prior["source"]["evidence_path"]))
     else:
         paths = [Path(spec["input"])]
         parameters = [spec["parameters"]]
@@ -829,7 +1033,11 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
     is checked at I/O and numerical stage boundaries. Partial files after a
     failure are retained with failure.json; only job.json publishes completion.
     """
-    spec = validate_native_job(spec)
+    preflight = preflight_native_job(spec)
+    if not preflight["ready"]:
+        reasons = "; ".join(f"{item['code']}: {item['message']}" for item in preflight["blocking_issues"])
+        _fail("JOB_PREFLIGHT_BLOCKED", reasons)
+    spec = preflight["normalized_specification"]
     job = _Job(spec["timeout_seconds"], progress, cancel)
     job.check()
     target = Path(output_directory).absolute()
@@ -862,6 +1070,8 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
             manifest = process_stack(spec["acquisitions"], spec["dem"], safe_root,
                 reference_date=spec["reference_date"], pairs=spec.get("pairs"), connections=spec.get("connections", 2),
                 config=PairConfig(**spec["pair_config"]), export_mintpy=(kind == "safe_sbas"),
+                qualification_policy=spec.get("qualification_policy"),
+                qualification_request=spec.get("qualification_request"),
                 progress=lambda event: job.emit(event, component="safe"), cancelled=job.cancelled)
             if manifest.get("status") != "COMPLETED" or set(manifest["bursts"]) != set(spec["bursts"]):
                 _fail("BURSTS_MISMATCH", "every processed burst must have exactly one explicit configuration")

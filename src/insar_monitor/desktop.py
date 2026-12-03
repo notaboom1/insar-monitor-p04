@@ -323,6 +323,13 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                 "uncertainty_reference_pixel": reader.uncertainty_reference_pixel,
                 "wavelength_m": reader.wavelength_m, "metadata": reader.metadata}
 
+    @app.post("/api/preflight")
+    def preflight(body: dict):
+        if set(body) != {"specification"}:
+            raise ValueError("Supply exactly one native job specification")
+        from .processing.native_pipeline import preflight_native_job
+        return _json_safe(preflight_native_job(body["specification"]))
+
     @app.get("/api/jobs")
     def jobs():
         return {"jobs": queue.list(), "queue_status": queue.health()}
@@ -340,6 +347,29 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
     @app.get("/api/jobs/{job_id}")
     def job(job_id: str):
         return get_job(job_id)
+
+    @app.post("/api/jobs/{job_id}/qualification")
+    def qualify_job(job_id: str, body: dict):
+        record = get_job(job_id)
+        if record["state"] != "COMPLETED":
+            raise HTTPException(409, "Only completed jobs can be qualified")
+        if set(body) != {"evidence_path"} or not isinstance(body.get("evidence_path"), str):
+            raise ValueError("Supply exactly one local evidence_path")
+        request = queue.request(job_id)
+        policy_path = request.get("qualification_policy")
+        if not policy_path or not request.get("kind", "").startswith("safe_"):
+            raise HTTPException(409, "This SAFE job has no hash-bound pre-run qualification policy")
+        output = Path(record["output_directory"]).resolve(strict=True)
+        run_path = output / "safe_stack"
+        if run_path.is_symlink() or not run_path.is_dir():
+            raise HTTPException(409, "The completed job has no native SAFE stack to qualify")
+        from .processing.native_pipeline import _input_path
+        from isce2_s1.acceptance import apply_qualification_sidecar
+        evidence_path = _input_path(body["evidence_path"])
+        result = apply_qualification_sidecar(run_path, policy_path=policy_path,
+            evidence_path=evidence_path, sidecar_directory=output / "qualification-reports",
+            source_receipt_path=output / "job.json")
+        return _json_safe(result)
 
     @app.post("/api/jobs/{job_id}/cancel")
     def cancel(job_id: str):

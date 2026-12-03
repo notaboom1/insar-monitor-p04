@@ -24,6 +24,7 @@ from .pipeline import (GEOMETRY_KEYS, VISIBILITY_KEYS, PairConfig, _dem_identity
                        load_mmap, prepare_swath, process_pair, processing_capabilities,
                        _product_disk_bytes, _unwrap_work_disk_bytes)
 from .acceptance import engine_fingerprint, prepare_qualification, finalize_qualification
+from .esd_prior import prior_for_pair, validate_esd_prior_scope
 from .temporal import build_closure_products
 from .phase import interferogram
 from .runtime import (Deadline, assert_inputs_unchanged, check_cancelled, close_memmaps,
@@ -286,6 +287,7 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
                   pairs=None, connections=2, config=None, export_mintpy=False,
                   export_ps_candidates=False,
                   atmospheric_files=None, qualification_policy=None, qualification_evidence=None,
+                  qualification_request=None,
                   progress=None, cancelled=None):
     """Process explicit local {safe, orbit?} acquisitions into a shared stack.
 
@@ -320,6 +322,17 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
     if reference_date not in by_date:
         raise ProcessingError('REFERENCE_DATE','Reference YYYYMMDD must be one of the acquisitions')
     ref_item,reference=by_date[reference_date]
+    esd_priors={}
+    if config.coregistration=='esd':
+        if config.esd_prior is None:
+            raise ProcessingError('ESD_PRIOR_MISSING','ESD stacks require a declared prior for every exact reference/secondary acquisition pair')
+        expected_pairs=[(reference.acquisition_id,swath.acquisition_id)
+                        for date,(_,swath) in by_date.items() if date!=reference_date]
+        validate_esd_prior_scope(config.esd_prior,expected_pairs)
+        for date,(_,swath) in by_date.items():
+            if date!=reference_date:
+                esd_priors[date]=prior_for_pair(config.esd_prior,reference.acquisition_id,swath.acquisition_id,
+                                                config.esd_maximum_shift)
     for date,(_,swath) in by_date.items():
         if date!=reference_date:
             validate_pair(reference,swath)
@@ -328,12 +341,25 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
     if qualification_evidence is not None and qualification_policy is None:
         raise ProcessingError('QUALIFICATION_POLICY_MISSING','Evidence requires an independently supplied pre-run policy')
     qualification=(prepare_qualification(qualification_policy,capabilities) if qualification_policy is not None else None)
+    if qualification_request is not None:
+        if qualification is None:
+            raise ProcessingError('QUALIFICATION_POLICY_MISSING','A frozen qualification request requires its policy file')
+        identity=('schema_version','policy_id','policy_sha256','required_capabilities','scope')
+        if any(qualification_request.get(key)!=qualification.get(key) for key in identity):
+            raise ProcessingError('QUALIFICATION_POLICY_CHANGED','Policy bytes, scope or required capabilities changed after native preflight')
+        qualification=qualification_request
     engine_identity=engine_fingerprint()
     bursts=tuple(b for b in reference.bursts if config.selected_bursts is None or b.index in config.selected_bursts)
     if not bursts or (config.selected_bursts is not None and set(config.selected_bursts)!={b.index for b in bursts}):
         raise ProcessingError('BURST_SELECTION','Invalid common reference burst selection')
     paths=[Path(item['safe']) for item,_ in by_date.values()]
     paths += [Path(item['orbit']) for item,_ in by_date.values() if item.get('orbit')]
+    if qualification_policy is not None:
+        paths.append(Path(qualification_policy))
+    if config.esd_prior:
+        evidence_path=config.esd_prior['source'].get('evidence_path')
+        if evidence_path:
+            paths.append(Path(evidence_path))
     if dem_path:paths.append(dem_path)
     paths.extend(atmosphere_paths)
     dem_identity=_dem_identity(terrain)
@@ -347,6 +373,7 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
         'started_utc':datetime.now(timezone.utc).isoformat(),'engine_fingerprint':engine_identity,
         'qualification_request':qualification,'required_capabilities':capabilities,
         'dem':dem_identity,'coregistered':{},'bursts':{},'exports':{},'ps_candidate_sources':{},
+        'esd_priors':esd_priors,'esd_preflight':{},
         'atmosphere':{'applied':atmospheric_files is not None,
                       'reference_model':'epoch delay differences relative to common master'},
         'terrain_visibility':{'applied':config.terrain_visibility,'unknown_is_excluded':config.terrain_visibility},
@@ -365,6 +392,9 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
             files.extend(_signal_sources(swath))
             if item.get('orbit'):files.append(item['orbit'])
         if dem_path:files.append(dem_path)
+        if qualification_policy is not None:files.append(Path(qualification_policy))
+        if config.esd_prior and config.esd_prior['source'].get('evidence_path'):
+            files.append(Path(config.esd_prior['source']['evidence_path']))
         files.extend(atmosphere_paths)
         record['inputs']=input_fingerprints(files,cancelled=deadline)
         # Include full edge intermediates and looked products; check before
@@ -394,9 +424,17 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
             item,_=by_date[date]
             pair_dir=root/'coregistered'/date
             coreg_config=replace(config,unwrap=False,filter_alpha=None)
+            def pair_progress(event, acquisition_date=date):
+                if event.get('stage') in {'esd_preflight','esd_estimate'}:
+                    diagnostic={**event,'date':acquisition_date,'prior':esd_priors.get(acquisition_date)}
+                    section='esd_preflight' if event['stage']=='esd_preflight' else 'esd_progress'
+                    record.setdefault(section,{}).setdefault(acquisition_date,[]).append(diagnostic)
+                    write_json(root/'manifest.json',record)
+                    event=diagnostic
+                emit(event)
             result=process_pair(ref_item['safe'],item['safe'],terrain,pair_dir,
                 reference_orbit=ref_item.get('orbit'),secondary_orbit=item.get('orbit'),
-                config=coreg_config,atmospheric_files=atmospheric_files,progress=progress,cancelled=deadline)
+                config=coreg_config,atmospheric_files=atmospheric_files,progress=pair_progress,cancelled=deadline)
             if {b['reference_burst'] for b in result['bursts']}!={b.index for b in bursts}:
                 raise ProcessingError('COMMON_GRID_MISMATCH','Epochs do not cover identical reference bursts')
             epoch_sources[date]={}

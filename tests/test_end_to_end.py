@@ -49,6 +49,16 @@ def configuration(**kwargs):
     return PairConfig(coregistration='geometry',looks=(2,3),tile_rows=13,unwrap=True,**kwargs)
 
 
+def esd_prior(reference_safe, secondary_safe, *, center=0., half_width=.09):
+    reference_id=read_safe(reference_safe).acquisition_id
+    secondary_id=read_safe(secondary_safe).acquisition_id
+    return {'schema_version':'isce2-s1-esd-prior/1','axis':'secondary_azimuth_sampling_row',
+        'source':{'kind':'external_estimator','method':'synthetic test prior','reference':'analytic fixture oracle',
+                  'created_utc':'2000-01-01T00:00:00+00:00'},
+        'pairs':[{'reference_acquisition_id':reference_id,'secondary_acquisition_id':secondary_id,
+                  'center_pixels':center,'half_width_pixels':half_width}]}
+
+
 def test_pair_end_to_end_known_phase_geometry_and_provenance(tmp_path):
     safe,dem=scenes(tmp_path,offsets=(0.,.4))
     events=[]
@@ -69,12 +79,18 @@ def test_pair_end_to_end_known_phase_geometry_and_provenance(tmp_path):
 def test_esd_applies_and_rechecks_known_fractional_timing_error(tmp_path):
     safe,dem=scenes(tmp_path,offsets=(0.,0.),metadata_shift=.04)
     cfg=replace(configuration(),coregistration='esd',esd_range_step=2,esd_azimuth_step=1,
-                esd_minimum_samples=32,esd_residual_tolerance_pixels=.003)
-    result=process_pair(safe[0],safe[1],dem,tmp_path/'esd',config=cfg)
+                esd_minimum_samples=32,esd_residual_tolerance_pixels=.003,
+                esd_prior=esd_prior(safe[0],safe[1]))
+    events=[]
+    result=process_pair(safe[0],safe[1],dem,tmp_path/'esd',config=cfg,progress=events.append)
     assert result['esd']['applied'] is True
     assert abs(result['applied_secondary_azimuth_shift_pixels']-.04)<.005
     assert abs(result['esd']['residual_offset_pixels'])<cfg.esd_residual_tolerance_pixels
     assert len(result['esd']['history'])>=2
+    assert result['esd_preflight'][0]['support_sufficient'] is True
+    assert result['esd_preflight'][0]['prior_unambiguous'] is True
+    assert result['esd_preflight'][0]['prior']['secondary_acquisition_id']==read_safe(safe[1]).acquisition_id
+    assert [event['iteration'] for event in events if event.get('stage')=='esd_estimate']==[0,1]
     for burst in result['bursts']:
         phase=np.load(tmp_path/'esd'/burst['products']['paths']['unwrapped'])
         assert np.nanquantile(abs(phase),.95)<.005
@@ -83,7 +99,8 @@ def test_esd_applies_and_rechecks_known_fractional_timing_error(tmp_path):
 def test_esd_missing_overlap_is_failed_execution(tmp_path):
     safe,dem=scenes(tmp_path,offsets=(0.,0.),bursts=1)
     with pytest.raises(ProcessingError,match='ESD_OVERLAP_REQUIRED'):
-        process_pair(safe[0],safe[1],dem,tmp_path/'no_overlap',config=replace(configuration(),coregistration='esd'))
+        process_pair(safe[0],safe[1],dem,tmp_path/'no_overlap',config=replace(configuration(),coregistration='esd',
+            esd_prior=esd_prior(safe[0],safe[1])))
     record=json.loads((tmp_path/'no_overlap'/'manifest.json').read_text())
     assert record['status']=='FAILED' and not record['scientific_acceptance']
     assert not (tmp_path/'no_overlap'/'run.lock').exists()

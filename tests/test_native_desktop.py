@@ -461,10 +461,10 @@ def test_submit_cannot_enter_queue_after_close_during_validation(tmp_path, monke
     queue = LocalJobQueue(tmp_path / "queue").start()
     entered, release = threading.Event(), threading.Event()
     original = native_pipeline.validate_native_job
-    def validation(value):
+    def validation(value, **options):
         entered.set()
         assert release.wait(5)
-        return original(value)
+        return original(value, **options)
     monkeypatch.setattr(native_pipeline, "validate_native_job", validation)
     errors = []
     def submit():

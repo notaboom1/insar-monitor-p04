@@ -398,8 +398,12 @@ class LocalJobQueue:
             raise QueueUnavailableError("The local queue is stopped or failed; restart the desktop application")
 
     def submit(self, specification, *, label=""):
-        from .processing.native_pipeline import _input_paths, validate_native_job
-        specification = validate_native_job(specification)
+        from .processing.native_pipeline import _input_paths, preflight_native_job
+        preflight = preflight_native_job(specification)
+        if not preflight["ready"]:
+            reasons = "; ".join(f"{item['code']}: {item['message']}" for item in preflight["blocking_issues"])
+            raise ValueError("JOB_PREFLIGHT_BLOCKED: " + reasons)
+        specification = preflight["normalized_specification"]
         for source in _input_paths(specification):
             if source.is_dir() and self.root.resolve().is_relative_to(source.resolve()):
                 raise ValueError("Queue journals must remain outside immutable input directories")
@@ -411,10 +415,12 @@ class LocalJobQueue:
             directory = self.root / job_id
             directory.mkdir(mode=0o700)
             atomic_json(directory / "request.json", specification)
+            atomic_json(directory / "preflight.json", preflight)
             record = {"id": job_id, "label": label.strip() or specification["kind"].upper(),
                 "kind": specification["kind"], "state": "QUEUED", "created_utc": utc_now(),
                 "started_utc": None, "finished_utc": None, "scientific_readiness": "NOT_VALIDATED",
-                "request_sha256": sha256_file(directory / "request.json")}
+                "request_sha256": sha256_file(directory / "request.json"),
+                "preflight_sha256": sha256_file(directory / "preflight.json")}
             atomic_json(directory / "job.json", record)
             self._wake.set()
             return record
@@ -435,6 +441,16 @@ class LocalJobQueue:
                     raise ValueError("Completed result inventory has changed")
                 record["result"] = read_json(directory / "result.json")
             return record
+
+    def request(self, job_id):
+        """Return the immutable normalized request for a local queued job."""
+        with self._mutex:
+            directory = self._directory(job_id)
+            record = self._record(job_id)
+            path = directory / "request.json"
+            if sha256_file(path) != record.get("request_sha256"):
+                raise ValueError("Immutable local job request changed")
+            return read_json(path)
 
     def list(self):
         with self._mutex:

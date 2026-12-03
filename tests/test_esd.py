@@ -5,7 +5,8 @@ import unittest
 import numpy as np
 
 from isce2_s1.errors import ProcessingError
-from isce2_s1.esd import estimate_esd, solve_esd_network
+from isce2_s1.esd import estimate_esd, esd_preflight, solve_esd_network
+from isce2_s1.esd_prior import prior_for_pair, validate_esd_prior_scope
 
 
 class ESDTests(unittest.TestCase):
@@ -73,6 +74,29 @@ class ESDTests(unittest.TestCase):
         result = estimate_esd(top, bottom, k, coherence=coherence)
         self.assertAlmostEqual(result.offset_pixels, 0.17, places=12)
         self.assertEqual(result.samples, top.size - 5 * top.shape[1])
+
+    def test_preflight_reports_eligible_support_sensitivity_and_alias_margin(self):
+        top, bottom, sensitivity = self.fields()
+        summary = esd_preflight(top, bottom, sensitivity, max_abs_shift=0.6, min_samples=32)
+        self.assertEqual(summary["sampled_samples"], top.size)
+        self.assertEqual(summary["eligible_samples"], top.size)
+        self.assertTrue(summary["support_sufficient"])
+        self.assertFalse(summary["prior_unambiguous"])
+        self.assertAlmostEqual(summary["ambiguity_limit_pixels"], math.pi / 6)
+        self.assertGreater(summary["sensitivity_abs_rad_per_pixel"]["median"], 0)
+
+    def test_esd_prior_scope_is_exact_and_bound_cannot_exceed_guard(self):
+        prior = {"schema_version": "isce2-s1-esd-prior/1", "axis": "secondary_azimuth_sampling_row",
+            "source": {"kind": "external_estimator", "method": "fixture", "reference": "fixture-only",
+                       "created_utc": "2000-01-01T00:00:00+00:00"},
+            "pairs": [{"reference_acquisition_id": "20250101T050000",
+                       "secondary_acquisition_id": "20250113T050000", "center_pixels": 0,
+                       "half_width_pixels": .02}]}
+        self.assertEqual(len(validate_esd_prior_scope(prior, [("20250101T050000", "20250113T050000")])["pairs"]), 1)
+        self.assertEqual(prior_for_pair(prior, "20250101T050000", "20250113T050000", .1)["center_pixels"], 0)
+        self.assert_code("ESD_PRIOR_PAIR_UNUSED", lambda: validate_esd_prior_scope(prior, []))
+        self.assert_code("ESD_PRIOR_EXCEEDS_CONFIG",
+                         lambda: prior_for_pair(prior, "20250101T050000", "20250113T050000", .01))
 
     def test_outliers_do_not_bias_coherent_majority(self):
         top, bottom, k = self.fields(shape=(40, 40), noise=0.015)

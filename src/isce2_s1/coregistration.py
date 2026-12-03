@@ -171,7 +171,7 @@ def refine_esd(reference, secondary, matches, dem, *, maximum_shift=.1,
     The caller supplies a coarse-alignment prior narrower than half a cycle;
     this routine refuses ambiguity or missing overlap support.
     """
-    from .esd import estimate_esd
+    from .esd import estimate_esd, esd_preflight
     if len(matches) < 2:
         raise ProcessingError('ESD_OVERLAP_REQUIRED', 'ESD requires at least two matching adjacent bursts; explicitly choose geometry for single-burst processing')
     if range_step < 1 or azimuth_step < 1 or max_samples < min_samples:
@@ -231,6 +231,11 @@ def refine_esd(reference, secondary, matches, dem, *, maximum_shift=.1,
     if not accumulated:
         raise ProcessingError('ESD_OVERLAP_REQUIRED', 'Selected bursts have no temporal overlap')
     top, bottom, sensitivity, good, coh = [np.concatenate([part[i] for part in accumulated]) for i in range(5)]
+    diagnostic = esd_preflight(top, bottom, sensitivity, valid=good, coherence=coh,
+        minimum_coherence=minimum_coherence, max_abs_shift=maximum_shift, min_samples=min_samples)
+    if progress:
+        progress({'stage': 'esd_preflight', **diagnostic,
+                  'applied_shift_pixels': float(applied_shift)})
     estimate = estimate_esd(top, bottom, sensitivity, valid=good, coherence=coh,
         minimum_coherence=minimum_coherence, max_abs_shift=maximum_shift, min_samples=min_samples)
     return estimate

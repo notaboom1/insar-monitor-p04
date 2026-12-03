@@ -10,7 +10,7 @@ import pytest
 
 from insar_monitor.processing.native_pipeline import (
     NativePipelineError, _Job, _load_ps, _safe_ps_stack,
-    run_native_job, validate_native_job,
+    preflight_native_job, run_native_job, validate_native_job,
 )
 from insar_monitor.processing.native_sbas_io import create_native_stack
 from insar_monitor.processing.native_sbas_workflow import read_native_sbas_pixel
@@ -173,6 +173,37 @@ def test_safe_ps_temporal_preflight_rejects_two_slices_of_one_date(tmp_path):
     spec["acquisitions"][-1]["safe"] = str(duplicate)
     with pytest.raises(NativePipelineError, match="ACQUISITION_EPOCH_DUPLICATE"):
         validate_native_job(spec)
+
+
+def test_safe_preflight_inventories_exact_bursts_and_resource_plan(tmp_path):
+    spec = _safe_input(tmp_path, epochs=3, bursts=2, method="sbas")
+    plan = preflight_native_job(spec)
+    assert plan["ready"] is True
+    assert plan["inventory"]["selected_reference_bursts"] == [0, 1]
+    assert len(plan["inventory"]["acquisitions"]) == 3
+    assert set(plan["inventory"]["burst_mapping"]) == {"20240101", "20240113", "20240125"}
+    assert plan["resource_estimate"]["estimated_stack_bytes"] > 0
+
+
+def test_safe_ps_preflight_reports_supported_temporal_design(tmp_path):
+    spec = _safe_input(tmp_path, epochs=5, bursts=1, method="ps")
+    spec["bursts"]["0"]["parameters"] = _temporal_parameters("minimal")
+    plan = preflight_native_job(spec)
+    support = plan["inventory"]["temporal_support"]["ps_support_by_burst"]["0"]
+    assert plan["ready"] is True
+    assert support["unique_dates"] == 5
+    assert support["temporal_rank_preflight"] == "PASSED"
+    assert support["available_nonreference_observations"] >= support["required_nonreference_observations"]
+
+
+def test_esd_safe_preflight_blocks_without_exact_acquisition_prior(tmp_path):
+    spec = _safe_input(tmp_path, epochs=3, bursts=2, method="sbas")
+    spec["pair_config"]["coregistration"] = "esd"
+    with pytest.raises(NativePipelineError, match="ESD_PRIOR_MISSING"):
+        validate_native_job(spec)
+    plan = preflight_native_job(spec)
+    assert plan["ready"] is False
+    assert any(item["code"] == "ESD_PRIOR_MISSING" for item in plan["blocking_issues"])
 
 
 def test_prepared_ps_temporal_preflight_rejects_duplicate_date_axis(tmp_path):

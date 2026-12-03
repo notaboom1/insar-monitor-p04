@@ -15,7 +15,7 @@ from isce2_s1.errors import CancelledError, ProcessingError
 from isce2_s1.phase import carrier_phase, resample_tops
 from isce2_s1.pipeline import GEOMETRY_KEYS, PairConfig, build_pair_products, process_pair
 from isce2_s1.safe import read_safe
-from test_end_to_end import scenes
+from test_end_to_end import esd_prior, scenes
 from test_phase_filtering import burst
 
 
@@ -134,7 +134,7 @@ def test_profile_esd_estimates_and_rechecks_actual_fractional_sampling(tmp_path)
     products,dem = scenes(tmp_path,offsets=(0.,0.),metadata_shift=.04)
     config = profile(coregistration='esd',looks=(2,3),tile_rows=13,
         esd_range_step=2,esd_azimuth_step=1,esd_minimum_samples=32,
-        esd_residual_tolerance_pixels=.003)
+        esd_residual_tolerance_pixels=.003,esd_prior=esd_prior(products[0],products[1]))
     result = process_pair(*products,dem,tmp_path/'esd',config=config)
     assert result['status']=='COMPLETED' and result['scientific_acceptance'] is False
     assert abs(result['applied_secondary_azimuth_shift_pixels']-.04) < .005

@@ -244,18 +244,38 @@ def test_memmaps_are_closed_even_when_comparison_fails(contract, monkeypatch):
     assert opened and all(value._mmap.closed for value in opened)
 
 
-def test_standalone_finalization_keeps_run_identity_and_separate_report(contract):
+def test_standalone_qualification_is_sidecar_and_keeps_run_identity(contract):
     c = contract
+    manifest = c["run"] / "manifest.json"
+    before_bytes = manifest.read_bytes()
     before = a.run_fingerprint(c["record"])
     result = a.apply_qualification(c["run"], policy_path=c["policy_path"], evidence_path=c["evidence_path"], require_windows_execution=False)
-    updated = json.loads((c["run"]/"manifest.json").read_text())
     assert result["scientific_acceptance"] is True
-    assert updated["qualification"]["report"] == "acceptance.json"
-    assert a.sha256_file(c["run"]/"acceptance.json") == updated["qualification"]["sha256"]
-    assert a.run_fingerprint(updated) == before
-    # Re-evaluation cannot depend on a previously attached approval boolean.
+    assert result["run_sha256"] == before
+    assert manifest.read_bytes() == before_bytes
+    assert any((c["run"].parent / "qualification-reports").glob("report-*.json"))
     again = a.apply_qualification(c["run"], policy_path=c["policy_path"], evidence_path=c["evidence_path"], require_windows_execution=False)
     assert again["run_sha256"] == before
+    assert manifest.read_bytes() == before_bytes
+
+
+def test_post_run_qualification_sidecar_preserves_manifest_bytes(contract):
+    c = contract
+    manifest = c["run"] / "manifest.json"
+    before = manifest.read_bytes()
+    before_sha = a.sha256_file(manifest)
+    receipt = c["run"].parent / "native-job.json"
+    receipt.write_text('{"state":"COMPLETED"}\n', encoding="utf-8")
+    receipt_before = receipt.read_bytes()
+    result = a.apply_qualification_sidecar(c["run"], policy_path=c["policy_path"],
+        evidence_path=c["evidence_path"], source_receipt_path=receipt, require_windows_execution=False)
+    assert result["report"]["scientific_acceptance"] is True
+    assert result["report"]["lineage"]["source_manifest_sha256"] == before_sha
+    assert result["report"]["lineage"]["source_job_receipt_sha256"] == a.sha256_file(receipt)
+    assert manifest.read_bytes() == before
+    assert receipt.read_bytes() == receipt_before
+    assert Path(result["sidecar_path"]).is_file()
+    assert a.sha256_file(result["sidecar_path"]) == result["sidecar_sha256"]
 
 
 def hdf5_contract(c):
