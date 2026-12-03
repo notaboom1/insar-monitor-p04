@@ -308,14 +308,19 @@ try {
     $report.user_data_marker_sha256 = $markerHash
 
     $uninstaller = Join-Path $installDirectory 'Uninstall.exe'
-    # NSIS otherwise copies itself to %TEMP% and exits while the copied
-    # uninstaller continues asynchronously. _?= disables that handoff so the
-    # acceptance waits for the real uninstall to finish before checking state.
-    $uninstallArguments = @('/S', ("_?=" + $installDirectory))
-    Start-HiddenAndWait $uninstaller $uninstallArguments $env:TEMP 600 | Out-Null
+    # NSIS copies its running uninstaller to %TEMP% so it can remove the
+    # installed executable. The original process exits before that copy has
+    # finished, so wait for the owned installation state to disappear.
+    Start-HiddenAndWait $uninstaller @('/S') $env:TEMP 600 | Out-Null
     $report.uninstall_exit_code = 0
-    $installDirectoryExists = Test-Path -LiteralPath $installDirectory
-    $uninstallRegistrationExists = Test-Path -LiteralPath $uninstallKey
+    $uninstallDeadline = [DateTime]::UtcNow.AddSeconds(60)
+    do {
+        $installDirectoryExists = Test-Path -LiteralPath $installDirectory
+        $uninstallRegistrationExists = Test-Path -LiteralPath $uninstallKey
+        if (-not $installDirectoryExists -and -not $uninstallRegistrationExists) { break }
+        if ([DateTime]::UtcNow -ge $uninstallDeadline) { break }
+        Start-Sleep -Milliseconds 250
+    } while ($true)
     $remainingInstallEntries = @()
     if ($installDirectoryExists) {
         $remainingInstallEntries = @(Get-ChildItem -LiteralPath $installDirectory -Force -Recurse -ErrorAction Stop |
