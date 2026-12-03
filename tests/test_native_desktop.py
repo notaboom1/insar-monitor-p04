@@ -143,6 +143,25 @@ def test_read_json_retries_transient_open_denial(tmp_path, monkeypatch):
     assert calls == 1
 
 
+def test_read_json_retries_atomic_replacement_during_read(tmp_path, monkeypatch):
+    path = tmp_path / "progress.json"
+    atomic_json(path, {"stage": "INVERTING"})
+    original_identity = desktop_jobs_module.file_identity
+    calls = 0
+
+    def one_transient_identity_change(target):
+        nonlocal calls
+        identity = original_identity(target)
+        calls += 1
+        if calls == 2:
+            return (*identity[:-1], identity[-1] + 1)
+        return identity
+
+    monkeypatch.setattr(desktop_jobs_module, "file_identity", one_transient_identity_change)
+    assert read_json(path) == {"stage": "INVERTING"}
+    assert calls == 4
+
+
 def test_atomic_json_sha256_handles_windows_stat_semantics(tmp_path):
     path = tmp_path / "atomic-record.json"
     atomic_json(path, {"payload": "written and closed before hashing"})

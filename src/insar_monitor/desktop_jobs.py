@@ -142,7 +142,13 @@ def read_json(path, limit=2 * 1024**2):
             time.sleep(0.025)
             continue
         if file_identity(path) != before:
-            raise ValueError("JSON record changed while being read")
+            # A normal atomic progress update can replace the path between
+            # lstat and the post-read identity check. Discard those bytes and
+            # retry against the new record; persistent churn remains bounded.
+            if attempt == 11:
+                raise ValueError("JSON record changed while being read")
+            time.sleep(0.025)
+            continue
         return parse_json(payload, limit)
 
 
