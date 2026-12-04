@@ -7,6 +7,8 @@ independently reviewed.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import hashlib
+import json
 import math
 import os
 import re
@@ -104,3 +106,24 @@ def validate_esd_prior_scope(value, expected_pairs):
         if unused:
             raise ProcessingError("ESD_PRIOR_PAIR_UNUSED", "Prior table contains acquisition pairs outside this job")
     return prior
+
+
+def esd_prior_sha256(value):
+    """Hash the canonical full prior table for parent/child provenance."""
+    prior = normalize_esd_prior(value)
+    payload = json.dumps(prior, sort_keys=True, ensure_ascii=True,
+                         separators=(",", ":"), allow_nan=False).encode("ascii")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def subset_esd_prior(value, expected_pairs, *, parent_pairs=None):
+    """Validate a parent scope and return only the exact pairs for one child."""
+    prior = normalize_esd_prior(value)
+    selected = set(expected_pairs)
+    parent_scope = expected_pairs if parent_pairs is None else parent_pairs
+    validate_esd_prior_scope(prior, parent_scope)
+    parent_scope = set(parent_scope)
+    if not selected or not selected.issubset(parent_scope):
+        raise ProcessingError("ESD_PRIOR_PAIR_MISSING", "Child prior pairs must belong to the validated parent scope")
+    return {**prior, "pairs": [entry for entry in prior["pairs"]
+                               if (entry["reference_acquisition_id"], entry["secondary_acquisition_id"]) in selected]}

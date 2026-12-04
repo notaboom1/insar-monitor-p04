@@ -273,6 +273,38 @@ def owned_product_directory(base, relative):
 
 
 def _completion_inventory(directory, record, result):
+    if record.get("kind") == "comparison":
+        if (result.get("schema_version") != "insar-native-job-result/1"
+                or result.get("state") != "COMPLETED" or result.get("kind") != "comparison"
+                or result.get("scientific_readiness") != "NOT_VALIDATED"
+                or result.get("scientific_acceptance") is not False
+                or result.get("products") != []):
+            raise ValueError("Worker comparison result has an invalid completion contract")
+        if sha256_file(directory / "request.json") != record.get("request_sha256"):
+            raise ValueError("Submitted comparison request changed during processing")
+        if read_json(directory / "output" / "job.json") != result:
+            raise ValueError("Worker result disagrees with its comparison receipt")
+        comparison = result.get("comparison_report")
+        if (not isinstance(comparison, dict)
+                or set(comparison) != {"filename", "report_sha256", "decision", "profile"}
+                or not isinstance(comparison.get("filename"), str)
+                or not re.fullmatch(r"comparison-[0-9a-f]{64}\.json", comparison["filename"])):
+            raise ValueError("Worker comparison report descriptor is invalid")
+        report_directory = directory.parent.parent / "comparison-reports"
+        if report_directory.is_symlink() or not report_directory.is_dir():
+            raise ValueError("Comparison report directory is unavailable")
+        report_path = report_directory / comparison["filename"]
+        from .comparison import read_comparison_report
+        report = read_comparison_report(report_path)
+        if (report.get("report_sha256") != comparison.get("report_sha256")
+                or report.get("decision") != comparison.get("decision")
+                or report.get("profile") != comparison.get("profile")
+                or report.get("scientific_readiness") != "NOT_VALIDATED"
+                or report.get("scientific_acceptance") is not False):
+            raise ValueError("Comparison report does not match its completed job result")
+        return {"result_sha256": sha256_file(directory / "result.json"),
+                "pipeline_receipt_sha256": sha256_file(directory / "output" / "job.json"),
+                "comparison_report": dict(comparison)}
     if (result.get("schema_version") != "insar-native-job-result/1" or result.get("state") != "COMPLETED"
             or result.get("kind") != record["kind"] or result.get("scientific_readiness") != "NOT_VALIDATED"
             or result.get("scientific_acceptance") is not False
@@ -427,9 +459,10 @@ def _completion_inventory(directory, record, result):
                     asset_path = candidate.resolve(strict=True)
                     if not asset_path.is_relative_to((directory / "output").resolve()):
                         raise ValueError("Geometry asset escapes the output job")
-                elif (item["kind"] == "sbas" and request.get("kind") == "sbas"
+                elif (item["kind"] in {"sbas", "ps"} and request.get("kind") == item["kind"]
                       and isinstance(asset, dict) and isinstance(asset.get("name"), str)
-                      and Path(asset["name"]).name == asset["name"]):
+                      and Path(asset["name"]).name == asset["name"]
+                      and isinstance(request.get("input"), str)):
                     source = Path(request["input"]).resolve(strict=True)
                     asset_path = source.parent / asset["name"]
                 else:
@@ -556,6 +589,116 @@ class LocalJobQueue:
                 "started_utc": None, "finished_utc": None, "scientific_readiness": "NOT_VALIDATED",
                 "attempt": 0, "attempts": [],
                 "request_sha256": sha256_file(directory / "request.json"),
+                "preflight_sha256": sha256_file(directory / "preflight.json")}
+            atomic_json(directory / "job.json", record)
+            self._wake.set()
+            return record
+
+    def submit_comparison(self, body, *, label="Порівняння продуктів"):
+        """Queue a product comparison; numerical work runs in desktop_worker."""
+        if (not isinstance(body, dict) or set(body) != {"candidate", "reference", "policy", "plan"}
+                or not isinstance(body.get("candidate"), dict)
+                or not isinstance(body.get("reference"), dict)
+                or not isinstance(body.get("policy"), dict)
+                or not isinstance(body.get("plan"), dict)):
+            raise ValueError("Supply candidate, reference, frozen policy, and observation plan objects")
+        selections, product_kinds = {}, {}
+        for role in ("candidate",):
+            selection = body[role]
+            if set(selection) != {"job_id", "product_index"}:
+                raise ValueError(f"{role} must contain exactly job_id and product_index")
+            job_id, index = selection["job_id"], selection["product_index"]
+            if not isinstance(job_id, str) or not re.fullmatch(r"[0-9a-f]{32}", job_id):
+                raise ValueError(f"{role}.job_id is invalid")
+            if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < 16:
+                raise ValueError(f"{role}.product_index is outside its bounded range")
+            record = self.get(job_id)
+            if record.get("state") != "COMPLETED" or record.get("kind") not in {"ps", "sbas"}:
+                raise ValueError(f"{role} must select a completed native PS or SBAS job")
+            products = record.get("result", {}).get("products", [])
+            if (not isinstance(products, list) or index >= len(products)
+                    or products[index].get("kind") != record["kind"]):
+                raise ValueError(f"{role} must select a completed final {record['kind'].upper()} product")
+            selections[role] = {"job_id": job_id, "product_index": index}
+            product_kinds[role] = record["kind"]
+        reference = body["reference"]
+        if reference.get("source_kind") == "independent_ps_reference":
+            required = {"source_kind", "reference_id", "product_directory", "data_sha256",
+                        "receipt_sha256", "geometry_time_contract_sha256", "geometry_assets", "engine"}
+            if set(reference) != required:
+                raise ValueError("PS reference descriptor must contain the exact independent reference fields")
+            if product_kinds["candidate"] != "ps":
+                raise ValueError("Independent PS references can only be paired with a PS candidate")
+            for field in ("reference_id", "product_directory"):
+                value = reference[field]
+                if (not isinstance(value, str) or not value.strip() or len(value) > 4096
+                        or "\0" in value):
+                    raise ValueError(f"PS reference {field} is invalid")
+            for field in ("data_sha256", "receipt_sha256", "geometry_time_contract_sha256"):
+                if not isinstance(reference[field], str) or not re.fullmatch(r"[0-9a-f]{64}", reference[field]):
+                    raise ValueError(f"PS reference {field} must be an exact lowercase SHA-256")
+            assets = reference["geometry_assets"]
+            if not isinstance(assets, list) or not 1 <= len(assets) <= 64:
+                raise ValueError("PS reference geometry_assets must contain 1..64 assets")
+            for index, asset in enumerate(assets):
+                if (not isinstance(asset, dict) or set(asset) != {"path", "sha256"}
+                        or not isinstance(asset["path"], str) or not asset["path"].strip()
+                        or len(asset["path"]) > 4096 or "\0" in asset["path"]
+                        or not isinstance(asset["sha256"], str)
+                        or not re.fullmatch(r"[0-9a-f]{64}", asset["sha256"])):
+                    raise ValueError(f"PS reference geometry asset {index} is invalid")
+            engine = reference["engine"]
+            if (not isinstance(engine, dict) or set(engine) != {"name", "version", "sha256"}
+                    or any(not isinstance(engine[field], str) or not engine[field].strip()
+                           or len(engine[field]) > 256 for field in ("name", "version"))
+                    or not isinstance(engine["sha256"], str)
+                    or not re.fullmatch(r"[0-9a-f]{64}", engine["sha256"])):
+                raise ValueError("PS reference engine identity is invalid")
+            selections["reference"] = reference
+            product_kinds["reference"] = "ps"
+        else:
+            if product_kinds["candidate"] == "ps":
+                raise ValueError("A PS candidate requires an independent PS reference descriptor with a verified receipt")
+            if set(reference) != {"job_id", "product_index"}:
+                raise ValueError("SBAS reference must contain exactly job_id and product_index")
+            job_id, index = reference["job_id"], reference["product_index"]
+            if not isinstance(job_id, str) or not re.fullmatch(r"[0-9a-f]{32}", job_id):
+                raise ValueError("reference.job_id is invalid")
+            if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < 16:
+                raise ValueError("reference.product_index is outside its bounded range")
+            record = self.get(job_id)
+            if record.get("state") != "COMPLETED" or record.get("kind") != "sbas":
+                raise ValueError("SBAS reference must select a completed native SBAS job")
+            products = record.get("result", {}).get("products", [])
+            if (not isinstance(products, list) or index >= len(products)
+                    or products[index].get("kind") != "sbas"):
+                raise ValueError("reference must select a completed final SBAS product")
+            selections["reference"] = {"job_id": job_id, "product_index": index}
+            product_kinds["reference"] = "sbas"
+        if product_kinds["candidate"] != product_kinds["reference"]:
+            raise ValueError("Candidate and reference must have the same native product kind")
+        if ("job_id" in selections["reference"]
+                and selections["candidate"] == selections["reference"]):
+            raise ValueError("Candidate and reference must be distinct completed products")
+        if not isinstance(label, str) or len(label) > 240 or "\0" in label:
+            raise ValueError("Job label must contain at most 240 characters without NUL")
+        specification = {"schema_version": "insar-desktop-comparison-job/1", "kind": "comparison",
+            **selections, "policy": body["policy"], "plan": body["plan"]}
+        with self._mutex:
+            self._require_running()
+            job_id = uuid.uuid4().hex
+            directory = self.root / job_id
+            directory.mkdir(mode=0o700)
+            atomic_json(directory / "request.json", specification)
+            preflight = {"schema_version": "insar-desktop-comparison-preflight/1", "ready": True,
+                "profile": "PS_PRODUCT_NUMERICAL/1" if product_kinds["candidate"] == "ps"
+                           else "SBAS_PRODUCT_NUMERICAL/1",
+                "scientific_readiness": "NOT_VALIDATED"}
+            atomic_json(directory / "preflight.json", preflight)
+            record = {"id": job_id, "label": label.strip() or "Порівняння продуктів",
+                "kind": "comparison", "state": "QUEUED", "created_utc": utc_now(),
+                "started_utc": None, "finished_utc": None, "scientific_readiness": "NOT_VALIDATED",
+                "attempt": 0, "attempts": [], "request_sha256": sha256_file(directory / "request.json"),
                 "preflight_sha256": sha256_file(directory / "preflight.json")}
             atomic_json(directory / "job.json", record)
             self._wake.set()

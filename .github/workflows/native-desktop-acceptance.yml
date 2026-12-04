@@ -126,8 +126,25 @@ jobs:
           python-version: '3.14.10'
       - name: Install browser driver and packaged fixture metadata
         run: |
-          python -m pip install ".[desktop,browser]"
+          python -m pip install ".[desktop,browser,test]"
           python -m playwright install chromium
+      - name: Run V4 Windows worker matrix and numerical/report checks
+        shell: pwsh
+        run: |
+          $evidenceRoot = Join-Path $env:RUNNER_TEMP 'native-desktop-acceptance'
+          New-Item -ItemType Directory -Path $evidenceRoot -Force | Out-Null
+          $base = Join-Path $env:RUNNER_TEMP 'native-desktop-v4-tests'
+          $junit = Join-Path $evidenceRoot 'v4-worker-matrix.junit.xml'
+          python -m pytest -p no:cacheprovider -q --basetemp $base --junitxml $junit `
+            tests/test_native_desktop.py::test_real_http_job_worker_map_and_timeseries_round_trip `
+            tests/test_native_desktop.py::test_ps_real_child_process_result_viewer `
+            tests/test_native_desktop.py::test_safe_sbas_queue_observation_csv_reads_hash_bound_geometry_and_exact_time `
+            tests/test_native_desktop.py::test_safe_ps_queue_completion_and_observation_csv_use_final_mm_contract `
+            tests/test_native_desktop.py::test_comparison_desktop_worker_persists_and_serves_verified_report `
+            tests/test_native_desktop.py::test_sbas_comparison_desktop_worker_persists_and_serves_report `
+            tests/test_native_pipeline.py::test_completed_native_resume_reverifies_product_before_reusing_receipt `
+            tests/test_v4_scene_worker.py
+          if ($LASTEXITCODE -ne 0) { throw "V4 Windows worker matrix failed with code $LASTEXITCODE." }
       - name: Download exact build artifacts
         uses: actions/download-artifact@v7.0.0
         with:

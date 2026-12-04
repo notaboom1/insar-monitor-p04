@@ -276,11 +276,10 @@ def validate_native_job(spec: dict[str, Any], *, allow_missing_esd_prior: bool =
             result["ps_execution"] = _ps_execution(spec.get("ps_execution"))
             if "stable_control_ids" in spec:
                 result["stable_control_ids"] = _ids(spec["stable_control_ids"], "stable_control_ids")
-            if "connections" in spec:
-                _fail("NETWORK_INVALID", "scene_ps always builds its measured reference-star network; omit connections")
+            if "connections" in spec or "pairs" in spec:
+                _fail("NETWORK_INVALID", "scene_ps always builds its measured reference-star network; omit pairs and connections")
         elif "ps_execution" in spec or "stable_control_ids" in spec:
             _fail("PS_CONFIG_INVALID", "ps_execution and stable_control_ids are supported only for scene_ps")
-        result["pairs"] = None
         if "pairs" in spec:
             if "connections" in spec or type(spec["pairs"]) is not list or not spec["pairs"]:
                 _fail("NETWORK_INVALID", "Supply a nonempty pairs list or connections, not both")
@@ -293,8 +292,8 @@ def validate_native_job(spec: dict[str, Any], *, allow_missing_esd_prior: bool =
                     _fail("NETWORK_INVALID", "Scene pairs must be unique and chronological")
                 pairs.append(edge)
             result["pairs"] = pairs
-        else:
-            connections = spec.get("connections", 2)
+        elif kind == "scene_sbas" and "connections" in spec:
+            connections = spec["connections"]
             if type(connections) is not int or connections < 1:
                 _fail("NETWORK_INVALID", "connections must be a positive integer")
             result["connections"] = connections
@@ -495,6 +494,27 @@ def _scene_reference_instant(scene_request, requested):
     _fail("REFERENCE_EPOCH_UNKNOWN", "SBAS reference epoch must identify a scene date or its exact UTC instant")
 
 
+def _esd_overlap_topology(matches):
+    """Return metadata-proven adjacent burst overlaps usable by the ESD path."""
+    overlaps = []
+    for (reference_top, secondary_top), (reference_bottom, secondary_bottom) in zip(matches, matches[1:]):
+        if (reference_bottom.index != reference_top.index + 1
+                or secondary_bottom.index != secondary_top.index + 1):
+            continue
+        reference_start = max(reference_top.sensing_start, reference_bottom.sensing_start)
+        reference_stop = min(reference_top.sensing_stop, reference_bottom.sensing_stop)
+        secondary_start = max(secondary_top.sensing_start, secondary_bottom.sensing_start)
+        secondary_stop = min(secondary_top.sensing_stop, secondary_bottom.sensing_stop)
+        common_overlap = min(reference_stop - reference_start, secondary_stop - secondary_start)
+        if common_overlap > 0:
+            overlaps.append({"reference_bursts": [reference_top.index, reference_bottom.index],
+                "secondary_bursts": [secondary_top.index, secondary_bottom.index],
+                "reference_overlap_seconds": float(reference_stop - reference_start),
+                "secondary_overlap_seconds": float(secondary_stop - secondary_start),
+                "common_overlap_seconds": float(common_overlap)})
+    return overlaps
+
+
 def _preflight_scene_job(normalized, plan):
     try:
         from isce2_s1.mosaic import GeoGrid, MosaicConfig
@@ -512,8 +532,8 @@ def _preflight_scene_job(normalized, plan):
             ps_points=normalized.get("ps_points"),
             atmospheric_files=normalized.get("atmospheric_files"),
             qualification_policy=normalized.get("qualification_policy"))
-        if (normalized["kind"] == "scene_sbas" and normalized.get("pairs") is None
-                and normalized.get("connections") != scene_request["parameters"]["connections"]):
+        if (normalized["kind"] == "scene_sbas" and "connections" in normalized
+                and normalized["connections"] != scene_request["parameters"]["connections"]):
             _fail("SCENE_NETWORK_MISMATCH", "Requested connections differ from the verified per-swath preparations")
         if normalized.get("scene_request") not in (None, scene_request):
             _fail("SCENE_PARAMETERS_MISMATCH", "Submitted scene request differs from the installed host's canonical parameters")
@@ -653,6 +673,7 @@ def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
     try:
         terrain = RegularDEM.load(normalized["dem"])
         common_mapping = {}
+        matched_bursts_by_date = {}
         for date, (_, swath) in by_date.items():
             if date == reference_date:
                 common_mapping[date] = [{"reference_burst": index, "secondary_burst": index,
@@ -661,6 +682,7 @@ def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
                 continue
             validate_pair(reference, swath)
             matches = match_bursts(reference, swath, terrain, selected=selected)
+            matched_bursts_by_date[date] = matches
             common_mapping[date] = [{"reference_burst": rb.index, "secondary_burst": sb.index,
                                      "reference_shape": [rb.lines, rb.samples],
                                      "secondary_shape": [sb.lines, sb.samples]}
@@ -670,6 +692,7 @@ def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
         plan["blocking_issues"].append({"code": getattr(exc, "code", "SAFE_GEOMETRY_PREFLIGHT_FAILED"), "message": str(exc)})
         return plan
 
+    esd_overlap_inventory = {}
     if pair.coregistration == "esd":
         if pair.esd_prior is None:
             plan["ready"] = False
@@ -688,6 +711,16 @@ def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
             except ValueError as exc:
                 plan["ready"] = False
                 plan["blocking_issues"].append({"code": getattr(exc, "code", "ESD_PRIOR_INVALID"), "message": str(exc)})
+        for date, (_, swath) in by_date.items():
+            if date == reference_date:
+                continue
+            overlaps = _esd_overlap_topology(matched_bursts_by_date.get(date, []))
+            esd_overlap_inventory[date] = overlaps
+            if not overlaps:
+                plan["ready"] = False
+                plan["blocking_issues"].append({"code": "ESD_OVERLAP_REQUIRED",
+                    "message": (f"ESD acquisition {swath.acquisition_id} needs at least two matching adjacent selected bursts "
+                                "with positive common sensing-time overlap; explicitly choose geometry coregistration for single-burst work")})
 
     try:
         edges = _network(sorted(dates), normalized.get("pairs"), normalized.get("connections", 2))
@@ -800,6 +833,7 @@ def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
                          "sensing_start_utc_seconds": burst.sensing_start} for burst in swath.bursts]}
         for _, swath in acquisitions], "reference_date": reference_date,
         "selected_reference_bursts": selected, "burst_mapping": common_mapping,
+        "esd_adjacent_overlap_by_acquisition": esd_overlap_inventory if pair.coregistration == "esd" else None,
         "network_pairs": [] if normalized["kind"] == "safe_ps" else [list(edge) for edge in edges],
         "looks": list(pair.looks), "temporal_support": {"epoch_dates": sorted(dates),
             "ps_support_by_burst": temporal_support} if normalized["kind"] == "safe_ps" else None}
@@ -905,6 +939,34 @@ def _persist_geometry_time_contract(product_directory, contract, job, *, resume=
         new_json(path, contract)
     record = _record(path, job)
     return {"file": path.name, "bytes": record["bytes"], "sha256": record["sha256"]}
+
+
+def _ps_output_geometry_time_contract(metadata):
+    """Make the product contract describe final PS arrays, retaining input units in lineage."""
+    contract = metadata.get("geometry_time_contract") if isinstance(metadata, dict) else None
+    if contract is None:
+        return None
+    if not isinstance(contract, dict) or contract.get("schema_version") != "insar-geometry-time-contract/1":
+        _fail("GEOMETRY_TIME_CONTRACT_INVALID", "PS input has an unsupported geometry/time contract")
+    source = _json_copy(contract)
+    units = source.get("units")
+    if not isinstance(units, dict) or not isinstance(units.get("displacement"), str) or not isinstance(units.get("velocity"), str):
+        _fail("GEOMETRY_TIME_CONTRACT_INVALID", "PS input contract must identify its displacement and velocity units")
+    final = _json_copy(source)
+    if units.get("displacement") != "mm" or units.get("velocity") != "mm/year":
+        source_bytes = json.dumps(source, sort_keys=True, ensure_ascii=True,
+            separators=(",", ":"), allow_nan=False).encode("ascii")
+        metadata["source_geometry_time_contract"] = source
+        final["processing_lineage"] = {"input_geometry_time_contract_sha256": hashlib.sha256(source_bytes).hexdigest(),
+            "input_units": {"displacement": units["displacement"], "velocity": units["velocity"]},
+            "output_units": {"displacement": "mm", "velocity": "mm/year"},
+            "conversion": "The PS engine writes result.h5 displacement_mm and velocity_mm_year arrays in canonical millimetres and millimetres per year."}
+    final["units"] = {**units, "displacement": "mm", "velocity": "mm/year"}
+    final["output_product"] = {"kind": "ps", "file": "result.h5",
+        "displacement_dataset": "displacement_mm", "velocity_dataset": "velocity_mm_year",
+        "displacement_units": "mm", "velocity_units": "mm/year"}
+    metadata["geometry_time_contract"] = final
+    return final
 
 
 def _unchanged(records):
@@ -1204,6 +1266,7 @@ def _load_ps(path, config, job, execution=None, cache_directory=None):
                     arrays[name] = handle[name]
     else:
         attrs = _read_json(source)
+        declared_dates = attrs.pop("dates", None)
         paths = attrs.pop("arrays", None)
         if type(paths) is not dict or set(paths) - set(_PS_ARRAYS):
             _fail("PS_INPUT_INVALID", "PS manifest requires canonical array path fields")
@@ -1220,6 +1283,13 @@ def _load_ps(path, config, job, execution=None, cache_directory=None):
         for name, path in mapped.items():
             records.append(_record(path, job))
             arrays[name] = np.load(path, mmap_mode="r", allow_pickle=False)
+        if declared_dates is not None:
+            if not isinstance(declared_dates, list):
+                _fail("PS_INPUT_INVALID", "PS manifest dates must be an array when declared")
+            observed_dates = [value.decode("ascii") if isinstance(value, bytes) else str(value)
+                              for value in arrays["dates"]]
+            if observed_dates != declared_dates:
+                _fail("PS_INPUT_INVALID", "PS manifest date summary differs from its canonical dates array")
     _object(attrs, ("schema", "wavelength_m", "reference_epoch", "phase_convention", "metadata"),
             ("schema", "wavelength_m", "reference_epoch", "phase_convention"), "PS manifest")
     if attrs["schema"] != "psinsar.stack/1":
@@ -1265,6 +1335,7 @@ def _pipeline_config(parameters):
 
 def _run_ps(stack, settings, directory, job, burst=None, *, execution=None, resume=False):
     execution = _ps_execution(execution)
+    _ps_output_geometry_time_contract(stack.metadata)
     if directory.is_symlink() or (directory.exists() and not resume):
         _fail("OUTPUT_NOT_NEW", "PS product directory already exists")
     state_name = "tiled_run_state.json" if execution["mode"] == "tiled" else "run_state.json"
@@ -1735,7 +1806,7 @@ def _safe_ps_stack(root, manifest, burst, settings, job, *, working_directory,
                 "epoch_date":ref_date,"physically_stable":"NOT_ESTABLISHED"},
             "mask_semantics":{"support":"finite measured geometry in every epoch and valid reference signal",
                 "component_datum":"PS output relative to selected reference point; independent components not merged"},
-            "units":{"coordinates":"degree and local ENU metre","displacement":"mm in result.h5","velocity":"mm/year in result.h5"}}
+            "units":{"coordinates":"degree and local ENU metre","displacement":"mm","velocity":"mm/year"}}
         metadata={"source_kind":"actual_common_reference_safe_stack","reference_date":ref_date,"burst":burst,
             "full_grid_shape":[h,w],"point_id_formula":"row * full_grid_width + column","point_selection":settings["points"],
             "requested_points":count,"admitted_points":point_count,"excluded_points_missing_common_geometry":count-point_count,
@@ -2068,7 +2139,8 @@ def _run_scene_job(spec, target, job, *, resume, state, commit_stage, records, p
         prepared = execution.get("ps_stack_input")
         if not isinstance(prepared, dict) or not isinstance(prepared.get("stack_path"), str):
             _fail("SCENE_PS_INPUT_MISSING", "Scene did not return a verified geographic PS stack")
-        stack, used = _load_ps(prepared["stack_path"], _pipeline_config(spec["parameters"]), job,
+        stack_manifest = Path(prepared["stack_path"]) / "stack.json"
+        stack, used = _load_ps(stack_manifest, _pipeline_config(spec["parameters"]), job,
             spec["ps_execution"], target / "ps_inputs" / "input_cache")
         records.extend(used)
         contract = stack.metadata.get("geometry_time_contract")
@@ -2083,6 +2155,7 @@ def _run_scene_job(spec, target, job, *, resume, state, commit_stage, records, p
                 stack.metadata["geometry_time_contract"] = contract
         product = _run_ps(stack, spec, target / "ps", job,
             execution=spec["ps_execution"], resume=resume)
+        contract = stack.metadata.get("geometry_time_contract")
         contract_record = _persist_geometry_time_contract(target / "ps", contract, job, resume=resume)
         commit_stage("ps", receipt_sha256=sha256_file(target / "ps" / (
             "tiled_run_state.json" if spec["ps_execution"]["mode"] == "tiled" else "run_state.json")),
@@ -2147,12 +2220,6 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
                 or not isinstance(state.get("completed_stages"), dict)
                 or not isinstance(state.get("attempts"), list)):
             _fail("RESUME_IDENTITY_CHANGED", "request, configuration, or processing engine changed")
-        if state.get("status") == "COMPLETED":
-            receipt_path = target / "job.json"
-            if (not receipt_path.is_file() or receipt_path.is_symlink()
-                    or sha256_file(receipt_path) != state.get("receipt_sha256")):
-                _fail("RESUME_CHECKPOINT_CORRUPT", "completed native job receipt changed")
-            return _read_json(receipt_path)
         if resume and state.get("status") == "RUNNING":
             active_number = state.get("active_attempt")
             for previous in reversed(state["attempts"]):

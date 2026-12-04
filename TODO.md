@@ -1,5 +1,53 @@
 # Наступні задачі InSAR Monitor
 
+## Аудит кінцевого маршруту продукту 2026-12-04
+
+- [x] **A03 — scene network normalization.** Canonical scene specs are idempotent: omitted defaults stay omitted, explicit SBAS pairs/connections survive, and scene PS keeps its measured reference-star network.
+- [x] **A04 — multi-date ESD prior.** Validate the complete parent table, retain its canonical hash and evidence identity, and dispatch only the exact child-pair subset. Scene stacks record per-swath scopes, including different acquisition IDs.
+- [x] **ESD overlap preflight.** ESD jobs are blocked before queueing unless selected matching adjacent bursts have positive within-acquisition sensing-time overlap. Geometry remains an explicit separate mode.
+- [x] **A05 — PS product units.** Final PS sidecars describe `result.h5` in `mm` / `mm/year`; source-unit provenance and conversion lineage are retained.
+- [x] **A06 — observation CSV.** Use the verified sidecar contract and hash-bound geometry path for prepared, SAFE, and scene-style products; preserve exact acquisition instants, selected identity, coordinates, reference, LOS, component and fit support.
+- [x] Targeted regression run: **10 passed** on Python 3.12.16. This was a focused synthetic suite, not the full repository suite. Detailed scope and coverage limits: [SUPPORT_EVIDENCE_MATRIX_2026-12-04_UK.md](docs/SUPPORT_EVIDENCE_MATRIX_2026-12-04_UK.md).
+- [x] Keep `scientific_readiness=NOT_VALIDATED` and `scientific_acceptance=false`.
+
+Зміни залишені локально й не закомічені; база — source HEAD `43c47f3ded1f6fd8851c32bb1657adb1a2839970` на `main`. У цій перевірці реальне виконання scene SAFE/SLC стека не запускалося: scene coverage охоплює idempotent admission, per-swath ESD scope та HTTP route з job-relative sidecar fixture.
+
+## Native-product observation adapter V1 — 2026-12-04
+
+- [x] Додати версійований bounded observation bundle для завершеного PS/SBAS продукту з точним product/receipt/data identity, хешами джерел і geometry/time contract.
+- [x] Вимагати точний PS `point_id` або SBAS `row`/`column` для JSON/HDF5 bundle; заморожувати вибрані date labels та UTC instants у selection plan.
+- [x] Видавати canonical JSON та HDF5 з того самого snapshot; зробити compatibility CSV похідним поданням цього bundle.
+- [x] Позначати відсутню PS displacement uncertainty як `NOT_PROVIDED`; відокремлювати fit standard error від joint temporal covariance; переносити наявну SBAS uncertainty/covariance зі scope.
+- [x] Виконати V1 endpoint acceptance для prepared, SAFE та scene-style PS/SBAS; перевірити JSON/HDF5/CSV parity, SBAS covariance round-trip і hash-change rejection. Цільові acceptance тести: 5 passed; prepared SBAS covariance rerun: 1 passed. Scene worker execution і real-data acceptance лишаються окремими відкритими межами.
+- [x] Залишити scientific readiness `NOT_VALIDATED`; на момент закриття V1 наступний V2 comparison/report ще не починався.
+
+## Product-bound comparison runner V2 — 2026-12-04
+
+- [x] Додати `insar-comparison-request/1` і content-addressed `insar-comparison-report/1` із create-only записом та повторною перевіркою report hash. PASS, FAIL і BLOCKED зберігаються окремо від scientific readiness.
+- [x] Реалізувати `PS_PRODUCT_NUMERICAL/1` через exact completed-job inventory та існуючі PS integrity verifier / `psinsar.validation.compare_results`. Admission вимагає exact UTC axis, grid/support, output units/sign, component datum, координати вибраних point IDs і policy freeze до candidate job submission.
+- [x] Реалізувати `SBAS_PRODUCT_NUMERICAL/1` для hash-verified completed native SBAS продуктів: exact grid/time/sign/units/component datum, common pixel + epoch rebase, coverage/exclusions та bias/RMSE/max error для displacement і velocity.
+- [x] Додати reproducible SBAS source/runtime fingerprint до run receipt і HDF5; перевіряти fingerprint у product verifier. Старі продукти без нього не проходять V2 admission.
+- [x] Додати `GNSS_RELATIVE_LOS/1` adapter до чинного quality evaluator. Новий `insar-relative-los/2` вимагає engine SHA-256 та artifact source ID, а V2 перевіряє engine bytes через quality manifest; старий формат без цього лишається `BLOCKED`.
+- [x] Цільовий синтетичний acceptance `tests/test_comparison.py`: **27 passed** — good/bad PS і SBAS references, несумісні grid/time/sign/datum, late policy, missing support, hash tampering та immutable report; GNSS v1 BLOCKED і v2 hash-bound PASS.
+- [x] V3 CLI: `insar-monitor compare-products REQUEST --reports-dir DIR` запускає версійований JSON request і створює immutable report.
+- [x] V3 desktop: вибір завершеного native candidate; для SBAS — другого native SBAS reference, для PS — незалежного PS reference descriptor з перевірним receipt. Policy/plan JSON і фонова queue action; чисельна робота не виконується в HTTP handler.
+- [x] V3 desktop acceptance: `tests/test_comparison.py`, `tests/test_comparison_cli.py` та `tests/test_native_desktop.py` — **67 passed**. Локальний UI перевірено з completed PS fixture: показує незалежний PS reference descriptor, пояснення хешів, policy/plan та вимкнену submit-дію до заповнення descriptor. Scientific readiness залишається `NOT_VALIDATED`.
+- [x] Не підвищувати scientific readiness: лишити `NOT_VALIDATED` / `scientific_acceptance=false`.
+
+Детальний контракт і межі: [V2_COMPARISON_RUNNER_UK.md](docs/V2_COMPARISON_RUNNER_UK.md).
+
+## Actual worker chain V4 — 2026-12-04
+
+- [x] Перевірити реальний desktop queue/child worker для шести job kinds: prepared `sbas` і `ps`, `safe_sbas` і `safe_ps`, `scene_sbas` і `scene_ps`.
+- [x] Для scene SBAS і PS пройти preflight → submit → worker completion → відкрити карту/піксель → observation bundle export; перевірити числові reference assertions та відхилення geometry tamper.
+- [x] Перевірити PS standard і tiled на SAFE та scene маршрутах.
+- [x] Перевірити resume завершеного native SBAS stage: валідний продукт зберігає receipt; модифікований HDF5 продукт відхиляється verifier-ом. Цей scope не є перевіркою recovery перерваного SAFE/SLC processing.
+- [x] Два завершені SBAS worker jobs подано у comparison queue; перевірені збережений report і числовий `NUMERICAL_PASS`. `scientific_readiness` лишається `NOT_VALIDATED`, `scientific_acceptance=false`.
+- [x] Локальний Windows acceptance-набір V4: **12 passed** на Python 3.12.16 з коротким `basetemp`; набір включає всі шість routes, PS standard/tiled, resume, map/export, tamper та comparison reports.
+- [x] Додати до `native-desktop-acceptance.yml` V4 acceptance-набір для точного checkout SHA перед portable/NSIS package acceptance.
+- [ ] Hosted build portable ZIP/NSIS і Windows acceptance для SHA з цими змінами ще не запущені: робоче дерево локальне, `makensis` на хості відсутній. Потрібна публікація конкретного commit і запуск workflow.
+- [ ] Реальний non-holdout SAFE/POE/DEM pilot лишається окремим наступним scope; scientific acceptance не заявляється.
+
 ## Release follow-up 2026-12-03
 
 - [x] Зібрати справжній Windows PS wheel із `pskernels.dll`, встановити поза source tree

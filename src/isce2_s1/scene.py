@@ -21,6 +21,7 @@ from .geometry import RegularDEM
 from .mosaic import (GeoGrid, MosaicConfig, RadarLayer, measure_overlaps,
                      mosaic_pair, solve_stack_phase_offsets)
 from .pipeline import PairConfig, _dem_identity, prepare_swath, process_pair
+from .esd_prior import esd_prior_sha256, subset_esd_prior, validate_esd_prior_scope
 from .runtime import (Deadline, check_cancelled, close_memmaps, reserve_output, write_json,
                       sha256_file, input_fingerprints)
 from .stack import process_stack
@@ -409,6 +410,21 @@ def _failure(root, record, exc, started):
     write_json(root / "manifest.json", record)
 
 
+def _scene_esd_prior_scopes(by_swath, swaths, reference_date, value):
+    if value is None:
+        raise ProcessingError("ESD_PRIOR_MISSING",
+            "ESD scene stacks require a declared prior for every exact reference/secondary acquisition pair")
+    pairs_by_swath = {}
+    for name in swaths:
+        reference = by_swath[name][reference_date][1]
+        pairs_by_swath[name] = [(reference.acquisition_id, item[1].acquisition_id)
+            for date, item in by_swath[name].items() if date != reference_date]
+    all_pairs = list(dict.fromkeys(pair for values in pairs_by_swath.values() for pair in values))
+    if not all_pairs:
+        raise ProcessingError("ESD_PRIOR_PAIRS", "ESD scene stacks require at least one secondary acquisition")
+    return validate_esd_prior_scope(value, all_pairs), pairs_by_swath, all_pairs
+
+
 def _artifacts(root, *, cancelled=None):
     # Store checksums of the combined deliverables; child manifests retain
     # checksums/provenance for the original per-swath processing products.
@@ -519,6 +535,16 @@ def process_scene_stack(acquisitions, dem, output_directory, *, grid, swaths=("I
     root = reserve_output(output_directory, inputs)
     started = time.monotonic()
     record = _start_record("ISCE2_S1_GEOGRAPHIC_SCENE_STACK", root, config, mosaic_config, grid, swaths, terrain, qualification)
+    esd_pairs_by_swath = {}
+    parent_esd_prior = None
+    if config.coregistration == "esd":
+        parent_esd_prior, esd_pairs_by_swath, all_esd_pairs = _scene_esd_prior_scopes(
+            by_swath, swaths, reference_date, config.esd_prior)
+        record["esd_prior_parent"] = {"scope": "complete_scene_stack_by_swath",
+            "sha256": esd_prior_sha256(parent_esd_prior), "pair_count": len(parent_esd_prior["pairs"]),
+            "table": parent_esd_prior,
+            "swath_pairs": {name: [list(pair) for pair in values]
+                for name, values in esd_pairs_by_swath.items()}}
     acquisition_instants = [by_swath[swaths[0]][date][1].acquisition_instant_utc for date in dates]
     swath_instants = {name: [by_swath[name][date][1].acquisition_instant_utc for date in dates] for name in swaths}
     record.update(dates=dates, pairs=[list(edge) for edge in edges], reference_date=reference_date,
@@ -533,8 +559,13 @@ def process_scene_stack(acquisitions, dem, output_directory, *, grid, swaths=("I
         for name in swaths:
             check_cancelled(deadline)
             directory = root / "subswaths" / name
+            child_config = replace(config, swath=name, unwrap=False, filter_alpha=None)
+            if parent_esd_prior is not None:
+                child_config = replace(child_config,
+                    esd_prior=subset_esd_prior(parent_esd_prior, esd_pairs_by_swath[name],
+                                               parent_pairs=all_esd_pairs))
             result = process_stack(per_swath[name], terrain, directory, reference_date=reference_date,
-                pairs=edges, connections=connections, config=replace(config, swath=name, unwrap=False, filter_alpha=None),
+                pairs=edges, connections=connections, config=child_config,
                 atmospheric_files=atmospheric_files, export_mintpy=False,
                 export_ps_candidates=export_ps_candidates,
                 progress=_tagged_progress(progress, swath=name), cancelled=deadline)
@@ -557,6 +588,17 @@ def process_scene_stack(acquisitions, dem, output_directory, *, grid, swaths=("I
                             "atmosphere": result.get("atmosphere"), "terrain_visibility": result.get("terrain_visibility"),
                             "terrain_visibility_applied": config.terrain_visibility}))
             write_json(root / "manifest.json", record)
+        if parent_esd_prior is not None:
+            evidence_path = parent_esd_prior["source"].get("evidence_path")
+            if evidence_path:
+                resolved_evidence = Path(evidence_path).resolve(strict=True)
+                evidence = next((item for item in record.get("inputs", [])
+                    if Path(item["path"]).resolve() == resolved_evidence), None)
+                if evidence is None:
+                    raise ProcessingError("ESD_PRIOR_EVIDENCE_MISSING",
+                        "Full parent ESD prior evidence was not included in the scene input inventory")
+                record["esd_prior_parent"]["evidence"] = {key: evidence[key]
+                    for key in ("path", "bytes", "sha256")}
         measurements = [measure_overlaps(all_layers[tuple(edge)], terrain, grid, mosaic_config,
                         cancelled=deadline, progress=_tagged_progress(progress, pair=list(edge))) for edge in edges]
         record["overlap_measurements"] = measurements

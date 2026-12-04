@@ -24,7 +24,8 @@ from .pipeline import (GEOMETRY_KEYS, VISIBILITY_KEYS, PairConfig, _dem_identity
                        load_mmap, prepare_swath, process_pair, processing_capabilities,
                        _product_disk_bytes, _unwrap_work_disk_bytes)
 from .acceptance import engine_fingerprint, prepare_qualification, finalize_qualification
-from .esd_prior import prior_for_pair, validate_esd_prior_scope
+from .esd_prior import (esd_prior_sha256, prior_for_pair, subset_esd_prior,
+                        validate_esd_prior_scope)
 from .temporal import build_closure_products
 from .phase import interferogram
 from .runtime import (Deadline, assert_inputs_unchanged, check_cancelled, close_memmaps,
@@ -331,12 +332,13 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
         raise ProcessingError('REFERENCE_DATE','Reference YYYYMMDD must be one of the acquisitions')
     ref_item,reference=by_date[reference_date]
     esd_priors={}
+    parent_esd_prior=None
     if config.coregistration=='esd':
         if config.esd_prior is None:
             raise ProcessingError('ESD_PRIOR_MISSING','ESD stacks require a declared prior for every exact reference/secondary acquisition pair')
         expected_pairs=[(reference.acquisition_id,swath.acquisition_id)
                         for date,(_,swath) in by_date.items() if date!=reference_date]
-        validate_esd_prior_scope(config.esd_prior,expected_pairs)
+        parent_esd_prior=validate_esd_prior_scope(config.esd_prior,expected_pairs)
         for date,(_,swath) in by_date.items():
             if date!=reference_date:
                 esd_priors[date]=prior_for_pair(config.esd_prior,reference.acquisition_id,swath.acquisition_id,
@@ -386,6 +388,9 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
         'started_utc':datetime.now(timezone.utc).isoformat(),'engine_fingerprint':engine_identity,
         'qualification_request':qualification,'required_capabilities':capabilities,
         'dem':dem_identity,'coregistered':{},'bursts':{},'exports':{},'ps_candidate_sources':{},
+        'esd_prior_parent':(None if parent_esd_prior is None else {
+            'scope':'complete_reference_stack','sha256':esd_prior_sha256(parent_esd_prior),
+            'pair_count':len(parent_esd_prior['pairs']),'table':parent_esd_prior}),
         'esd_priors':esd_priors,'esd_preflight':{},
         'atmosphere':{'applied':atmospheric_files is not None,
                       'reference_model':'epoch delay differences relative to common master'},
@@ -410,6 +415,17 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
             files.append(Path(config.esd_prior['source']['evidence_path']))
         files.extend(atmosphere_paths)
         record['inputs']=input_fingerprints(files,cancelled=deadline)
+        if parent_esd_prior is not None:
+            evidence_path=parent_esd_prior['source'].get('evidence_path')
+            if evidence_path:
+                resolved_evidence=Path(evidence_path).resolve(strict=True)
+                evidence=next((item for item in record['inputs']
+                    if Path(item['path']).resolve()==resolved_evidence),None)
+                if evidence is None:
+                    raise ProcessingError('ESD_PRIOR_EVIDENCE_MISSING',
+                        'Full parent ESD prior evidence was not included in the input inventory')
+                record['esd_prior_parent']['evidence']={key:evidence[key]
+                    for key in ('path','bytes','sha256')}
         # In PS-only mode retain the common-reference SLC/geometric inputs but
         # skip network IFGs, looked products, closure and unwrap work arrays.
         pixels=sum(b.lines*b.samples for b in bursts)
@@ -439,7 +455,10 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
             emit({'stage':'coregister_acquisition','date':date,'index':index,'total':len(dates)-1})
             item,_=by_date[date]
             pair_dir=root/'coregistered'/date
-            coreg_config=replace(config,unwrap=False,filter_alpha=None)
+            child_prior=(subset_esd_prior(parent_esd_prior,
+                [(reference.acquisition_id,by_date[date][1].acquisition_id)], parent_pairs=expected_pairs)
+                if parent_esd_prior is not None else config.esd_prior)
+            coreg_config=replace(config,unwrap=False,filter_alpha=None,esd_prior=child_prior)
             def pair_progress(event, acquisition_date=date):
                 if event.get('stage') in {'esd_preflight','esd_estimate'}:
                     diagnostic={**event,'date':acquisition_date,'prior':esd_priors.get(acquisition_date)}

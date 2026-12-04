@@ -87,16 +87,45 @@ def main(argv=None):
         print("Worker handshake accepted", flush=True)
         if cancelled():
             raise InterruptedError("Processing cancelled before launch")
+        specification = read_json(directory / "request.json")
+        kind = specification["kind"]
+        if kind == "comparison":
+            print("Building hash-bound product descriptors", flush=True)
+            # Complete scientific C-extension imports before starting the raw
+            # stdin watchdog, matching the native pipeline's Windows startup
+            # ordering. Numerical comparison itself remains in this worker.
+            import h5py as _h5py
+            import numpy as _numpy
+            from scipy.linalg import solve_triangular as _solve_triangular
+            from scipy.sparse.csgraph import dijkstra as _dijkstra
+            from scipy.sparse.linalg import lsmr as _lsmr, splu as _splu
+            from psinsar.io import read_result as _read_ps_result
+            from psinsar.validation import compare_results as _compare_ps_results
+            from .processing.native_sbas_workflow import verify_native_sbas_output as _verify_sbas
+            progress({"stage": "VERIFYING_SELECTED_PRODUCTS", "fraction": 0.1})
+            from .desktop_comparison import run_desktop_comparison
+            threading.Thread(target=watch_parent, name="desktop-parent-watch", daemon=True).start()
+            if cancelled():
+                raise InterruptedError("Comparison cancelled before launch")
+            comparison = run_desktop_comparison(directory, specification)
+            if cancelled():
+                raise InterruptedError("Comparison cancelled before report publication")
+            result = {"schema_version": "insar-native-job-result/1", "state": "COMPLETED",
+                "kind": "comparison", "scientific_readiness": "NOT_VALIDATED",
+                "scientific_acceptance": False, "products": [], "comparison_report": comparison}
+            (directory / "output").mkdir(mode=0o700, exist_ok=True)
+            atomic_json(directory / "output" / "job.json", result)
+            atomic_json(directory / "result.json", result)
+            print(f"Comparison report {comparison['report_sha256']} persisted", flush=True)
+            return 0
         print("Loading native processing pipeline", flush=True)
         from .processing.native_pipeline import run_native_job
-        specification = read_json(directory / "request.json")
         # Warm native/scientific imports before starting the stdin watchdog. On
         # Windows, a blocked stdin reader can deadlock NumPy's C-extension init.
         import h5py
         from scipy.linalg import solve_triangular as _solve_triangular
         from scipy.sparse.csgraph import dijkstra as _dijkstra
         from scipy.sparse.linalg import lsmr as _lsmr, splu as _splu
-        kind = specification["kind"]
         if kind == "sbas":
             from .processing.native_sbas_workflow import run_native_sbas as _run_native_sbas
         elif kind == "ps":

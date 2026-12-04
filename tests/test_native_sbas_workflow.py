@@ -44,6 +44,8 @@ def test_whole_hdf5_workflow_matches_analytic_result_and_preserves_inputs(tmp_pa
     out = tmp_path / "output with spaces"
     report = run_native_sbas(source, out, config=config())
     assert report["state"] == "COMPLETED"
+    assert report["engine"]["algorithm"] == "sha256-canonical-engine-source-manifest-v1"
+    assert len(report["engine"]["sha256"]) == 64
     assert report["pixel_counts"] == {"REFERENCE_ANCHOR": 1, "SOLVED": 3,
                                       "DISCONNECTED": 1, "NO_DATA": 1, "ILL_CONDITIONED": 0}
     assert not report["scientific_acceptance"]
@@ -62,6 +64,7 @@ def test_whole_hdf5_workflow_matches_analytic_result_and_preserves_inputs(tmp_pa
     disconnected = read_native_sbas_pixel(out, 0, 3)
     assert disconnected["status_code"] == 3 and np.isnan(disconnected["timeseries_m"]).all()
     with h5py.File(out / "native_sbas.h5", "r") as data:
+        assert data.attrs["ENGINE_SHA256"] == report["engine"]["sha256"]
         assert data["cycleCount"][0, 1] == 1 and data["cycleCount"][0, 2] == 0
         assert np.isnan(data["closureRMS"][0, 2])
         assert data["temporalCoherence"][0, 2] == pytest.approx(1)

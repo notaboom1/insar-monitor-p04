@@ -302,12 +302,15 @@ def _evaluate(documents: dict[str, dict], artifacts: dict[str, dict]) -> dict[st
     for source in control.sources:
         _source(source.source_id, artifacts, digest=source.sha256)
 
-    sar = _keys(documents["sar"], {"schema_version", "product_id", "claim", "units", "positive_direction",
+    sar_document = documents["sar"]
+    sar_schema = sar_document.get("schema_version") if isinstance(sar_document, Mapping) else None
+    sar = _keys(sar_document, {"schema_version", "product_id", "claim", "units", "positive_direction",
         "frame_id", "coordinate_epoch_utc", "interval_start_utc", "interval_end_utc", "reference_id",
         "processing_snapshot_sha256", "comparison_plan_sha256", "source_id", "processor", "phase_ambiguity_status", "phase_evidence_source_id",
         "selection_lineage_ids", "fitting_control_lineage_ids", "estimation_physical_cluster_ids",
         "observations", "covariance_m2", "covariance_scope"}, "SAR product")
-    if (sar["schema_version"] != "insar-relative-los/1" or sar["claim"] != CLAIM or sar["units"] != "m" or
+    if (sar_schema not in {"insar-relative-los/1", "insar-relative-los/2"}
+            or sar["schema_version"] != sar_schema or sar["claim"] != CLAIM or sar["units"] != "m" or
             sar["positive_direction"] != "TOWARD_SATELLITE_POSITIVE"):
         _fail("QUALITY_OBSERVABLE_MISMATCH", "SAR quantity, sign and units must match the declared contrast")
     for name in ("product_id", "frame_id", "reference_id"):
@@ -316,11 +319,17 @@ def _evaluate(documents: dict[str, dict], artifacts: dict[str, dict]) -> dict[st
     _source(sar["phase_evidence_source_id"], artifacts)
     if native["sha256"] in {x.sha256 for x in control.sources}:
         _fail("QUALITY_CIRCULAR_EVIDENCE", "SAR and control source artifacts must be distinct")
-    processor = _keys(sar["processor"], {"name", "version", "branch"}, "processor")
+    processor_fields = {"name", "version", "branch"}
+    if sar_schema == "insar-relative-los/2":
+        processor_fields |= {"engine_sha256", "engine_source_id"}
+    processor = _keys(sar["processor"], processor_fields, "processor")
     for name, value in processor.items():
         _text(value, f"processor.{name}")
     if processor["branch"] not in {"SBAS", "PS"}:
         _fail("QUALITY_PROCESSOR_SCOPE", "processor branch must explicitly identify SBAS or PS")
+    if sar_schema == "insar-relative-los/2":
+        engine_sha256 = _hash(processor["engine_sha256"], "processor.engine_sha256")
+        _source(processor["engine_source_id"], artifacts, digest=engine_sha256)
     if sar["processing_snapshot_sha256"] != protocol["processing_snapshot_sha256"]:
         _fail("QUALITY_PROCESSING_CHANGED", "SAR processing configuration differs from the frozen protocol")
     if sar["comparison_plan_sha256"] != protocol["comparison_plan_sha256"]:
@@ -506,7 +515,9 @@ def _evaluate(documents: dict[str, dict], artifacts: dict[str, dict]) -> dict[st
     decision = "FAIL" if any(g["status"] == "FAIL" for g in gates) else "INCONCLUSIVE" if any(g["status"] == "INCONCLUSIVE" for g in gates) else "PASS"
     return {"scientific_decision": decision, "scope": {"claim": CLAIM, "units": "m", "positive_direction": "TOWARD_SATELLITE_POSITIVE",
             "frame_id": plan["frame_id"], "coordinate_epoch_utc": plan["coordinate_epoch_utc"], "reference_id": plan["sar_reference_id"],
-            "interval_start_utc": plan["interval_start_utc"], "interval_end_utc": plan["interval_end_utc"], "processor": dict(processor)},
+            "interval_start_utc": plan["interval_start_utc"], "interval_end_utc": plan["interval_end_utc"],
+            "processing_snapshot_sha256": sar["processing_snapshot_sha256"],
+            "comparison_plan_sha256": sar["comparison_plan_sha256"], "processor": dict(processor)},
         "protocol_id": protocol["protocol_id"], "protocol_sha256": canonical_hash(protocol), "product_id": sar["product_id"],
         "comparison_ids": output_ids, "control_observation_ids": selected, "target_physical_clusters": sorted(target_clusters),
         "observed_los_change_m": observed.tolist(), "control_los_change_m": expected.values.tolist(),

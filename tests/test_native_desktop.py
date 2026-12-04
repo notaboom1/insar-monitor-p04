@@ -1,11 +1,14 @@
 """Real local HTTP/process boundary tests; analytic scenes exist only in tests."""
 from dataclasses import asdict
+import csv
 import hashlib
 import insar_monitor.desktop_jobs as desktop_jobs_module
 import importlib.metadata
 import io
 import json
+import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import threading
@@ -22,6 +25,8 @@ from insar_monitor.desktop_jobs import (LocalJobQueue, QueueBusyError, QueueUnav
                                         _worker_python, atomic_json,
                                         read_json, sha256_file, worker_lease_busy)
 from insar_monitor.processing.native_sbas_io import create_native_stack
+from psinsar.io import read_stack, write_stack
+from test_native_pipeline import _ps_input, _safe_input
 
 ORIGIN = "http://127.0.0.1:8765"
 TOKEN = "test-only-bootstrap-capability-123456789"
@@ -40,6 +45,39 @@ def specification(tmp_path, width=8):
         "parameters":{"reference_pixel":[0,0],"reference_epoch":0,"uncertainty_mode":"residual_iid"}}
 
 
+def contracted_sbas_specification(tmp_path):
+    spec = specification(tmp_path)
+    geometry = tmp_path / "geometryRadar.h5"
+    with h5py.File(geometry, "w") as handle:
+        handle.create_dataset("latitude", data=np.full((2, 8), 50.))
+        handle.create_dataset("longitude", data=np.broadcast_to(30. + np.arange(8)[None, :] * .001, (2, 8)))
+    instants = ["2020-01-01T03:00:00.000000Z", "2020-02-01T03:00:00.000000Z",
+                "2020-03-01T03:00:00.000000Z"]
+    contract = {"schema_version": "insar-geometry-time-contract/1", "grid_id": hashlib.sha256(b"grid").hexdigest(),
+        "grid": {"kind": "radar_grid_row_column", "height": 2, "width": 8,
+            "product_shape": [2, 8]},
+        "geometry_asset": {"name": geometry.name, "bytes": geometry.stat().st_size,
+            "sha256": sha256_file(geometry)},
+        "time": {"date_labels": ["2020-01-01", "2020-02-01", "2020-03-01"],
+            "axis_time_basis": "UTC_INSTANT", "acquisition_time_basis": "UTC_INSTANT",
+            "acquisition_instants_utc": instants},
+        "los": {"positive": "toward_satellite"},
+        "units": {"displacement": "m", "velocity": "m/year"},
+        "spatial_reference": {"pixel_row_column": [0, 0], "epoch_index": 0,
+            "epoch": "2020-01-01", "physically_stable": "NOT_ESTABLISHED"},
+        "mask_semantics": {"component_datum": "input components; output relative to selected pixel and epoch",
+            "valid": "native status==VALID and finite"}}
+    source = tmp_path / "contracted-native-stack.h5"
+    spec["input"] = str(source.resolve())
+    pairs = np.array([[0, 1], [1, 2], [0, 2]])
+    data = np.zeros((3, 2, 8))
+    data[:, :, 1:] = np.array([.001, .002, .003])[:, None, None]
+    create_native_stack(source, instants, pairs,
+        data, np.ones(data.shape, dtype=bool), time_basis="UTC_INSTANT",
+        components=np.ones(data.shape, dtype=np.uint8), metadata={"geometry_time_contract": contract})
+    return spec, geometry
+
+
 def finish(queue, job_id, timeout=30):
     deadline = time.monotonic()+timeout
     while time.monotonic()<deadline:
@@ -53,6 +91,101 @@ def finish(queue, job_id, timeout=30):
 def client_for(tmp_path):
     app = create_desktop_app(tmp_path / "desktop",bootstrap_token=TOKEN,origin=ORIGIN)
     return TestClient(app,base_url=ORIGIN,client=("127.0.0.1",55000))
+
+
+def use_source_tree_for_worker(monkeypatch):
+    source_root = str(Path(__file__).resolve().parents[1] / "src")
+    existing_pythonpath = os.environ.get("PYTHONPATH", "")
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join(value for value in (source_root, existing_pythonpath) if value))
+
+
+def serve_completed_product_as_scene(client, job_id, scene_kind):
+    queue = client.app.state.queue
+    original_get = queue.get
+    record = original_get(job_id)
+    product = record["result"]["products"][0]
+    output = Path(record["output_directory"])
+    product_directory = output / product["directory"]
+    contract_path = product_directory / "geometry_time_contract.json"
+    contract = json.loads(contract_path.read_text(encoding="utf-8"))
+    asset = contract["geometry_asset"]
+    source = Path(queue.request(job_id)["input"]).resolve(strict=True).parent / asset["name"]
+    destination = product_directory / asset["name"]
+    shutil.copy2(source, destination)
+    asset["path_relative_to_job"] = (Path(product["directory"]) / asset["name"]).as_posix()
+    contract_path.write_text(json.dumps(contract, ensure_ascii=False, sort_keys=True), encoding="utf-8")
+    descriptor = {"file": contract_path.name, "bytes": contract_path.stat().st_size,
+        "sha256": sha256_file(contract_path)}
+
+    def get_with_scene_kind(selected_job_id):
+        current = original_get(selected_job_id)
+        if selected_job_id == job_id:
+            current["kind"] = scene_kind
+            current["result"]["products"][0]["geometry_time_contract"] = descriptor
+            current["completion"]["products"][0]["geometry_time_contract"] = descriptor
+        return current
+
+    queue.get = get_with_scene_kind
+
+
+def assert_observation_bundle_parity(client, job_id, headers, selector, *, date_labels=None, expected_product=None):
+    params = dict(selector)
+    if date_labels is not None:
+        params["date_label"] = list(date_labels)
+    root = f"/api/jobs/{job_id}/observations"
+    json_response = client.get(root + ".bundle.json", params=params, headers=headers)
+    assert json_response.status_code == 200, json_response.text
+    bundle = json_response.json()
+    digest = bundle["bundle_sha256"]
+    assert json_response.headers["x-insar-bundle-sha256"] == digest
+    core = {key: value for key, value in bundle.items() if key != "bundle_sha256"}
+    canonical = json.dumps(core, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+                           allow_nan=False).encode("utf-8")
+    assert hashlib.sha256(canonical).hexdigest() == digest
+    assert bundle["schema_version"] == "insar-observation-bundle/1"
+    assert bundle["scientific_readiness"] == "NOT_VALIDATED"
+    assert bundle["scientific_acceptance"] is False
+    assert bundle["selection"]["temporal"]["date_labels"] == [item["date_label"] for item in bundle["epochs"]]
+    assert any(item["role"] == "final_product" and item["verification"] == "BYTE_VERIFIED"
+               for item in bundle["artifacts"])
+    roles = {item["role"] for item in bundle["artifacts"]}
+    assert {"job_request", "job_result", "pipeline_receipt", "engine_receipt",
+            "final_product", "geometry_time_contract"} <= roles
+    assert any(role.startswith("input:") for role in roles)
+    assert all(len(item["sha256"]) == 64 for item in bundle["artifacts"])
+    if expected_product is not None:
+        assert bundle["product"]["directory"] == expected_product["directory"]
+        assert bundle["product"]["data_artifact"]["sha256"] == expected_product["data_sha256"]
+
+    csv_response = client.get(root + ".csv", params=params, headers=headers)
+    assert csv_response.status_code == 200, csv_response.text
+    assert csv_response.headers["x-insar-bundle-sha256"] == digest
+    rows = list(csv.DictReader(io.StringIO(csv_response.content.decode("utf-8-sig"))))
+    assert len(rows) == len(bundle["epochs"])
+    for row, epoch in zip(rows, bundle["epochs"]):
+        assert row["date_label"] == epoch["date_label"]
+        assert row["acquisition_time_utc"] == (epoch["acquisition_time_utc"] or "")
+        if epoch["valid"]:
+            assert float(row["displacement_mm"]) == pytest.approx(epoch["displacement_mm"], abs=1e-10)
+        else:
+            assert row["displacement_mm"] == ""
+
+    h5_response = client.get(root + ".bundle.h5", params=params, headers=headers)
+    assert h5_response.status_code == 200, h5_response.text
+    assert h5_response.headers["x-insar-bundle-sha256"] == digest
+    with h5py.File(io.BytesIO(h5_response.content), "r") as handle:
+        assert handle.attrs["bundle_sha256"] == digest
+        assert not bool(handle.attrs["scientific_acceptance"])
+        hdf5_bundle = json.loads(handle["canonical_json_utf8"][:].tobytes().decode("utf-8"))
+        assert hdf5_bundle == bundle
+        expected_values = [np.nan if item["displacement_mm"] is None else item["displacement_mm"]
+                           for item in bundle["epochs"]]
+        np.testing.assert_allclose(handle["displacement_mm"][:], expected_values, equal_nan=True)
+        np.testing.assert_array_equal(handle["valid"][:], [item["valid"] for item in bundle["epochs"]])
+        uncertainty = bundle["measurement"]["displacement_uncertainty"]
+        assert ("displacement_standard_deviation_mm" in handle) == (uncertainty["availability"] == "AVAILABLE")
+        assert ("displacement_covariance_mm2" in handle) == (uncertainty["covariance_availability"] == "AVAILABLE")
+    return bundle
 
 
 def authenticate(client):
@@ -249,6 +382,161 @@ def test_real_http_job_worker_map_and_timeseries_round_trip(tmp_path):
         assert rejected.status_code == 400 and "inventory" in rejected.text
 
 
+def test_http_observation_export_reads_verified_prepared_sbas_contract_and_geometry(tmp_path):
+    spec, geometry = contracted_sbas_specification(tmp_path)
+    spec["parameters"]["store_covariance"] = True
+    original_geometry = geometry.read_bytes()
+    with client_for(tmp_path) as client:
+        headers = authenticate(client)
+        submitted = client.post("/api/jobs", json={"specification": spec}, headers=headers)
+        assert submitted.status_code == 201, submitted.text
+        job_id = submitted.json()["id"]
+        record = finish(client.app.state.queue, job_id)
+        assert record["state"] == "COMPLETED", record
+
+        endpoint = f"/api/jobs/{job_id}/observations.csv?row=0&column=1"
+        response = client.get(endpoint, headers=headers)
+        assert response.status_code == 200, response.text
+        rows = list(csv.DictReader(io.StringIO(response.content.decode("utf-8-sig"))))
+        assert len(rows) == 3
+        np.testing.assert_allclose([float(item["displacement_mm"]) for item in rows], [0., 1., 3.], atol=1e-12)
+        assert rows[0]["axis_time_basis"] == "UTC_INSTANT"
+        assert rows[0]["acquisition_time_utc"] == "2020-01-01T03:00:00.000000Z"
+        assert float(rows[0]["latitude_deg"]) == 50.
+        assert float(rows[0]["longitude_deg"]) == pytest.approx(30.001)
+        assert rows[0]["los_positive"] == "toward_satellite"
+        assert json.loads(rows[0]["reference"])["epoch"] == "2020-01-01"
+        assert rows[0]["component_datum"]
+        product_descriptor = record["completion"]["products"][0]
+        bundle = assert_observation_bundle_parity(client, job_id, headers,
+            {"row": 0, "column": 1}, expected_product=product_descriptor)
+        np.testing.assert_allclose([item["displacement_mm"] for item in bundle["epochs"]], [0., 1., 3.], atol=1e-12)
+        assert bundle["time"]["acquisition_instants_utc"][0] == "2020-01-01T03:00:00.000000Z"
+        assert bundle["measurement"]["displacement_uncertainty"]["covariance_availability"] == "AVAILABLE"
+        with h5py.File(Path(record["output_directory"]) / "sbas" / "native_sbas.h5", "r") as handle:
+            covariance_mm2 = np.asarray(handle["timeseriesCovariance"][:, :, 0, 1], dtype=float) * 1e6
+        np.testing.assert_allclose(bundle["measurement"]["displacement_uncertainty"]["covariance_mm2"],
+                                   covariance_mm2, atol=1e-8)
+
+        geometry.write_bytes(b"tampered geometry")
+        assert client.get(endpoint, headers=headers).status_code == 400
+        assert client.get(f"/api/jobs/{job_id}/observations.bundle.json?row=0&column=1",
+                          headers=headers).status_code == 400
+        geometry.write_bytes(original_geometry)
+
+        serve_completed_product_as_scene(client, job_id, "scene_sbas")
+        scene_response = client.get(endpoint, headers=headers)
+        assert scene_response.status_code == 200, scene_response.text
+        scene_rows = list(csv.DictReader(io.StringIO(scene_response.content.decode("utf-8-sig"))))
+        assert scene_rows[0]["acquisition_time_utc"] == "2020-01-01T03:00:00.000000Z"
+        assert float(scene_rows[0]["longitude_deg"]) == pytest.approx(30.001, abs=1e-6)
+        scene_bundle = assert_observation_bundle_parity(client, job_id, headers,
+            {"row": 0, "column": 1}, expected_product=product_descriptor)
+        assert scene_bundle["geometry_time_contract"]["grid_id"] == bundle["geometry_time_contract"]["grid_id"]
+
+        output = Path(record["output_directory"])
+        contract_path = output / "sbas" / "geometry_time_contract.json"
+        original_contract = contract_path.read_bytes()
+        changed = json.loads(original_contract)
+        changed["grid_id"] = "f" * 64
+        contract_path.write_text(json.dumps(changed), encoding="utf-8")
+        assert client.get(endpoint, headers=headers).status_code == 400
+        assert client.get(f"/api/jobs/{job_id}/observations.bundle.h5?row=0&column=1",
+                          headers=headers).status_code == 400
+        contract_path.write_bytes(original_contract)
+
+        for field_change in (
+            lambda value: value["time"]["acquisition_instants_utc"].__setitem__(0, "2020-01-01T03:00:01.000000Z"),
+            lambda value: value["los"].__setitem__("positive", "away_from_satellite"),
+            lambda value: value["spatial_reference"].__setitem__("epoch", "2020-02-01"),
+        ):
+            changed = json.loads(original_contract)
+            field_change(changed)
+            contract_path.write_text(json.dumps(changed), encoding="utf-8")
+            assert client.get(f"/api/jobs/{job_id}/observations.bundle.json?row=0&column=1",
+                              headers=headers).status_code == 400
+        contract_path.write_bytes(original_contract)
+
+        data_path = output / "sbas" / "native_sbas.h5"
+        with h5py.File(data_path, "r+") as handle:
+            handle["timeseries"][0, 0, 1] += .001
+        assert client.get(endpoint, headers=headers).status_code == 400
+        assert client.get(f"/api/jobs/{job_id}/observations.bundle.json?row=0&column=1",
+                          headers=headers).status_code == 400
+
+
+def test_prepared_ps_queue_observation_export_and_scene_sidecar_resolution(tmp_path, monkeypatch):
+    use_source_tree_for_worker(monkeypatch)
+    ps_root = tmp_path / "prepared-ps"
+    ps_root.mkdir()
+    spec, _ = _ps_input(ps_root, epochs=9)
+    stack = read_stack(spec["input"])
+    geometry = tmp_path / "prepared-ps" / "prepared-ps-geometry.h5"
+    geometry.parent.mkdir(parents=True, exist_ok=True)
+    with h5py.File(geometry, "w") as handle:
+        handle.create_dataset("latitude", data=np.full((len(stack.point_ids),), 50.))
+        handle.create_dataset("longitude", data=30. + np.arange(len(stack.point_ids)) * .001)
+    labels = [np.datetime_as_string(value, unit="D").replace("-", "") for value in stack.dates]
+    contract = {"schema_version": "insar-geometry-time-contract/1", "grid_id": hashlib.sha256(b"prepared-ps-grid").hexdigest(),
+        "grid": {"kind": "prepared_metric_points", "point_count": len(stack.point_ids)},
+        "geometry_asset": {"name": geometry.name, "bytes": geometry.stat().st_size,
+            "sha256": sha256_file(geometry)},
+        "time": {"date_labels": labels, "axis_time_basis": "UTC_INSTANT", "acquisition_time_basis": "UTC_INSTANT",
+            "acquisition_instants_utc": [f"{np.datetime_as_string(value, unit='D')}T03:00:00.000000Z"
+                for value in stack.dates]},
+        "los": {"positive": "toward_satellite"},
+        "units": {"displacement": "m", "velocity": "m/year"},
+        "spatial_reference": {"point_id": int(stack.point_ids[0]), "epoch": labels[0], "physically_stable": "NOT_ESTABLISHED"},
+        "mask_semantics": {"component_datum": "prepared PS input components", "valid": "finite fit support"}}
+    stack.lonlat_deg = np.column_stack((30. + stack.xy_m[:, 0] / 100000., 50. + stack.xy_m[:, 1] / 100000.))
+    stack.metadata["geometry_time_contract"] = contract
+    write_stack(spec["input"], stack)
+
+    with client_for(tmp_path) as client:
+        headers = authenticate(client)
+        submitted = client.post("/api/jobs", json={"specification": spec}, headers=headers)
+        assert submitted.status_code == 201, submitted.text
+        job_id = submitted.json()["id"]
+        record = finish(client.app.state.queue, job_id, timeout=60)
+        assert record["state"] == "COMPLETED", record
+        product = Path(record["output_directory"]) / record["result"]["products"][0]["directory"]
+        result_contract = json.loads((product / "geometry_time_contract.json").read_text(encoding="utf-8"))
+        assert result_contract["units"]["displacement"] == "mm"
+        assert result_contract["units"]["velocity"] == "mm/year"
+        assert result_contract["processing_lineage"]["input_units"] == {"displacement": "m", "velocity": "m/year"}
+        endpoint = f"/api/jobs/{job_id}/observations.csv?point_index=0"
+        response = client.get(endpoint, headers=headers)
+        assert response.status_code == 200, response.text
+        rows = list(csv.DictReader(io.StringIO(response.content.decode("utf-8-sig"))))
+        assert rows[0]["acquisition_time_utc"] == result_contract["time"]["acquisition_instants_utc"][0]
+        assert float(rows[0]["longitude_deg"]) == pytest.approx(30.)
+        assert float(rows[0]["latitude_deg"]) == pytest.approx(50.)
+        assert float(rows[0]["displacement_mm"]) == pytest.approx(0., abs=1e-8)
+        assert result_contract["geometry_asset"]["sha256"] == sha256_file(geometry)
+        selected_product = record["completion"]["products"][0]
+        point_id = rows[0]["point_id"]
+        bundle = assert_observation_bundle_parity(client, job_id, headers,
+            {"point_id": point_id}, expected_product=selected_product)
+        assert bundle["measurement"]["displacement_uncertainty"]["availability"] == "NOT_PROVIDED"
+        assert bundle["measurement"]["velocity_uncertainty"]["scope"].startswith("PER_POINT_VELOCITY_FIT_STANDARD_ERROR")
+        selected_labels = [bundle["time"]["date_labels"][1], bundle["time"]["date_labels"][3]]
+        subset = assert_observation_bundle_parity(client, job_id, headers,
+            {"point_id": point_id}, date_labels=selected_labels, expected_product=selected_product)
+        assert [item["date_label"] for item in subset["epochs"]] == selected_labels
+        assert client.get(f"/api/jobs/{job_id}/observations.bundle.json?point_index=0",
+                          headers=headers).status_code == 400
+
+        serve_completed_product_as_scene(client, job_id, "scene_ps")
+        scene_response = client.get(endpoint, headers=headers)
+        assert scene_response.status_code == 200, scene_response.text
+        scene_rows = list(csv.DictReader(io.StringIO(scene_response.content.decode("utf-8-sig"))))
+        assert len(scene_rows) == len(labels)
+        assert float(scene_rows[0]["displacement_mm"]) == pytest.approx(0., abs=1e-8)
+        scene_bundle = assert_observation_bundle_parity(client, job_id, headers,
+            {"point_id": point_id}, expected_product=selected_product)
+        assert scene_bundle["spatial_reference"] == bundle["spatial_reference"]
+
+
 def test_queue_exclusive_owner_and_cancel_before_execution(tmp_path):
     spec=specification(tmp_path)
     root=tmp_path/'queue'
@@ -333,6 +621,124 @@ def test_ps_real_child_process_result_viewer(tmp_path):
         with pytest.raises(ValueError, match="velocity_std_mm_year"):
             _verify_ps_product(product, digest)
         assert client.get(f"/api/jobs/{job_id}/pixel?point_index=0").status_code == 400
+
+
+@pytest.mark.parametrize("mode", ["standard", "tiled"])
+def test_safe_ps_queue_completion_and_observation_csv_use_final_mm_contract(tmp_path, mode, monkeypatch):
+    use_source_tree_for_worker(monkeypatch)
+    safe_root = tmp_path / "safe-inputs"
+    safe_root.mkdir()
+    spec = _safe_input(safe_root, epochs=5, bursts=1, method="ps")
+    spec["ps_execution"] = {"mode": mode}
+    with client_for(tmp_path) as client:
+        headers = authenticate(client)
+        submitted = client.post("/api/jobs", json={"specification": spec}, headers=headers)
+        assert submitted.status_code == 201, submitted.text
+        job_id = submitted.json()["id"]
+        record = finish(client.app.state.queue, job_id, timeout=60)
+        assert record["state"] == "COMPLETED", record
+        selected = record["result"]["products"][0]
+        product = Path(record["output_directory"]) / selected["directory"]
+        contract = json.loads((product / "geometry_time_contract.json").read_text(encoding="utf-8"))
+        assert contract["units"]["displacement"] == "mm"
+        assert contract["units"]["velocity"] == "mm/year"
+        assert contract["output_product"]["displacement_dataset"] == "displacement_mm"
+        assert contract["time"]["axis_time_basis"] == "UTC_INSTANT"
+        assert len(contract["time"]["acquisition_instants_utc"]) == 5
+        assert contract["spatial_reference"]["point_id"] == 24 * 60 + 30
+        assert contract["mask_semantics"]["component_datum"]
+
+        data_path = product / "result.h5"
+        with h5py.File(data_path, "r") as handle:
+            ids = np.asarray(handle["point_ids"])
+            displacement = np.asarray(handle["displacement_mm"][0])
+            columns = ids % 60
+            expected_velocity = -.0003 * (columns - 30) * 365.25 / 12 * (299792458. / 5.405e9) * 1000 / (4*np.pi)
+            np.testing.assert_allclose(handle["velocity_mm_year"][:], expected_velocity, atol=.003)
+            result_metadata = json.loads(handle.attrs["manifest_json"])
+            assert result_metadata["displacement_units"] == "mm"
+            assert result_metadata["velocity_units"] == "mm/year"
+            point_id = int(ids[0])
+
+        endpoint = f"/api/jobs/{job_id}/observations.csv?point_index=0"
+        response = client.get(endpoint, headers=headers)
+        assert response.status_code == 200, response.text
+        rows = list(csv.DictReader(io.StringIO(response.content.decode("utf-8-sig"))))
+        assert len(rows) == 5
+        assert all(item["point_id"] == str(point_id) for item in rows)
+        assert all(item["axis_time_basis"] == "UTC_INSTANT" for item in rows)
+        assert rows[0]["acquisition_time_utc"] == contract["time"]["acquisition_instants_utc"][0]
+        np.testing.assert_allclose([float(item["displacement_mm"]) for item in rows], displacement, atol=1e-12)
+        assert rows[0]["component_label"]
+        assert rows[0]["fit_ok"] == "TRUE"
+        assert rows[0]["latitude_deg"]
+        assert rows[0]["longitude_deg"]
+        assert json.loads(rows[0]["reference"])["epoch_date"] == "20240101"
+        completed_descriptor = record["completion"]["products"][0]
+        bundle = assert_observation_bundle_parity(client, job_id, headers,
+            {"point_id": str(point_id)}, expected_product=completed_descriptor)
+        np.testing.assert_allclose([item["displacement_mm"] for item in bundle["epochs"]], displacement, atol=1e-12)
+        if "incidenceAngle" in contract.get("geometry_fields", {}):
+            shape = contract["grid"]["full_resolution_shape"]
+            sample_row, sample_column = divmod(point_id, shape[1])
+            field = contract["geometry_fields"]["incidenceAngle"]
+            field_asset = next(asset for asset in contract["geometry_assets"]
+                if asset["sha256"] == field["sha256"])
+            field_path = Path(record["output_directory"]) / field_asset["path_relative_to_job"]
+            geometry_values = np.load(field_path, mmap_mode="r", allow_pickle=False)
+            assert bundle["spatial"]["los_geometry"]["incidenceAngle"]["value"] == pytest.approx(
+                float(geometry_values[sample_row, sample_column]))
+            del geometry_values
+
+        if mode == "standard":
+            asset = contract["geometry_assets"][0]
+            geometry_path = Path(record["output_directory"]) / asset["path_relative_to_job"]
+            original_geometry = geometry_path.read_bytes()
+            geometry_path.write_bytes(b"tampered geometry")
+            assert client.get(endpoint, headers=headers).status_code == 400
+            geometry_path.write_bytes(original_geometry)
+
+
+def test_safe_sbas_queue_observation_csv_reads_hash_bound_geometry_and_exact_time(tmp_path, monkeypatch):
+    use_source_tree_for_worker(monkeypatch)
+    safe_root = tmp_path / "safe-sbas-inputs"
+    safe_root.mkdir()
+    spec = _safe_input(safe_root, epochs=3, bursts=1, method="sbas")
+    spec["connections"] = 1
+    spec["pair_config"]["unwrap_method"] = "icu"
+    with client_for(tmp_path) as client:
+        headers = authenticate(client)
+        submitted = client.post("/api/jobs", json={"specification": spec}, headers=headers)
+        assert submitted.status_code == 201, submitted.text
+        job_id = submitted.json()["id"]
+        record = finish(client.app.state.queue, job_id, timeout=90)
+        assert record["state"] == "COMPLETED", record
+        selected = record["result"]["products"][0]
+        output = Path(record["output_directory"])
+        product = output / selected["directory"]
+        contract = json.loads((product / "geometry_time_contract.json").read_text(encoding="utf-8"))
+        asset = contract["geometry_asset"]
+        geometry = output / asset["path_relative_to_job"]
+        assert geometry.is_file() and sha256_file(geometry) == asset["sha256"]
+        with h5py.File(product / "native_sbas.h5", "r") as handle:
+            row, column = map(int, np.argwhere(np.asarray(handle["status"]) == 1)[0])
+            expected = np.asarray(handle["timeseries"][:, row, column], dtype=float) * 1000
+        endpoint = f"/api/jobs/{job_id}/observations.csv?row={row}&column={column}"
+        response = client.get(endpoint, headers=headers)
+        assert response.status_code == 200, response.text
+        rows = list(csv.DictReader(io.StringIO(response.content.decode("utf-8-sig"))))
+        np.testing.assert_allclose([float(item["displacement_mm"]) for item in rows], expected, atol=1e-9)
+        assert rows[0]["axis_time_basis"] == "UTC_INSTANT"
+        assert rows[0]["acquisition_time_utc"] == contract["time"]["acquisition_instants_utc"][0]
+        with h5py.File(geometry, "r") as handle:
+            assert float(rows[0]["latitude_deg"]) == pytest.approx(float(handle["latitude"][row, column]))
+            assert float(rows[0]["longitude_deg"]) == pytest.approx(float(handle["longitude"][row, column]))
+        assert rows[0]["los_positive"] == "toward_satellite"
+        assert rows[0]["component_datum"]
+        bundle = assert_observation_bundle_parity(client, job_id, headers,
+            {"row": row, "column": column}, expected_product=record["completion"]["products"][0])
+        np.testing.assert_allclose([item["displacement_mm"] for item in bundle["epochs"]], expected, atol=1e-9)
+        assert bundle["time"]["acquisition_instants_utc"][0] == contract["time"]["acquisition_instants_utc"][0]
 
 
 def wait_for(predicate, timeout=20):
@@ -535,3 +941,136 @@ def test_pythonw_worker_uses_only_its_existing_private_console_peer(tmp_path):
     console.write_bytes(b"test-only path fixture, not executable code")
     assert _worker_python(str(windowed), windows=True) == str(console)
     assert _worker_python(sys.executable, windows=False) == str(Path(sys.executable).absolute())
+
+
+def _seed_completed_comparison_product(queue_root, job_id, engine_sha, *, independent_reference=False):
+    from test_comparison import _write_ps_job
+    _write_ps_job(queue_root.parent, job_id, engine_sha=engine_sha)
+    directory = queue_root / job_id
+    if independent_reference:
+        from psinsar.io import Result, read_result, write_result
+        product = directory / "output" / "ps"
+        data_path = product / "result.h5"
+        result = read_result(data_path)
+        metadata = dict(result.metadata)
+        metadata.update(source_input_sha256=metadata["input_sha256"],
+            upstream_repository="https://example.invalid/independent-processor",
+            upstream_commit="1" * 40, validation_source="independent_control")
+        write_result(data_path, Result(arrays=result.arrays, metadata=metadata))
+        receipt_path = product / "run_state.json"
+        receipt = read_json(receipt_path)
+        receipt["artifacts"]["result_h5"]["sha256"] = sha256_file(data_path)
+        atomic_json(receipt_path, receipt)
+    record = read_json(directory / "job.json")
+    record.pop("output_directory", None)
+    atomic_json(directory / "job.json", record)
+    result = read_json(directory / "result.json")
+    record["completion"] = _completion_inventory(directory, record, result)
+    atomic_json(directory / "job.json", record)
+
+
+def test_comparison_desktop_worker_persists_and_serves_verified_report(tmp_path, monkeypatch):
+    use_source_tree_for_worker(monkeypatch)
+    from test_comparison import _externalize_reference
+    from insar_monitor.desktop_comparison import completed_product_descriptor
+    with client_for(tmp_path) as client:
+        headers = authenticate(client)
+        queue = client.app.state.queue
+        candidate_id, reference_id = "a" * 32, "b" * 32
+        _seed_completed_comparison_product(queue.root, candidate_id, "1" * 64)
+        _seed_completed_comparison_product(queue.root, reference_id, "2" * 64,
+                                           independent_reference=True)
+        reference_job = completed_product_descriptor(queue.root, reference_id, 0)
+        reference = _externalize_reference(queue.root.parent, reference_job)
+        reference["product_directory"] = str((queue.root.parent / reference["product_directory"]).resolve())
+        for asset in reference["geometry_assets"]:
+            asset["path"] = str((queue.root.parent / asset["path"]).resolve())
+
+        page = client.get("/")
+        assert page.status_code == 200
+        assert 'id="comparison-candidate"' in page.text
+        assert 'id="comparison-reference-descriptor"' in page.text
+        assert 'id="comparison-report"' in page.text
+
+        request_body = {
+            "candidate": {"job_id": candidate_id, "product_index": 0},
+            "reference": reference,
+            "policy": {"schema_version": "insar-numerical-policy/1",
+                "velocity_tolerance_mm_year": .5, "displacement_tolerance_mm": 1.,
+                "min_common_points": 4, "frozen_at_utc": "2026-12-01T00:00:00Z"},
+            "plan": {"schema_version": "insar-observation-plan/1", "plan_id": "desktop-test-plan",
+                "point_ids": ["100", "101", "102", "103"], "reference_point_id": "100",
+                "reference_date": "2020-01-01"}}
+        native_reference = client.post("/api/comparisons", headers=headers, json={
+            **request_body, "reference": {"job_id": reference_id, "product_index": 0}})
+        assert native_reference.status_code == 400
+        assert "independent PS reference descriptor" in native_reference.text
+
+        response = client.post("/api/comparisons", headers=headers, json=request_body)
+        assert response.status_code == 201, response.text
+        job = finish(queue, response.json()["id"], timeout=40)
+        assert job["state"] == "COMPLETED", job.get("error")
+        assert job["scientific_readiness"] == "NOT_VALIDATED"
+
+        report_response = client.get(f"/api/comparisons/{job['id']}/report", headers=headers)
+        assert report_response.status_code == 200, report_response.text
+        report = report_response.json()
+        assert report["decision"] == "NUMERICAL_PASS", {
+            key: report.get(key) for key in ("reason_codes", "reasons", "details")}
+        assert report["scientific_acceptance"] is False
+        report_path = queue.root.parent / "comparison-reports" / job["result"]["comparison_report"]["filename"]
+        report_path.write_bytes(report_path.read_bytes() + b" ")
+        changed = client.get(f"/api/comparisons/{job['id']}/report", headers=headers)
+        assert changed.status_code == 400
+
+
+def _seed_completed_sbas_comparison_product(queue_root, job_id, *, reference_pixel, reference_epoch):
+    from test_comparison import _write_sbas_job
+    job = _write_sbas_job(queue_root.parent, job_id, reference_pixel=reference_pixel,
+                          reference_epoch=reference_epoch)
+    source_directory = Path(job["job_directory"])
+    directory = queue_root / job_id
+    source_directory.rename(directory)
+    request_path = directory / "request.json"
+    request = read_json(request_path)
+    request["input"] = str((directory / "input.h5").resolve())
+    atomic_json(request_path, request)
+    record = read_json(directory / "job.json")
+    record.pop("output_directory", None)
+    record["request_sha256"] = sha256_file(request_path)
+    atomic_json(directory / "job.json", record)
+    result = read_json(directory / "result.json")
+    record["completion"] = _completion_inventory(directory, record, result)
+    atomic_json(directory / "job.json", record)
+
+
+def test_sbas_comparison_desktop_worker_persists_and_serves_report(tmp_path, monkeypatch):
+    use_source_tree_for_worker(monkeypatch)
+    with client_for(tmp_path) as client:
+        headers = authenticate(client)
+        queue = client.app.state.queue
+        candidate_id, reference_id = "c" * 32, "d" * 32
+        _seed_completed_sbas_comparison_product(queue.root, candidate_id,
+            reference_pixel=(0, 0), reference_epoch=0)
+        _seed_completed_sbas_comparison_product(queue.root, reference_id,
+            reference_pixel=(0, 1), reference_epoch=1)
+        contract = read_json(queue.root / candidate_id / "output" / "sbas" / "geometry_time_contract.json")
+
+        response = client.post("/api/comparisons", headers=headers, json={
+            "candidate": {"job_id": candidate_id, "product_index": 0},
+            "reference": {"job_id": reference_id, "product_index": 0},
+            "policy": {"schema_version": "insar-numerical-policy/1",
+                "velocity_tolerance_mm_year": .5, "displacement_tolerance_mm": 1.,
+                "min_common_points": 3, "frozen_at_utc": "2026-11-30T00:00:00Z"},
+            "plan": {"schema_version": "insar-sbas-observation-plan/1", "plan_id": "desktop-sbas-test-plan",
+                "grid_id": contract["grid_id"], "pixels": [[0, 1], [0, 2], [0, 3], [0, 4]],
+                "reference_pixel": [0, 2], "reference_date": "2020-01-02"}})
+        assert response.status_code == 201, response.text
+        job = finish(queue, response.json()["id"], timeout=40)
+        assert job["state"] == "COMPLETED", job.get("error")
+        report_response = client.get(f"/api/comparisons/{job['id']}/report", headers=headers)
+        assert report_response.status_code == 200, report_response.text
+        report = report_response.json()
+        assert report["decision"] == "NUMERICAL_PASS", report
+        assert report["scientific_readiness"] == "NOT_VALIDATED"
+        assert report["scientific_acceptance"] is False

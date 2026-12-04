@@ -3,6 +3,7 @@ from copy import deepcopy
 import hashlib
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import h5py
 import numpy as np
@@ -14,6 +15,7 @@ from insar_monitor.processing.native_pipeline import (
 )
 from insar_monitor.processing.native_sbas_io import create_native_stack
 from insar_monitor.processing.native_sbas_workflow import read_native_sbas_pixel
+from insar_monitor.processing.native_sbas_workflow import NativeSBASWorkflowError
 from psinsar.io import read_result, write_stack
 from psinsar.model import Stack
 from psinsar.pipeline import PipelineConfig
@@ -111,6 +113,22 @@ def _safe_input(tmp_path, epochs=3, bursts=2, *, method="sbas"):
                         "unwrap": method == "sbas", "backend": "python"}, "bursts": settings}
 
 
+def _scene_job_spec(tmp_path, kind, **network):
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    manifest = tmp_path / "synthetic-preparation.json"
+    manifest.write_text("{}", encoding="utf-8")
+    dem = tmp_path / "synthetic-dem.json"
+    dem.write_text("{}", encoding="utf-8")
+    return {"schema_version": "insar-native-job/1", "kind": kind,
+        "preparation_manifests": {"IW2": str(manifest)},
+        "acquisition_paths": {"IW2": {"20240101T000000": {"safe": str(tmp_path)}}},
+        "asset_root": str(tmp_path), "dem": str(dem),
+        "pair_config": {"coregistration": "geometry", "unwrap": True, "backend": "python"},
+        "grid": {"west": 30., "north": 50., "x_step": .001, "y_step": -.001, "height": 4, "width": 4},
+        "mosaic_config": {}, "parameters": ({"reference_pixel": [0, 0], "reference_epoch": 0,
+            "uncertainty_mode": "none"} if kind == "scene_sbas" else {"reference_point_id": 0}), **network}
+
+
 def test_prepared_sbas_job_runs_actual_solver_and_preserves_source(tmp_path):
     spec = _sbas_input(tmp_path)
     source = Path(spec["input"])
@@ -124,6 +142,69 @@ def test_prepared_sbas_job_runs_actual_solver_and_preserves_source(tmp_path):
     assert hashlib.sha256(source.read_bytes()).hexdigest() == before
     assert any(event.get("component") == "sbas" for event in events)
     assert json.loads((tmp_path / "output space" / "job.json").read_text(encoding="utf-8"))["state"] == "COMPLETED"
+
+
+def test_completed_native_resume_reverifies_product_before_reusing_receipt(tmp_path):
+    spec = _sbas_input(tmp_path)
+    output = tmp_path / "resumable-output"
+    first = run_native_job(spec, output)
+    resumed = run_native_job(spec, output, resume=True)
+    assert resumed == first
+
+    product = output / "sbas" / "native_sbas.h5"
+    with h5py.File(product, "r+") as handle:
+        handle["timeseries"][1, 0, 1] += .001
+    with pytest.raises(NativeSBASWorkflowError):
+        run_native_job(spec, output, resume=True)
+
+
+def test_scene_network_normalization_is_idempotent_and_kind_specific(tmp_path):
+    default_sbas = validate_native_job(_scene_job_spec(tmp_path / "default-sbas", "scene_sbas"))
+    assert validate_native_job(default_sbas) == default_sbas
+    assert "pairs" not in default_sbas and "connections" not in default_sbas
+
+    connected_sbas = validate_native_job(_scene_job_spec(tmp_path / "connected-sbas", "scene_sbas", connections=3))
+    assert validate_native_job(connected_sbas) == connected_sbas
+    assert connected_sbas["connections"] == 3 and "pairs" not in connected_sbas
+
+    paired_sbas = validate_native_job(_scene_job_spec(tmp_path / "paired-sbas", "scene_sbas",
+        pairs=[["20240101", "20240113"]]))
+    assert validate_native_job(paired_sbas) == paired_sbas
+    assert paired_sbas["pairs"] == [["20240101", "20240113"]] and "connections" not in paired_sbas
+
+    scene_ps = validate_native_job(_scene_job_spec(tmp_path / "scene-ps", "scene_ps"))
+    assert validate_native_job(scene_ps) == scene_ps
+    assert "pairs" not in scene_ps and "connections" not in scene_ps
+    with pytest.raises(NativePipelineError, match="NETWORK_INVALID"):
+        validate_native_job(_scene_job_spec(tmp_path / "scene-ps-pairs", "scene_ps",
+            pairs=[["20240101", "20240113"]]))
+
+
+def test_scene_esd_parent_scope_subsets_distinct_acquisition_ids_per_swath():
+    from isce2_s1.esd_prior import subset_esd_prior
+    from isce2_s1.scene import _scene_esd_prior_scopes
+
+    by_swath = {
+        "IW1": {"20240101": ({}, SimpleNamespace(acquisition_id="20240101T000000")),
+                 "20240113": ({}, SimpleNamespace(acquisition_id="20240113T000000"))},
+        "IW3": {"20240101": ({}, SimpleNamespace(acquisition_id="20240101T000001")),
+                 "20240113": ({}, SimpleNamespace(acquisition_id="20240113T000001"))},
+    }
+    pairs = [("20240101T000000", "20240113T000000"),
+             ("20240101T000001", "20240113T000001")]
+    prior = {"schema_version": "isce2-s1-esd-prior/1", "axis": "secondary_azimuth_sampling_row",
+        "source": {"kind": "external_estimator", "method": "synthetic swath-scope test",
+            "reference": "test-only", "created_utc": "2000-01-01T00:00:00Z"},
+        "pairs": [{"reference_acquisition_id": reference, "secondary_acquisition_id": secondary,
+            "center_pixels": 0., "half_width_pixels": .05} for reference, secondary in pairs]}
+
+    parent, pairs_by_swath, all_pairs = _scene_esd_prior_scopes(by_swath, ("IW1", "IW3"), "20240101", prior)
+    assert all_pairs == pairs
+    assert parent["pairs"] == prior["pairs"]
+    for name, expected in zip(("IW1", "IW3"), pairs):
+        child = subset_esd_prior(parent, pairs_by_swath[name], parent_pairs=all_pairs)
+        assert [(item["reference_acquisition_id"], item["secondary_acquisition_id"])
+            for item in child["pairs"]] == [expected]
 
 
 @pytest.mark.parametrize("suffix", [".h5", ".npz", ".json"])
@@ -204,6 +285,78 @@ def test_esd_safe_preflight_blocks_without_exact_acquisition_prior(tmp_path):
     plan = preflight_native_job(spec)
     assert plan["ready"] is False
     assert any(item["code"] == "ESD_PRIOR_MISSING" for item in plan["blocking_issues"])
+
+
+@pytest.mark.parametrize("ps_only", [False, True])
+def test_three_epoch_esd_stack_dispatches_exact_child_prior_and_keeps_parent_table(tmp_path, ps_only):
+    from test_end_to_end import esd_prior, scenes
+    from isce2_s1.pipeline import PairConfig
+    from isce2_s1.safe import read_safe
+    from isce2_s1.stack import process_stack
+    from isce2_s1.esd_prior import esd_prior_sha256
+
+    safe, dem = scenes(tmp_path, offsets=(0., 0., 0.))
+    parent = esd_prior(safe[0], safe[1])
+    for secondary in safe[2:]:
+        parent["pairs"].extend(esd_prior(safe[0], secondary)["pairs"])
+    config = PairConfig(coregistration="esd", looks=(2, 3), tile_rows=13,
+        unwrap=False, backend="python", esd_range_step=2, esd_azimuth_step=1,
+        esd_minimum_samples=32, esd_residual_tolerance_pixels=.003, esd_prior=parent)
+    output = tmp_path / f"esd-stack-{ps_only}"
+    result = process_stack([{"safe": path} for path in safe], dem, output,
+        config=config, export_mintpy=False, ps_only=ps_only)
+
+    assert result["status"] == "COMPLETED"
+    assert result["network"]["mode"] == ("common_reference_only" if ps_only else "network")
+    manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
+    parent_record = manifest["esd_prior_parent"]
+    assert parent_record["pair_count"] == 2
+    assert parent_record["table"]["pairs"] == manifest["config"]["esd_prior"]["pairs"]
+    assert parent_record["sha256"] == esd_prior_sha256(parent_record["table"])
+    for secondary in safe[1:]:
+        date = read_safe(secondary).acquisition_id[:8]
+        child = json.loads((output / "coregistered" / date / "manifest.json").read_text(encoding="utf-8"))
+        assert len(child["config"]["esd_prior"]["pairs"]) == 1
+        assert child["config"]["esd_prior"]["pairs"][0]["secondary_acquisition_id"].startswith(date)
+
+
+def test_esd_preflight_admits_only_adjacent_bursts_with_positive_metadata_overlap(tmp_path):
+    from test_end_to_end import esd_prior
+
+    single_root = tmp_path / "single"
+    single_root.mkdir()
+    single = _safe_input(single_root, epochs=2, bursts=1, method="sbas")
+    single["pair_config"].update(coregistration="esd", esd_prior=esd_prior(
+        single["acquisitions"][0]["safe"], single["acquisitions"][1]["safe"]))
+    rejected = preflight_native_job(single)
+    assert rejected["ready"] is False
+    assert any(issue["code"] == "ESD_OVERLAP_REQUIRED" for issue in rejected["blocking_issues"])
+    assert rejected["normalized_specification"]["pair_config"]["coregistration"] == "esd"
+
+    adjacent_root = tmp_path / "adjacent"
+    adjacent_root.mkdir()
+    adjacent = _safe_input(adjacent_root, epochs=2, bursts=2, method="sbas")
+    adjacent["pair_config"].update(coregistration="esd", esd_prior=esd_prior(
+        adjacent["acquisitions"][0]["safe"], adjacent["acquisitions"][1]["safe"]))
+    admitted = preflight_native_job(adjacent)
+    assert admitted["ready"] is True, admitted["blocking_issues"]
+    overlap = admitted["inventory"]["esd_adjacent_overlap_by_acquisition"]["20240113"]
+    assert overlap and overlap[0]["common_overlap_seconds"] > 0
+
+    disjoint_root = tmp_path / "disjoint"
+    disjoint_root.mkdir()
+    disjoint = _safe_input(disjoint_root, epochs=2, bursts=3, method="sbas")
+    disjoint["pair_config"].update(coregistration="esd", selected_bursts=[0, 2], esd_prior=esd_prior(
+        disjoint["acquisitions"][0]["safe"], disjoint["acquisitions"][1]["safe"]))
+    disjoint["bursts"] = {key: disjoint["bursts"][key] for key in ("0", "2")}
+    blocked = preflight_native_job(disjoint)
+    assert blocked["ready"] is False
+    assert any(issue["code"] == "ESD_OVERLAP_REQUIRED" for issue in blocked["blocking_issues"])
+
+    geometry_root = tmp_path / "geometry"
+    geometry_root.mkdir()
+    geometry_only = _safe_input(geometry_root, epochs=2, bursts=1, method="sbas")
+    assert preflight_native_job(geometry_only)["ready"] is True
 
 
 def test_prepared_ps_temporal_preflight_rejects_duplicate_date_axis(tmp_path):

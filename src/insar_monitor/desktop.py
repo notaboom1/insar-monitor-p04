@@ -6,14 +6,15 @@ No WSL, MATLAB, conda, Docker, MintPy executable or remote service is required.
 from __future__ import annotations
 
 import argparse
-import csv
+import hashlib
 from contextlib import asynccontextmanager, contextmanager
 from datetime import date, datetime, timezone
 import importlib.metadata
-import io
+import json
 import math
 import os
 from pathlib import Path
+import re
 import secrets
 import socket
 import sys
@@ -22,12 +23,14 @@ import time
 import webbrowser
 
 import numpy as np
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .desktop_jobs import (LocalJobQueue, QueueUnavailableError, atomic_json, file_identity,
                            owned_product_directory, parse_json, read_json, sha256_file)
+from .observation_bundle import (MAX_BUNDLE_EPOCHS, encode_csv, encode_hdf5, encode_json,
+                                 make_bundle)
 
 
 def _secure_equal(left, right):
@@ -345,6 +348,10 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
     def submit(body: dict):
         return queue.submit(body.get("specification"), label=body.get("label", ""))
 
+    @app.post("/api/comparisons", status_code=201)
+    def submit_comparison(body: dict):
+        return queue.submit_comparison(body)
+
     def get_job(job_id):
         try:
             return queue.get(job_id)
@@ -354,6 +361,27 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
     @app.get("/api/jobs/{job_id}")
     def job(job_id: str):
         return get_job(job_id)
+
+    @app.get("/api/comparisons/{job_id}/report")
+    def comparison_report(job_id: str):
+        record = get_job(job_id)
+        if record.get("kind") != "comparison" or record.get("state") != "COMPLETED":
+            raise HTTPException(409, "Only completed comparison jobs have a report")
+        descriptor = record.get("result", {}).get("comparison_report")
+        if (not isinstance(descriptor, dict)
+                or not isinstance(descriptor.get("filename"), str)
+                or not re.fullmatch(r"comparison-[0-9a-f]{64}\.json", descriptor["filename"])):
+            raise ValueError("Completed comparison job has an invalid report descriptor")
+        report_directory = queue.root.parent / "comparison-reports"
+        if report_directory.is_symlink() or not report_directory.is_dir():
+            raise ValueError("Comparison report directory is unavailable")
+        from .comparison import read_comparison_report
+        report = read_comparison_report(report_directory / descriptor["filename"])
+        if (report.get("report_sha256") != descriptor.get("report_sha256")
+                or report.get("decision") != descriptor.get("decision")
+                or report.get("profile") != descriptor.get("profile")):
+            raise ValueError("Comparison report does not match the completed job inventory")
+        return _json_safe(report)
 
     @app.post("/api/jobs/{job_id}/qualification")
     def qualify_job(job_id: str, body: dict):
@@ -401,7 +429,8 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         selected = products[index]
         directory = owned_product_directory(Path(record["output_directory"]), selected["directory"])
         expected = record["completion"]["products"][index]
-        if expected.get("kind") != selected["kind"] or expected.get("directory") != selected["directory"]:
+        if (expected.get("kind") != selected["kind"] or expected.get("directory") != selected["directory"]
+                or expected.get("geometry_time_contract") != selected.get("geometry_time_contract")):
             raise ValueError("Completed product inventory changed")
         if selected["kind"] == "sbas":
             receipt_path, data_path = directory / "run.json", directory / "native_sbas.h5"
@@ -438,7 +467,99 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                 verified_cache[key] = (cache_identity, metadata)
         else:
             metadata = previous[1]
-        return selected, directory, data_path, metadata, identity
+        contract_identity = None
+        descriptor = expected.get("geometry_time_contract")
+        if descriptor is not None:
+            if (not isinstance(descriptor, dict)
+                    or set(descriptor) != {"file", "bytes", "sha256"}
+                    or descriptor.get("file") != "geometry_time_contract.json"
+                    or type(descriptor.get("bytes")) is not int
+                    or not isinstance(descriptor.get("sha256"), str)):
+                raise ValueError("Completed product geometry/time contract descriptor is invalid")
+            contract_path = directory / descriptor["file"]
+            if contract_path.is_symlink() or not contract_path.is_file():
+                raise ValueError("OUTPUT_VERIFICATION_FAILED: product geometry/time contract is missing")
+            contract_identity = file_identity(contract_path)
+            if (contract_identity[2] != descriptor["bytes"]
+                    or sha256_file(contract_path) != descriptor["sha256"]):
+                raise ValueError("OUTPUT_VERIFICATION_FAILED: product geometry/time contract changed")
+            contract = read_json(contract_path, limit=65536)
+            embedded_contract = metadata.get("geometry_time_contract")
+            if (contract.get("schema_version") != "insar-geometry-time-contract/1"
+                    or (isinstance(embedded_contract, dict)
+                        and embedded_contract.get("grid_id") not in (None, contract.get("grid_id")))):
+                raise ValueError("OUTPUT_VERIFICATION_FAILED: product geometry/time contract is invalid")
+            if file_identity(contract_path) != contract_identity:
+                raise ValueError("OUTPUT_VERIFICATION_FAILED: product geometry/time contract changed while reading")
+            metadata = dict(metadata)
+            metadata["geometry_time_contract"] = contract
+        return selected, directory, data_path, metadata, identity, (contract_path, contract_identity) if contract_identity is not None else None
+
+    def verified_geometry_assets(record, selected, contract):
+        if not isinstance(contract, dict):
+            return []
+        assets = []
+        single = contract.get("geometry_asset")
+        if isinstance(single, dict):
+            assets.append(single)
+        many = contract.get("geometry_assets", [])
+        if not isinstance(many, list):
+            raise ValueError("Product geometry asset inventory is invalid")
+        assets.extend(many)
+        if not assets:
+            raise ValueError("Product geometry/time contract has no measured geometry assets")
+        output_root = Path(record["output_directory"]).resolve(strict=True)
+        resolved = []
+        for asset in assets:
+            if not isinstance(asset, dict) or not isinstance(asset.get("sha256"), str):
+                raise ValueError("Product geometry asset identity is invalid")
+            relative = asset.get("path_relative_to_job")
+            if isinstance(relative, str):
+                parts = Path(relative).parts
+                if Path(relative).is_absolute() or not parts or any(part in {".", ".."} for part in parts):
+                    raise ValueError("Geometry asset path is invalid")
+                geometry_path = output_root
+                for part in parts:
+                    geometry_path /= part
+                    if geometry_path.is_symlink():
+                        raise ValueError("Geometry asset path follows a symbolic link")
+                geometry_path = geometry_path.resolve(strict=True)
+                if not geometry_path.is_relative_to(output_root):
+                    raise ValueError("Geometry asset path escapes the job output")
+            else:
+                request_path = output_root.parent / "request.json"
+                request_hash = record.get("request_sha256")
+                if (selected.get("kind") not in {"sbas", "ps"} or record.get("kind") != selected.get("kind")
+                        or not isinstance(request_hash, str) or not request_path.is_file()
+                        or request_path.is_symlink() or sha256_file(request_path) != request_hash):
+                    raise ValueError("Geometry asset has no verified job-relative path")
+                request = read_json(request_path)
+                source_value, asset_name = request.get("input"), asset.get("name")
+                if (request.get("kind") != selected.get("kind") or not isinstance(source_value, str)
+                        or not isinstance(asset_name, str) or Path(asset_name).name != asset_name
+                        or asset_name in {".", ".."}):
+                    raise ValueError("Prepared product geometry asset source is invalid")
+                source = Path(source_value).resolve(strict=True)
+                if not source.is_file():
+                    raise ValueError("Prepared SBAS source input is missing")
+                geometry_path = source.parent / asset_name
+                if geometry_path.is_symlink():
+                    raise ValueError("Geometry asset cannot be a symbolic link")
+            if not geometry_path.is_file() or geometry_path.is_symlink():
+                raise ValueError("Hash-bound geometry asset is missing")
+            identity = file_identity(geometry_path)
+            if (not re.fullmatch(r"[0-9a-f]{64}", asset["sha256"])
+                    or sha256_file(geometry_path) != asset["sha256"]
+                    or ("bytes" in asset and identity[2] != asset["bytes"])):
+                raise ValueError("Geometry asset changed after job completion")
+            resolved.append((asset, geometry_path, identity))
+        return resolved
+
+    def unchanged_contract(contract_identity):
+        if contract_identity is not None:
+            path, identity = contract_identity
+            if file_identity(path) != identity:
+                raise ValueError("Product geometry/time contract changed while reading")
 
     def unchanged_product(selected, directory, path, identity):
         receipt = directory / ("run.json" if selected["kind"] == "sbas" else
@@ -448,7 +569,7 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
 
     @app.get("/api/jobs/{job_id}/map")
     def map_data(job_id: str, product_index: int = 0):
-        selected, directory, path, metadata, identity = product(job_id, product_index)
+        selected, directory, path, metadata, identity, contract_identity = product(job_id, product_index)
         import h5py
         with h5py.File(path, "r") as handle:
             if selected["kind"] == "sbas":
@@ -479,11 +600,12 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                     "coordinates": "local_metric", "scientific_readiness": "NOT_VALIDATED"}
         payload["metadata"] = metadata
         unchanged_product(selected, directory, path, identity)
+        unchanged_contract(contract_identity)
         return _json_safe(payload)
 
     @app.get("/api/jobs/{job_id}/pixel")
     def pixel_data(job_id: str, product_index: int = 0, row: int = 0, column: int = 0, point_index: int = 0):
-        selected, directory, path, metadata, identity = product(job_id, product_index)
+        selected, directory, path, metadata, identity, contract_identity = product(job_id, product_index)
         import h5py
         with h5py.File(path, "r") as handle:
             if selected["kind"] == "sbas":
@@ -505,38 +627,141 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                     "velocity_std_mm_year": float(handle["velocity_std_mm_year"][point_index])}
         payload["scientific_readiness"] = "NOT_VALIDATED"
         unchanged_product(selected, directory, path, identity)
+        unchanged_contract(contract_identity)
         return _json_safe(payload)
 
     @app.get("/api/jobs/{job_id}/observations.csv")
-    def export_observation(job_id: str, product_index: int = 0, row: int | None = None,
-                           column: int | None = None, point_index: int | None = None):
-        """Export one selected time series with its grid, time, mask and datum."""
-        selected, directory, path, metadata, identity = product(job_id, product_index)
+    @app.get("/api/jobs/{job_id}/observations.bundle.json")
+    @app.get("/api/jobs/{job_id}/observations.bundle.h5")
+    def export_observation(job_id: str, request: Request, product_index: int = 0,
+                           row: int | None = None, column: int | None = None,
+                           point_index: int | None = None, point_id: str | None = None,
+                           date_label: list[str] | None = Query(default=None)):
+        """Export one verified native-product observation bundle or its CSV view."""
+        bundle_route = request.url.path.endswith((".bundle.json", ".bundle.h5"))
+        selected, directory, path, metadata, identity, contract_identity = product(job_id, product_index)
         if (selected["kind"] == "sbas" and (row is None or column is None or point_index is not None)
-                or selected["kind"] == "ps" and (point_index is None or row is not None or column is not None)):
+                or selected["kind"] == "sbas" and point_id is not None
+                or selected["kind"] == "ps" and (row is not None or column is not None
+                    or (point_index is None and point_id is None)
+                    or (point_index is not None and point_id is not None))
+                or bundle_route and selected["kind"] == "ps" and point_id is None):
             raise ValueError("Select exactly one radar pixel or PS point")
+        record = get_job(job_id)
+        contract = metadata.get("geometry_time_contract") if contract_identity is not None else None
+        if contract is not None and not isinstance(contract, dict):
+            raise ValueError("Verified product geometry/time contract is invalid")
+        contract_time = contract.get("time", {}) if isinstance(contract, dict) else {}
+        if not isinstance(contract_time, dict):
+            raise ValueError("Product time contract is invalid")
+        time_basis = contract_time.get("axis_time_basis", metadata.get("time_basis", "UTC_DATE"))
+        units = contract.get("units", {}) if isinstance(contract, dict) else {}
+        if not isinstance(units, dict):
+            raise ValueError("Product units contract is invalid")
+        if selected["kind"] == "sbas":
+            displacement_unit = units.get("displacement", "m")
+            velocity_unit = units.get("velocity", "m/year")
+            if displacement_unit not in {"m", "mm"} or velocity_unit not in {"m/year", "mm/year"}:
+                raise ValueError("SBAS product units do not match its final HDF5 output")
+            displacement_scale = 1000.0 if displacement_unit == "m" else 1.0
+            velocity_scale = 1000.0 if velocity_unit == "m/year" else 1.0
+        else:
+            if contract is not None and (units.get("displacement") != "mm" or units.get("velocity") != "mm/year"):
+                raise ValueError("PS product geometry/time contract must describe result.h5 in mm and mm/year")
+            displacement_scale = 1.0
+            velocity_scale = 1.0
+        los = contract.get("los", {}) if isinstance(contract, dict) else {}
+        los_positive = los.get("positive", "toward_satellite") if isinstance(los, dict) else None
+        if los_positive not in {"toward_satellite", "towards_satellite"}:
+            raise ValueError("Product LOS sign convention is missing or unsupported")
+        reference = (contract.get("spatial_reference") if isinstance(contract, dict) else None)
+        component_label = ""
+        fit_ok = True
+        selected_mask = {}
+        epoch_indices = []
+        velocity_mm_year = None
+        velocity_std_mm_year = None
+        covariance_mm2 = None
+        uncertainty_scope = "NOT_PROVIDED"
+
+        def select_epochs(axis_labels):
+            axis_labels = [str(value) for value in axis_labels]
+            if date_label is None:
+                indices = list(range(len(axis_labels)))
+            else:
+                if (not isinstance(date_label, list) or not date_label
+                        or len(date_label) > MAX_BUNDLE_EPOCHS
+                        or len(set(date_label)) != len(date_label)):
+                    raise ValueError("Frozen temporal selection must contain unique product date labels")
+                positions = {label: index for index, label in enumerate(axis_labels)}
+                if any(label not in positions for label in date_label):
+                    raise ValueError("Temporal selection contains a date label outside the verified product")
+                indices = [positions[label] for label in date_label]
+                if indices != sorted(indices):
+                    raise ValueError("Temporal selection must preserve product acquisition order")
+            if not 1 <= len(indices) <= MAX_BUNDLE_EPOCHS:
+                raise ValueError("Select at most 512 exact product epochs for one observation bundle")
+            return axis_labels, indices
+
         import h5py
         with h5py.File(path, "r") as handle:
             if selected["kind"] == "sbas":
                 height, width = handle["timeseries"].shape[1:]
                 if not 0 <= row < height or not 0 <= column < width:
                     raise ValueError("Pixel is outside the product")
-                labels = metadata["dates"]
-                displacement = np.asarray(handle["timeseries"][:, row, column], dtype=float) * 1000
-                standard = np.asarray(handle["timeseriesStd"][:, row, column], dtype=float) * 1000
-                valid = int(handle["status"][row, column]) == 1
+                labels, epoch_indices = select_epochs(metadata["dates"])
+                displacement = np.asarray(handle["timeseries"][epoch_indices, row, column], dtype=float) * displacement_scale
+                formal_uncertainty = metadata.get("uncertainty", {})
+                if not isinstance(formal_uncertainty, dict):
+                    formal_uncertainty = {}
+                if formal_uncertainty.get("formal_standard_deviations_available") is True:
+                    standard = np.asarray(handle["timeseriesStd"][epoch_indices, row, column], dtype=float) * displacement_scale
+                    uncertainty_scope = str(formal_uncertainty.get("scope", "SBAS_CONDITIONAL_PIXEL_UNCERTAINTY"))
+                else:
+                    standard = None
+                velocity_mm_year = float(handle["velocity"][row, column]) * velocity_scale
+                raw_velocity_std = float(handle["velocityStd"][row, column])
+                velocity_std_mm_year = raw_velocity_std * velocity_scale if math.isfinite(raw_velocity_std) else None
+                if "timeseriesCovariance" in handle:
+                    selected_covariance = np.asarray(
+                        handle["timeseriesCovariance"][epoch_indices, :, row, column], dtype=float)
+                    selected_covariance = selected_covariance[:, epoch_indices]
+                    covariance_mm2 = selected_covariance * displacement_scale**2
+                status = int(handle["status"][row, column])
+                valid = status == 1
+                if "component_labels" in handle:
+                    component_label = int(handle["component_labels"][row, column])
                 location = {"row": row, "column": column, "point_id": "", "x_m": "", "y_m": "",
                             "latitude_deg": "", "longitude_deg": ""}
-                time_basis = metadata.get("time_basis", "UTC_DATE")
-                contract = metadata.get("geometry_time_contract")
-                reference = metadata.get("reference", {})
+                if reference is None:
+                    reference = metadata.get("reference", {})
+                selected_mask = {"contract": contract.get("mask_semantics", {}) if isinstance(contract, dict) else {},
+                    "product_status": status}
             else:
+                if point_id is not None:
+                    if (len(point_id) > 20 or not re.fullmatch(r"-?(?:0|[1-9][0-9]*)", point_id)
+                            or point_id == "-0"):
+                        raise ValueError("PS point_id must be a canonical signed 64-bit decimal string")
+                    exact_point_id = int(point_id)
+                    if not -(2**63) <= exact_point_id < 2**63:
+                        raise ValueError("PS point_id is outside signed 64-bit storage")
+                    matches = np.flatnonzero(np.asarray(handle["point_ids"], dtype=np.int64) == exact_point_id)
+                    if len(matches) != 1:
+                        raise ValueError("PS point_id is missing or ambiguous in the verified product")
+                    point_index = int(matches[0])
                 if not 0 <= point_index < len(handle["point_ids"]):
                     raise ValueError("Point is outside the product")
-                labels = [value.decode("ascii") for value in handle["dates"][:]]
-                displacement = np.asarray(handle["displacement_mm"][point_index], dtype=float)
+                labels, epoch_indices = select_epochs([value.decode("ascii") for value in handle["dates"][:]])
+                displacement = np.asarray(handle["displacement_mm"][point_index, epoch_indices], dtype=float)
                 standard = None
-                valid = True
+                velocity_mm_year = float(handle["velocity_mm_year"][point_index])
+                raw_velocity_std = float(handle["velocity_std_mm_year"][point_index])
+                velocity_std_mm_year = raw_velocity_std if math.isfinite(raw_velocity_std) else None
+                uncertainty_scope = "PER_POINT_VELOCITY_FIT_STANDARD_ERROR; NOT A JOINT TEMPORAL COVARIANCE"
+                component_label = (int(handle["component_labels"][point_index])
+                    if "component_labels" in handle else "")
+                fit_ok = bool(handle["fit_ok"][point_index]) if "fit_ok" in handle else True
+                valid = fit_ok
                 xy = handle["xy_m"][point_index]
                 lonlat = handle["lonlat_deg"][point_index] if "lonlat_deg" in handle else (np.nan, np.nan)
                 longitude, latitude = float(lonlat[0]), float(lonlat[1])
@@ -544,35 +769,20 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                             "x_m": float(xy[0]), "y_m": float(xy[1]),
                             "longitude_deg": longitude if np.isfinite(longitude) else "",
                             "latitude_deg": latitude if np.isfinite(latitude) else ""}
-                provenance = metadata.get("input_provenance", {})
-                contract = provenance.get("geometry_time_contract") if isinstance(provenance, dict) else None
-                contract_axis = contract.get("time") if isinstance(contract, dict) else None
-                time_basis = contract_axis.get("axis_time_basis", "UTC_DATE") if isinstance(contract_axis, dict) else "UTC_DATE"
-                reference = {"epoch": metadata.get("reference_date"), "point_ids": metadata.get("reference_point_ids")}
-        geometry_identity = None
+                if reference is None:
+                    reference = {"epoch": metadata.get("reference_date"),
+                        "point_ids": metadata.get("reference_point_ids")}
+                selected_mask = {"contract": contract.get("mask_semantics", {}) if isinstance(contract, dict) else {},
+                    "component_label": component_label, "fit_ok": fit_ok}
+        labels = [labels[index] for index in epoch_indices]
+        geometry_assets = verified_geometry_assets(record, selected, contract) if isinstance(contract, dict) else []
+        geometry_identity = [(asset, geometry_path, asset_identity)
+            for asset, geometry_path, asset_identity in geometry_assets]
         if selected["kind"] == "sbas" and isinstance(contract, dict):
             asset = contract.get("geometry_asset")
-            if isinstance(asset, dict) and isinstance(asset.get("sha256"), str):
-                relative = asset.get("path_relative_to_job")
-                if isinstance(relative, str):
-                    if Path(relative).is_absolute() or ".." in Path(relative).parts:
-                        raise ValueError("Geometry asset path is invalid")
-                    root = Path(get_job(job_id)["output_directory"])
-                    geometry_path = root
-                    for part in Path(relative).parts:
-                        geometry_path /= part
-                        if geometry_path.is_symlink():
-                            raise ValueError("Geometry asset path follows a symbolic link")
-                else:
-                    request = queue.request(job_id)
-                    source = Path(request["input"]).resolve(strict=True)
-                    asset_name = asset.get("name")
-                    if not isinstance(asset_name, str) or Path(asset_name).name != asset_name:
-                        raise ValueError("Geometry asset name is invalid")
-                    geometry_path = source.parent / asset_name
-                geometry_identity = file_identity(geometry_path)
-                if sha256_file(geometry_path) != asset["sha256"]:
-                    raise ValueError("Geometry asset changed after job completion")
+            geometry_path = next((candidate for item, candidate, _ in geometry_assets if item is asset), None)
+            if geometry_path is not None:
+                before_geometry = next(identity for item, candidate, identity in geometry_identity if item is asset)
                 with h5py.File(geometry_path, "r") as geometry_handle:
                     latitude_dataset = geometry_handle.get("latitude")
                     longitude_dataset = geometry_handle.get("longitude")
@@ -588,8 +798,76 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                     longitude = float(longitude_dataset[row, column])
                     location["latitude_deg"] = latitude if np.isfinite(latitude) else ""
                     location["longitude_deg"] = longitude if np.isfinite(longitude) else ""
+                if file_identity(geometry_path) != before_geometry:
+                    raise ValueError("Geometry asset changed while exporting the observation")
+        grid = contract.get("grid", {}) if isinstance(contract, dict) else {}
+        mask = contract.get("mask_semantics", {}) if isinstance(contract, dict) else {}
+        component_datum = mask.get("component_datum", "") if isinstance(mask, dict) else ""
+        grid_id = contract.get("grid_id", "") if isinstance(contract, dict) else ""
+        los_geometry = {}
+        geometry_fields = contract.get("geometry_fields", {}) if isinstance(contract, dict) else {}
+        if isinstance(geometry_fields, dict) and geometry_identity:
+            sample_row, sample_column = row, column
+            if selected["kind"] == "ps" and isinstance(grid, dict):
+                shape = grid.get("full_resolution_shape")
+                formula = grid.get("point_id_formula")
+                try:
+                    if (formula == "row * full_grid_width + column" and isinstance(shape, list)
+                            and len(shape) == 2 and all(type(item) is int and item > 0 for item in shape)):
+                        sample_row, sample_column = divmod(int(location["point_id"]), shape[1])
+                        if not 0 <= sample_row < shape[0]:
+                            sample_row = sample_column = None
+                except (TypeError, ValueError, OverflowError):
+                    sample_row = sample_column = None
+            if sample_row is not None and sample_column is not None:
+                for field_name in ("incidenceAngle", "azimuthAngle"):
+                    field_descriptor = geometry_fields.get(field_name)
+                    if not isinstance(field_descriptor, dict):
+                        continue
+                    aggregate_asset = contract.get("geometry_asset") if isinstance(contract, dict) else None
+                    field_hash = field_descriptor.get("sha256")
+                    field_path = field_descriptor.get("path_relative_to_job")
+                    if (not isinstance(field_hash, str) and isinstance(aggregate_asset, dict)
+                            and isinstance(aggregate_asset.get("datasets"), dict)
+                            and field_name in aggregate_asset["datasets"]):
+                        field_hash = aggregate_asset.get("sha256")
+                        field_path = aggregate_asset.get("path_relative_to_job")
+                    matched = [(asset, geometry_path, asset_identity) for asset, geometry_path, asset_identity
+                        in geometry_identity if asset.get("sha256") == field_hash
+                        and asset.get("path_relative_to_job") == field_path]
+                    if len(matched) != 1:
+                        raise ValueError(f"LOS geometry field {field_name} is not bound to one verified asset")
+                    _, geometry_path, before_geometry = matched[0]
+                    value = None
+                    if geometry_path.suffix.lower() == ".npy":
+                        sampled = np.load(geometry_path, mmap_mode="r", allow_pickle=False, max_header_size=1024**2)
+                        expected_shape = (shape if selected["kind"] == "ps" and isinstance(shape, list)
+                            else (height, width) if selected["kind"] == "sbas" else None)
+                        if (not isinstance(sampled, np.ndarray) or sampled.dtype.kind not in "fiu"
+                                or sampled.ndim != 2 or expected_shape is None
+                                or sampled.shape != tuple(expected_shape)):
+                            raise ValueError(f"LOS geometry field {field_name} has an invalid measured grid")
+                        raw_value = float(sampled[sample_row, sample_column])
+                        value = raw_value if math.isfinite(raw_value) else None
+                        del sampled
+                    elif geometry_path.suffix.lower() in {".h5", ".hdf5"}:
+                        with h5py.File(geometry_path, "r") as geometry_handle:
+                            link = geometry_handle.get(field_name, getlink=True)
+                            dataset = geometry_handle.get(field_name)
+                            expected_shape = (shape if selected["kind"] == "ps" and isinstance(shape, list)
+                                else (height, width) if selected["kind"] == "sbas" else None)
+                            if (not isinstance(link, h5py.HardLink) or not isinstance(dataset, h5py.Dataset)
+                                    or dataset.is_virtual or dataset.external or dataset.dtype.kind not in "fiu"
+                                    or expected_shape is None or dataset.shape != tuple(expected_shape)):
+                                raise ValueError(f"LOS geometry field {field_name} has an invalid measured grid")
+                            raw_value = float(dataset[sample_row, sample_column])
+                            value = raw_value if math.isfinite(raw_value) else None
+                    else:
+                        raise ValueError(f"LOS geometry field {field_name} uses an unsupported measured asset")
+                    if file_identity(geometry_path) != before_geometry:
+                        raise ValueError("LOS geometry asset changed while sampling the selected observation")
+                    los_geometry[field_name] = {"value": value, "unit": field_descriptor.get("unit")}
         exact_instants = []
-        contract_time = contract.get("time", {}) if isinstance(contract, dict) else {}
         declared_instants = contract_time.get("acquisition_instants_utc", []) if isinstance(contract_time, dict) else []
         declared_labels = contract_time.get("date_labels", []) if isinstance(contract_time, dict) else []
         if isinstance(declared_instants, list) and declared_instants:
@@ -624,37 +902,170 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                     raise ValueError("Geometry/time contract does not cover the selected date axis")
                 exact_instants.append(by_day[day])
         elif time_basis == "UTC_INSTANT" and len(labels) > 0:
-            exact_instants = labels
+            raise ValueError("UTC_INSTANT product has no verified acquisition instants")
         else:
             exact_instants = [""] * len(labels)
-        grid = contract.get("grid", {}) if isinstance(contract, dict) else {}
-        mask = contract.get("mask_semantics", {}) if isinstance(contract, dict) else {}
-        component_datum = mask.get("component_datum", "") if isinstance(mask, dict) else ""
-        grid_id = contract.get("grid_id", "") if isinstance(contract, dict) else ""
-        output = io.StringIO(newline="")
-        writer = csv.writer(output, lineterminator="\n")
-        writer.writerow(["job_id", "product", "point_id", "row", "column", "x_m", "y_m",
-            "latitude_deg", "longitude_deg",
-            "date_label", "axis_time_basis", "acquisition_time_utc", "displacement_mm",
-            "standard_deviation_mm", "valid", "los_positive", "reference", "grid_id",
-            "component_datum", "mask_semantics", "scientific_readiness"])
+        epochs = []
         for index, label in enumerate(labels):
             value = float(displacement[index])
             sigma = None if standard is None else float(standard[index])
-            row_valid = valid and np.isfinite(value)
+            row_valid = bool(valid and np.isfinite(value))
             exact = exact_instants[index] if index < len(exact_instants) else ""
-            writer.writerow([job_id, selected["directory"], location["point_id"], location["row"], location["column"],
-                location["x_m"], location["y_m"], location["latitude_deg"], location["longitude_deg"],
-                label, time_basis, exact,
-                value if row_valid else "",
-                sigma if sigma is not None and np.isfinite(sigma) and row_valid else "",
-                "VALID" if row_valid else "EXCLUDED", "toward_satellite", json.dumps(reference, ensure_ascii=False),
-                grid_id, component_datum, json.dumps(mask, ensure_ascii=False), "NOT_VALIDATED"])
+            epochs.append({"date_label": str(label), "acquisition_time_utc": exact or None,
+                "displacement_mm": value if np.isfinite(value) else None,
+                "standard_deviation_mm": sigma if sigma is not None and np.isfinite(sigma) else None,
+                "valid": row_valid})
+
+        def add_artifact(items, role, name, digest, byte_count=None, verification="COMPLETION_INVENTORY_BOUND"):
+            if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+                raise ValueError(f"Observation artifact {role} has no verified SHA-256")
+            item = {"role": role, "name": name, "sha256": digest, "verification": verification}
+            if type(byte_count) is int and byte_count >= 0:
+                item["bytes"] = byte_count
+            if not any(existing["role"] == role and existing["sha256"] == digest for existing in items):
+                items.append(item)
+
+        artifacts = []
+        completion = record.get("completion", {})
+        completed_product = completion.get("products", [])[product_index]
+        add_artifact(artifacts, "job_request", "request.json", record.get("request_sha256"))
+        add_artifact(artifacts, "job_result", "result.json", completion.get("result_sha256"))
+        add_artifact(artifacts, "pipeline_receipt", "output/job.json", completion.get("pipeline_receipt_sha256"))
+        add_artifact(artifacts, "engine_receipt", completed_product.get("receipt"),
+                     completed_product.get("receipt_sha256"), verification="BYTE_VERIFIED")
+        add_artifact(artifacts, "final_product", completed_product.get("data"),
+                     completed_product.get("data_sha256"), completed_product.get("data_bytes"),
+                     verification="BYTE_VERIFIED")
+        contract_descriptor = completed_product.get("geometry_time_contract")
+        if isinstance(contract_descriptor, dict):
+            add_artifact(artifacts, "geometry_time_contract", contract_descriptor.get("file"),
+                         contract_descriptor.get("sha256"), contract_descriptor.get("bytes"),
+                         verification="BYTE_VERIFIED")
+        for asset, geometry_path, asset_identity in geometry_identity:
+            asset_name = asset.get("path_relative_to_job") or asset.get("name") or geometry_path.name
+            add_artifact(artifacts, f"geometry:{asset.get('role', geometry_path.name)}", asset_name,
+                         asset.get("sha256"), asset_identity[2], verification="BYTE_VERIFIED")
+
+        def collect_source_hashes(value, prefix="source", depth=0):
+            if depth > 10:
+                return
+            if isinstance(value, dict):
+                digest = value.get("sha256")
+                if isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest):
+                    raw_name = value.get("path") or value.get("name") or value.get("role")
+                    name = Path(str(raw_name).replace("\\", "/")).name if raw_name else prefix
+                    add_artifact(artifacts, f"input:{prefix}:{name}", name, digest, value.get("bytes"),
+                                 verification="ENGINE_RECEIPT_BOUND")
+                for key, child in value.items():
+                    if key not in {"sha256", "path", "name", "bytes", "identity"}:
+                        collect_source_hashes(child, f"{prefix}.{key}", depth + 1)
+            elif isinstance(value, list):
+                for index, child in enumerate(value[:4096]):
+                    collect_source_hashes(child, f"{prefix}.{index}", depth + 1)
+
+        if isinstance(metadata.get("input"), dict):
+            collect_source_hashes(metadata["input"], "primary")
+        if isinstance(metadata.get("input_sha256"), str):
+            add_artifact(artifacts, "input:stack_fingerprint", "stack_fingerprint",
+                         metadata["input_sha256"], verification="ENGINE_RECEIPT_BOUND")
+        engine_record = metadata.get("engine") if isinstance(metadata.get("engine"), dict) else {}
+        engine_sha256 = metadata.get("engine_sha256", engine_record.get("sha256"))
+        if isinstance(engine_sha256, str):
+            add_artifact(artifacts, "engine_build", "engine_build", engine_sha256,
+                         verification="PRODUCT_MANIFEST_BOUND")
+        collect_source_hashes(metadata.get("sources"), "native_sources")
+        collect_source_hashes(metadata.get("input_metadata"), "input_metadata")
+        collect_source_hashes(metadata.get("input_provenance"), "input_provenance")
+        collect_source_hashes(metadata.get("prepared_stack_artifacts"), "prepared_stack")
+        collect_source_hashes(metadata.get("corrections_applied_by_engine"), "correction")
+
+        engine = metadata.get("engine")
+        if isinstance(engine, dict):
+            engine_identity = {"id": engine.get("id"), "version": engine.get("version")}
+            if isinstance(engine.get("sha256"), str):
+                engine_identity["sha256"] = engine["sha256"]
+        else:
+            engine_identity = {"id": engine, "version": metadata.get("engine_version")}
+        configuration = metadata.get("configuration", metadata.get("parameters"))
+        configuration_sha256 = metadata.get("config_sha256")
+        if not isinstance(configuration_sha256, str) and isinstance(configuration, dict):
+            configuration_bytes = json.dumps(configuration, sort_keys=True, separators=(",", ":"),
+                allow_nan=False).encode("utf-8")
+            configuration_sha256 = hashlib.sha256(configuration_bytes).hexdigest()
+        spatial_selector = ({"kind": "ps_point", "point_id": location["point_id"]}
+            if selected["kind"] == "ps" else {"kind": "sbas_pixel", "row": row, "column": column})
+        spatial_snapshot = {key: (None if value == "" else value) for key, value in location.items()}
+        displacement_uncertainty_available = (standard is not None and
+            any(value is not None and math.isfinite(value) for value in
+                (float(item) if item is not None else None for item in standard)))
+        covariance_values = covariance_mm2.tolist() if covariance_mm2 is not None else None
+        uncertainty = {"availability": "AVAILABLE" if displacement_uncertainty_available else "NOT_PROVIDED",
+            "scope": uncertainty_scope if displacement_uncertainty_available else "NOT_PROVIDED",
+            "unit": "mm", "covariance_availability": "AVAILABLE" if covariance_values is not None else "NOT_PROVIDED",
+            "covariance_scope": ("PER_PIXEL_FULL_TEMPORAL_COVARIANCE_CONDITIONAL_ON_DECLARED_INPUTS; CROSS_PIXEL_COVARIANCE_NOT_PROVIDED"
+                if covariance_values is not None else "NOT_PROVIDED"),
+            "covariance_unit": "mm^2", "covariance_mm2": covariance_values}
+        velocity_uncertainty = {"availability": "AVAILABLE" if velocity_std_mm_year is not None else "NOT_PROVIDED",
+            "value_mm_year": velocity_std_mm_year,
+            "scope": uncertainty_scope if selected["kind"] == "sbas" else
+                "PER_POINT_VELOCITY_FIT_STANDARD_ERROR; NOT A JOINT TEMPORAL COVARIANCE"}
+        snapshot = {"schema_version": "insar-observation-bundle/1",
+            "scientific_readiness": "NOT_VALIDATED", "scientific_acceptance": False,
+            "product": {"job_id": job_id, "product_index": product_index, "kind": selected["kind"],
+                "directory": selected["directory"],
+                "engine_receipt": {"name": completed_product["receipt"],
+                    "sha256": completed_product["receipt_sha256"]},
+                "data_artifact": {"name": completed_product["data"],
+                    "sha256": completed_product["data_sha256"], "bytes": completed_product["data_bytes"]}},
+            "selection": {"spatial": spatial_selector,
+                "temporal": {"kind": "explicit_product_date_labels", "date_labels": [str(value) for value in labels],
+                    "axis_time_basis": time_basis,
+                    "acquisition_instants_utc": [value or None for value in exact_instants]}},
+            "processing": {"engine": engine_identity,
+                "configuration_sha256": configuration_sha256,
+                "input_sha256": (metadata.get("input", {}).get("sha256") if isinstance(metadata.get("input"), dict)
+                    else metadata.get("input_sha256")),
+                "job_request_sha256": record.get("request_sha256"),
+                "result_sha256": completion.get("result_sha256"),
+                "pipeline_receipt_sha256": completion.get("pipeline_receipt_sha256")},
+            "artifacts": sorted(artifacts, key=lambda item: (item["role"], item["name"], item["sha256"])),
+            "geometry_time_contract": contract,
+            "grid": {"grid_id": grid_id, "contract": grid},
+            "time": {"axis_time_basis": time_basis, "date_labels": [str(value) for value in labels],
+                "acquisition_instants_utc": [value or None for value in exact_instants],
+                "temporal_reference": (reference.get("epoch_date", reference.get("epoch"))
+                    if isinstance(reference, dict) else None)},
+            "spatial": {**spatial_snapshot, "los_geometry_contract": los, "los_geometry": los_geometry},
+            "spatial_reference": reference,
+            "measurement": {"displacement_unit": "mm",
+                "displacement_positive": "toward_satellite" if los_positive == "towards_satellite" else los_positive,
+                "declared_unit_conversion": {"input_unit": displacement_unit if selected["kind"] == "sbas" else "mm",
+                    "output_unit": "mm", "scale": displacement_scale,
+                    "lineage": contract.get("processing_lineage", "Applied only the product-declared native HDF5 unit conversion.")
+                        if isinstance(contract, dict) else "Applied only the product-declared native HDF5 unit conversion."},
+                "velocity_conversion": {"input_unit": velocity_unit if selected["kind"] == "sbas" else "mm/year",
+                    "output_unit": "mm/year", "scale": velocity_scale},
+                "velocity_mm_year": velocity_mm_year,
+                "velocity_uncertainty": velocity_uncertainty,
+                "displacement_uncertainty": uncertainty},
+            "metadata": {"component_datum": str(component_datum), "component_label": component_label,
+                "fit_ok": bool(fit_ok), "mask_semantics": {**mask, **selected_mask}},
+            "epochs": epochs}
+        bundle = make_bundle(snapshot)
         unchanged_product(selected, directory, path, identity)
-        if geometry_identity is not None and file_identity(geometry_path) != geometry_identity:
-            raise ValueError("Geometry asset changed while exporting the observation")
-        return Response(output.getvalue().encode("utf-8-sig"), media_type="text/csv; charset=utf-8",
-            headers={"content-disposition": f'attachment; filename="insar-observation-{job_id}.csv"'})
+        unchanged_contract(contract_identity)
+        for _, geometry_path, asset_identity in geometry_identity:
+            if file_identity(geometry_path) != asset_identity:
+                raise ValueError("Geometry asset changed while exporting the observation")
+        if request.url.path.endswith(".bundle.json"):
+            payload, media_type, suffix = encode_json(bundle), "application/json; charset=utf-8", "bundle.json"
+        elif request.url.path.endswith(".bundle.h5"):
+            payload, media_type, suffix = encode_hdf5(bundle), "application/x-hdf5", "bundle.h5"
+        else:
+            payload, media_type, suffix = encode_csv(bundle), "text/csv; charset=utf-8", "csv"
+        return Response(payload, media_type=media_type, headers={
+            "content-disposition": f'attachment; filename="insar-observation-{job_id}.{suffix}"',
+            "x-insar-bundle-sha256": bundle["bundle_sha256"]})
 
     @app.get("/api/jobs/{job_id}/log")
     def log_tail(job_id: str):

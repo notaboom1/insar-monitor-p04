@@ -34,6 +34,52 @@ STATUS_CODES = {"NO_DATA": 0, "SOLVED": 1, "REFERENCE_ANCHOR": 2,
 JULIAN_YEAR_SECONDS = 365.25 * 86400.0
 
 
+def _engine_fingerprint() -> dict[str, Any]:
+    """Return a reproducible identity for the SBAS source and numerical runtime."""
+    source_paths = (Path(__file__), Path(__file__).with_name("native_sbas_io.py"),
+        Path(__file__).with_name("native_sbas.py"), Path(__file__).with_name("native_sbas_sparse.py"),
+        Path(__file__).with_name("native_sbas_corrections.py"))
+    source_hashes = {}
+    for path in source_paths:
+        before = path.stat()
+        if path.is_symlink() or not path.is_file() or before.st_size <= 0 or before.st_size > 16 * 1024**2:
+            raise NativeSBASWorkflowError("ENGINE_FINGERPRINT_INVALID", "SBAS source file is unavailable or outside its size limit")
+        payload = path.read_bytes()
+        after = path.stat()
+        if (len(payload) != before.st_size or
+                (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns)
+                != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns)):
+            raise NativeSBASWorkflowError("ENGINE_FINGERPRINT_CHANGED", "SBAS source changed while its identity was calculated")
+        source_hashes[path.name] = hashlib.sha256(payload).hexdigest()
+    runtime = {}
+    for name in ("numpy", "scipy", "h5py"):
+        try:
+            runtime[name] = importlib.metadata.version(name)
+        except importlib.metadata.PackageNotFoundError:
+            runtime[name] = "NOT_INSTALLED"
+    core = {"algorithm": "sha256-canonical-engine-source-manifest-v1",
+        "source_sha256": source_hashes,
+        "runtime": runtime}
+    canonical = json.dumps(core, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    return {**core, "sha256": hashlib.sha256(canonical).hexdigest()}
+
+
+def _valid_engine_fingerprint(value: Any) -> bool:
+    if not isinstance(value, dict) or value.get("algorithm") != "sha256-canonical-engine-source-manifest-v1":
+        return False
+    allowed = {"algorithm", "source_sha256", "runtime", "sha256"}
+    if "id" in value or "version" in value:
+        allowed |= {"id", "version"}
+    if set(value) != allowed or not isinstance(value.get("source_sha256"), dict) or not isinstance(value.get("runtime"), dict):
+        return False
+    digest = value.get("sha256")
+    if not isinstance(digest, str) or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
+        return False
+    core = {key: value[key] for key in ("algorithm", "source_sha256", "runtime")}
+    canonical = json.dumps(core, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest() == digest
+
+
 class NativeSBASWorkflowError(ValueError):
     def __init__(self, code: str, message: str):
         self.code = code
@@ -259,6 +305,7 @@ def run_native_sbas(input_path: Path | str, output_directory: Path | str, *,
         raise NativeSBASWorkflowError("CONFIG_REQUIRED", "use an explicit NativeSBASConfig")
     if config.max_tile_bytes < 256:
         raise NativeSBASWorkflowError("TILE_MEMORY_LIMIT", "one pixel cannot fit the declared working-buffer budget")
+    engine_fingerprint = _engine_fingerprint()
     source = Path(input_path).resolve(strict=True)
     target = Path(output_directory).absolute()
     correction_paths = [Path(p).resolve(strict=True) for p in config.correction_files]
@@ -302,8 +349,17 @@ def run_native_sbas(input_path: Path | str, output_directory: Path | str, *,
             raise NativeSBASWorkflowError("UNCERTAINTY_REFERENCE_MISMATCH",
                 "supplied covariance belongs to another spatial reference")
         try:
-            reference_index = (config.reference_epoch if type(config.reference_epoch) is int
-                               else reader.dates.index(config.reference_epoch))
+            if type(config.reference_epoch) is int:
+                reference_index = config.reference_epoch
+            else:
+                try:
+                    reference_index = reader.dates.index(config.reference_epoch)
+                except ValueError:
+                    requested = datetime.fromisoformat(config.reference_epoch.replace("Z", "+00:00"))
+                    if requested.tzinfo is None or requested.utcoffset() is None:
+                        raise ValueError("UTC offset required")
+                    canonical = requested.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+                    reference_index = reader.dates.index(canonical)
             if reference_index >= n:
                 raise ValueError("index")
         except (ValueError, IndexError) as exc:
@@ -396,6 +452,7 @@ def run_native_sbas(input_path: Path | str, output_directory: Path | str, *,
             with h5py.File(partial, "x") as output:
                 output.attrs.update({"SCHEMA_VERSION": "insar-native-sbas-output/1",
                     "ENGINE_ID": ENGINE_ID, "ENGINE_VERSION": ENGINE_VERSION,
+                    "ENGINE_SHA256": engine_fingerprint["sha256"],
                     "SCIENTIFIC_READINESS": "NOT_VALIDATED", "UNIT": "m",
                     "LOS_POSITIVE": "toward_satellite", "TIME_BASIS": reader.time_basis,
                     "REF_Y": ry, "REF_X": rx, "REFERENCE_INDEX": reference_index,
@@ -558,6 +615,8 @@ def run_native_sbas(input_path: Path | str, output_directory: Path | str, *,
             emit("VERIFYING_OUTPUT")
             if _hash_file(source, checkpoint) != input_hash:
                 raise NativeSBASWorkflowError("INPUT_CHANGED", "source bytes changed during the run")
+            if _engine_fingerprint() != engine_fingerprint:
+                raise NativeSBASWorkflowError("ENGINE_CHANGED", "SBAS source or runtime identity changed during the run")
             for correction in corrections:
                 if _hash_file(correction.path, checkpoint) != correction.correction_id:
                     raise NativeSBASWorkflowError("CORRECTION_CHANGED", "correction bytes changed during the run")
@@ -569,7 +628,7 @@ def run_native_sbas(input_path: Path | str, output_directory: Path | str, *,
             partial.unlink()
             report = {
                 "schema_version": "insar-native-sbas-run/1", "state": "COMPLETED",
-                "engine": {"id": ENGINE_ID, "version": ENGINE_VERSION},
+                "engine": {"id": ENGINE_ID, "version": ENGINE_VERSION, **engine_fingerprint},
                 "started_utc": started, "finished_utc": datetime.now(timezone.utc).isoformat(),
                 "elapsed_seconds": time.monotonic()-tick,
                 "input": {"path": str(source), "format": input_format, "sha256": input_hash,
@@ -695,6 +754,10 @@ def verify_native_sbas_output(run_directory: Path | str) -> dict[str, Any]:
                     or file.attrs.get("REFERENCE_INDEX") != ref["epoch_index"]
                     or file.attrs.get("REFERENCE_EPOCH") != ref["epoch"]):
                 raise ValueError("product metadata")
+            engine = report.get("engine", {})
+            if "sha256" in engine and (not _valid_engine_fingerprint(engine)
+                    or file.attrs.get("ENGINE_SHA256") != engine["sha256"]):
+                raise ValueError("engine fingerprint identity")
             if report["engine"]["version"] == "0.2.0":
                 if (file.attrs.get("UNCERTAINTY_SCOPE") != report["uncertainty"]["scope"]
                         or json.loads(file.attrs.get("CORRECTIONS_APPLIED_BY_ENGINE", "null"))

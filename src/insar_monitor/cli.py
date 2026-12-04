@@ -47,7 +47,7 @@ def _cdse_credentials() -> CdseCredentials:
     return CdseCredentials(username=username, password=password)
 
 
-def main() -> None:
+def main(argv=None) -> int | None:
     parser=argparse.ArgumentParser(description="Sentinel-1 metadata discovery, stack selection and subset planning. No simulated InSAR.")
     parser.add_argument("--config",type=Path,help="TOML settings; environment variables take precedence")
     sub=parser.add_subparsers(dest="command",required=True)
@@ -292,6 +292,11 @@ def main() -> None:
     quality_run = sub.add_parser('validate-science', help='Offline independent relative LOS comparison with verified evidence and explicit acceptance policy')
     quality_run.add_argument('manifest', type=Path)
     quality_run.add_argument('--output', type=Path, required=True)
+    comparison_run = sub.add_parser('compare-products',
+        help='Run an explicit V2 PS/SBAS/GNSS comparison request and persist its immutable report')
+    comparison_run.add_argument('request', type=Path, help='insar-comparison-request/1 JSON with candidate/reference, policy and plan')
+    comparison_run.add_argument('--reports-dir', type=Path, required=True,
+        help='Directory for content-addressed PASS/FAIL/BLOCKED reports')
     science_admission = sub.add_parser('assess-science-readiness',
         help='Assess one frozen scoped evaluator receipt against current MintPy/quality evidence; never processes SAR')
     science_admission.add_argument('scope', type=Path, help='Frozen scope JSON used for HDF5 validation')
@@ -300,12 +305,12 @@ def main() -> None:
     science_admission.add_argument('evaluation', type=Path, help='Scoped independent evaluator receipt JSON')
     science_admission.add_argument('--launch-receipt', type=Path, required=True)
     science_admission.add_argument('--output', type=Path, required=True)
-    args=parser.parse_args()
+    args=parser.parse_args(argv)
     try:
         # Construct the explicit CLI read/write set before network or processing.
         inputs = []
         for name, value in vars(args).items():
-            if name in {'output', 'output_dir', 'template', 'work_dir', 'sar_python', 'input_root'}:
+            if name in {'output', 'output_dir', 'reports_dir', 'template', 'work_dir', 'sar_python', 'input_root'}:
                 continue
             if name == 'launch_receipt' and getattr(args, 'prepare_only', False):
                 continue
@@ -326,6 +331,8 @@ def main() -> None:
             protect_output(args.output, inputs, new_file=args.command not in directory_commands)
         if hasattr(args, 'output_dir'):
             protect_output(args.output_dir, inputs, new_file=False)
+        if hasattr(args, 'reports_dir'):
+            protect_output(args.reports_dir, inputs, new_file=False)
         if args.command == 'run-mintpy-sbas':
             protect_output(args.work_dir, inputs, new_file=False)
             if args.prepare_only:
@@ -343,6 +350,20 @@ def main() -> None:
             protect_output(args.output, inputs, new_file=True)
         settings=load_settings(args.config)
         configure_logging(settings.log_level)
+        if args.command == 'compare-products':
+            from .comparison import run_comparison_request
+            result = run_comparison_request(args.request, args.reports_dir)
+            report = result['report']
+            summary = {'report_path': result['path'], 'report_sha256': report['report_sha256'],
+                'decision': report['decision'], 'scientific_readiness': report['scientific_readiness'],
+                'scientific_acceptance': report['scientific_acceptance']}
+            print(json.dumps(summary, indent=2, ensure_ascii=False, allow_nan=False))
+            exit_codes = {'NUMERICAL_PASS': 0, 'PASS': 0, 'NUMERICAL_FAIL': 2, 'FAIL': 2,
+                'INCONCLUSIVE': 3, 'BLOCKED': 4}
+            exit_code = exit_codes.get(report['decision'], 4)
+            if exit_code:
+                parser.exit(exit_code, f"Comparison decision {report['decision']}; inspect the persisted report.\n")
+            return 0
         if args.command == 'run-native-sbas':
             from .processing.native_sbas_workflow import load_native_sbas_config, run_native_sbas
             result = run_native_sbas(args.stack, args.output_dir,
