@@ -9,6 +9,7 @@ import argparse
 import hashlib
 import importlib.metadata
 import json
+import os
 from pathlib import Path
 import platform
 import subprocess
@@ -26,15 +27,26 @@ def main():
     if importlib.metadata.version("pyinstaller") != "6.22.3":
         parser.error("build requires PyInstaller 6.22.3; install it in the developer build environment")
     output.mkdir(parents=True)
+    engine_sources = tuple(root / "src" / "insar_monitor" / "processing" / name for name in (
+        "native_sbas_workflow.py", "native_sbas_io.py", "native_sbas.py",
+        "native_sbas_sparse.py", "native_sbas_corrections.py"))
     command = [sys.executable, "-m", "PyInstaller", "--onedir", "--name", "insar-native-sbas",
                "--distpath", str(output / "dist"), "--workpath", str(output / "build"),
                "--specpath", str(output), "--paths", str(root / "src"),
                "--copy-metadata", "numpy", "--copy-metadata", "scipy", "--copy-metadata", "h5py",
                str(root / "scripts" / "native_sbas_worker.py")]
+    for source in engine_sources:
+        command.extend(["--add-data", f"{source}{os.pathsep}insar_monitor/processing"])
     subprocess.run(command, cwd=root, check=True, timeout=1800)
     bundle = output / "dist" / "insar-native-sbas"
     executable = bundle / ("insar-native-sbas.exe" if sys.platform == "win32" else "insar-native-sbas")
     subprocess.run([str(executable), "--version"], check=True, timeout=60)
+    embedded_source_dir = bundle / "_internal" / "insar_monitor" / "processing"
+    for source in engine_sources:
+        packaged = embedded_source_dir / source.name
+        if (packaged.is_symlink() or not packaged.is_file()
+                or packaged.read_bytes() != source.read_bytes()):
+            raise RuntimeError(f"PyInstaller bundle omitted or changed engine fingerprint source: {source.name}")
     records = []
     for path in sorted(bundle.rglob("*")):
         if path.is_file():

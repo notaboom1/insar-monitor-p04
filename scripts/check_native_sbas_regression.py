@@ -71,7 +71,11 @@ def main():
         (target / f"command-{i}-stdout.json").write_bytes(result.stdout)
         (target / f"command-{i}-stderr.jsonl").write_bytes(result.stderr)
         if result.returncode:
-            raise RuntimeError(f"Regression command {i} failed with {result.returncode}; inspect retained output")
+            message = f"Regression command {i} failed with {result.returncode}; inspect retained output"
+            stderr_tail = result.stderr[-8192:].decode("utf-8", errors="replace").strip()
+            if stderr_tail:
+                message += chr(10) + "stderr tail:" + chr(10) + stderr_tail
+            raise RuntimeError(message)
     verified = verify_native_sbas_output(run_dir)
     with np.load(fixture / "expected.npz", allow_pickle=False) as expected, h5py.File(run_dir / "native_sbas.h5", "r") as actual:
         values = actual["timeseries"][...]

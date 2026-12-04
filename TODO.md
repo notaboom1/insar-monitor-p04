@@ -10,7 +10,7 @@
 - [x] Targeted regression run: **10 passed** on Python 3.12.16. This was a focused synthetic suite, not the full repository suite. Detailed scope and coverage limits: [SUPPORT_EVIDENCE_MATRIX_2026-12-04_UK.md](docs/SUPPORT_EVIDENCE_MATRIX_2026-12-04_UK.md).
 - [x] Keep `scientific_readiness=NOT_VALIDATED` and `scientific_acceptance=false`.
 
-Зміни залишені локально й не закомічені; база — source HEAD `43c47f3ded1f6fd8851c32bb1657adb1a2839970` на `main`. У цій перевірці реальне виконання scene SAFE/SLC стека не запускалося: scene coverage охоплює idempotent admission, per-swath ESD scope та HTTP route з job-relative sidecar fixture.
+A03–A06/ESD і наступні V1–V4 зміни увійшли до main commit 8fe34f671c6db963c262552d42097f3e2686fc6a. Після його CI у checkout є локальні незакомічені виправлення для V4 та native SBAS. Реальне виконання scene SAFE/SLC стека не запускалося: scene coverage охоплює synthetic worker fixtures, idempotent admission, per-swath ESD scope та HTTP route.
 
 ## Native-product observation adapter V1 — 2026-12-04
 
@@ -45,7 +45,10 @@
 - [x] Два завершені SBAS worker jobs подано у comparison queue; перевірені збережений report і числовий `NUMERICAL_PASS`. `scientific_readiness` лишається `NOT_VALIDATED`, `scientific_acceptance=false`.
 - [x] Локальний Windows acceptance-набір V4: **12 passed** на Python 3.12.16 з коротким `basetemp`; набір включає всі шість routes, PS standard/tiled, resume, map/export, tamper та comparison reports.
 - [x] Додати до `native-desktop-acceptance.yml` V4 acceptance-набір для точного checkout SHA перед portable/NSIS package acceptance.
-- [ ] Hosted build portable ZIP/NSIS і Windows acceptance для SHA з цими змінами ще не запущені: робоче дерево локальне, `makensis` на хості відсутній. Потрібна публікація конкретного commit і запуск workflow.
+- [x] Hosted Windows package workflow 47385543876 зібрав portable/NSIS artifacts і пройшов V4 worker matrix на SHA 8fe34f6; package acceptance виявив повторне створення папки evidence, локальне виправлення — New-Item -Force.
+- [x] Hosted P0.4 47385544216 і native desktop 47385544207 підтвердили єдине тестове падіння через очікування date-only при UTC instant. Локально виправлено helper фікстури зі збереженням UTC_DATE за замовчуванням; цільовий rerun: 3 passed.
+- [ ] Native SBAS run 47385544315 побудував executables на Windows і Linux, але bundled real-data replay не пройшов: frozen package не містив Python source-файлів, потрібних engine fingerprint. Локально додано їх до bundle та обмежений stderr у failure log; hosted rerun ще потрібен.
+- [ ] Опублікувати локальні виправлення окремим commit і повторити hosted package, desktop/P0.4 та native-SBAS workflows. makensis відсутній на локальному хості.
 - [ ] Реальний non-holdout SAFE/POE/DEM pilot лишається окремим наступним scope; scientific acceptance не заявляється.
 
 ## Release follow-up 2026-12-03

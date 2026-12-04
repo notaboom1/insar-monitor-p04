@@ -253,7 +253,7 @@ def test_v4_actual_completed_sbas_workers_produce_verified_comparison_report(tmp
         for role in ("candidate", "reference"):
             inputs = tmp_path / role
             inputs.mkdir()
-            spec, _ = contracted_sbas_specification(inputs)
+            spec, _ = contracted_sbas_specification(inputs, exact_time=True)
             preflight = client.post("/api/preflight", json={"specification": spec}, headers=headers)
             assert preflight.status_code == 200 and preflight.json()["ready"] is True
             submitted = client.post("/api/jobs", json={"specification": spec, "label": f"V4 {role}"},

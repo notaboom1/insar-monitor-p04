@@ -45,7 +45,7 @@ def specification(tmp_path, width=8):
         "parameters":{"reference_pixel":[0,0],"reference_epoch":0,"uncertainty_mode":"residual_iid"}}
 
 
-def contracted_sbas_specification(tmp_path):
+def contracted_sbas_specification(tmp_path, *, exact_time=False):
     spec = specification(tmp_path)
     geometry = tmp_path / "geometryRadar.h5"
     with h5py.File(geometry, "w") as handle:
@@ -72,8 +72,9 @@ def contracted_sbas_specification(tmp_path):
     pairs = np.array([[0, 1], [1, 2], [0, 2]])
     data = np.zeros((3, 2, 8))
     data[:, :, 1:] = np.array([.001, .002, .003])[:, None, None]
-    create_native_stack(source, instants, pairs,
-        data, np.ones(data.shape, dtype=bool), time_basis="UTC_INSTANT",
+    source_dates = instants if exact_time else ["2020-01-01", "2020-02-01", "2020-03-01"]
+    create_native_stack(source, source_dates, pairs,
+        data, np.ones(data.shape, dtype=bool), time_basis="UTC_INSTANT" if exact_time else "UTC_DATE",
         components=np.ones(data.shape, dtype=np.uint8), metadata={"geometry_time_contract": contract})
     return spec, geometry
 

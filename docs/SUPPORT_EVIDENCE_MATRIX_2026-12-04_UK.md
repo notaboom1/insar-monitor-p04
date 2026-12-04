@@ -2,13 +2,14 @@
 
 ## Стан
 
-- Робоча база: `main`, source HEAD `43c47f3ded1f6fd8851c32bb1657adb1a2839970`.
-- Зміни цього increment залишені локально, без commit/push.
+- Робоча база: main commit 8fe34f671c6db963c262552d42097f3e2686fc6a; hosted V4 worker matrix пройшов на цьому SHA.
+- Поточний checkout має локальні незакомічені CI fixes для V4 fixtures/package acceptance та native-SBAS PyInstaller source fingerprint.
 - Науковий статус: **`scientific_readiness=NOT_VALIDATED`**, **`scientific_acceptance=false`**.
 - Перевірялися тільки синтетичні дані. Реальні SAR дані та незалежна точність не перевірялися.
 - Для A03–A06/ESD: Python 3.12.16, цільові регресії: **10 passed**. Повний root pytest не запускався.
 - Для V1: цільові HTTP acceptance тести пройшли на Python 3.12.16; останній окремий rerun підготовленого SBAS профілю також перевірив повну covariance.
-- Для V4: фактичний локальний worker-набір на Python 3.12.16: **12 passed**. Hosted exact-SHA build/package acceptance поки не запускався.
+- Для V4: фактичний локальний worker-набір — 12 passed; hosted V4 worker matrix пройшов у run 47385543876, але package acceptance зупинився на вже створеній evidence-папці. Native desktop/P0.4 runs 47385544207 і 47385544216 виявили date-only/UTC-instant test-fixture mismatch.
+- Для native SBAS: Windows і Linux builds завершилися успішно у run 47385544315, але executable replay завершився WinError 3: frozen runtime шукав відсутній native_sbas_workflow.py у _internal/insar_monitor/processing. Локальний фікс додає п’ять source files як PyInstaller data і перевіряє byte parity; hosted rerun очікується.
 
 ## Зміни та докази
 
@@ -68,5 +69,5 @@
 - Resume acceptance обмежений completed native SBAS product: повторне виконання повторно перевіряє HDF5 перед повторним використанням receipt; tampered product відхиляється.
 - Actual prepared SBAS candidate/reference worker jobs створюють завершений background comparison report із `NUMERICAL_PASS`. Це лише чисельний synthetic comparator result; він не змінює `scientific_readiness=NOT_VALIDATED` і `scientific_acceptance=false`.
 - Локальний Windows набір: **12 passed in 105.91s**. Використано `.venv312` (Python 3.12.16), `-p no:cacheprovider` та короткий temp path `C:\Users\Юрченко Микола\AppData\Local\Temp\v4-final-20261204`. Склад набору зафіксований у `.github/workflows/native-desktop-acceptance.yml`.
-- Hosted workflow будує package із перевіреного exact source SHA та запускає наведений V4 suite до portable/NSIS acceptance. Цей workflow не запущений для локальних uncommitted змін; на локальному хості `makensis` відсутній. Для завершення package gate потрібен commit/push і hosted run.
+- Hosted workflow 47385543876 побудував portable ZIP/NSIS artifacts та пройшов V4 worker matrix для exact SHA. Acceptance перервався на повторному New-Item; локальний YAML fix використовує -Force. Targeted локальний rerun після виправлення UTC fixture дав 3 passed.
 - Реальні non-holdout SAFE/POE/DEM та незалежні scientific priors у цьому проході не використовувалися. Повний repository root pytest не запускався.
