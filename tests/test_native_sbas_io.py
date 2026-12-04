@@ -91,6 +91,45 @@ def test_native_utc_instants_remain_instants(tmp_path):
         assert reader.wavelength_m is None
 
 
+def test_mintpy_exact_time_contract_compares_normalized_utc_instants(tmp_path):
+    from isce2_s1.export import write_mintpy_inputs_streaming
+
+    dates = ("20240101", "20240113", "20240125")
+    pairs = ((dates[0], dates[1]), (dates[1], dates[2]), (dates[0], dates[2]))
+    instants = [f"{date[:4]}-{date[4:6]}-{date[6:8]}T00:00:00.000000Z" for date in dates]
+    shape = (2, 3)
+    products = []
+    for index in range(len(pairs)):
+        product = {}
+        arrays = {"unwrapped": np.zeros(shape, dtype=np.float32),
+            "coherence": np.ones(shape, dtype=np.float32),
+            "connect_component": np.ones(shape, dtype=np.uint32),
+            "bperp": np.zeros(shape, dtype=np.float32)}
+        for name, values in arrays.items():
+            path = tmp_path / f"{index}-{name}.npy"
+            np.save(path, values)
+            product[name] = path
+        products.append(product)
+    units = {"height": "m", "latitude": "degree", "longitude": "degree",
+        "incidenceAngle": "degree", "azimuthAngle": "degree"}
+    geometry = {name: np.full(shape, 12.0 if name == "azimuthAngle" else 38.0 if name == "incidenceAngle"
+        else 50.0 if name == "latitude" else 30.0 if name == "longitude" else 100.0, dtype=np.float32)
+        for name in units}
+    contract = {"grid": {"kind": "radar", "product_shape": list(shape)},
+        "geometry_fields": {name: {"dataset": name, "unit": unit} for name, unit in units.items()},
+        "los": {"positive": "toward_satellite", "incidence_dataset": "incidenceAngle",
+            "azimuth_dataset": "azimuthAngle"},
+        "units": {"displacement": "m", "velocity": "m/year"},
+        "mask_semantics": {"component_datum": "synthetic_test_fixture"},
+        "phase_convention": "earlier_times_conjugate_later"}
+    bundle = write_mintpy_inputs_streaming(tmp_path / "mintpy", dates, pairs, products, geometry, 0.056,
+        acquisition_instants_utc=instants, geometry_contract=contract)
+
+    with io.StackReader(bundle["ifgramStack"], input_format="mintpy") as reader:
+        assert reader.time_basis == "UTC_INSTANT"
+        assert reader.dates == tuple(f"{date[:4]}-{date[4:6]}-{date[6:8]}T00:00:00Z" for date in dates)
+
+
 @pytest.mark.parametrize("shape", [(3,), (3, 2, 3)])
 def test_variance_keeps_units_and_referenced_domain(tmp_path, shape):
     variance = np.full(shape, 0.000004)

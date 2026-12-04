@@ -661,8 +661,15 @@ class StackReader:
                     _fail("TIME_CONTRACT_UNBOUND", "exact acquisition instants require a hash-bound geometry/time contract")
                 raw_instants = _dates(instant_ds[:].tolist(), "UTC_INSTANT", self.max_epochs)
                 contract_time = geometry_time_contract["time"]
-                if (contract_time.get("axis_time_basis") != "UTC_INSTANT"
-                        or contract_time.get("acquisition_instants_utc") != list(raw_instants)):
+                if contract_time.get("axis_time_basis") != "UTC_INSTANT":
+                    _fail("TIME_CONTRACT_MISMATCH", "exact acquisition instants differ from their frozen contract")
+                try:
+                    contract_instants = _dates(contract_time.get("acquisition_instants_utc"),
+                                               "UTC_INSTANT", self.max_epochs)
+                except NativeSBASIOError as exc:
+                    raise NativeSBASIOError("TIME_CONTRACT_MISMATCH",
+                        "frozen acquisition instants are invalid") from exc
+                if contract_instants != raw_instants:
                     _fail("TIME_CONTRACT_MISMATCH", "exact acquisition instants differ from their frozen contract")
                 instant_by_date = {value[:10]: value for value in raw_instants}
                 if set(instant_by_date) != set(date_labels) or len(instant_by_date) != len(raw_instants):
