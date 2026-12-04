@@ -111,7 +111,7 @@ def test_three_epoch_common_reference_stack_and_streaming_hdf5(tmp_path):
     result=process_stack([{'safe':p} for p in safe],dem,tmp_path/'stack',reference_date='20240113',
                          config=configuration(),export_mintpy=True)
     assert result['status']=='COMPLETED' and result['reference_date']=='20240113'
-    assert result['network']=={'connected':True,'cycle_count':1}
+    assert result['network']=={'mode':'network','connected':True,'cycle_count':1}
     assert result['dates']==['20240101','20240113','20240125']
     bundle=tmp_path/'stack'/'bursts'/'burst_0000'/'inputs'
     checked=inspect_mintpy_inputs(bundle)

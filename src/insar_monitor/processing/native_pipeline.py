@@ -22,6 +22,7 @@ import zipfile
 import numpy as np
 
 from ..artifact_helpers import new_json, protect_output
+from ..desktop_jobs import sha256_file
 
 SCHEMA_VERSION = "insar-native-job/1"
 RESULT_SCHEMA_VERSION = "insar-native-job-result/1"
@@ -1834,7 +1835,7 @@ def _native_resume_engine_fingerprint(spec):
         digest.update(_engine_digest().encode("ascii"))
     if spec["kind"].startswith(("safe_", "scene_")):
         from isce2_s1.acceptance import engine_fingerprint
-        digest.update(engine_fingerprint().encode("ascii"))
+        digest.update(engine_fingerprint()["sha256"].encode("ascii"))
     return digest.hexdigest()
 
 

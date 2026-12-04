@@ -322,7 +322,8 @@ def test_safe_ps_adapter_removes_nonzero_geometry_once_and_preserves_signed_base
         (parent / "manifest.json").write_text(json.dumps(receipt))
         manifest["coregistered"][epoch] = {"manifest": str((parent / "manifest.json").relative_to(root))}
     settings = {"parameters": _ps_config(4, 4), "points": {"window": None, "stride": [1, 1]}}
-    stack, _ = _safe_ps_stack(root, manifest, 0, settings, _Job(60, None, None))
+    stack, _ = _safe_ps_stack(root, manifest, 0, settings, _Job(60, None, None),
+                              working_directory=tmp_path / "prepared_ps")
     np.testing.assert_array_equal(stack.point_ids, np.arange(8))
     np.testing.assert_allclose(stack.phase_rad, expected_phase[:8], atol=2e-15)
     distance = 850000 + (stack.point_ids % 3)*20
@@ -334,7 +335,8 @@ def test_safe_ps_adapter_removes_nonzero_geometry_once_and_preserves_signed_base
     tampered = root / "coregistered" / dates[0] / "full" / "bperp.npy"
     np.save(tampered, np.full((3, 3), 999.))
     with pytest.raises(NativePipelineError, match="SAFE_STACK_INVALID"):
-        _safe_ps_stack(root, manifest, 0, settings, _Job(60, None, None))
+        _safe_ps_stack(root, manifest, 0, settings, _Job(60, None, None),
+                       working_directory=tmp_path / "prepared_ps_tampered")
 
 
 @pytest.mark.parametrize("change", [

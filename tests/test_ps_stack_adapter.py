@@ -9,7 +9,7 @@ import numpy as np
 
 from insar_monitor.processing.ps import PSStackAdapterError, build_ps_stack_from_scene_export
 from isce2_s1.errors import ProcessingError
-from isce2_s1.export import write_mintpy_inputs
+from isce2_s1.export import write_mintpy_inputs_streaming
 from isce2_s1.filtering import multilook
 from isce2_s1.stack import _write_ps_amplitude_dispersion
 from psinsar import read_stack
@@ -44,7 +44,7 @@ class PSStackAdapterTests(unittest.TestCase):
         baselines = np.broadcast_to(np.arange(1, len(pairs) + 1, dtype=np.float32)[:, None, None], phase.shape).copy()
         geometry = {
             "height": np.full(self.shape[1:], 130.0),
-            "latitude": np.broadcast_to(48.2 + np.arange(self.shape[1])[:, None] * 1e-4, self.shape[1:]).copy(),
+            "latitude": np.broadcast_to(48.2 - np.arange(self.shape[1])[:, None] * 1e-4, self.shape[1:]).copy(),
             "longitude": np.broadcast_to(28.1 + np.arange(self.shape[2])[None, :] * 1e-4, self.shape[1:]).copy(),
             "incidenceAngle": np.full(self.shape[1:], 37.0),
             "azimuthAngle": np.full(self.shape[1:], -104.0),
@@ -52,9 +52,35 @@ class PSStackAdapterTests(unittest.TestCase):
         }
         if amplitude:
             geometry["amplitudeDispersion"] = np.full(self.shape[1:], 0.12)
-        return write_mintpy_inputs(
-            self.root / "inputs", self.dates, pairs, phase, coherence, components,
-            geometry, 0.0555, bperp=baselines,
+        product_root = Path(tempfile.mkdtemp(prefix="ps-products-", dir=self.root))
+        products = []
+        for index in range(len(pairs)):
+            product = {}
+            for name, values in (("unwrapped", phase), ("coherence", coherence),
+                                 ("connect_component", components), ("bperp", baselines)):
+                path = product_root / f"{index:04d}-{name}.npy"
+                np.save(path, values[index], allow_pickle=False)
+                product[name] = path
+            products.append(product)
+        geometry_contract = {
+            "grid": {"kind": "geographic", "coordinate_reference": "EPSG:4326",
+                "product_shape": list(self.shape[1:]), "width": self.shape[2], "height": self.shape[1],
+                "pixel_coordinate_convention": "centre", "west": 28.1, "north": 48.2,
+                "x_step": 1e-4, "y_step": -1e-4},
+            "geometry_fields": {
+                "height": {"dataset": "height", "unit": "m"},
+                "latitude": {"dataset": "latitude", "unit": "degree"},
+                "longitude": {"dataset": "longitude", "unit": "degree"},
+                "incidenceAngle": {"dataset": "incidenceAngle", "unit": "degree"},
+                "azimuthAngle": {"dataset": "azimuthAngle", "unit": "degree"}},
+            "los": {"positive": "toward_satellite", "incidence_dataset": "incidenceAngle",
+                "azimuth_dataset": "azimuthAngle"},
+            "units": {"displacement": "m", "velocity": "m/year"},
+            "mask_semantics": {"component_datum": "measured_overlap_ties; disconnected components remain separate"},
+            "phase_convention": "earlier_times_conjugate_later; geometric_difference_subtracted_once"}
+        return write_mintpy_inputs_streaming(
+            self.root / "inputs", self.dates, pairs, products, geometry, 0.0555,
+            geometry_contract=geometry_contract,
             metadata={"REFERENCE_DATE": self.reference,
                       "BPERP_REPRESENTATION": "difference_of_epoch_baselines_relative_to_common_reference",
                       "PS_AMPLITUDE_DISPERSION_SOURCE": "temporal_cv_of_coregistered_complex_slc_amplitudes",
