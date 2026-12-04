@@ -282,7 +282,9 @@ def test_safe_ps_adapter_removes_nonzero_geometry_once_and_preserves_signed_base
     reference = root / "reference" / "burst_0000"
     reference.mkdir(parents=True)
     dates = ["20240101", "20240113", "20240125", "20240206"]
-    manifest = {"dates": dates, "reference_date": dates[1], "coregistered": {}}
+    manifest = {"dates": dates, "reference_date": dates[1], "coregistered": {},
+        "acquisition_instants_utc": {epoch: f"{epoch[:4]}-{epoch[4:6]}-{epoch[6:8]}T00:00:00.000000Z"
+            for epoch in dates}}
     row, col = np.indices((3, 3))
     ref_phase = .2 * row + .3 * col
     wavelength = .056
@@ -321,6 +323,10 @@ def test_safe_ps_adapter_removes_nonzero_geometry_once_and_preserves_signed_base
             "artifacts": artifact_records}
         (parent / "manifest.json").write_text(json.dumps(receipt))
         manifest["coregistered"][epoch] = {"manifest": str((parent / "manifest.json").relative_to(root))}
+    manifest["artifacts"] = {path.relative_to(root).as_posix(): {
+        "bytes": path.stat().st_size, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+        for path in root.rglob("*") if path.is_file()}
+    (root / "manifest.json").write_text(json.dumps(manifest))
     settings = {"parameters": _ps_config(4, 4), "points": {"window": None, "stride": [1, 1]}}
     stack, _ = _safe_ps_stack(root, manifest, 0, settings, _Job(60, None, None),
                               working_directory=tmp_path / "prepared_ps")

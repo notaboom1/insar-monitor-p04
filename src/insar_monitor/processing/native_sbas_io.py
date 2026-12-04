@@ -448,6 +448,9 @@ class StackReader:
             _fail("DATASET_SHAPE", f"{name} must have shape {expected}")
 
     def _open_header(self):
+        # The reader loads h5py lazily in __enter__; keep the module local to
+        # this validation scope instead of making it a package import-time dependency.
+        h5py = self._h5
         native = self.input_format == "native"
         self.metadata = {}
         self.covariance_m2 = None
