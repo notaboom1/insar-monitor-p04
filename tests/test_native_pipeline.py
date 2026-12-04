@@ -291,7 +291,8 @@ def test_safe_ps_adapter_removes_nonzero_geometry_once_and_preserves_signed_base
     k = 4*np.pi/wavelength
     ref_slc = np.exp(1j*ref_phase)
     geography = {"latitude": 50 + row*.0001, "longitude": 30 + col*.0001,
-                 "height": np.full((3, 3), 100.), "incidenceAngle": np.full((3, 3), 38.)}
+                 "height": np.full((3, 3), 100.), "incidenceAngle": np.full((3, 3), 38.),
+                 "azimuthAngle": np.full((3, 3), 12.)}
     for name, value in {**geography, "slc": ref_slc, "valid": np.ones((3, 3), np.uint8),
                         "geometric_phase": np.zeros((3, 3)), "bperp": np.zeros((3, 3))}.items():
         np.save(reference / (name + ".npy"), value)

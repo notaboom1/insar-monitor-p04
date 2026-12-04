@@ -597,7 +597,7 @@ class StackReader:
                                     or not isinstance(geometry_dataset, h5py.Dataset)
                                     or geometry_dataset.is_virtual or geometry_dataset.external
                                     or geometry_dataset.shape != tuple(product_shape)
-                                    or _text(geometry_dataset.attrs.get("UNIT", "")) != unit):
+                                    or _text(geometry_dataset.attrs.get("UNIT", ""), f"{name} UNIT") != unit):
                                 raise ValueError(f"geometry field {name}")
                         if grid.get("kind") == "geographic":
                             height, width = product_shape
@@ -612,7 +612,7 @@ class StackReader:
                                     or not -90 <= north + (height - 1) * y_step <= north <= 90):
                                 raise ValueError("geographic grid definition")
                             for key, expected_value in (("CRS", "EPSG:4326"), ("COORDINATE_SYSTEM", "geographic")):
-                                if _text(geometry_handle.attrs.get(key, "")) != expected_value:
+                                if _text(geometry_handle.attrs.get(key, ""), f"geometry {key}") != expected_value:
                                     raise ValueError(f"geographic geometry attribute {key}")
                             for key, expected_value in (("X_FIRST", west), ("Y_FIRST", north),
                                                         ("X_STEP", x_step), ("Y_STEP", y_step)):
