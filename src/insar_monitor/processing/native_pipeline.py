@@ -2118,7 +2118,7 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
     if spec["kind"] == "safe_ps" and not resume and not target.exists():
         _require_free_space(target.parent, preflight["resource_estimate"]["estimated_stack_bytes"] + 64 * 1024**2,
                             "PS_DISK_LIMIT", "insufficient disk for SAFE common-reference and PS outputs")
-    from .provenance import atomic_json
+    from ..provenance import atomic_json
     state_path = target / "native_resume.json"
     request_path = target / "request.json"
     engine_identity = _native_resume_engine_fingerprint(spec)
