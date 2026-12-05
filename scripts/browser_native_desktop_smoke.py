@@ -374,8 +374,12 @@ def main():
                 reference=json.loads((fixture_directory/'reference.json').read_text(encoding='utf-8'))
                 if fixture_report.get('independent_reference') is not False:
                     raise AssertionError('The adapter route fixture must be explicitly marked non-independent.')
-                page.wait_for_function("""value => [...document.querySelector('#comparison-candidate').options]
-                    .some(option => option.value === value)""",f'{job_a_id}:0',timeout=15000)
+                page.wait_for_function(
+                    """value => [...document.querySelector('#comparison-candidate').options]
+                    .some(option => option.value === value)""",
+                    arg=f'{job_a_id}:0',
+                    timeout=15000,
+                )
                 page.locator('#comparison-candidate').select_option(value=f'{job_a_id}:0')
                 page.locator('#comparison-reference').select_option(value='external_sbas_reference')
                 page.locator('#comparison-sbas-reference-descriptor').fill(json.dumps(reference,ensure_ascii=False))
@@ -415,11 +419,36 @@ def main():
             report['browser_version']=browser.version
             report['console_page_errors']=errors;report['unexpected_external_requests']=external
             if errors or external:raise AssertionError('Unexpected browser errors or external requests')
-            if not external_server:page.locator('#shutdown').click()
+            if not external_server:
+                with page.expect_response(
+                        lambda response: response.url.endswith('/api/shutdown')
+                        and response.request.method == 'POST',
+                        timeout=15000) as shutdown_info:
+                    page.locator('#shutdown').click()
+                shutdown_response = shutdown_info.value
+                if not shutdown_response.ok:
+                    raise RuntimeError(
+                        f'Desktop shutdown returned HTTP {shutdown_response.status}'
+                    )
+                page.locator('#engine-state').filter(
+                    has_text='Застосунок завершено'
+                ).wait_for(state='attached', timeout=15000)
+                report['server_shutdown'] = {
+                    'http_status': shutdown_response.status,
+                    'ui_acknowledged': True,
+                }
             browser.close()
         if process is not None:
-            process.wait(timeout=20)
-            if process.returncode:raise RuntimeError('Desktop shutdown was not clean')
+            try:
+                process.wait(timeout=45)
+            except subprocess.TimeoutExpired as exc:
+                server_log = (output / 'server.log').read_text(encoding='utf-8', errors='replace')
+                raise RuntimeError(
+                    'Desktop server did not stop within 45 seconds after acknowledging shutdown; '
+                    f'server.log tail: {server_log[-4000:]}'
+                ) from exc
+            if process.returncode:
+                raise RuntimeError(f'Desktop shutdown exited with status {process.returncode}')
         report['status']='PASS'
         if sys.platform=='win32':report['windows_execution']='INSTALLED_BUNDLE_BROWSER_WORKER_PASS' if external_server else 'SOURCE_BROWSER_WORKER_PASS'
         (output/'browser-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')

@@ -1068,6 +1068,13 @@ def _bind_seeded_candidate_protocol(queue_root, job_id, policy, plan, protocol_i
         "candidate_specification_sha256": candidate_sha256,
         "preflight_inventory_sha256": inventory_sha256, "policy": policy, "plan": plan, **hashes}
     protocol = {**core, "protocol_sha256": _canonical_sha256(core)}
+    # Match the browser JSON.stringify wire form, which writes 1.0 as 1.
+    wire_policy = dict(protocol["policy"])
+    for field in ("velocity_tolerance_mm_year", "displacement_tolerance_mm"):
+        value = wire_policy[field]
+        if type(value) is float and value.is_integer():
+            wire_policy[field] = int(value)
+    protocol["policy"] = wire_policy
     specification["validation_protocol"] = protocol
     atomic_json(request_path, specification)
     preflight["normalized_specification"] = specification
@@ -1197,6 +1204,7 @@ def test_sbas_comparison_desktop_worker_persists_and_serves_report(tmp_path, mon
             "reference_pixel": [0, 2], "reference_date": "2020-01-02"}
         candidate_protocol = _bind_seeded_candidate_protocol(queue.root, candidate_id, policy, plan,
             "desktop-sbas-preregistration")
+        assert type(candidate_protocol["policy"]["displacement_tolerance_mm"]) is int
         response = client.post("/api/comparisons", headers=headers, json={
             "candidate": {"job_id": candidate_id, "product_index": 0},
             "reference": {"job_id": reference_id, "product_index": 0},

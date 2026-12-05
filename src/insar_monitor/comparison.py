@@ -718,10 +718,13 @@ def _run_ps_profile(request: dict, base: Path) -> dict:
     policy = _numeric_policy(request.get("policy"))
     candidate = _load_ps_product(request.get("candidate"), "candidate", base)
     validation_protocol = candidate.get("validation_protocol")
-    if validation_protocol is not None and (
-            _canonical(validation_protocol["policy"]) != _canonical(policy)
-            or _canonical(validation_protocol["plan"]) != _canonical(plan)):
-        raise _Blocked("COMPARISON_PROTOCOL_MISMATCH", "comparison policy/plan differ from the immutable candidate protocol")
+    if validation_protocol is not None:
+        # Browser JSON.stringify serializes integral floats (for example 1.0) as
+        # integers. Compare policies in the same validated numeric form on both sides.
+        protocol_policy = _numeric_policy(validation_protocol["policy"])
+        if (_canonical(protocol_policy) != _canonical(policy)
+                or _canonical(validation_protocol["plan"]) != _canonical(plan)):
+            raise _Blocked("COMPARISON_PROTOCOL_MISMATCH", "comparison policy/plan differ from the immutable candidate protocol")
     reference = _load_ps_product(request.get("reference"), "reference", base)
     frozen_at = _utc_instant(policy["frozen_at_utc"], "policy.frozen_at_utc")[0]
     candidate_created = _utc_instant(candidate["identity"]["created_utc"], "candidate.job.created_utc")[0]
@@ -1107,10 +1110,13 @@ def _run_sbas_profile(request: dict, base: Path, adapter_directory: Path | None 
     policy = _numeric_policy(request.get("policy"))
     candidate = _load_sbas_job_product(request.get("candidate"), "candidate", base)
     validation_protocol = candidate.get("validation_protocol")
-    if validation_protocol is not None and (
-            _canonical(validation_protocol["policy"]) != _canonical(policy)
-            or _canonical(validation_protocol["plan"]) != _canonical(plan)):
-        raise _Blocked("COMPARISON_PROTOCOL_MISMATCH", "comparison policy/plan differ from the immutable candidate protocol")
+    if validation_protocol is not None:
+        # Browser JSON.stringify serializes integral floats (for example 1.0) as
+        # integers. Compare policies in the same validated numeric form on both sides.
+        protocol_policy = _numeric_policy(validation_protocol["policy"])
+        if (_canonical(protocol_policy) != _canonical(policy)
+                or _canonical(validation_protocol["plan"]) != _canonical(plan)):
+            raise _Blocked("COMPARISON_PROTOCOL_MISMATCH", "comparison policy/plan differ from the immutable candidate protocol")
     reference_descriptor = request.get("reference")
     if isinstance(reference_descriptor, dict) and reference_descriptor.get("source_kind") == "external_sbas_reference":
         if adapter_directory is None:

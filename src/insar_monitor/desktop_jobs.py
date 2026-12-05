@@ -648,6 +648,7 @@ class LocalJobQueue:
                 raise ValueError(f"{role} must select a completed final {expected_kind.upper()} product")
             selections[role] = {"job_id": job_id, "product_index": index}
             product_kinds[role] = expected_kind
+        from .comparison import _numeric_policy
         from .processing.native_pipeline import _canonical_sha256, verify_validation_protocol
         candidate_directory = self._directory(selections["candidate"]["job_id"])
         candidate_specification = read_json(candidate_directory / "request.json")
@@ -667,7 +668,12 @@ class LocalJobQueue:
             raise ValueError("Candidate protocol binding or submission timestamp is invalid") from exc
         if bound_at > created_at:
             raise ValueError("Candidate validation protocol was bound after candidate submission")
-        if (_canonical_sha256(body["policy"]) != _canonical_sha256(protocol["policy"])
+        try:
+            requested_policy = _numeric_policy(body["policy"])
+            bound_policy = _numeric_policy(protocol["policy"])
+        except ValueError as exc:
+            raise ValueError(f"Comparison policy is invalid: {exc}") from exc
+        if (_canonical_sha256(requested_policy) != _canonical_sha256(bound_policy)
                 or _canonical_sha256(body["plan"]) != _canonical_sha256(protocol["plan"])):
             raise ValueError("Comparison policy and observation plan must exactly match the candidate's immutable protocol")
         reference = body["reference"]
