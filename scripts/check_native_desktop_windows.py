@@ -124,6 +124,7 @@ def verify_real_job(directory, expected):
 
 def prepare_synthetic_exact_time_input(source_path, output_path):
     """Copy the pinned example arrays into an explicitly synthetic, contracted adapter-smoke input."""
+    import h5py
     import numpy as np
     from insar_monitor.processing.native_sbas_io import StackReader, create_native_stack
 
@@ -131,17 +132,22 @@ def prepare_synthetic_exact_time_input(source_path, output_path):
     output_path = Path(output_path).resolve()
     output_path.parent.mkdir(parents=True, exist_ok=False)
     geometry_path = output_path.parent / "geometryRadar.h5"
-    geometry_bytes = b"synthetic geometry identity for private Windows route acceptance only\n"
-    geometry_path.write_bytes(geometry_bytes)
-    geometry_hash = digest(geometry_path)
     with StackReader(source_path) as source:
         if source.time_basis != "UTC_DATE":
             raise ValueError("The bundled route fixture must remain the pinned UTC_DATE Fernandina input")
         dates = [str(value) for value in source.dates]
         instants = [f"{value}T00:00:00.000000Z" for value in dates]
         shape = [source.shape[1], source.shape[2]]
+        # Observation exports dereference the geometry asset and require real
+        # lat/lon datasets. These values exercise that contract only; they are
+        # not geographic observations and never qualify as science evidence.
+        with h5py.File(geometry_path, "w") as geometry:
+            geometry.attrs["acceptance_fixture"] = "synthetic coordinates; no geolocation claim"
+            geometry.create_dataset("latitude", data=np.zeros(shape, dtype=np.float64))
+            geometry.create_dataset("longitude", data=np.zeros(shape, dtype=np.float64))
+        geometry_hash = digest(geometry_path)
         grid = {"kind": "radar_grid_row_column", "product_shape": shape,
-            "description": "synthetic route-smoke grid; no geolocation claim"}
+            "description": "synthetic route-smoke grid; coordinate values are placeholders"}
         time_contract = {"date_labels": dates, "axis_time_basis": "UTC_INSTANT",
             "acquisition_time_basis": "SYNTHETIC_UTC_MIDNIGHT_FROM_DATE_LABELS",
             "acquisition_instants_utc": instants}
@@ -150,7 +156,8 @@ def prepare_synthetic_exact_time_input(source_path, output_path):
             sort_keys=True, separators=(",",":"), ensure_ascii=False, allow_nan=False)
         contract = {"schema_version": "insar-geometry-time-contract/1",
             "grid_id": hashlib.sha256(identity.encode("utf-8")).hexdigest(), "grid": grid,
-            "geometry_asset": {"name": geometry_path.name, "sha256": geometry_hash},
+            "geometry_asset": {"name": geometry_path.name, "sha256": geometry_hash,
+                "bytes": geometry_path.stat().st_size},
             "time": time_contract, "los": {"positive": "toward_satellite"},
             "units": {"displacement": "m", "velocity": "m/year"},
             "mask_semantics": {"component_datum": "synthetic acceptance fixture support"}}
@@ -315,7 +322,12 @@ def http(opener,origin,path,body=None):
     headers={"Origin":origin,"X-Insar-Request":"1"}
     if payload is not None:
         headers["Content-Type"]="application/json"
-    with opener.open(urllib.request.Request(origin+path,data=payload,headers=headers),timeout=15) as response:
+    try:
+        response = opener.open(urllib.request.Request(origin+path,data=payload,headers=headers),timeout=15)
+    except urllib.error.HTTPError as exc:
+        detail = exc.read(4096).decode("utf-8", errors="replace").strip()
+        raise RuntimeError(f"HTTP {exc.code} for {path}: {detail or exc.reason}") from exc
+    with response:
         content=response.read(2*1024**2+1)
         if len(content)>2*1024**2:
             raise ValueError("HTTP acceptance response exceeded its byte limit")

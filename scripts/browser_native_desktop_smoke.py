@@ -97,9 +97,19 @@ def main():
                     'unsafeNumberRejected':True}:
                 raise AssertionError('Browser point ID conversion lost signed int64 precision')
             page.locator('#load-example').click()
-            if args.comparison_input is not None:
-                page.locator('#input').fill(str(args.comparison_input.resolve(strict=True)))
-                page.locator('#format').select_option('native')
+            comparison_input=args.comparison_input
+            if comparison_input is None:
+                source_input=Path(page.locator('#input').input_value()).resolve(strict=True)
+                synthetic_path=output/'synthetic-exact-time-input'/'contracted-crop.h5'
+                from check_native_desktop_windows import prepare_synthetic_exact_time_input
+                fixture=prepare_synthetic_exact_time_input(source_input,synthetic_path)
+                comparison_input=Path(fixture['path'])
+                report['synthetic_preregistration_fixture']={
+                    'input_sha256':fixture['input_sha256'],'source_sha256':fixture['source_sha256'],
+                    'grid_id':fixture['grid_id'],'acquisition_time_basis':fixture['acquisition_time_basis'],
+                    'independent_reference':False,'scientific_acceptance':False}
+            page.locator('#input').fill(str(comparison_input.resolve(strict=True)))
+            page.locator('#format').select_option('native')
             page.locator('#inspect').click()
             page.locator('#input-summary').filter(has_text='36 епох').wait_for(timeout=15000)
             inspected=page.evaluate("""async () => {
