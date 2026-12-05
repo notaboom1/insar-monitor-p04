@@ -184,12 +184,19 @@ def verify_validation_protocol(specification):
     inventory_hash = protocol.get("preflight_inventory_sha256")
     if type(inventory_hash) is not str or not re.fullmatch(r"[0-9a-f]{64}", inventory_hash):
         _fail("VALIDATION_PROTOCOL_INVALID", "preflight_inventory_sha256 must be a SHA-256 digest")
+    # JavaScript JSON.stringify writes an integral number such as 1.0 as 1.
+    # Canonicalize the numeric policy fields before hashing so an immutable
+    # protocol survives the browser's JSON round trip without weakening value checks.
+    hash_policy = dict(policy)
+    hash_policy["velocity_tolerance_mm_year"] = float(policy["velocity_tolerance_mm_year"])
+    hash_policy["displacement_tolerance_mm"] = float(policy["displacement_tolerance_mm"])
     hashes = _validation_protocol_hashes(kind=kind, candidate_sha256=body_hash,
-        inventory_sha256=inventory_hash, policy=policy, plan=plan)
+        inventory_sha256=inventory_hash, policy=hash_policy, plan=plan)
     for name, expected in hashes.items():
         if protocol.get(name) != expected:
             _fail("VALIDATION_PROTOCOL_HASH_MISMATCH", f"validation protocol {name} changed after binding")
     protocol_body = {key: value for key, value in protocol.items() if key != "protocol_sha256"}
+    protocol_body["policy"] = hash_policy
     if protocol.get("protocol_sha256") != _canonical_sha256(protocol_body):
         _fail("VALIDATION_PROTOCOL_HASH_MISMATCH", "protocol contents changed after binding")
     return _json_copy(protocol)

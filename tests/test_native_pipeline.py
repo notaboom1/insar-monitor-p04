@@ -182,6 +182,15 @@ def test_validation_protocol_binds_exact_normalized_candidate_before_execution(t
     assert protocol["processing_scope_sha256"]
     assert validate_native_job(normalized) == normalized
 
+    # JSON.stringify converts the integral JS number 1.0 to 1. The saved
+    # protocol must retain the same semantic policy identity across that transport.
+    browser_roundtrip = deepcopy(normalized)
+    browser_roundtrip["validation_protocol"]["policy"]["displacement_tolerance_mm"] = 1
+    assert (_canonical_sha256(browser_roundtrip["validation_protocol"]["policy"])
+            != protocol["policy_sha256"])
+    assert validate_native_job(browser_roundtrip) == browser_roundtrip
+    assert preflight_native_job(browser_roundtrip)["ready"] is True
+
     changed_candidate = deepcopy(normalized)
     changed_candidate["timeout_seconds"] += 1
     with pytest.raises(NativePipelineError, match="VALIDATION_PROTOCOL_SCOPE_MISMATCH"):
