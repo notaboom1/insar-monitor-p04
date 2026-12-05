@@ -109,8 +109,8 @@ def finite_raster_cell(map_data):
     return row, column, value
 
 
-def click_raster_cell(page, map_data, row, column):
-    """Click the centre of a preview cell using the same transform as the viewer."""
+def click_raster_cell(page, job_id, map_data, row, column):
+    """Click a preview cell and require the visible job's pixel request to finish."""
     canvas = page.locator('#map')
     box = canvas.bounding_box()
     dimensions = canvas.evaluate('(element) => ({width: element.width, height: element.height})')
@@ -121,13 +121,31 @@ def click_raster_cell(page, map_data, row, column):
     scale = min((dimensions['width'] - 30) / width, (dimensions['height'] - 30) / height)
     offset_x = (dimensions['width'] - width * scale) / 2
     offset_y = (dimensions['height'] - height * scale) / 2
-    x = box['x'] + (offset_x + (column + 0.5) * scale) * box['width'] / dimensions['width']
-    y = box['y'] + (offset_y + (row + 0.5) * scale) * box['height'] / dimensions['height']
-    page.mouse.click(x, y)
+    position = {
+        'x': (offset_x + (column + 0.5) * scale) * box['width'] / dimensions['width'],
+        'y': (offset_y + (row + 0.5) * scale) * box['height'] / dimensions['height'],
+    }
+    with page.expect_response(
+            lambda response: f'/api/jobs/{job_id}/pixel?' in response.url,
+            timeout=15000) as response_info:
+        canvas.click(position=position, timeout=10000)
+    response = response_info.value
+    if not response.ok:
+        raise RuntimeError(
+            f"Pixel endpoint returned HTTP {response.status}: {response.text()[:2000]}"
+        )
+    pixel = response.json()
     step = int(map_data.get('step', 1))
+    expected_row, expected_column = row * step, column * step
+    if pixel.get('row') != expected_row or pixel.get('column') != expected_column:
+        raise AssertionError(
+            f"Pixel endpoint selected ({pixel.get('row')}, {pixel.get('column')}); "
+            f"expected ({expected_row}, {expected_column})"
+        )
     return {'preview_row': row, 'preview_column': column,
-        'row': row * step, 'column': column * step,
-        'velocity_mm_year': float(preview[row][column]), 'preview_step': step}
+        'row': expected_row, 'column': expected_column,
+        'velocity_mm_year': pixel.get('velocity_mm_year'), 'preview_step': step,
+        'pixel_request_http_status': response.status}
 
 
 def main():
@@ -278,7 +296,7 @@ def main():
             card_a.get_by_role('button',name='Відкрити результат',exact=True).click()
             page.locator('#viewer-content').wait_for(state='visible')
             page.locator('#result-subtitle').filter(has_text='32 × 32').wait_for(timeout=15000)
-            report['selected_pixel']=click_raster_cell(page,map_a,pixel_row,pixel_column)
+            report['selected_pixel']=click_raster_cell(page,job_a_id,map_a,pixel_row,pixel_column)
             page.locator('#pixel-summary').filter(has_text='мм/рік').wait_for(timeout=15000)
             pixel_summary_a=page.locator('#pixel-summary').inner_text()
             map_summary_a=page.locator('#result-subtitle').inner_text()
@@ -314,7 +332,8 @@ def main():
                 raise AssertionError('Opening job B log changed the visible map identity')
             if page.locator('#result-metadata').inner_text()!=metadata_summary_a:
                 raise AssertionError('Opening job B log changed the visible map metadata')
-            report['selected_pixel_after_log']=click_raster_cell(page,map_a,pixel_row,pixel_column)
+            report['selected_pixel_after_log']=click_raster_cell(
+                page,job_a_id,map_a,pixel_row,pixel_column)
             page.locator('#pixel-summary').filter(has_text='мм/рік').wait_for(timeout=15000)
             report['pixel_summary']=page.locator('#pixel-summary').inner_text()
             report['map_summary']=page.locator('#result-subtitle').inner_text()
