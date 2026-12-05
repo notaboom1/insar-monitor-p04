@@ -7,8 +7,8 @@
   "files": [
     {
       "path": "README.md",
-      "bytes": 28596,
-      "sha256": "3ba6753747fe41db30df296d9399c1c037bebcdb4d6806ed6f5c7c4ea67eac7e"
+      "bytes": 28736,
+      "sha256": "7b265cce5b316b74f5c53ef8efdd10ffd6c9feb697e2343f16e905218eabb385"
     },
     {
       "path": "START_WINDOWS_UK.md",
@@ -17,8 +17,8 @@
     },
     {
       "path": "TODO.md",
-      "bytes": 204755,
-      "sha256": "65891a35b77412ea5347990300f5bd76d4ad1bc206918e8fc3f25d40d503dae8"
+      "bytes": 204789,
+      "sha256": "3d8870f6f4e3895b64c433869703c2da2775a97aa4c5a8a3fce951610176dd50"
     },
     {
       "path": "FILES.md",
@@ -37,13 +37,13 @@
     },
     {
       "path": "docs/SUPPORT_EVIDENCE_MATRIX_2026-12-05_UK.md",
-      "bytes": 9383,
-      "sha256": "8d783c44875e54632822b0e13007dc830552bdabc73c907662de1014309b1fc2"
+      "bytes": 9645,
+      "sha256": "e1a744b70366fec5fbf99e37e2930c3594b645afe51b544108ec593971fb29b8"
     },
     {
       "path": "docs/RELEASE_CANDIDATE_HANDOFF_2026-12-05_UK.md",
-      "bytes": 6282,
-      "sha256": "e6f7897d0a920b304744d7453ea5d0b36871eb186928e2541bc982bbda3ea780"
+      "bytes": 6546,
+      "sha256": "4dab102d12f42a8dd6a3ac2489f089ef3e9ae1e6892f90f960bc4465424be5cd"
     },
     {
       "path": "docs/FIRST_NUMERICAL_PILOT_MANIFEST_2026-12-05_UK.json",
@@ -149,6 +149,21 @@
       "path": "reports/validation-workflow-r7-20261205/pytest-full-py312.xml",
       "bytes": 271260,
       "sha256": "8b59eade079b99bcb0bfba48ba972ebd18e490c9f73170f5f79e63fdab3d44bb"
+    },
+    {
+      "path": "reports/validation-workflow-r7-20261205/create_mintpy_162_writer_fixture.py",
+      "bytes": 3740,
+      "sha256": "f0555f147406cd18f22ce679e2a84fd1dc5a8f21c82d46abf5e0b9aa921058ea"
+    },
+    {
+      "path": "reports/validation-workflow-r7-20261205/mintpy-1.6.2-writer-fixture/fixture.json",
+      "bytes": 1376,
+      "sha256": "2922f37773c1cd359f431a161385746fe9e506dfa0a0b784a9f28c47d375542a"
+    },
+    {
+      "path": "reports/validation-workflow-r7-20261205/mintpy-1.6.2-writer-fixture/timeseries-metadata.h5",
+      "bytes": 6144,
+      "sha256": "c5141dc4076e10a85309b06d842d334f4a94e7b55446cc2421b294edf2d06b4b"
     }
   ]
 }

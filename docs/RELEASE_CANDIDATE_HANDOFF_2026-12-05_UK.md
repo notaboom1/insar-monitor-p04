@@ -18,7 +18,7 @@ The implementation commit is a verified source change, not a distributable relea
 ## Implemented in the source commit
 
 - R7-01: isolated adapter output ownership and cleanup on success/late failure.
-- R7-02: accept integer or canonical decimal string/bytes for MintPy reference coordinates with strict bounds/consistency checks. The pinned MintPy 1.6.2 writer/export fixture is still unavailable locally; this does not close the real-writer gate.
+- R7-02: accept integer or canonical decimal string/bytes for MintPy reference coordinates with strict bounds/consistency checks. A metadata-only fixture from pinned MintPy 1.6.2's real writer confirms the HDF5 string attributes; it has no displacement data and is not a complete SBAS reference export.
 - R7-03: bind prepared input, manifest array, correction and declared geometry asset content hashes into validation protocol `/2`; verify before processing and record the protected read set.
 - R7-04: make preregistration explicit and unchecked by default; reject incomplete binding before queue; save normalized bound JSON and retain exact identity on resubmission; add form reset/example behavior.
 - R7-05: validate scene ESD prior pair scope, bounds and adjacent burst overlap at preflight.
@@ -34,6 +34,7 @@ The implementation commit is a verified source change, not a distributable relea
 - Reports: [confirmatory source browser](../reports/r7-final-c/browser-report.json), [exploratory source browser](../reports/r7-final-d/browser-report.json). Both were run with Chrome 158.0.8127.88 against source implementation commit `dec57bb2bdae214c724a6a3c7fcac15fbabb2521`.
 - Tests were run with elevated local permissions only because the ordinary sandbox denied pytest writes to its temporary fixtures. The application source/browser acceptance used a separate local Chrome launch.
 - The source release-input check passed for 27 declared source files. `scripts/check_project.py` now **PASSES** in the supported Python 3.12.16 dev environment after aligning pinned h5py. A separate stale Python 3.11 venv is outside the Python 3.12+ dev environment declared in `requirements-dev.txt`; its historical mismatch report is retained.
+- MintPy 1.6.2 writer fixture: exact PyPI wheel hash verified; `writefile.write` produced HDF5 `REF_X="1"` and `REF_Y="0"` from integer metadata. Fixture scope is serialization only; no acquisition dates or displacement arrays were fabricated.
 
 ## First numerical pilot status
 
@@ -52,7 +53,7 @@ Use the exact package private runtime after the package gate passes. A numerical
 ## Open release and scientific gates
 
 1. Obtain the pinned native build inputs and build portable ZIP plus Setup from a clean exact source SHA. `work/native-desktop-inputs` is absent; `zig`, `makensis` and `iscc` are unavailable on this Windows host; the current package builder requires Linux.
-2. Obtain the pinned MintPy 1.6.2 package and produce an export fixture from its writer. A local wheel download timed out; upstream source review confirms metadata is stringified, but no fixture exists.
+2. Validate a complete independent MintPy SBAS export through the adapter in the exact package runtime; the retained writer fixture only proves metadata serialization.
 3. Run the updated acceptance driver inside both exact artifacts and preserve package hashes, payload manifest, private runtime identity and report hashes.
 4. Exercise all six prepared/SAFE/scene PS/SBAS comparison routes with each private runtime; no current exact-artifact route was run.
 5. Supply real candidate/reference campaign inputs, freeze the policy/support before processing, and keep `scientific_readiness=NOT_VALIDATED` until independent scientific acceptance is completed.

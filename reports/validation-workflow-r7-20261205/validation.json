@@ -105,19 +105,28 @@
       "scientific_acceptance": false
     },
     "mintpy_writer_fixture": {
-      "status": "NOT_CREATED_FIRST_ATTEMPT_TIMEOUT_RETRY_CANCELED",
+      "status": "METADATA_SERIALIZATION_FIXTURE_CREATED",
       "package": "mintpy==1.6.2",
-      "purpose": "Run upstream HDF5 writer against a small synthetic metadata/product fixture; no campaign or Sentinel data",
-      "attempt_count": 2,
-      "attempt_results": [
-        "First wheel transfer ended in a network ReadTimeoutError.",
-        "Retry remained stalled during wheel transfer and was manually canceled."
-      ],
-      "execution_performed": false,
+      "package_wheel_sha256": "6af386c061b06568e8fe7311d89f40580a6e8fa9a974687ddb1eb6ff74460661",
+      "package_wheel_sha256_verified_against": "https://pypi.org/pypi/mintpy/1.6.2/json",
+      "purpose": "Execute the pinned HDF5 writer on a metadata-only fixture; no campaign or Sentinel data",
+      "execution_performed": true,
+      "writer": "mintpy.utils.writefile.write",
+      "fixture_report": "reports/validation-workflow-r7-20261205/mintpy-1.6.2-writer-fixture/fixture.json",
+      "fixture_generator": "reports/validation-workflow-r7-20261205/create_mintpy_162_writer_fixture.py",
+      "output_file": "reports/validation-workflow-r7-20261205/mintpy-1.6.2-writer-fixture/timeseries-metadata.h5",
+      "output_bytes": 6144,
+      "output_sha256": "c5141dc4076e10a85309b06d842d334f4a94e7b55446cc2421b294edf2d06b4b",
+      "reference_attributes": {
+        "REF_X": {"input": 1, "input_type": "int", "output": "1", "output_type": "str"},
+        "REF_Y": {"input": 0, "input_type": "int", "output": "0", "output_type": "str"}
+      },
+      "complete_sbas_export": false,
+      "scientific_reference": false,
+      "campaign_data": false,
       "sentinel_data_downloaded": false,
       "upstream_source": "https://raw.githubusercontent.com/insarlab/MintPy/v1.6.2/src/mintpy/utils/writefile.py#L125-L130",
-      "source_observation": "MintPy writefile.write() assigns root attributes with f.attrs[key] = str(value)",
-      "remaining_gate": "Obtain the pinned package and retain a real-writer fixture plus hashes"
+      "remaining_gate": "Validate a complete independent MintPy SBAS export through the adapter in the exact package runtime"
     }
   }
 }

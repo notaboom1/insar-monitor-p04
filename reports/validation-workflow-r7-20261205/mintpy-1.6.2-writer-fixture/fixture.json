@@ -1,0 +1,58 @@
+{
+  "schema_version": "mintpy-writer-fixture-evidence/1",
+  "fixture_scope": "metadata_serialization_only",
+  "scientific_reference": false,
+  "campaign_data": false,
+  "sentinel_data": false,
+  "mintpy_version": "1.6.2",
+  "writer": "mintpy.utils.writefile.write",
+  "python_version": "3.12.16",
+  "input_metadata": {
+    "FILE_TYPE": {
+      "value": "timeseries",
+      "python_type": "str"
+    },
+    "LENGTH": {
+      "value": 2,
+      "python_type": "int"
+    },
+    "WIDTH": {
+      "value": 2,
+      "python_type": "int"
+    },
+    "REF_X": {
+      "value": 1,
+      "python_type": "int"
+    },
+    "REF_Y": {
+      "value": 0,
+      "python_type": "int"
+    }
+  },
+  "serialized_reference_attributes": {
+    "REF_X": {
+      "value": "1",
+      "python_type": "str",
+      "hdf5_dtype": "object"
+    },
+    "REF_Y": {
+      "value": "0",
+      "python_type": "str",
+      "hdf5_dtype": "object"
+    }
+  },
+  "dataset_inventory": {
+    "date": {
+      "shape": [
+        0
+      ],
+      "dtype": "|S8"
+    }
+  },
+  "output": {
+    "path": "timeseries-metadata.h5",
+    "bytes": 6144,
+    "sha256": "c5141dc4076e10a85309b06d842d334f4a94e7b55446cc2421b294edf2d06b4b"
+  },
+  "limitation": "This empty metadata fixture is not a complete MintPy SBAS export and cannot serve as a numerical comparison reference."
+}

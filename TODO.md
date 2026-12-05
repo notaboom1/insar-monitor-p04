@@ -4,7 +4,7 @@
 
 - Implementation commit: `dec57bb2bdae214c724a6a3c7fcac15fbabb2521` on `main`, based on audited `4b92e0ef71da29e9def1189a59152abb5a17d741`.
 - [x] R7-01: isolate MintPy adapter output and clean temporary artifacts on success and late failure.
-- [x] R7-02 parser: accept integer/canonical decimal-string coordinate metadata and validate ranges/consistency. MintPy 1.6.2 upstream source confirms string serialization; **Open:** execute the pinned writer and retain its export fixture. The wheel download timed out; no local MintPy install/writer fixture is available.
+- [x] R7-02 parser: accept integer/canonical decimal-string coordinate metadata and validate ranges/consistency. A metadata-only HDF5 fixture from the pinned MintPy 1.6.2 writer confirms integer inputs become string `REF_X`/`REF_Y`; fixture and hashes are retained. **Open:** validate a complete independent MintPy SBAS export in the exact package runtime.
 - [x] R7-03: bind prepared primary input, manifest arrays, corrections and geometry assets to immutable protocol `/2`; verify hashes during bind, admission and worker execution.
 - [x] R7-04: make preregistration an explicit unchecked-by-default choice; reject incomplete bindings; preserve bound JSON identity on resubmission; provide reset/example behavior.
 - [x] R7-05: require exact scene ESD prior scope and positive selected adjacent-burst overlap before admission.
