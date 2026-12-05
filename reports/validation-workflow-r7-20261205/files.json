@@ -3,22 +3,22 @@
   "date": "2026-12-05",
   "audit_baseline_commit": "4b92e0ef71da29e9def1189a59152abb5a17d741",
   "source_implementation_commit": "dec57bb2bdae214c724a6a3c7fcac15fbabb2521",
-  "note": "SHA-256 and byte size for the current R7 handoff files. This file and validation.json are excluded to avoid self-referential hashes.",
+  "note": "SHA-256 and byte size for current R7 handoff files. Exact package acceptance evidence for source eb7de47 is included. This inventory and validation.json are excluded to avoid self-referential hashes.",
   "files": [
     {
       "path": "README.md",
-      "bytes": 28736,
-      "sha256": "7b265cce5b316b74f5c53ef8efdd10ffd6c9feb697e2343f16e905218eabb385"
+      "bytes": 29233,
+      "sha256": "d4b31373d8532ab90cc7bbee5e5a8571f07c18d3efd659a3d1cebf487491547f"
     },
     {
       "path": "START_WINDOWS_UK.md",
-      "bytes": 8566,
-      "sha256": "029d2d783253e401255743d6a0a2a1d46849faf44c415638d177f341ff8b81b2"
+      "bytes": 9053,
+      "sha256": "6e14db46fc3bbdb70cd9292b2e471a63ec0b06b5e555da7e1b47f9a6f270e230"
     },
     {
       "path": "TODO.md",
-      "bytes": 204789,
-      "sha256": "3d8870f6f4e3895b64c433869703c2da2775a97aa4c5a8a3fce951610176dd50"
+      "bytes": 205258,
+      "sha256": "2687c256645d3680213d29beba3c555339c3d6a336ecdf6e7c7efd46ed5b6ecc"
     },
     {
       "path": "FILES.md",
@@ -32,23 +32,23 @@
     },
     {
       "path": "packaging/native_desktop/README_UK.txt",
-      "bytes": 4000,
-      "sha256": "2ff0abb98f875e999715171ec4f8effd8f858a07ee465bf86f6c2f7ab4aed6a0"
+      "bytes": 3981,
+      "sha256": "4790ed8d6c3ef821e1dd263a6b3c7fcc8f1032ad3657f0f9fedb3a369acb9806"
     },
     {
       "path": "docs/SUPPORT_EVIDENCE_MATRIX_2026-12-05_UK.md",
-      "bytes": 9645,
-      "sha256": "e1a744b70366fec5fbf99e37e2930c3594b645afe51b544108ec593971fb29b8"
+      "bytes": 10570,
+      "sha256": "ea3b1bbcc42baf0f6c01026b7b51ec07d3112452c3d778ceea334453aae40b07"
     },
     {
       "path": "docs/RELEASE_CANDIDATE_HANDOFF_2026-12-05_UK.md",
-      "bytes": 6546,
-      "sha256": "4dab102d12f42a8dd6a3ac2489f089ef3e9ae1e6892f90f960bc4465424be5cd"
+      "bytes": 6856,
+      "sha256": "37d025da9ba559744c473363f394fe06ac32ad64a5f6d7ed3ec9d05479702795"
     },
     {
       "path": "docs/FIRST_NUMERICAL_PILOT_MANIFEST_2026-12-05_UK.json",
-      "bytes": 5644,
-      "sha256": "85e5cac474a20f1ea0fc31058c192e6a4c701352be4b7fa21e8cb16e6f1c0458"
+      "bytes": 5844,
+      "sha256": "f15ae613f36300d9835eebe054bc3e93b3d1345cf1b9121bb8b9ac3dfc91334e"
     },
     {
       "path": "scripts/accept_native_desktop_installer.ps1",
@@ -164,6 +164,11 @@
       "path": "reports/validation-workflow-r7-20261205/mintpy-1.6.2-writer-fixture/timeseries-metadata.h5",
       "bytes": 6144,
       "sha256": "c5141dc4076e10a85309b06d842d334f4a94e7b55446cc2421b294edf2d06b4b"
+    },
+    {
+      "path": "reports/validation-workflow-r7-20261205/exact-package-acceptance-eb7de47.json",
+      "bytes": 2246,
+      "sha256": "14b6f2b678fa1686eb32b79d684c13d59cfafb7a65764e626303ae50c5c59480"
     }
   ]
 }

@@ -1,6 +1,6 @@
 # Windows quickstart — bundled Native Desktop
 
-> Ця інструкція описує локальний source-кандидат аудиту 2026-12-05. Новий portable/Setup ще не зібрано й не прийнято; пакет 0.3.0 не містить цих змін. Браузерні source acceptance та точний поточний статус наведені в [матриці](docs/SUPPORT_EVIDENCE_MATRIX_2026-12-05_UK.md). Перший pilot заблокований до надання campaign input і незалежного reference: [manifest](docs/FIRST_NUMERICAL_PILOT_MANIFEST_2026-12-05_UK.json).
+> Portable ZIP і Setup 0.3.0 зібрано з pinned CI toolchain та прийнято у [workflow run 47570911774](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47570911774). Поточна редакція README входить до наступної збірки цього commit. Цей package acceptance перевіряє приватний runtime, браузер, установлення/видалення та synthetic SBAS adapter route; воно не закриває всі шість PS/SBAS маршрутів і не є науковою валідацією. Див. [матрицю доказів](docs/SUPPORT_EVIDENCE_MATRIX_2026-12-05_UK.md). Перший числовий pilot заблокований через відсутність campaign input, повного незалежного MintPy export та замороженої policy/support: [manifest](docs/FIRST_NUMERICAL_PILOT_MANIFEST_2026-12-05_UK.json).
 
 ## Запуск
 
@@ -62,6 +62,6 @@ $bundle = "$env:LOCALAPPDATA\Programs\InSARMonitorDesktop"
 
 ## Межі першої наукової кампанії
 
-Маніфест першої обмеженої кампанії фіксує required files, metadata, protocol fields і команду запуску. Статус зараз `BLOCKED_INPUTS_NOT_SUPPLIED`: немає реального prepared candidate input, незалежного MintPy export, pinned локального MintPy writer fixture та заморожених owner policy/support. Пілот не запускався. Це окремо від незакритого приймання нового SAFE/scene маршруту в portable/installed Windows artifact.
+Маніфест першої обмеженої кампанії фіксує required files, metadata, protocol fields і команду запуску. Статус `BLOCKED_INPUTS_NOT_SUPPLIED`: немає реального prepared candidate input, повного незалежного MintPy export та заморожених owner policy/support. Metadata-only fixture pinned MintPy writer створено, але він не містить числових даних і не є reference. Пілот не запускався. Шість повних comparison маршрутів у приватному Portable/Setup runtime також ще не пройшли окреме приймання.
 
 GNSS evidence builder винесено в наступний deliverable; він не підміняє незалежний SBAS reference і не входить у першу numeric product-comparison кампанію. Upgrade install, підпис видавця, clean-machine acceptance та release publication не підтверджені цим source-аудитом.

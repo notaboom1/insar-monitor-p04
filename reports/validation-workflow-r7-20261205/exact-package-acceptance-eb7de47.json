@@ -1,0 +1,58 @@
+{
+  "schema_version": "insar-native-desktop-exact-package-acceptance/1",
+  "workflow": {
+    "name": "Native desktop package and Windows acceptance",
+    "run_id": 47570911774,
+    "url": "https://github.com/notaboom1/insar-monitor-p04/actions/runs/47570911774",
+    "source_revision": "eb7de47acc6481d0784949e7b5d68e3a70357ca9",
+    "result": "PASSED"
+  },
+  "product_version": "0.3.0",
+  "build": {
+    "status": "BUILT_NOT_WINDOWS_EXECUTED",
+    "toolchain": {
+      "zig": "0.15.2",
+      "nsis": "3.11-1",
+      "cpython_embed": "3.14.10",
+      "cpython_embed_sha256": "90905e64a840557d8c1bc4f5b74db3d7ee85e3ffb217611cac1c7813acea4159"
+    },
+    "portable": {
+      "filename": "InSARMonitor-0.3.0-windows-x86_64-portable.zip",
+      "bytes": 100530817,
+      "sha256": "441165c7dba19437c8dd1bd9a03c5212ee6e1102db665f82561efbdb3f9252a4"
+    },
+    "setup": {
+      "filename": "InSARMonitor-0.3.0-windows-x86_64-Setup.exe",
+      "bytes": 61883010,
+      "sha256": "bb6c1fd16539107b152f35d2b13fd90b03c359a9405708e52bcfd7b9c90c06bb"
+    },
+    "payload_manifest_sha256": "3ec8fba63ad6d4b47e1467dacb5354c6e384658f5790acc127d3973c79b88d43",
+    "build_artifact_archive_sha256": "c9de07f8f8cc75d771b0bbde8786da67b85f5a4a05f5c953d9598cdde5f3f70c",
+    "windows_acceptance_artifact_archive_sha256": "af1ad87f4174ae3d8823cccfa379f71dda32e6391a4526b06899633f89bf36de"
+  },
+  "windows_acceptance": {
+    "installer": "PASSED",
+    "portable_runtime": "WINDOWS_BUNDLE_RUNTIME_ACCEPTANCE_PASSED",
+    "installed_runtime": "WINDOWS_BUNDLE_RUNTIME_ACCEPTANCE_PASSED",
+    "install_uninstall": "PASSED",
+    "user_data_preserved_after_uninstall": true,
+    "browser_two_job_check": "PASSED",
+    "v4_matrix": {
+      "tests": 22,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "elapsed_seconds": 45.301
+    }
+  },
+  "comparison_scope": {
+    "bundled_fernandina_regression": "PASSED",
+    "synthetic_sbas_adapter_ui_route": "PASSED",
+    "synthetic_reference_source": "Derived from candidate final product; adapter, queue and UI smoke only",
+    "independent_reference": false,
+    "complete_six_route_matrix": false,
+    "scientific_readiness": "NOT_VALIDATED",
+    "scientific_acceptance": false
+  },
+  "release_published": false
+}

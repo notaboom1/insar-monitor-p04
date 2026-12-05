@@ -40,7 +40,7 @@
       "name": "MintPy",
       "required_version": "1.6.2",
       "required_provenance": ["pinned source revision", "local artifact path", "artifact SHA-256", "execution/configuration identity"],
-      "status": "PINNED_WRITER_FIXTURE_NOT_AVAILABLE_LOCALLY"
+      "status": "METADATA_ONLY_WRITER_FIXTURE_AVAILABLE_FULL_EXPORT_MISSING"
     },
     "files": [
       {"role": "timeseries", "filename": "timeseries.h5", "required_datasets": ["/date", "/timeseries"], "status": "NOT_SUPPLIED"},
@@ -81,6 +81,6 @@
   ],
   "command_after_inputs_and_protocol_exist": "insar-monitor compare-products REQUEST --reports-dir DIR",
   "request_contract": "insar-comparison-request/1; see docs/V2_COMPARISON_RUNNER_UK.md and examples/desktop/",
-  "package_gate": "The command above is a source-level route only. The updated portable ZIP and Setup have not been built or accepted for this source state; use the exact package private runtime only after that gate passes.",
+  "package_gate": "Portable ZIP and Setup 0.3.0 were built and Windows-accepted for source eb7de47acc6481d0784949e7b5d68e3a70357ca9 (workflow run 47570911774). The acceptance includes bundled regression and a candidate-derived synthetic SBAS adapter route, not a complete six-route matrix or independent MintPy export. Use an exact accepted package runtime after the current bundled README rebuild completes.",
   "execution_result": "NOT_RUN"
 }

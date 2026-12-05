@@ -88,14 +88,22 @@
       }
     },
     "exact_windows_package": {
-      "status": "NOT_BUILT_OR_ACCEPTED",
+      "status": "BUILT_AND_WINDOWS_ACCEPTED",
       "version": "0.3.0",
-      "reasons": [
-        "work/native-desktop-inputs absent",
-        "private build input matrix unavailable",
-        "zig/makensis/iscc unavailable on current Windows host",
-        "builder requires Linux"
-      ]
+      "source_revision": "eb7de47acc6481d0784949e7b5d68e3a70357ca9",
+      "workflow_run_id": 47570911774,
+      "workflow_run_url": "https://github.com/notaboom1/insar-monitor-p04/actions/runs/47570911774",
+      "evidence": "reports/validation-workflow-r7-20261205/exact-package-acceptance-eb7de47.json",
+      "portable": {"bytes": 100530817, "sha256": "441165c7dba19437c8dd1bd9a03c5212ee6e1102db665f82561efbdb3f9252a4"},
+      "setup": {"bytes": 61883010, "sha256": "bb6c1fd16539107b152f35d2b13fd90b03c359a9405708e52bcfd7b9c90c06bb"},
+      "payload_manifest_sha256": "3ec8fba63ad6d4b47e1467dacb5354c6e384658f5790acc127d3973c79b88d43",
+      "installer_acceptance": "PASSED",
+      "portable_runtime_acceptance": "WINDOWS_BUNDLE_RUNTIME_ACCEPTANCE_PASSED",
+      "installed_runtime_acceptance": "WINDOWS_BUNDLE_RUNTIME_ACCEPTANCE_PASSED",
+      "windows_v4_matrix": {"tests": 22, "failures": 0, "errors": 0, "skipped": 0},
+      "independent_reference": false,
+      "scientific_readiness": "NOT_VALIDATED",
+      "note": "The candidate-derived synthetic SBAS adapter/UI route is smoke coverage, not independent scientific validation. The current bundled README correction will be checked on the next exact-source workflow build."
     },
     "first_numerical_pilot": {
       "status": "BLOCKED_INPUTS_NOT_SUPPLIED",

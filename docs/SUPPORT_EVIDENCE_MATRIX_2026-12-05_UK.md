@@ -5,7 +5,7 @@
 - Audited baseline: `4b92e0ef71da29e9def1189a59152abb5a17d741` on `main`.
 - R7 implementation code commit: `dec57bb2bdae214c724a6a3c7fcac15fbabb2521` (`fix(validation): stabilize protocol-bound comparison workflow`).
 - Product version remains `0.3.0`; no tag or release version was assigned.
-- Updated portable ZIP and NSIS Setup: **not built or accepted**. The source browser checks below ran from the checkout, not the packaged private runtime.
+- Updated portable ZIP and NSIS Setup 0.3.0: **built and Windows-accepted** for source revision `eb7de47acc6481d0784949e7b5d68e3a70357ca9` in [workflow run 47570911774](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47570911774). Hash-bound details: [exact package acceptance evidence](../reports/validation-workflow-r7-20261205/exact-package-acceptance-eb7de47.json). The package README has since been corrected and will be rebuilt by the workflow triggered from this commit.
 - Global status remains `scientific_readiness=NOT_VALIDATED`, `scientific_acceptance=false`.
 
 ## R7 audit findings
@@ -34,14 +34,14 @@
 
 | Candidate parent | Final comparison product in source | Source regression coverage | Exact current package |
 |---|---|---|---|
-| `ps` | Final PS HDF5 | Synthetic product, worker and report tests | Not run; package absent |
-| `safe_ps` | Final PS HDF5 | Synthetic standard/tiled route tests | Not run; package absent |
-| `scene_ps` | Final PS HDF5 | Synthetic scene worker and prior-scope tests | Not run; package absent |
-| `sbas` | `native_sbas.h5` | Synthetic prepared route, browser protocol flow, product/report tests | Not run; package absent |
-| `safe_sbas` | `native_sbas.h5` | Synthetic route and worker tests | Not run; package absent |
-| `scene_sbas` | `native_sbas.h5` | Synthetic scene worker and prior-scope tests | Not run; package absent |
+| `ps` | Final PS HDF5 | Synthetic product, worker and report tests | No dedicated private-runtime comparison route in package acceptance |
+| `safe_ps` | Final PS HDF5 | Synthetic standard/tiled route tests | No dedicated private-runtime comparison route in package acceptance |
+| `scene_ps` | Final PS HDF5 | Synthetic scene worker and prior-scope tests | No dedicated private-runtime comparison route in package acceptance |
+| `sbas` | `native_sbas.h5` | Synthetic prepared route, browser protocol flow, product/report tests | Bundled regression and candidate-derived synthetic adapter/UI smoke passed; not an independent reference |
+| `safe_sbas` | `native_sbas.h5` | Synthetic route and worker tests | No dedicated private-runtime comparison route in package acceptance |
+| `scene_sbas` | `native_sbas.h5` | Synthetic scene worker and prior-scope tests | No dedicated private-runtime comparison route in package acceptance |
 
-The exact artifact gate remains open. `work/native-desktop-inputs` is absent; the pinned private build-input matrix was not supplied; `zig`, `makensis` and `iscc` are unavailable on this Windows host; the current desktop package builder requires Linux. The installed-package acceptance script was not run. The existing 0.3.0 package is stale for this source state and was not represented as current evidence.
+The package build/runtime gate passed through pinned Linux/Windows GitHub Actions; this host did not need Linux, WSL, a local private-input directory or local Zig/NSIS. The Windows installer test passed install/uninstall, browser flows and user-data preservation; portable and installed private-runtime checks passed. The V4 Windows matrix reported 22 tests, 0 failures, 0 errors and 0 skipped. This does **not** complete the six dedicated PS/SBAS comparison routes above. Upgrade-install, clean-machine image and publisher-signature acceptance remain unverified. The R7 comparison smoke used a candidate-derived synthetic MintPy reference (`independent_reference=false`, `scientific_acceptance=false`).
 
 ## First numerical pilot
 
@@ -51,8 +51,8 @@ After real products and the protocol exist, the comparison request follows `insa
 
 ## Remaining work
 
-1. Build portable ZIP and Setup from a clean exact source SHA using the pinned private inputs/toolchain; record payload and artifact hashes.
-2. Run the updated acceptance driver and all six declared comparison routes in the exact portable and installed private runtimes.
+1. Rebuild the corrected bundled README on the current exact source revision and preserve that run's package hashes/acceptance reports.
+2. Exercise all six declared prepared/SAFE/scene PS/SBAS comparison routes in the exact portable and installed private runtimes.
 3. Supply real prepared candidate and independent-reference inputs with full provenance and hashes; freeze policy and support before the candidate job.
 4. Validate a complete independent MintPy SBAS export through the adapter in the exact package runtime.
 5. Keep scientific readiness `NOT_VALIDATED` until separate scientific acceptance criteria and independent evidence pass.

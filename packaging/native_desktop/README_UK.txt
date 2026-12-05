@@ -1,14 +1,13 @@
 InSAR Monitor Native Desktop для Windows x86-64
 
 СТАТУС RELEASE AUDIT 2026-12-05
-Ці зміни залишаються source-кандидатом: нові portable ZIP і Setup.exe не зібрані
-та не пройшли exact-artifact acceptance. Пакет 0.3.0 належить попередньому SHA і
-не містить ці SAFE/scene comparison маршрути або validation protocol /2.
-Source-browser результати й відкриті gate-и: docs/SUPPORT_EVIDENCE_MATRIX_2026-12-05_UK.md.
-Перший pilot має статус BLOCKED_INPUTS_NOT_SUPPLIED; список необхідних файлів і
-умов: docs/FIRST_NUMERICAL_PILOT_MANIFEST_2026-12-05_UK.json.
-
-Після приймання нового пакета:
+Portable ZIP і Setup 0.3.0 збираються з pinned CI toolchain. Перевіряйте точний
+source revision і Windows acceptance у GitHub Actions перед використанням або
+передачею пакета. Докази R7 і межі package acceptance: docs/SUPPORT_EVIDENCE_MATRIX_2026-12-05_UK.md.
+Package acceptance не означає наукову валідність. Перший numerical pilot має
+статус BLOCKED_INPUTS_NOT_SUPPLIED; потрібні campaign input, повний незалежний
+MintPy export і зафіксовані policy/support:
+docs/FIRST_NUMERICAL_PILOT_MANIFEST_2026-12-05_UK.json.
 
 Portable:
 1. Розпакуйте весь ZIP в окрему постійну теку.

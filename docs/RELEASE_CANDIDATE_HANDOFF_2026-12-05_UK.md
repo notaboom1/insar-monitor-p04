@@ -8,12 +8,12 @@
 | R7 source implementation commit | `dec57bb2bdae214c724a6a3c7fcac15fbabb2521` |
 | Product version | `0.3.0`; unchanged |
 | Release tag | None |
-| New portable ZIP / Setup | Not built |
-| Payload manifest / artifact SHA-256 | Not available |
-| Exact-artifact acceptance | Not run |
+| New portable ZIP / Setup | Built: 100,530,817-byte ZIP and 61,883,010-byte Setup for source `eb7de47acc6481d0784949e7b5d68e3a70357ca9` |
+| Payload manifest / artifact SHA-256 | Available in [package acceptance evidence](../reports/validation-workflow-r7-20261205/exact-package-acceptance-eb7de47.json) |
+| Exact-artifact acceptance | Passed on Windows in [workflow run 47570911774](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47570911774) |
 | Scientific status | `NOT_VALIDATED`; `scientific_acceptance=false` |
 
-The implementation commit is a verified source change, not a distributable release candidate. The updated `README.md`, Windows quickstart, package handoff and evidence matrix form this documentation closeout. No tag or release was published.
+The exact package acceptance passed for the R7 source state. The bundled README correction in this documentation closeout is part of the next CI rebuild. No tag or release was published.
 
 ## Implemented in the source commit
 
@@ -22,7 +22,7 @@ The implementation commit is a verified source change, not a distributable relea
 - R7-03: bind prepared input, manifest array, correction and declared geometry asset content hashes into validation protocol `/2`; verify before processing and record the protected read set.
 - R7-04: make preregistration explicit and unchecked by default; reject incomplete binding before queue; save normalized bound JSON and retain exact identity on resubmission; add form reset/example behavior.
 - R7-05: validate scene ESD prior pair scope, bounds and adjacent burst overlap at preflight.
-- Extend local desktop/browser acceptance drivers. These changes have source tests and source Chrome results, not package acceptance.
+- Extend local desktop/browser acceptance drivers. The Windows package run additionally passed portable/installed private-runtime checks, installer/browser/uninstall checks and the 22-test V4 worker matrix. Its synthetic SBAS reference was derived from the candidate; it is not independent scientific evidence.
 
 ## Verification evidence
 
@@ -52,11 +52,11 @@ Use the exact package private runtime after the package gate passes. A numerical
 
 ## Open release and scientific gates
 
-1. Obtain the pinned native build inputs and build portable ZIP plus Setup from a clean exact source SHA. `work/native-desktop-inputs` is absent; `zig`, `makensis` and `iscc` are unavailable on this Windows host; the current package builder requires Linux.
+1. Rebuild and accept the corrected bundled README for the exact source revision in this closeout.
 2. Validate a complete independent MintPy SBAS export through the adapter in the exact package runtime; the retained writer fixture only proves metadata serialization.
-3. Run the updated acceptance driver inside both exact artifacts and preserve package hashes, payload manifest, private runtime identity and report hashes.
-4. Exercise all six prepared/SAFE/scene PS/SBAS comparison routes with each private runtime; no current exact-artifact route was run.
-5. Supply real candidate/reference campaign inputs, freeze the policy/support before processing, and keep `scientific_readiness=NOT_VALIDATED` until independent scientific acceptance is completed.
+3. Exercise all six prepared/SAFE/scene PS/SBAS comparison routes with each private runtime; only the bundled regression and candidate-derived synthetic SBAS smoke route passed so far.
+4. Supply real candidate/reference campaign inputs, freeze the policy/support before processing, and keep `scientific_readiness=NOT_VALIDATED` until independent scientific acceptance is completed.
+5. Upgrade-install, clean-machine image and publisher-signature acceptance remain unverified; no release/tag has been published.
 6. GNSS evidence builder remains a separate deliverable and is not part of this first product/reference campaign.
 
 See the [support/evidence matrix](SUPPORT_EVIDENCE_MATRIX_2026-12-05_UK.md) for route-by-route scope and historical CI limitations.
