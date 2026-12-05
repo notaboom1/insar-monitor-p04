@@ -493,8 +493,9 @@ def test_mintpy_adapter_rejects_symlink_directory_and_cleans_failed_output(tmp_p
         link.symlink_to(adapter_directory, target_is_directory=True)
     except (OSError, NotImplementedError):
         pytest.skip("directory symlink creation is unavailable on this Windows account")
-    with pytest.raises(_Blocked, match="COMPARISON_PATH_UNSAFE"):
+    with pytest.raises(_Blocked) as blocked:
         _load_mintpy_sbas_reference(descriptor, "reference", tmp_path, link)
+    assert blocked.value.code == "COMPARISON_PATH_UNSAFE"
 
     product = Path(descriptor["product_directory"])
     mask_path = product / "maskTempCoh.h5"
