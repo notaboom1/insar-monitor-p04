@@ -56,7 +56,7 @@ The current result is `99 passed, 1 skipped`. The V1 prepared-SBAS observation e
 
 ## Limits and next work
 
-- Source support does not imply exact portable/installed acceptance: those artifacts must be built from the exact candidate SHA and each route rerun with private package Python. This audit source tree has not yet passed that gate.
+- Source support does not by itself imply exact portable/installed acceptance: each claimed route must still be exercised with the private package runtime. Current exact Portable/Setup acceptance passed for source `c3e254e7d5b6a9f55e8b695a0a43453b4733d3ac` in [run 47576290445](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47576290445); it covers bundled regression and one candidate-derived SBAS adapter/UI smoke route, not all six routes or an independent reference.
 - Product engine identity is hash-bound to output metadata/receipts. Quality manifests verify the declared engine artifact bytes. Neither mechanism is independent attestation.
 - Source input hashes are inherited from verified product metadata; the original raw input bytes are not re-read during comparison.
 - SBAS output covariance and cross-pixel covariance are not part of this numerical agreement decision. Numerical agreement does not establish geodetic accuracy or physical reference stability.
@@ -65,4 +65,4 @@ The current result is `99 passed, 1 skipped`. The V1 prepared-SBAS observation e
 
 ## Audit addendum — 2026-12-05
 
-Current source regression results: `tests/test_comparison.py` **29 passed**; the final combined resume/preflight/scene/desktop gate **20 passed in 134.12s**; full repository suite **1951 passed, 20 skipped, 23 subtests passed** in 450.81s. They are source tests; integration fixtures are synthetic. The bundled Windows portable/Setup for this source SHA is not built or accepted, and the report status remains `scientific_readiness=NOT_VALIDATED`, `scientific_acceptance=false`.
+Historical source regression results: `tests/test_comparison.py` **29 passed**; the final combined resume/preflight/scene/desktop gate **20 passed in 134.12s**; full repository suite **1951 passed, 20 skipped, 23 subtests passed** in 450.81s. They are source tests; integration fixtures are synthetic. The current package and cross-platform acceptance is recorded in [the R7 support matrix](SUPPORT_EVIDENCE_MATRIX_2026-12-05_UK.md); scientific readiness remains `NOT_VALIDATED`, and scientific acceptance remains false.

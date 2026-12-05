@@ -90,20 +90,29 @@
     "exact_windows_package": {
       "status": "BUILT_AND_WINDOWS_ACCEPTED",
       "version": "0.3.0",
-      "source_revision": "eb7de47acc6481d0784949e7b5d68e3a70357ca9",
-      "workflow_run_id": 47570911774,
-      "workflow_run_url": "https://github.com/notaboom1/insar-monitor-p04/actions/runs/47570911774",
-      "evidence": "reports/validation-workflow-r7-20261205/exact-package-acceptance-eb7de47.json",
-      "portable": {"bytes": 100530817, "sha256": "441165c7dba19437c8dd1bd9a03c5212ee6e1102db665f82561efbdb3f9252a4"},
-      "setup": {"bytes": 61883010, "sha256": "bb6c1fd16539107b152f35d2b13fd90b03c359a9405708e52bcfd7b9c90c06bb"},
-      "payload_manifest_sha256": "3ec8fba63ad6d4b47e1467dacb5354c6e384658f5790acc127d3973c79b88d43",
+      "source_revision": "c3e254e7d5b6a9f55e8b695a0a43453b4733d3ac",
+      "workflow_run_id": 47576290445,
+      "workflow_run_url": "https://github.com/notaboom1/insar-monitor-p04/actions/runs/47576290445",
+      "evidence": "reports/validation-workflow-r7-20261205/exact-package-acceptance-c3e254e.json",
+      "portable": {"bytes": 100530988, "sha256": "e519fb1d739186f5a2a3cf6f76fdf402b2ac7e4ff8757aadd426f152183a3c67"},
+      "setup": {"bytes": 61883290, "sha256": "2b45914d2c1f7e75765e9e299f59d98aeffd23c0fc10f8786cc8716531a0d1e9"},
+      "payload_manifest_sha256": "c83ef5e5463f16690aa7cb51969e0659c8c8cbcd1287d359ab7fd0832831c4b3",
       "installer_acceptance": "PASSED",
       "portable_runtime_acceptance": "WINDOWS_BUNDLE_RUNTIME_ACCEPTANCE_PASSED",
       "installed_runtime_acceptance": "WINDOWS_BUNDLE_RUNTIME_ACCEPTANCE_PASSED",
       "windows_v4_matrix": {"tests": 22, "failures": 0, "errors": 0, "skipped": 0},
       "independent_reference": false,
       "scientific_readiness": "NOT_VALIDATED",
-      "note": "The candidate-derived synthetic SBAS adapter/UI route is smoke coverage, not independent scientific validation. The current bundled README correction will be checked on the next exact-source workflow build."
+      "scientific_acceptance": false,
+      "note": "The candidate-derived synthetic SBAS adapter/UI route is smoke coverage, not an independent MintPy reference or scientific validation. The Windows acceptance and corrected bundled README were checked on these exact artifacts."
+    },
+    "p04_cross_platform_validation": {
+      "status": "PASSED",
+      "workflow_run_id": 47576290638,
+      "workflow_run_url": "https://github.com/notaboom1/insar-monitor-p04/actions/runs/47576290638",
+      "source_revision": "c3e254e7d5b6a9f55e8b695a0a43453b4733d3ac",
+      "platforms": ["ubuntu-latest", "macos-latest", "windows-latest"],
+      "checks": ["dependency consistency", "repository check", "native backend build and verification", "full test suite", "local browser smoke"]
     },
     "first_numerical_pilot": {
       "status": "BLOCKED_INPUTS_NOT_SUPPLIED",

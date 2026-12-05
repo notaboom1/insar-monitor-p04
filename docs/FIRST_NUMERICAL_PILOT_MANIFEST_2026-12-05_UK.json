@@ -81,6 +81,6 @@
   ],
   "command_after_inputs_and_protocol_exist": "insar-monitor compare-products REQUEST --reports-dir DIR",
   "request_contract": "insar-comparison-request/1; see docs/V2_COMPARISON_RUNNER_UK.md and examples/desktop/",
-  "package_gate": "Portable ZIP and Setup 0.3.0 were built and Windows-accepted for source eb7de47acc6481d0784949e7b5d68e3a70357ca9 (workflow run 47570911774). The acceptance includes bundled regression and a candidate-derived synthetic SBAS adapter route, not a complete six-route matrix or independent MintPy export. Use an exact accepted package runtime after the current bundled README rebuild completes.",
+  "package_gate": "Portable ZIP and Setup 0.3.0 were built with pinned Linux toolchain and Windows-accepted for exact source c3e254e7d5b6a9f55e8b695a0a43453b4733d3ac (workflow run 47576290445). The three-platform P0.4 validation also passed (run 47576290638). Acceptance includes bundled regression and a candidate-derived synthetic SBAS adapter route, not a complete six-route matrix or independent MintPy export. Exact package hashes are in reports/validation-workflow-r7-20261205/exact-package-acceptance-c3e254e.json.",
   "execution_result": "NOT_RUN"
 }

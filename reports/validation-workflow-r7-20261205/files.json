@@ -3,22 +3,22 @@
   "date": "2026-12-05",
   "audit_baseline_commit": "4b92e0ef71da29e9def1189a59152abb5a17d741",
   "source_implementation_commit": "dec57bb2bdae214c724a6a3c7fcac15fbabb2521",
-  "note": "SHA-256 and byte size for current R7 handoff files. Exact package acceptance evidence for source eb7de47 is included. This inventory and validation.json are excluded to avoid self-referential hashes.",
+  "note": "SHA-256 and byte size for current R7 handoff files. Exact package acceptance evidence is current through source c3e254e; validation.json and this inventory are excluded to avoid self-referential hashes.",
   "files": [
     {
       "path": "README.md",
-      "bytes": 29233,
-      "sha256": "d4b31373d8532ab90cc7bbee5e5a8571f07c18d3efd659a3d1cebf487491547f"
+      "bytes": 29336,
+      "sha256": "de28aaf8ff14be776df8930502a34cb3269f5d7a27ccf3f5be6fecd30e8377e8"
     },
     {
       "path": "START_WINDOWS_UK.md",
-      "bytes": 9053,
-      "sha256": "6e14db46fc3bbdb70cd9292b2e471a63ec0b06b5e555da7e1b47f9a6f270e230"
+      "bytes": 9104,
+      "sha256": "558ff8e1ce43d12e0dce2c9dc17e108d536cfe2164eb6997d4ca5a80f4beab23"
     },
     {
       "path": "TODO.md",
-      "bytes": 205258,
-      "sha256": "2687c256645d3680213d29beba3c555339c3d6a336ecdf6e7c7efd46ed5b6ecc"
+      "bytes": 205291,
+      "sha256": "0ca1ff71e309111ccb3684574216365d2b6d08c762803db78010356bc7376006"
     },
     {
       "path": "FILES.md",
@@ -37,18 +37,18 @@
     },
     {
       "path": "docs/SUPPORT_EVIDENCE_MATRIX_2026-12-05_UK.md",
-      "bytes": 10570,
-      "sha256": "ea3b1bbcc42baf0f6c01026b7b51ec07d3112452c3d778ceea334453aae40b07"
+      "bytes": 11323,
+      "sha256": "80009439695bf21dc0a5f326127b81e21a1d70a13fa1eac79b756e53b1d8586d"
     },
     {
       "path": "docs/RELEASE_CANDIDATE_HANDOFF_2026-12-05_UK.md",
-      "bytes": 6856,
-      "sha256": "37d025da9ba559744c473363f394fe06ac32ad64a5f6d7ed3ec9d05479702795"
+      "bytes": 7453,
+      "sha256": "8625076e3b17203fa68b3ff9de95a02fce6bee9564452d87115d41f44e756645"
     },
     {
       "path": "docs/FIRST_NUMERICAL_PILOT_MANIFEST_2026-12-05_UK.json",
-      "bytes": 5844,
-      "sha256": "f15ae613f36300d9835eebe054bc3e93b3d1345cf1b9121bb8b9ac3dfc91334e"
+      "bytes": 5957,
+      "sha256": "777aec46a3b52f287ca9545650704902630411def4d9da43afd09c57258c7355"
     },
     {
       "path": "scripts/accept_native_desktop_installer.ps1",
@@ -62,8 +62,8 @@
     },
     {
       "path": "src/insar_monitor/comparison.py",
-      "bytes": 117247,
-      "sha256": "c46e52e4b0677236ac4d93ea11375a70a05872c85f485b8da03e4e607708e9fc"
+      "bytes": 117778,
+      "sha256": "1aaf2ce62a9b27c305aaa858622855caa222cbc3dd68ba02242a05c26d6181f1"
     },
     {
       "path": "src/insar_monitor/desktop_web/app.js",
@@ -87,8 +87,8 @@
     },
     {
       "path": "tests/test_comparison.py",
-      "bytes": 40793,
-      "sha256": "11df1c3d0d6f524da93eafbf7e5aa79d918c6a79aef380043881ecfcd8a87a63"
+      "bytes": 40885,
+      "sha256": "64234bbbdd01fc930be1dc29c877bce5f9e512914b7b77b52161ce72246804e0"
     },
     {
       "path": "tests/test_native_desktop.py",
@@ -169,6 +169,12 @@
       "path": "reports/validation-workflow-r7-20261205/exact-package-acceptance-eb7de47.json",
       "bytes": 2246,
       "sha256": "14b6f2b678fa1686eb32b79d684c13d59cfafb7a65764e626303ae50c5c59480"
+    },
+    {
+      "path": "reports/validation-workflow-r7-20261205/exact-package-acceptance-c3e254e.json",
+      "bytes": 3179,
+      "sha256": "9adeac5fe59ab9760ac2213171bfbf0ed90e94afe4bcaa6f1fbef2a2ad9c9858"
     }
-  ]
+  ],
+  "current_release_candidate_commit": "c3e254e7d5b6a9f55e8b695a0a43453b4733d3ac"
 }

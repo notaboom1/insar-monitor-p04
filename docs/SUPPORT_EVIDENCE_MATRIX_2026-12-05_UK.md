@@ -5,7 +5,7 @@
 - Audited baseline: `4b92e0ef71da29e9def1189a59152abb5a17d741` on `main`.
 - R7 implementation code commit: `dec57bb2bdae214c724a6a3c7fcac15fbabb2521` (`fix(validation): stabilize protocol-bound comparison workflow`).
 - Product version remains `0.3.0`; no tag or release version was assigned.
-- Updated portable ZIP and NSIS Setup 0.3.0: **built and Windows-accepted** for source revision `eb7de47acc6481d0784949e7b5d68e3a70357ca9` in [workflow run 47570911774](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47570911774). Hash-bound details: [exact package acceptance evidence](../reports/validation-workflow-r7-20261205/exact-package-acceptance-eb7de47.json). The package README has since been corrected and will be rebuilt by the workflow triggered from this commit.
+- Current exact package source: `c3e254e7d5b6a9f55e8b695a0a43453b4733d3ac` (`main`). Portable ZIP and NSIS Setup 0.3.0 were built with pinned Linux toolchain and **accepted on Windows** in [run 47576290445](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47576290445). P0.4 passed on Ubuntu, macOS and Windows in [run 47576290638](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47576290638). Exact bytes, hashes, acceptance scope and limits are in [package evidence](../reports/validation-workflow-r7-20261205/exact-package-acceptance-c3e254e.json).
 - Global status remains `scientific_readiness=NOT_VALIDATED`, `scientific_acceptance=false`.
 
 ## R7 audit findings
@@ -29,6 +29,7 @@
 - `scripts/check_native_release_inputs.py --report reports/validation-workflow-r7-20261205/release-inputs-check.json`: **PASSED**, all 27 declared source release inputs present at code commit `dec57bb2bdae214c724a6a3c7fcac15fbabb2521`. This source-file inventory does not include the missing private build/toolchain matrix.
 - `scripts/check_project.py --report reports/validation-workflow-r7-20261205/project-check.json`: **PASSED** in the supported Python 3.12.16 development environment after aligning `h5py` to the declared `3.15.1` pin. `requirements-dev.txt` explicitly requires Python 3.12+. The separate Python 3.11 venv remains stale (`setuptools 65.5.0`, `tifffile 2026.3.3`) and is not the project development environment; its older check report is retained as historical evidence.
 - Hosted Actions evidence at the audited baseline `4b92e0e` passed: [Native SBAS 47552031672](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47552031672), [Native Desktop Windows 47552031453](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47552031453), [P0.4 environment 47552031409](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47552031409), [Windows package acceptance 47552031389](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47552031389). These runs predate the R7 code commit and are not evidence for it.
+- Current P0.4 run `47576290638` passed dependency consistency, repository checks, native backend build/verification, full test suite and browser smoke on all three OS runners. The independent native Windows and SBAS component runs also passed: [Windows 47576290488](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47576290488), [SBAS 47576290423](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47576290423). This closes the supported-environment CI check; the separate stale Python 3.11 virtual environment remains outside the declared Python 3.12+ development environment.
 
 ## Route support and package boundary
 
@@ -45,14 +46,14 @@ The package build/runtime gate passed through pinned Linux/Windows GitHub Action
 
 ## First numerical pilot
 
-The controlled route is prepared SBAS candidate versus an independently produced MintPy SBAS export. The campaign manifest records the exact candidate/reference files, metadata, frozen protocol fields and command: [FIRST_NUMERICAL_PILOT_MANIFEST_2026-12-05_UK.json](FIRST_NUMERICAL_PILOT_MANIFEST_2026-12-05_UK.json). Status is **`BLOCKED_INPUTS_NOT_SUPPLIED`**: there is no real prepared campaign input, independent reference export, or owner-frozen policy/support in the audit directory. The metadata-only MintPy writer fixture is not a numerical reference. No campaign comparison was run. The synthetic audit fixtures were not promoted to campaign evidence.
+The controlled route is prepared SBAS candidate versus an independently produced MintPy SBAS export. The campaign manifest lists the required candidate/reference files, metadata, owner-frozen protocol fields and command: [FIRST_NUMERICAL_PILOT_MANIFEST_2026-12-05_UK.json](FIRST_NUMERICAL_PILOT_MANIFEST_2026-12-05_UK.json). Status is **`BLOCKED_INPUTS_NOT_SUPPLIED`**: there is no real prepared campaign input, independent reference export, or owner-frozen policy/support in the audit directory. The metadata-only MintPy writer fixture is not a numerical reference. No campaign comparison was run. The synthetic audit fixtures were not promoted to campaign evidence.
 
 After real products and the protocol exist, the comparison request follows `insar-comparison-request/1`; the source CLI is `insar-monitor compare-products REQUEST --reports-dir DIR`. Use the exact package's private Python only after the package gate passes. `NUMERICAL_PASS` / `FAIL` applies only to the frozen support and does not establish physical stability or independent scientific accuracy.
 
 ## Remaining work
 
-1. Rebuild the corrected bundled README on the current exact source revision and preserve that run's package hashes/acceptance reports.
-2. Exercise all six declared prepared/SAFE/scene PS/SBAS comparison routes in the exact portable and installed private runtimes.
-3. Supply real prepared candidate and independent-reference inputs with full provenance and hashes; freeze policy and support before the candidate job.
-4. Validate a complete independent MintPy SBAS export through the adapter in the exact package runtime.
-5. Keep scientific readiness `NOT_VALIDATED` until separate scientific acceptance criteria and independent evidence pass.
+1. Exercise all six declared prepared/SAFE/scene PS/SBAS comparison routes in the exact portable and installed private runtimes; current package acceptance is not the full route matrix.
+2. Supply real prepared candidate and independent-reference inputs with full provenance and hashes; owner-freeze policy and support before the candidate job.
+3. Validate a complete independent MintPy SBAS export through the adapter in the exact package runtime.
+4. Keep scientific readiness `NOT_VALIDATED` until separate scientific acceptance criteria and independent evidence pass.
+5. Upgrade-install, clean-machine and publisher-signature checks remain separate distribution gates; no public release was published.

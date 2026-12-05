@@ -1,6 +1,6 @@
 # Windows quickstart — bundled Native Desktop
 
-> Portable ZIP і Setup 0.3.0 зібрано з pinned CI toolchain та прийнято у [workflow run 47570911774](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47570911774). Поточна редакція README входить до наступної збірки цього commit. Цей package acceptance перевіряє приватний runtime, браузер, установлення/видалення та synthetic SBAS adapter route; воно не закриває всі шість PS/SBAS маршрутів і не є науковою валідацією. Див. [матрицю доказів](docs/SUPPORT_EVIDENCE_MATRIX_2026-12-05_UK.md). Перший числовий pilot заблокований через відсутність campaign input, повного незалежного MintPy export та замороженої policy/support: [manifest](docs/FIRST_NUMERICAL_PILOT_MANIFEST_2026-12-05_UK.json).
+> Portable ZIP і Setup 0.3.0 зібрано з pinned CI toolchain та прийнято на Windows для exact source `c3e254e7d5b6a9f55e8b695a0a43453b4733d3ac` у [workflow run 47576290445](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47576290445). Пройшли private runtime, браузерні потоки, встановлення/видалення та збереження user data. Candidate-derived synthetic SBAS adapter route є лише software smoke; це не незалежна наукова перевірка й не повна матриця шести PS/SBAS маршрутів. Точні hashes: [evidence](reports/validation-workflow-r7-20261205/exact-package-acceptance-c3e254e.json). Перший числовий pilot заблокований через відсутність campaign input, повного незалежного MintPy export та замороженої policy/support: [manifest](docs/FIRST_NUMERICAL_PILOT_MANIFEST_2026-12-05_UK.json).
 
 ## Запуск
 

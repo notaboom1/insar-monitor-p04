@@ -1,0 +1,82 @@
+{
+  "schema_version": "insar-native-desktop-exact-package-acceptance/1",
+  "workflow": {
+    "name": "Native desktop package and Windows acceptance",
+    "run_id": 47576290445,
+    "url": "https://github.com/notaboom1/insar-monitor-p04/actions/runs/47576290445",
+    "source_revision": "c3e254e7d5b6a9f55e8b695a0a43453b4733d3ac",
+    "result": "PASSED"
+  },
+  "cross_platform_validation": {
+    "name": "P0.4 environment validation",
+    "run_id": 47576290638,
+    "url": "https://github.com/notaboom1/insar-monitor-p04/actions/runs/47576290638",
+    "source_revision": "c3e254e7d5b6a9f55e8b695a0a43453b4733d3ac",
+    "result": "PASSED",
+    "platforms": ["ubuntu-latest", "macos-latest", "windows-latest"],
+    "checks": [
+      "dependency consistency",
+      "repository check",
+      "native backend build and verification",
+      "full test suite",
+      "local browser smoke"
+    ]
+  },
+  "product_version": "0.3.0",
+  "build": {
+    "status": "BUILT_ON_LINUX_AND_ACCEPTED_ON_WINDOWS",
+    "host": "linux",
+    "toolchain": {
+      "zig": "0.15.2",
+      "nsis": "3.11-1",
+      "cpython_embed": "3.14.10",
+      "cpython_embed_sha256": "90905e64a840557d8c1bc4f5b74db3d7ee85e3ffb217611cac1c7813acea4159"
+    },
+    "portable": {
+      "filename": "InSARMonitor-0.3.0-windows-x86_64-portable.zip",
+      "bytes": 100530988,
+      "sha256": "e519fb1d739186f5a2a3cf6f76fdf402b2ac7e4ff8757aadd426f152183a3c67"
+    },
+    "setup": {
+      "filename": "InSARMonitor-0.3.0-windows-x86_64-Setup.exe",
+      "bytes": 61883290,
+      "sha256": "2b45914d2c1f7e75765e9e299f59d98aeffd23c0fc10f8786cc8716531a0d1e9"
+    },
+    "payload_manifest_sha256": "c83ef5e5463f16690aa7cb51969e0659c8c8cbcd1287d359ab7fd0832831c4b3",
+    "build_report": "build/build-report.json",
+    "build_artifact_archive_sha256": "0bc6041386233d3d3b138e700b03cc135dca7371a4bbfd7e6315e9509cb3f512",
+    "windows_acceptance_artifact_archive_sha256": "a196e13c3db85cf9fdaa5341827d58510c8f1734a775406fe86aef240e074835"
+  },
+  "windows_acceptance": {
+    "installer": "PASSED",
+    "portable_runtime": "WINDOWS_BUNDLE_RUNTIME_ACCEPTANCE_PASSED",
+    "installed_runtime": "WINDOWS_BUNDLE_RUNTIME_ACCEPTANCE_PASSED",
+    "install_uninstall": "PASSED",
+    "uninstall_cleanup": "PASSED",
+    "user_data_preserved_after_uninstall": true,
+    "browser_two_job_check": "PASSED",
+    "browser_default_example_check": "PASSED",
+    "v4_matrix": {
+      "tests": 22,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "elapsed_seconds": 42.604
+    },
+    "installer_acceptance_report": "windows-acceptance/installer/installer-acceptance.json",
+    "portable_acceptance_report": "windows-acceptance/portable-runtime/acceptance.json"
+  },
+  "comparison_scope": {
+    "bundled_fernandina_regression": "PASSED",
+    "synthetic_sbas_adapter_ui_route": "PASSED",
+    "synthetic_reference_source": "Derived from candidate final product; adapter, queue and UI smoke only",
+    "independent_reference": false,
+    "complete_six_route_matrix": false,
+    "scientific_readiness": "NOT_VALIDATED",
+    "scientific_acceptance": false
+  },
+  "release": {
+    "published": false,
+    "publisher_signature": "NOT_SIGNED"
+  }
+}

@@ -8,12 +8,16 @@
 | R7 source implementation commit | `dec57bb2bdae214c724a6a3c7fcac15fbabb2521` |
 | Product version | `0.3.0`; unchanged |
 | Release tag | None |
-| New portable ZIP / Setup | Built: 100,530,817-byte ZIP and 61,883,010-byte Setup for source `eb7de47acc6481d0784949e7b5d68e3a70357ca9` |
-| Payload manifest / artifact SHA-256 | Available in [package acceptance evidence](../reports/validation-workflow-r7-20261205/exact-package-acceptance-eb7de47.json) |
-| Exact-artifact acceptance | Passed on Windows in [workflow run 47570911774](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47570911774) |
+| Current package source | `c3e254e7d5b6a9f55e8b695a0a43453b4733d3ac` (`main`) |
+| New portable ZIP / Setup | Built: 100,530,988-byte ZIP and 61,883,290-byte Setup for the exact source above |
+| Portable / Setup SHA-256 | ZIP `e519fb1d739186f5a2a3cf6f76fdf402b2ac7e4ff8757aadd426f152183a3c67`; Setup `2b45914d2c1f7e75765e9e299f59d98aeffd23c0fc10f8786cc8716531a0d1e9` |
+| Payload manifest SHA-256 | `c83ef5e5463f16690aa7cb51969e0659c8c8cbcd1287d359ab7fd0832831c4b3` |
+| Exact-artifact acceptance | Passed on Windows in [workflow run 47576290445](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47576290445); pinned Linux build tools were Zig 0.15.2 and NSIS 3.11-1 |
+| P0.4 cross-platform validation | Passed on Ubuntu, macOS and Windows in [workflow run 47576290638](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47576290638) |
+| Hash-bound acceptance evidence | [Exact package report](../reports/validation-workflow-r7-20261205/exact-package-acceptance-c3e254e.json) |
 | Scientific status | `NOT_VALIDATED`; `scientific_acceptance=false` |
 
-The exact package acceptance passed for the R7 source state. The bundled README correction in this documentation closeout is part of the next CI rebuild. No tag or release was published.
+The candidate passed portable and installed private-runtime checks, installer/uninstaller and browser flows, user-data preservation and the 22-test V4 matrix (0 failures, 0 errors, 0 skipped). No tag or public release was published; the Windows binaries are unsigned.
 
 ## Implemented in the source commit
 
@@ -48,15 +52,14 @@ After those inputs and protocol exist, create `insar-comparison-request/1` and r
 insar-monitor compare-products REQUEST --reports-dir DIR
 ```
 
-Use the exact package private runtime after the package gate passes. A numerical PASS/FAIL is limited to the frozen support and does not prove physical reference stability or overall scientific accuracy.
+Use the exact package private runtime for a campaign comparison after the real products and frozen protocol exist. A numerical PASS/FAIL is limited to the frozen support and does not prove physical reference stability or overall scientific accuracy.
 
 ## Open release and scientific gates
 
-1. Rebuild and accept the corrected bundled README for the exact source revision in this closeout.
-2. Validate a complete independent MintPy SBAS export through the adapter in the exact package runtime; the retained writer fixture only proves metadata serialization.
-3. Exercise all six prepared/SAFE/scene PS/SBAS comparison routes with each private runtime; only the bundled regression and candidate-derived synthetic SBAS smoke route passed so far.
-4. Supply real candidate/reference campaign inputs, freeze the policy/support before processing, and keep `scientific_readiness=NOT_VALIDATED` until independent scientific acceptance is completed.
-5. Upgrade-install, clean-machine image and publisher-signature acceptance remain unverified; no release/tag has been published.
-6. GNSS evidence builder remains a separate deliverable and is not part of this first product/reference campaign.
+1. Validate a complete independent MintPy SBAS export through the exact package runtime; the retained writer fixture proves metadata serialization only.
+2. Exercise all six prepared/SAFE/scene PS/SBAS comparison routes with each private runtime; current exact package acceptance covers bundled regression and a candidate-derived synthetic SBAS smoke route only.
+3. Supply real candidate/reference campaign inputs and owner-freeze policy/support before processing. Keep `scientific_readiness=NOT_VALIDATED` until independent scientific acceptance is completed.
+4. Upgrade-install, clean-machine image and publisher-signature acceptance remain unverified. Publishing a tag or public release is a separate action.
+5. GNSS evidence builder remains a separate deliverable and is not part of this first product/reference campaign.
 
 See the [support/evidence matrix](SUPPORT_EVIDENCE_MATRIX_2026-12-05_UK.md) for route-by-route scope and historical CI limitations.
