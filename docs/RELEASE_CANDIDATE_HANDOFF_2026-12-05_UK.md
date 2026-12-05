@@ -26,14 +26,14 @@ The implementation commit is a verified source change, not a distributable relea
 
 ## Verification evidence
 
-- Full repository suite, Python 3.12.16: **1,981 passed, 21 skipped, 23 subtests passed** in 449.72 seconds. The successful rerun includes the fix for a test-only desktop fixture whose text stub used an `.h5` suffix.
+- Full repository suite, Python 3.12.16 with pinned `h5py==3.15.1`: **1,981 passed, 21 skipped, 23 subtests passed** in 441.20 seconds. JUnit report: `reports/validation-workflow-r7-20261205/pytest-full-py312.xml`. The successful rerun includes the fix for a test-only desktop fixture whose text stub used an `.h5` suffix.
 - Focused rerun of the desktop comparison worker and input-content protocol cases: **7 passed, 55 deselected**.
 - Key R7 subset on Python 3.11 with pinned `h5py==3.15.1`: **10 passed, 22 deselected**, covering MintPy metadata parsing/output cleanup, content inventory, desktop comparison and scene ESD checks.
 - Source Chrome confirmatory flow: incomplete protocol rejected before bind/queue; one successful bind; already-bound JSON resubmission kept the same protocol SHA; three jobs completed; viewer identity stayed on the first map while the second log was opened. The route input used a synthetic exact-time wrapper, with no independent reference.
 - Source Chrome default Fernandina flow: protocol checkbox off; zero bind calls; unchanged input SHA; completed 32×32 SBAS example; JSON/HDF5/CSV observation exports. This is UI/worker evidence only; acceptance remained false.
 - Reports: [confirmatory source browser](../reports/r7-final-c/browser-report.json), [exploratory source browser](../reports/r7-final-d/browser-report.json). Both were run with Chrome 158.0.8127.88 against source implementation commit `dec57bb2bdae214c724a6a3c7fcac15fbabb2521`.
 - Tests were run with elevated local permissions only because the ordinary sandbox denied pytest writes to its temporary fixtures. The application source/browser acceptance used a separate local Chrome launch.
-- The source release-input check passed for 27 declared source files. `check_project.py` remains **FAILED** in both installed dev venvs due pinned dependency mismatches (`h5py`, `setuptools`, `tifffile`); details are retained in `reports/validation-workflow-r7-20261205/`.
+- The source release-input check passed for 27 declared source files. `scripts/check_project.py` now **PASSES** in the supported Python 3.12.16 dev environment after aligning pinned h5py. A separate stale Python 3.11 venv is outside the Python 3.12+ dev environment declared in `requirements-dev.txt`; its historical mismatch report is retained.
 
 ## First numerical pilot status
 
@@ -52,11 +52,10 @@ Use the exact package private runtime after the package gate passes. A numerical
 ## Open release and scientific gates
 
 1. Obtain the pinned native build inputs and build portable ZIP plus Setup from a clean exact source SHA. `work/native-desktop-inputs` is absent; `zig`, `makensis` and `iscc` are unavailable on this Windows host; the current package builder requires Linux.
-2. Align the local dev environments to `pyproject.toml` pins and rerun `scripts/check_project.py`; its current dependency check reports version mismatches.
+2. Obtain the pinned MintPy 1.6.2 package and produce an export fixture from its writer. A local wheel download timed out; upstream source review confirms metadata is stringified, but no fixture exists.
 3. Run the updated acceptance driver inside both exact artifacts and preserve package hashes, payload manifest, private runtime identity and report hashes.
 4. Exercise all six prepared/SAFE/scene PS/SBAS comparison routes with each private runtime; no current exact-artifact route was run.
-5. Produce the pinned MintPy 1.6.2 writer/export fixture and check the actual serialized HDF5 metadata.
-6. Supply real candidate/reference campaign inputs, freeze the policy/support before processing, and keep `scientific_readiness=NOT_VALIDATED` until independent scientific acceptance is completed.
-7. GNSS evidence builder remains a separate deliverable and is not part of this first product/reference campaign.
+5. Supply real candidate/reference campaign inputs, freeze the policy/support before processing, and keep `scientific_readiness=NOT_VALIDATED` until independent scientific acceptance is completed.
+6. GNSS evidence builder remains a separate deliverable and is not part of this first product/reference campaign.
 
 See the [support/evidence matrix](SUPPORT_EVIDENCE_MATRIX_2026-12-05_UK.md) for route-by-route scope and historical CI limitations.

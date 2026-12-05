@@ -8,12 +8,12 @@
     "full_test_suite": {
       "status": "PASS",
       "python": "3.12.16",
-      "h5py": "3.16.0 (project pins 3.15.1)",
+      "h5py": "3.15.1 (project pin)",
       "passed": 1981,
       "skipped": 21,
       "subtests": 23,
-      "elapsed_seconds": 449.72,
-      "command": ".venv312\\Scripts\\python.exe -m pytest -p no:cacheprovider -q --basetemp=$env:TEMP\\codex-r7-full-1205-rerun"
+      "elapsed_seconds": 441.195,
+      "command": ".venv312\\Scripts\\python.exe -m pytest -p no:cacheprovider -q --basetemp=$env:TEMP\\codex-r7-full-py312-h5151 --junitxml=reports\\validation-workflow-r7-20261205\\pytest-full-py312.xml"
     },
     "focused_pinned_h5py": {
       "status": "PASS",
@@ -70,18 +70,22 @@
       "private_build_matrix_included": false
     },
     "project_check": {
-      "status": "FAIL_ENVIRONMENT_DEPENDENCY_MISMATCH",
-      "python312": [
-        "h5py 3.16.0 installed; 3.15.1 pinned"
-      ],
-      "python311": [
-        "setuptools 65.5.0 installed; 84.2.1 pinned",
-        "tifffile 2026.3.3 installed; 2026.5.15 pinned"
-      ],
-      "reports": [
-        "reports/validation-workflow-r7-20261205/project-check.json",
-        "reports/validation-workflow-r7-20261205/project-check-py311.json"
-      ]
+      "status": "PASS_PRIMARY_SUPPORTED_DEVELOPMENT_ENV",
+      "primary": {
+        "python": "3.12.16",
+        "status": "PASSED",
+        "report": "reports/validation-workflow-r7-20261205/project-check.json",
+        "declared_dependency_versions_exact": true
+      },
+      "secondary_python311": {
+        "status": "STALE_NONCANONICAL_ENVIRONMENT",
+        "mismatches": [
+          "setuptools 65.5.0 installed; 84.2.1 pinned",
+          "tifffile 2026.3.3 installed; 2026.5.15 pinned"
+        ],
+        "report": "reports/validation-workflow-r7-20261205/project-check-py311.json",
+        "note": "requirements-dev.txt declares Python 3.12+; Python 3.11 venv is not the supported development environment"
+      }
     },
     "exact_windows_package": {
       "status": "NOT_BUILT_OR_ACCEPTED",
@@ -99,6 +103,21 @@
       "execution": "NOT_RUN",
       "scientific_readiness": "NOT_VALIDATED",
       "scientific_acceptance": false
+    },
+    "mintpy_writer_fixture": {
+      "status": "NOT_CREATED_FIRST_ATTEMPT_TIMEOUT_RETRY_CANCELED",
+      "package": "mintpy==1.6.2",
+      "purpose": "Run upstream HDF5 writer against a small synthetic metadata/product fixture; no campaign or Sentinel data",
+      "attempt_count": 2,
+      "attempt_results": [
+        "First wheel transfer ended in a network ReadTimeoutError.",
+        "Retry remained stalled during wheel transfer and was manually canceled."
+      ],
+      "execution_performed": false,
+      "sentinel_data_downloaded": false,
+      "upstream_source": "https://raw.githubusercontent.com/insarlab/MintPy/v1.6.2/src/mintpy/utils/writefile.py#L125-L130",
+      "source_observation": "MintPy writefile.write() assigns root attributes with f.attrs[key] = str(value)",
+      "remaining_gate": "Obtain the pinned package and retain a real-writer fixture plus hashes"
     }
   }
 }

@@ -7,8 +7,8 @@
   "files": [
     {
       "path": "README.md",
-      "bytes": 28429,
-      "sha256": "51d5565400aae1ff39e6688311bb1f6611f5b1031cfecc9f5a3ee75f974deac1"
+      "bytes": 28596,
+      "sha256": "3ba6753747fe41db30df296d9399c1c037bebcdb4d6806ed6f5c7c4ea67eac7e"
     },
     {
       "path": "START_WINDOWS_UK.md",
@@ -17,8 +17,8 @@
     },
     {
       "path": "TODO.md",
-      "bytes": 204512,
-      "sha256": "c825c9601b63a027d899829d8662c2ffe31e6531b2e3def8fea549158748c82b"
+      "bytes": 204755,
+      "sha256": "65891a35b77412ea5347990300f5bd76d4ad1bc206918e8fc3f25d40d503dae8"
     },
     {
       "path": "FILES.md",
@@ -37,13 +37,13 @@
     },
     {
       "path": "docs/SUPPORT_EVIDENCE_MATRIX_2026-12-05_UK.md",
-      "bytes": 9051,
-      "sha256": "c487c7709ef7b673d73acf2bd42d21789646002fe4971d727c33f8452967f494"
+      "bytes": 9383,
+      "sha256": "8d783c44875e54632822b0e13007dc830552bdabc73c907662de1014309b1fc2"
     },
     {
       "path": "docs/RELEASE_CANDIDATE_HANDOFF_2026-12-05_UK.md",
-      "bytes": 6160,
-      "sha256": "584a95334a2ae37b5a112ec1067abab39865409b348eef0a9a1bda18d0e6b84b"
+      "bytes": 6282,
+      "sha256": "e6f7897d0a920b304744d7453ea5d0b36871eb186928e2541bc982bbda3ea780"
     },
     {
       "path": "docs/FIRST_NUMERICAL_PILOT_MANIFEST_2026-12-05_UK.json",
@@ -132,8 +132,8 @@
     },
     {
       "path": "reports/validation-workflow-r7-20261205/project-check.json",
-      "bytes": 6416,
-      "sha256": "997d1b65cfdc0e957569e51a7ff2e764ad674defd563fd0282132f4856ba340f"
+      "bytes": 6354,
+      "sha256": "2afd32dd88eeaa4b8c185a6a538aea5340ab859e37e7e7db863fdc21d47e1e49"
     },
     {
       "path": "reports/validation-workflow-r7-20261205/project-check-py311.json",
@@ -144,6 +144,11 @@
       "path": "reports/validation-workflow-r7-20261205/release-inputs-check.json",
       "bytes": 755,
       "sha256": "75a44730c34e0052914eb66304b98085056372f06ce0e62d268a849c6a8e97d6"
+    },
+    {
+      "path": "reports/validation-workflow-r7-20261205/pytest-full-py312.xml",
+      "bytes": 271260,
+      "sha256": "8b59eade079b99bcb0bfba48ba972ebd18e490c9f73170f5f79e63fdab3d44bb"
     }
   ]
 }

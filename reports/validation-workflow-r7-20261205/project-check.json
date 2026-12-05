@@ -1,5 +1,5 @@
 {
-  "status": "FAILED",
+  "status": "PASSED",
   "scope": "OFFLINE_REPOSITORY_CONSISTENCY_NOT_LIVE_OR_SCIENTIFIC_VALIDATION",
   "python": "3.12.16",
   "checks": {
@@ -7,7 +7,7 @@
     "declared_dependency_versions": {
       "defusedxml": "0.7.1",
       "fastapi": "0.128.2",
-      "h5py": "3.16.0",
+      "h5py": "3.15.1",
       "httpx": "0.28.1",
       "numpy": "2.3.5",
       "pydantic": "2.13.4",
@@ -171,7 +171,5 @@
     "example_requests_valid": true,
     "manifest_paths_checked": 198
   },
-  "errors": [
-    "Dependency h5py: installed 3.16.0, expected 3.15.1"
-  ]
+  "errors": []
 }
