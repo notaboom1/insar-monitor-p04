@@ -464,6 +464,9 @@ def accept(args,report,output):
             "policy":policy,"plan":plan})
         spec=bound["normalized_specification"]
         protocol=bound["validation_protocol"]
+        # Submit the exact canonical values retained by the immutable protocol.
+        policy=protocol["policy"]
+        plan=protocol["plan"]
         if spec.get("validation_protocol",{}).get("protocol_sha256")!=protocol.get("protocol_sha256"):
             raise ValueError("The bundled pre-run protocol did not bind to the normalized candidate")
         job=http(opener,origin,"/api/jobs",{"specification":spec,"label":"Windows acceptance: real Fernandina"})

@@ -10,6 +10,84 @@ import argparse,json,os,re,shutil,subprocess,sys,time
 from pathlib import Path
 
 
+
+def candidate_diagnostics(page, origin, label):
+    message = ""
+    preflight = ""
+    try:
+        node = page.locator("#message")
+        if node.is_visible():
+            message = node.inner_text()
+    except Exception:
+        pass
+    try:
+        node = page.locator("#preflight-summary")
+        if node.is_visible():
+            preflight = node.inner_text()
+    except Exception:
+        pass
+    queue = {}
+    try:
+        response = page.request.get(origin + "/api/jobs", timeout=5000)
+        if response.ok:
+            payload = response.json()
+            queue = {
+                "queue_status": payload.get("queue_status"),
+                "matching_jobs": [
+                    {"id": job.get("id"), "state": job.get("state"), "label": job.get("label")}
+                    for job in payload.get("jobs", []) if job.get("label") == label
+                ],
+            }
+        else:
+            queue = {"http_status": response.status, "body": response.text()[:2000]}
+    except Exception as exc:
+        queue = {"diagnostic_error": str(exc)}
+    card = page.locator(".job").filter(has_text=label)
+    state = ""
+    try:
+        if card.count():
+            state = card.locator(".job-state").get_attribute("class") or ""
+    except Exception:
+        pass
+    return {"label": label, "message": message, "preflight_summary": preflight,
+        "ui_state_class": state, **queue}
+
+
+def wait_for_candidate(page, origin, label, report, timeout=120000):
+    try:
+        page.wait_for_function(
+            """label => {
+                const card = [...document.querySelectorAll('.job')]
+                    .find(item => item.querySelector('.job-name')?.textContent.trim() === label);
+                if (card) {
+                    const state = card.querySelector('.job-state');
+                    return state && ['COMPLETED', 'FAILED', 'CANCELLED']
+                        .some(name => state.classList.contains(name));
+                }
+                const message = document.querySelector('#message');
+                return message?.classList.contains('error') && Boolean(message.textContent.trim());
+            }""",
+            arg=label,
+            timeout=timeout,
+        )
+    except Exception as exc:
+        diagnostic = candidate_diagnostics(page, origin, label)
+        report["candidate_submission_diagnostic"] = diagnostic
+        raise RuntimeError(
+            f"Browser candidate {label} did not reach a terminal state: "
+            f"{json.dumps(diagnostic, ensure_ascii=False)}"
+        ) from exc
+    diagnostic = candidate_diagnostics(page, origin, label)
+    card = page.locator(".job").filter(has_text=label)
+    if not card.count() or not card.locator(".job-state.COMPLETED").count():
+        report["candidate_submission_diagnostic"] = diagnostic
+        raise RuntimeError(
+            f"Browser candidate {label} was rejected or failed: "
+            f"{json.dumps(diagnostic, ensure_ascii=False)}"
+        )
+    return card
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',type=Path,required=True)
@@ -146,8 +224,7 @@ def main():
             page.locator('#label').fill(label_a)
             page.locator('#ref-y').fill('16');page.locator('#ref-x').fill('16');page.locator('#coherence').fill('0.3')
             page.locator('#submit').click()
-            card_a=page.locator('.job').filter(has_text=label_a)
-            card_a.locator('.job-state.COMPLETED').wait_for(timeout=120000)
+            card_a=wait_for_candidate(page,details['origin'],label_a,report)
             card_a.get_by_role('button',name='Відкрити результат',exact=True).click()
             page.locator('#viewer-content').wait_for(state='visible')
             page.locator('#result-subtitle').filter(has_text='32 × 32').wait_for(timeout=15000)
@@ -164,8 +241,7 @@ def main():
             page.locator('#label').fill(label_b)
             page.locator('#ref-y').fill('15');page.locator('#ref-x').fill('15')
             page.locator('#submit').click()
-            card_b=page.locator('.job').filter(has_text=label_b)
-            card_b.locator('.job-state.COMPLETED').wait_for(timeout=120000)
+            card_b=wait_for_candidate(page,details['origin'],label_b,report)
             jobs=page.request.get(details['origin']+'/api/jobs').json()['jobs']
             job_a=next(job for job in jobs if job['label']==label_a)
             job_b=next(job for job in jobs if job['label']==label_b)
