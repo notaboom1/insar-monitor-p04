@@ -6,7 +6,7 @@ page requests are permitted, and this driver alone makes no Windows claim.
 Outputs are written to a NEW evidence directory, separate from historical QA.
 """
 from __future__ import annotations
-import argparse,json,os,re,shutil,subprocess,sys,time
+import argparse,json,math,os,re,shutil,subprocess,sys,time
 from pathlib import Path
 
 
@@ -86,6 +86,48 @@ def wait_for_candidate(page, origin, label, report, timeout=120000):
             f"{json.dumps(diagnostic, ensure_ascii=False)}"
         )
     return card
+
+
+def finite_raster_cell(map_data):
+    """Pick a visible data cell for a browser click, preferring the map centre."""
+    if map_data.get('kind') != 'raster':
+        raise ValueError('The browser pixel-selection smoke requires a raster product')
+    values = map_data.get('values_mm_year')
+    if not isinstance(values, list) or not values or not isinstance(values[0], list):
+        raise ValueError('The browser map has no raster preview values')
+    centre_y = (len(values) - 1) / 2
+    centre_x = (len(values[0]) - 1) / 2
+    candidates = []
+    for row, values_row in enumerate(values):
+        for column, value in enumerate(values_row):
+            if isinstance(value, (int, float)) and math.isfinite(float(value)):
+                candidates.append(((row - centre_y) ** 2 + (column - centre_x) ** 2,
+                    row, column, float(value)))
+    if not candidates:
+        raise ValueError('The browser map contains no finite raster pixel to select')
+    _, row, column, value = min(candidates)
+    return row, column, value
+
+
+def click_raster_cell(page, map_data, row, column):
+    """Click the centre of a preview cell using the same transform as the viewer."""
+    canvas = page.locator('#map')
+    box = canvas.bounding_box()
+    dimensions = canvas.evaluate('(element) => ({width: element.width, height: element.height})')
+    preview = map_data['values_mm_year']
+    height, width = len(preview), len(preview[0])
+    if not (0 <= row < height and 0 <= column < width):
+        raise ValueError('The chosen raster cell is outside the displayed map')
+    scale = min((dimensions['width'] - 30) / width, (dimensions['height'] - 30) / height)
+    offset_x = (dimensions['width'] - width * scale) / 2
+    offset_y = (dimensions['height'] - height * scale) / 2
+    x = box['x'] + (offset_x + (column + 0.5) * scale) * box['width'] / dimensions['width']
+    y = box['y'] + (offset_y + (row + 0.5) * scale) * box['height'] / dimensions['height']
+    page.mouse.click(x, y)
+    step = int(map_data.get('step', 1))
+    return {'preview_row': row, 'preview_column': column,
+        'row': row * step, 'column': column * step,
+        'velocity_mm_year': float(preview[row][column]), 'preview_step': step}
 
 
 def main():
@@ -225,12 +267,19 @@ def main():
             page.locator('#ref-y').fill('16');page.locator('#ref-x').fill('16');page.locator('#coherence').fill('0.3')
             page.locator('#submit').click()
             card_a=wait_for_candidate(page,details['origin'],label_a,report)
+            jobs=page.request.get(details['origin']+'/api/jobs').json()['jobs']
+            job_a=next(job for job in jobs if job['label']==label_a)
+            job_a_id=job_a['id']
+            map_a_response=page.request.get(f"{details['origin']}/api/jobs/{job_a_id}/map")
+            if map_a_response.status!=200:
+                raise AssertionError('The browser candidate map is unavailable for pixel selection')
+            map_a=map_a_response.json()
+            pixel_row,pixel_column,_=finite_raster_cell(map_a)
             card_a.get_by_role('button',name='Відкрити результат',exact=True).click()
             page.locator('#viewer-content').wait_for(state='visible')
             page.locator('#result-subtitle').filter(has_text='32 × 32').wait_for(timeout=15000)
-            box=page.locator('#map').bounding_box()
-            page.mouse.click(box['x']+box['width']*.62,box['y']+box['height']*.5)
-            page.locator('#pixel-summary').filter(has_text='мм/рік').wait_for()
+            report['selected_pixel']=click_raster_cell(page,map_a,pixel_row,pixel_column)
+            page.locator('#pixel-summary').filter(has_text='мм/рік').wait_for(timeout=15000)
             pixel_summary_a=page.locator('#pixel-summary').inner_text()
             map_summary_a=page.locator('#result-subtitle').inner_text()
             metadata_summary_a=page.locator('#result-metadata').inner_text()
@@ -243,17 +292,15 @@ def main():
             page.locator('#submit').click()
             card_b=wait_for_candidate(page,details['origin'],label_b,report)
             jobs=page.request.get(details['origin']+'/api/jobs').json()['jobs']
-            job_a=next(job for job in jobs if job['label']==label_a)
             job_b=next(job for job in jobs if job['label']==label_b)
-            job_a_id,job_b_id=job_a['id'],job_b['id']
+            job_b_id=job_b['id']
             if (job_a.get('validation_protocol_sha256') is None
                     or job_a.get('validation_protocol',{}).get('protocol_sha256')!=job_a['validation_protocol_sha256']):
                 raise AssertionError('The UI candidate did not retain its immutable preregistration protocol.')
-            map_a_response=page.request.get(f"{details['origin']}/api/jobs/{job_a_id}/map")
             map_b_response=page.request.get(f"{details['origin']}/api/jobs/{job_b_id}/map")
-            if map_a_response.status!=200 or map_b_response.status!=200:
+            if map_b_response.status!=200:
                 raise AssertionError('Both independent job maps must be available')
-            values_a=map_a_response.json()['values_mm_year']
+            values_a=map_a['values_mm_year']
             values_b=map_b_response.json()['values_mm_year']
             differences=[abs(float(a)-float(b)) for row_a,row_b in zip(values_a,values_b)
                 for a,b in zip(row_a,row_b) if isinstance(a,(int,float)) and isinstance(b,(int,float))]
@@ -267,9 +314,8 @@ def main():
                 raise AssertionError('Opening job B log changed the visible map identity')
             if page.locator('#result-metadata').inner_text()!=metadata_summary_a:
                 raise AssertionError('Opening job B log changed the visible map metadata')
-            box=page.locator('#map').bounding_box()
-            page.mouse.click(box['x']+box['width']*.62,box['y']+box['height']*.5)
-            page.locator('#pixel-summary').filter(has_text='мм/рік').wait_for()
+            report['selected_pixel_after_log']=click_raster_cell(page,map_a,pixel_row,pixel_column)
+            page.locator('#pixel-summary').filter(has_text='мм/рік').wait_for(timeout=15000)
             report['pixel_summary']=page.locator('#pixel-summary').inner_text()
             report['map_summary']=page.locator('#result-subtitle').inner_text()
             if report['pixel_summary']!=pixel_summary_a:
