@@ -1,0 +1,13 @@
+{
+  "status": "PASSED",
+  "scope": "native_windows_release_source_preflight",
+  "repository": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04",
+  "revision": "dec57bb2bdae214c724a6a3c7fcac15fbabb2521",
+  "ps_native_source": "third_party/psinsar-engine-0.2.0/native/pskernels.cpp",
+  "ps_native_test": "third_party/psinsar-engine-0.2.0/tests/test_native.py",
+  "fernandina_fixture": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\src\\insar_monitor\\desktop_examples\\fernandina",
+  "fernandina_manifest_sha256": "07114de822d6b62227b3865a2b593802b7ef5987d8199af86272e31d0bcb9b30",
+  "required_inputs_checked": 27,
+  "missing_or_unreadable": [],
+  "stale_contract_references": []
+}

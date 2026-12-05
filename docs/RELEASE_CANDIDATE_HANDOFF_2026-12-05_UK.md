@@ -4,51 +4,59 @@
 
 | Field | Value |
 |---|---|
-| Source base | `688f7c80b721097d4fde7a5648ad93de55779e27` |
-| Working source | Local modifications on `main`; not committed |
-| Product version | `0.3.0` in `pyproject.toml`; not yet advanced |
-| Candidate tag/SHA | Not assigned |
-| Portable ZIP / Setup | Not built for these changes |
-| Payload manifest / artifact SHA | Not available |
+| Audited base | `4b92e0ef71da29e9def1189a59152abb5a17d741` (`main`) |
+| R7 source implementation commit | `dec57bb2bdae214c724a6a3c7fcac15fbabb2521` |
+| Product version | `0.3.0`; unchanged |
+| Release tag | None |
+| New portable ZIP / Setup | Not built |
+| Payload manifest / artifact SHA-256 | Not available |
 | Exact-artifact acceptance | Not run |
-| Scientific status | `NOT_VALIDATED`; acceptance `false` |
+| Scientific status | `NOT_VALIDATED`; `scientific_acceptance=false` |
 
-This is a source handoff draft, not a distributable release candidate. Naming a version/tag before a clean source commit and package build would create an unverifiable identity. No release was published.
+The implementation commit is a verified source change, not a distributable release candidate. The updated `README.md`, Windows quickstart, package handoff and evidence matrix form this documentation closeout. No tag or release was published.
 
-The audit permits a **limited prepared PS/SBAS numerical pilot** to start separately from the package gate, once real candidate/reference products are supplied and a manual immutable protocol is frozen before the run. The audit bundle contains no campaign products or independent reference, so this session did not make a scientific comparison. Exact Windows package acceptance remains required before claiming the new SAFE/scene routes in a Windows release.
+## Implemented in the source commit
 
-## Intended release scope
+- R7-01: isolated adapter output ownership and cleanup on success/late failure.
+- R7-02: accept integer or canonical decimal string/bytes for MintPy reference coordinates with strict bounds/consistency checks. The pinned MintPy 1.6.2 writer/export fixture is still unavailable locally; this does not close the real-writer gate.
+- R7-03: bind prepared input, manifest array, correction and declared geometry asset content hashes into validation protocol `/2`; verify before processing and record the protected read set.
+- R7-04: make preregistration explicit and unchecked by default; reject incomplete binding before queue; save normalized bound JSON and retain exact identity on resubmission; add form reset/example behavior.
+- R7-05: validate scene ESD prior pair scope, bounds and adjacent burst overlap at preflight.
+- Extend local desktop/browser acceptance drivers. These changes have source tests and source Chrome results, not package acceptance.
 
-- Local Windows Native Desktop with prepared, SAFE and scene PS/SBAS jobs.
-- Comparison against a verified independent PS reference or native/MintPy SBAS reference.
-- Validation protocol `/2` bound before candidate submission, with policy, plan, support/exclusions, preflight inventory and processing-scope hashes.
-- Clean install only until an in-place `N -> N+1` upgrade is separately exercised on a pinned prior package.
-- GNSS evidence builder deferred from the first numeric product-comparison campaign.
+## Verification evidence
 
-## Source changes in this handoff
+- Full repository suite, Python 3.12.16: **1,981 passed, 21 skipped, 23 subtests passed** in 449.72 seconds. The successful rerun includes the fix for a test-only desktop fixture whose text stub used an `.h5` suffix.
+- Focused rerun of the desktop comparison worker and input-content protocol cases: **7 passed, 55 deselected**.
+- Key R7 subset on Python 3.11 with pinned `h5py==3.15.1`: **10 passed, 22 deselected**, covering MintPy metadata parsing/output cleanup, content inventory, desktop comparison and scene ESD checks.
+- Source Chrome confirmatory flow: incomplete protocol rejected before bind/queue; one successful bind; already-bound JSON resubmission kept the same protocol SHA; three jobs completed; viewer identity stayed on the first map while the second log was opened. The route input used a synthetic exact-time wrapper, with no independent reference.
+- Source Chrome default Fernandina flow: protocol checkbox off; zero bind calls; unchanged input SHA; completed 32×32 SBAS example; JSON/HDF5/CSV observation exports. This is UI/worker evidence only; acceptance remained false.
+- Reports: [confirmatory source browser](../reports/r7-final-c/browser-report.json), [exploratory source browser](../reports/r7-final-d/browser-report.json). Both were run with Chrome 158.0.8127.88 against source implementation commit `dec57bb2bdae214c724a6a3c7fcac15fbabb2521`.
+- Tests were run with elevated local permissions only because the ordinary sandbox denied pytest writes to its temporary fixtures. The application source/browser acceptance used a separate local Chrome launch.
+- The source release-input check passed for 27 declared source files. `check_project.py` remains **FAILED** in both installed dev venvs due pinned dependency mismatches (`h5py`, `setuptools`, `tifffile`); details are retained in `reports/validation-workflow-r7-20261205/`.
 
-- Final SAFE/scene PS/SBAS descriptors and comparison product loading in backend and desktop queue/UI.
-- Versioned MintPy SBAS reference adapter with local hash/receipt/geometry/time verification.
-- Prerun protocol `/2`; records policy, selection support, exclusions, inventory and processing scope hashes across queue, worker, comparison request and report.
-- PS resume artifact identity and ESD scene/SAFE preflight checks.
-- Current Windows desktop quickstart, comparison contract, evidence matrix and JSON templates.
-- Exact Windows acceptance drivers now preregister a prepared SBAS candidate before queue submission, export observation JSON/HDF5/CSV, run a candidate-derived MintPy adapter smoke through the packaged worker/report route, and exercise the comparison form/report in the installed browser UI. The route fixture promotes date-only example labels to synthetic UTC-midnight instants and is explicitly not an independent reference.
+## First numerical pilot status
 
-## Open release gates
+The audit authorizes a limited **prepared PS/SBAS** product/reference comparison after real inputs are supplied and an immutable policy/support is frozen before candidate submission. The audit package contains regression fixtures, not a campaign input or independent reference. No real numerical campaign was run.
 
-1. Re-run all targeted source regressions after the protocol `/2` changes; then run the appropriate full source suite.
-2. Build from a clean committed source SHA with the pinned native inputs and toolchain; create both portable ZIP and Setup.
-3. Run the prepared SBAS-to-comparison route in both exact artifacts and the installed UI route. Then run the declared SAFE/scene PS/SBAS comparison matrix inside each exact artifact using only its private runtime; that matrix is still open.
-4. Retain source SHA, installer/portable SHA-256, payload manifest, actual runtime paths, exact route requests/results and report hashes.
-5. Re-run the pinned previous Fernandina numerical regression, browser two-job identity, uninstall/user-data preservation and any clean-install checks in scope.
-6. For a prepared pilot, supply real candidate/reference products and freeze protocol/support before execution. For a SAFE/scene pilot, also pass the exact package acceptance gate above. A synthetic MintPy-shaped fixture exercises the adapter but does not establish independent scientific accuracy.
+The prepared-SBAS pilot is recorded as **`BLOCKED_INPUTS_NOT_SUPPLIED`** in [the campaign manifest](FIRST_NUMERICAL_PILOT_MANIFEST_2026-12-05_UK.json). Required evidence includes a prepared input stack and geometry/time assets; final candidate product/receipt; independent MintPy `timeseries.h5`, `velocity.h5`, `maskTempCoh.h5`, geometry/time contract, receipt, source/config hashes and pinned engine artifact; and owner-frozen policy and observation support. Values and hashes are intentionally not fabricated.
 
-## Reproducible source checks already observed
+After those inputs and protocol exist, create `insar-comparison-request/1` and run:
 
-- `tests/test_comparison.py`: 29 passed.
-- Combined final resume/preflight/scene/desktop source gate: 20 passed in 134.12s, including protocol `/2`, the full scene worker suite, SAFE PS/SBAS queue routes and PS/SBAS report hash linkage.
-- Full repository suite: 1951 passed, 20 skipped, 23 subtests passed in 450.81s.
-- Added acceptance-fixture helper smoke: observation values stayed byte-equivalent across the synthetic-time wrapper, the pinned Fernandina SBAS regression remained within its frozen tolerance with 1,023 solved pixels, and the MintPy-shaped descriptor passed the adapter loader. This is host helper verification only.
+```powershell
+insar-monitor compare-products REQUEST --reports-dir DIR
+```
 
-All are source-level synthetic checks. Exact command outputs and the remaining Windows package gate are tracked in [the evidence matrix](SUPPORT_EVIDENCE_MATRIX_2026-12-05_UK.md). Do not create a tag or publish until the above identity and artifact fields are populated from a successful exact build/acceptance.
+Use the exact package private runtime after the package gate passes. A numerical PASS/FAIL is limited to the frozen support and does not prove physical reference stability or overall scientific accuracy.
 
+## Open release and scientific gates
+
+1. Obtain the pinned native build inputs and build portable ZIP plus Setup from a clean exact source SHA. `work/native-desktop-inputs` is absent; `zig`, `makensis` and `iscc` are unavailable on this Windows host; the current package builder requires Linux.
+2. Align the local dev environments to `pyproject.toml` pins and rerun `scripts/check_project.py`; its current dependency check reports version mismatches.
+3. Run the updated acceptance driver inside both exact artifacts and preserve package hashes, payload manifest, private runtime identity and report hashes.
+4. Exercise all six prepared/SAFE/scene PS/SBAS comparison routes with each private runtime; no current exact-artifact route was run.
+5. Produce the pinned MintPy 1.6.2 writer/export fixture and check the actual serialized HDF5 metadata.
+6. Supply real candidate/reference campaign inputs, freeze the policy/support before processing, and keep `scientific_readiness=NOT_VALIDATED` until independent scientific acceptance is completed.
+7. GNSS evidence builder remains a separate deliverable and is not part of this first product/reference campaign.
+
+See the [support/evidence matrix](SUPPORT_EVIDENCE_MATRIX_2026-12-05_UK.md) for route-by-route scope and historical CI limitations.

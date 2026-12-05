@@ -1,6 +1,6 @@
 # Windows quickstart — bundled Native Desktop
 
-> Ця інструкція описує source-кандидат аудиту 2026-12-05. Його новий portable/Setup ще не зібрано та не прийнято. Раніше зібраний пакет 0.3.0 не містить нових SAFE/scene comparison маршрутів і validation protocol `/2`. Evidence та наступні gate-и наведені в [матриці](docs/SUPPORT_EVIDENCE_MATRIX_2026-12-05_UK.md).
+> Ця інструкція описує локальний source-кандидат аудиту 2026-12-05. Новий portable/Setup ще не зібрано й не прийнято; пакет 0.3.0 не містить цих змін. Браузерні source acceptance та точний поточний статус наведені в [матриці](docs/SUPPORT_EVIDENCE_MATRIX_2026-12-05_UK.md). Перший pilot заблокований до надання campaign input і незалежного reference: [manifest](docs/FIRST_NUMERICAL_PILOT_MANIFEST_2026-12-05_UK.json).
 
 ## Запуск
 
@@ -18,9 +18,15 @@
 
 Перед постановкою кожної задачі перевірте preflight: він має показати точні acquisitions, bursts/scene grid, ресурсну оцінку та помилки. `COMPLETED` означає завершення обчислювального контракту; це не наукове приймання.
 
+## Exploratory та confirmatory запуск
+
+За замовчуванням прапорець **«Зафіксувати validation protocol до confirmatory candidate»** вимкнено. У цьому exploratory режимі preflight і завершена обробка не прив’язують protocol; такий кандидат не можна використати для confirmatory numerical comparison. Source browser smoke перевірив запуск прикладу Fernandina без bind-запитів і з незмінними вхідними байтами; це перевірка UI/worker, не наукова валідація.
+
+Кнопка **«Скинути форму»** повертає поля та protocol-план до початкових значень. **«Відкрити приклад Fernandina»** перемикає форму в exploratory режим, знімає прапорець і прибирає вставлений bound JSON та Protocol ID. Якщо policy або plan вручну змінювали, перевірте їх перед наступним confirmatory запуском або скористайтеся скиданням форми.
+
 ## Зафіксувати перевірку до запуску
 
-У блоці preregistration задайте унікальний `Protocol ID`, frozen numeric policy й observation plan **до** додавання candidate у чергу. Відповідь повертає protocol `/2` із SHA-256 candidate, policy, plan, вибраної підтримки, виключень, preflight inventory та processing scope. Candidate не можна порівняти confirmatory за іншими policy/plan. Для exploratory/post-hoc продуктів статус звіту буде видимий як `UNBOUND_EXPLORATORY`.
+Відкрийте блок preregistration і задайте унікальний `Protocol ID`, frozen numeric policy й observation plan **до** додавання candidate у чергу. Увімкніть прапорець перед submit. Якщо ID, policy чи plan порожні, UI блокує відправлення до bind і queue. Після успішної прив’язки normalized JSON з protocol `/2` зберігається у формі, прапорець вимикається, а повторне подання того самого bound JSON зберігає той самий protocol SHA без нового bind. Зміна candidate inputs або плану потребує нового protocol. Протокол фіксує SHA-256 candidate, policy, plan, вибраної підтримки, виключень, preflight inventory та processing scope. Для exploratory/post-hoc продуктів confirmatory comparison недоступний; їх не слід трактувати як preregistered результати.
 
 Plan фіксує точні PS `point_ids` або SBAS `grid_id` і raster pixels, datum anchor та reference date. Шаблони й опис полів: [examples/desktop](examples/desktop/README_UK.md). Поточна реалізація дозволяє порожній список наперед заявлених виключень; непорожній список поки блокується. Фактичні exclusions, що виявились під час зіставлення, записуються у звіт.
 
@@ -56,6 +62,6 @@ $bundle = "$env:LOCALAPPDATA\Programs\InSARMonitorDesktop"
 
 ## Межі першої наукової кампанії
 
-За аудитом можна почати обмежене numerical дослідження з **prepared PS/SBAS**: потрібні реальні входи, незалежний зовнішній reference та вручну зафіксовані policy/selection до запуску. Це окремо від незакритого приймання нового SAFE/scene маршруту в portable/installed Windows artifact. Даних кампанії й незалежного reference у цій робочій теці немає; цей quickstart не містить наукового результату.
+Маніфест першої обмеженої кампанії фіксує required files, metadata, protocol fields і команду запуску. Статус зараз `BLOCKED_INPUTS_NOT_SUPPLIED`: немає реального prepared candidate input, незалежного MintPy export, pinned локального MintPy writer fixture та заморожених owner policy/support. Пілот не запускався. Це окремо від незакритого приймання нового SAFE/scene маршруту в portable/installed Windows artifact.
 
 GNSS evidence builder винесено в наступний deliverable; він не підміняє незалежний SBAS reference і не входить у першу numeric product-comparison кампанію. Upgrade install, підпис видавця, clean-machine acceptance та release publication не підтверджені цим source-аудитом.

@@ -1,0 +1,83 @@
+{
+  "scope": "real_fixture_local_browser_worker",
+  "host_platform": "win32",
+  "windows_execution": "SOURCE_DEFAULT_EXAMPLE_BROWSER_PASS",
+  "scientific_acceptance": false,
+  "js_exact_point_id_contract": {
+    "minimum": "-9223372036854775808",
+    "aboveSafeInteger": "9007199254740993",
+    "maximum": "9223372036854775807",
+    "unsafeNumberRejected": true
+  },
+  "default_example_route": {
+    "status": "PASSED",
+    "ui_sequence": "fresh form -> Load Fernandina -> Add to queue -> open result",
+    "protocol_checkbox_default": false,
+    "advanced_protocol_fields_open": false,
+    "protocol_bind_calls": 0,
+    "candidate_job_id": "d74a646f777645afa34713cb5e1da8b0",
+    "candidate_state": "COMPLETED",
+    "validation_protocol": null,
+    "input": {
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\src\\insar_monitor\\desktop_examples\\fernandina\\crop.h5",
+      "bytes": 2623072,
+      "sha256": "41faf356e2dd741f4d200b1df733679416606934e31c4f288dbbc590dd62763a",
+      "sha256_after_run": "41faf356e2dd741f4d200b1df733679416606934e31c4f288dbbc590dd62763a"
+    },
+    "product": {
+      "kind": "sbas",
+      "directory": "sbas",
+      "native_sbas_sha256": "0fb442b8de71d1c6e0f34a8094de7bc631b714aa4f1f8a2587099a0056beeb5d",
+      "run_receipt_sha256": "bfac5b5aa997bde817a54e70292c63eced8fcf85c5083b075ecf8e799746fe0b",
+      "shape": [
+        32,
+        32
+      ],
+      "scientific_readiness": "NOT_VALIDATED",
+      "scientific_acceptance": false
+    },
+    "observation_exports": {
+      "json": {
+        "http_status": 200,
+        "content_type": "application/json; charset=utf-8",
+        "bytes": 9398,
+        "sha256": "31c486d24abaaafd831c1c5046bb04bb2ceee53d73fb61ee87fa266acb326372",
+        "schema_version": "insar-observation-bundle/1",
+        "epochs": 36,
+        "bundle_sha256": "5294828db5556c3c0ae263ee63907cdbe93c13dea1e0eaf03d946224e069f275"
+      },
+      "hdf5": {
+        "http_status": 200,
+        "content_type": "application/x-hdf5",
+        "bytes": 17344,
+        "sha256": "1b63e7605121398bfaaa787dd65cfe76fd8fd20c63bb0248c4a3da863c49c57e"
+      },
+      "csv": {
+        "http_status": 200,
+        "content_type": "text/csv; charset=utf-8",
+        "bytes": 10315,
+        "sha256": "ba4c78d54f43991d54d8e1a6c6da1f7fad10ceab0fb7ecb74916854765ad7f54"
+      }
+    },
+    "selected_pixel": {
+      "preview_row": 15,
+      "preview_column": 15,
+      "row": 15,
+      "column": 15,
+      "velocity_mm_year": 0.28696937828521724,
+      "preview_step": 1,
+      "pixel_request_http_status": 200
+    },
+    "pixel_summary": "Рядок 15, стовпець 15 · 0.287 мм/рік · σ: 0.424",
+    "map_summary": "32 × 32 · radar grid · крок попереднього перегляду 1",
+    "scientific_acceptance": false
+  },
+  "browser_version": "158.0.8127.88",
+  "console_page_errors": [],
+  "unexpected_external_requests": [],
+  "server_shutdown": {
+    "http_status": 200,
+    "ui_acknowledged": true
+  },
+  "status": "PASS"
+}

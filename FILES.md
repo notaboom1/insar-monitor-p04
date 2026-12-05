@@ -1,5 +1,40 @@
 # Повний файловий реєстр Codex handoff
 
+## Поточний validation workflow handoff, 2026-12-05
+
+R7 source changes are committed as `dec57bb2bdae214c724a6a3c7fcac15fbabb2521`, based on audited `4b92e0ef71da29e9def1189a59152abb5a17d741`. The file hashes for this increment and its checks are in `reports/validation-workflow-r7-20261205/files.json` and `reports/validation-workflow-r7-20261205/validation.json`. These describe the current source snapshot, not a built/accepted Windows package. The older 196-file M0.2 manifest below is preserved as historical inventory.
+
+| File | Origin | Status | Purpose |
+|---|---|---|---|
+| `README.md` | UPDATED | DOC | Current R7 implementation identity, source validation, package gate and blocked pilot status. |
+| `START_WINDOWS_UK.md` | UPDATED | DOC | Current exploratory/confirmatory UI semantics and exact package/pilot boundaries. |
+| `TODO.md` | UPDATED | BACKLOG | R7 closeout, remaining MintPy/package/pilot gates and exact code commit. |
+| `docs/SUPPORT_EVIDENCE_MATRIX_2026-12-05_UK.md` | UPDATED | EVIDENCE_MATRIX | R7 findings, results and remaining exact-runtime/scientific evidence. |
+| `docs/RELEASE_CANDIDATE_HANDOFF_2026-12-05_UK.md` | UPDATED | HANDOFF | Source commit, verification scope, missing release inputs and pilot gates. |
+| `docs/FIRST_NUMERICAL_PILOT_MANIFEST_2026-12-05_UK.json` | NEW | CAMPAIGN_MANIFEST | Required candidate/reference files, preregistration fields and blocked status; no fabricated inputs/results. |
+| `HANDOFF_MANIFEST.json` | UPDATED | INVENTORY | Adds the current R7 source increment while preserving historical entries. |
+| `FILES.md` | UPDATED | INVENTORY | Adds this current handoff index; historical M0.2 table remains unchanged. |
+| `packaging/native_desktop/README_UK.txt` | UPDATED | PACKAGE_DOC | Clarifies unchecked exploratory default and exact artifact acceptance status. |
+| `scripts/accept_native_desktop_installer.ps1` | UPDATED | ACCEPTANCE_DRIVER | Adds separate default exploratory browser route and verifies its report/exports. |
+| `scripts/browser_native_desktop_smoke.py` | UPDATED | ACCEPTANCE_DRIVER | Exercises incomplete/complete preregistration, already-bound JSON, viewer identity and default example routes. |
+| `src/insar_monitor/comparison.py` | UPDATED | IMPLEMENTED_LOCAL | Owns and cleans MintPy comparison adapter temp outputs. |
+| `src/insar_monitor/desktop_web/app.js` | UPDATED | IMPLEMENTED_LOCAL | Explicit preregistration, bound JSON retention and reset/example behavior. |
+| `src/insar_monitor/desktop_web/index.html` | UPDATED | IMPLEMENTED_LOCAL | Explicit unchecked preregistration control and reset action. |
+| `src/insar_monitor/processing/native_pipeline.py` | UPDATED | IMPLEMENTED_LOCAL | Binds and verifies primary, array, correction and geometry content inventory for validation protocol `/2`. |
+| `src/insar_monitor/processing/native_sbas_workflow.py` | UPDATED | IMPLEMENTED_LOCAL | Parses bounded integer and canonical decimal-string/bytes MintPy reference coordinates. |
+| `tests/test_comparison.py` | UPDATED | TEST | MintPy adapter coordinate parsing, output isolation and late-failure cleanup. |
+| `tests/test_native_desktop.py` | UPDATED | TEST | Desktop comparison path preserves the bound candidate protocol identity. |
+| `tests/test_native_pipeline.py` | UPDATED | TEST | Prepared-input mutations, geometry inventory, unchanged runs, and metadata-free primary hash coverage. |
+| `tests/test_v4_scene_worker.py` | UPDATED | TEST | Scene ESD prior completeness, scope, bounds and positive overlap checks. |
+| `reports/validation-workflow-r7-20261205/files.json` | NEW | VALIDATION_EVIDENCE | SHA-256 inventory for the current source/docs/evidence handoff; excludes itself and its paired validation report. |
+| `reports/validation-workflow-r7-20261205/validation.json` | NEW | VALIDATION_EVIDENCE | Full suite, focused pinned-h5py tests, browser routes, project-check mismatch and source release-input preflight. |
+| `reports/validation-workflow-r7-20261205/project-check.json` | NEW | VALIDATION_EVIDENCE | Python 3.12 offline consistency check; fails on installed h5py version mismatch. |
+| `reports/validation-workflow-r7-20261205/project-check-py311.json` | NEW | VALIDATION_EVIDENCE | Python 3.11 offline consistency check; fails on installed setuptools/tifffile version mismatches. |
+| `reports/validation-workflow-r7-20261205/release-inputs-check.json` | NEW | VALIDATION_EVIDENCE | Source release-input check at the exact R7 code commit; all 27 declared files found. |
+| `reports/r7-final-c/browser-report.json` | NEW | VALIDATION_EVIDENCE | Final source Chrome confirmatory route report; synthetic inputs, no scientific acceptance. |
+| `reports/r7-final-d/browser-report.json` | NEW | VALIDATION_EVIDENCE | Final source Chrome exploratory Fernandina route and observation export report. |
+| `reports/r7-final-c/*.png`, `reports/r7-final-d/*.png` | NEW | VALIDATION_EVIDENCE | Browser screenshots from the two source-only acceptance routes. |
+
 ## Поточний геодезичний інкремент, 2026-11-29
 
 Нові/оновлені модулі, тести та контракти перелічені з SHA-256 у

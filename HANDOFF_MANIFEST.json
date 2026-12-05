@@ -1226,5 +1226,17 @@
     "files_manifest": "reports/geodetic-core-20261129/files.json",
     "validation": "reports/geodetic-core-20261129/validation.json",
     "historical_files_preserved": true
+  },
+  "current_validation_workflow_increment": {
+    "date": "2026-12-05",
+    "scope": "R7 validation workflow stabilization and first controlled-pilot readiness",
+    "base_commit": "4b92e0ef71da29e9def1189a59152abb5a17d741",
+    "source_commit": "dec57bb2bdae214c724a6a3c7fcac15fbabb2521",
+    "files_manifest": "reports/validation-workflow-r7-20261205/files.json",
+    "validation": "reports/validation-workflow-r7-20261205/validation.json",
+    "pilot_manifest": "docs/FIRST_NUMERICAL_PILOT_MANIFEST_2026-12-05_UK.json",
+    "scientific_readiness": "NOT_VALIDATED",
+    "package_acceptance": "OPEN",
+    "historical_files_preserved": true
   }
 }

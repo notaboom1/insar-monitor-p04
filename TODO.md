@@ -1,18 +1,22 @@
 # Наступні задачі InSAR Monitor
 
-## Release audit 2026-12-05 — джерело готове, exact artifact відкритий
+## Release audit 2026-12-05 — R7 source committed; exact artifact and pilot open
 
-- [x] Виправити перевірку PS resume та preflight adjacent ESD overlap для SAFE/scene.
-- [x] Під'єднати фінальні продукти `ps`, `sbas`, `safe_ps`, `safe_sbas`, `scene_ps`, `scene_sbas` до comparison backend, local queue і UI.
-- [x] Додати hash-verified MintPy SBAS export adapter як незалежний reference interchange path. Synthetic adapter PASS/FAIL не є реальною незалежною науковою перевіркою.
-- [x] Прив'язати `insar-validation-protocol/2` до candidate до submit: hashes policy, plan, selected support/exclusions, preflight inventory і processing scope проходять queue → worker receipt → comparison request → report.
-- [x] Оновити Windows quickstart, packaging handoff, comparison docs та desktop JSON templates; задокументувати GNSS builder як окремий deliverable, бо перша кампанія — numeric product/reference comparison.
-- [x] Цільовий фінальний gate: **20 passed**; `tests/test_comparison.py`: **29 passed**. Повний root suite: **1951 passed, 20 skipped, 23 subtests passed** за 450.81s.
-- [ ] Зібрати і прогнати exact portable ZIP та installed Setup саме з чистого candidate SHA. Цей source state ще не має commit/version/artifact identity; немає `work/native-desktop-inputs` та локального `makensis`/`iscc`. Див. [release handoff](docs/RELEASE_CANDIDATE_HANDOFF_2026-12-05_UK.md) і [матрицю доказів](docs/SUPPORT_EVIDENCE_MATRIX_2026-12-05_UK.md).
-- [x] Розширити acceptance драйвери: до запуску прив'язувати protocol для prepared SBAS, перевіряти JSON/HDF5/CSV exports і виконувати MintPy adapter comparison у packaged worker; у installed browser smoke натискати comparison form/report з candidate-derived синтетичною fixture.
-- [ ] Зібрати exact portable/Setup з чистого SHA та прогнати оновлені acceptance драйвери. Потім додати SAFE/scene PS/SBAS-to-report маршрути всередині private runtime кожного artifact і зберегти manifests та report hashes. Синтетична fixture перевіряє маршрут, не незалежну точність.
-- [ ] Обмежений numeric pilot на prepared PS/SBAS можна почати після надання реальних candidate/reference даних і попереднього frozen protocol; у цій теці кампанійних входів та незалежного reference немає. Для SAFE/scene pilot окремо пройти exact bundled Windows artifact gate. Статус лишається `NOT_VALIDATED`.
-- GNSS evidence builder не входить у перший numeric campaign scope; не генерувати синтетичну заміну controls/ties/covariance.
+- Implementation commit: `dec57bb2bdae214c724a6a3c7fcac15fbabb2521` on `main`, based on audited `4b92e0ef71da29e9def1189a59152abb5a17d741`.
+- [x] R7-01: isolate MintPy adapter output and clean temporary artifacts on success and late failure.
+- [x] R7-02 parser: accept integer/canonical decimal-string coordinate metadata and validate ranges/consistency. **Open:** generate a real pinned MintPy 1.6.2 export fixture; no local MintPy install/writer fixture is available.
+- [x] R7-03: bind prepared primary input, manifest arrays, corrections and geometry assets to immutable protocol `/2`; verify hashes during bind, admission and worker execution.
+- [x] R7-04: make preregistration an explicit unchecked-by-default choice; reject incomplete bindings; preserve bound JSON identity on resubmission; provide reset/example behavior.
+- [x] R7-05: require exact scene ESD prior scope and positive selected adjacent-burst overlap before admission.
+- [x] Source browser acceptance in Chrome: exploratory Fernandina and confirmatory protocol/A-B/viewer flows passed. Confirmatory inputs include a synthetic exact-time wrapper; this is not independent-reference evidence.
+- [x] Full repository suite on Python 3.12.16: **1,981 passed, 21 skipped, 23 subtests passed** in 449.72s. Focused desktop/input-inventory rerun: **7 passed, 55 deselected**.
+- [x] Key R7 subset on Python 3.11 with pinned `h5py==3.15.1`: **10 passed, 22 deselected**.
+- [x] Native release-source preflight: all **27 declared source inputs** present at `dec57bb2bdae214c724a6a3c7fcac15fbabb2521`.
+- [ ] Align local dev venv dependency pins and rerun `scripts/check_project.py`; current checks report h5py 3.16.0, setuptools 65.5.0 and tifffile 2026.3.3 where pyproject expects 3.15.1, 84.2.1 and 2026.5.15.
+- [ ] Build and accept exact portable ZIP and installed Setup from a clean source SHA. `work/native-desktop-inputs` is absent, `zig`/`makensis`/`iscc` are unavailable on this Windows host, and the package builder requires Linux. The 0.3.0 package is stale for these changes.
+- [ ] Run all six prepared/SAFE/scene PS/SBAS comparison routes inside the exact artifacts with their private runtime; no exact-artifact acceptance result is claimed.
+- [ ] Start the prepared-SBAS product/reference pilot only after the real input/reference and owner-frozen policy/support listed in [the manifest](docs/FIRST_NUMERICAL_PILOT_MANIFEST_2026-12-05_UK.json) are available. Current status: `BLOCKED_INPUTS_NOT_SUPPLIED`; no campaign comparison was run.
+- Keep `scientific_readiness=NOT_VALIDATED` and `scientific_acceptance=false`. GNSS evidence builder remains outside the first product/reference campaign.
 
 ## Аудит кінцевого маршруту продукту 2026-12-04
 

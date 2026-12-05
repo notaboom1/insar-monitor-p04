@@ -1,0 +1,194 @@
+{
+  "scope": "real_fixture_local_browser_worker",
+  "host_platform": "win32",
+  "windows_execution": "SOURCE_BROWSER_WORKER_PASS",
+  "scientific_acceptance": false,
+  "js_exact_point_id_contract": {
+    "minimum": "-9223372036854775808",
+    "aboveSafeInteger": "9007199254740993",
+    "maximum": "9223372036854775807",
+    "unsafeNumberRejected": true
+  },
+  "synthetic_preregistration_fixture": {
+    "input_sha256": "cb688f10851eb4b05fc599d4e37bfad39dbe33a32916a042285464c97827d76b",
+    "source_sha256": "41faf356e2dd741f4d200b1df733679416606934e31c4f288dbbc590dd62763a",
+    "grid_id": "5fd037d91982abb349779c167e203af0da4187006c545ac3a203fae9e18bc6c3",
+    "acquisition_time_basis": "SYNTHETIC_UTC_MIDNIGHT_FROM_DATE_LABELS",
+    "independent_reference": false,
+    "scientific_acceptance": false
+  },
+  "incomplete_preregistration_attempt": {
+    "message": "Для preregistration заповніть Protocol ID, policy та observation plan.",
+    "invalid_form_controls": []
+  },
+  "selected_pixel": {
+    "preview_row": 15,
+    "preview_column": 15,
+    "row": 15,
+    "column": 15,
+    "velocity_mm_year": 0.28696937828521724,
+    "preview_step": 1,
+    "pixel_request_http_status": 200
+  },
+  "header_summary": "36 епох · 102 інтерферограм · 32 × 32 пікселів · UTC_INSTANT",
+  "already_bound_json_route": {
+    "status": "PASSED",
+    "job_id": "edfddc0d9ead4d3cb4118fdfd1c45ff1",
+    "protocol_sha256": "0a41842e71b4281853cde0e7c599d1e365b3c7fadf4f30ebac95f74cca5eb94b",
+    "protocol_bind_calls_after_resubmit": 1
+  },
+  "selected_pixel_after_log": {
+    "preview_row": 15,
+    "preview_column": 15,
+    "row": 15,
+    "column": 15,
+    "velocity_mm_year": 0.28696937828521724,
+    "preview_step": 1,
+    "pixel_request_http_status": 200
+  },
+  "pixel_summary": "Рядок 15, стовпець 15 · 0.287 мм/рік · σ: 0.424",
+  "map_summary": "32 × 32 · radar grid · крок попереднього перегляду 1",
+  "independent_viewer_check": {
+    "status": "PASSED",
+    "displayed_job_id": "6d0f7cf5aa404ffb9728756f7158d1ec",
+    "log_job_id": "c90070c5608748e08bffb3253df0f24b",
+    "distinct_reference_map_max_difference_mm_year": 0.2869693782852192
+  },
+  "mobile_horizontal_overflow": false,
+  "job_state": "COMPLETED",
+  "job_states": {
+    "AUDIT-B": "COMPLETED",
+    "AUDIT-BOUND-JSON": "COMPLETED",
+    "AUDIT-A": "COMPLETED"
+  },
+  "pipeline_result": {
+    "elapsed_seconds": 2.422000000020489,
+    "kind": "sbas",
+    "products": [
+      {
+        "directory": "sbas",
+        "geometry_time_contract": {
+          "bytes": 3519,
+          "file": "geometry_time_contract.json",
+          "sha256": "3c2fbb4b2d6cb0d9ff2c4d80bf1340b1cad1d3dbba9ecff49bb9aafe2243f20b"
+        },
+        "kind": "sbas",
+        "scientific_acceptance": false,
+        "scientific_readiness": "NOT_VALIDATED"
+      }
+    ],
+    "schema_version": "insar-native-job-result/1",
+    "scientific_acceptance": false,
+    "scientific_readiness": "NOT_VALIDATED",
+    "sources": [
+      {
+        "bytes": 1167126,
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\reports\\r7-final-c\\synthetic-exact-time-input\\contracted-crop.h5",
+        "sha256": "cb688f10851eb4b05fc599d4e37bfad39dbe33a32916a042285464c97827d76b"
+      }
+    ],
+    "state": "COMPLETED",
+    "validation_protocol": {
+      "bound_at_utc": "2026-12-05T20:30:25.078045Z",
+      "candidate_specification_sha256": "57cc139b706ca77df2cce155563b60ee1aa1a79c4f1463105c548049e5117c34",
+      "exclusions_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "input_content_inventory": {
+        "files": [
+          {
+            "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\reports\\r7-final-c\\synthetic-exact-time-input\\contracted-crop.h5",
+            "role": "input",
+            "sha256": "cb688f10851eb4b05fc599d4e37bfad39dbe33a32916a042285464c97827d76b",
+            "size_bytes": 1167126
+          }
+        ],
+        "schema_version": "insar-prepared-input-content-inventory/1"
+      },
+      "input_content_inventory_sha256": "be9b895200c4cca07d47cf63f8e50da26b29c4b7101ae21b6d468f065b4eb5e6",
+      "plan": {
+        "grid_id": "5fd037d91982abb349779c167e203af0da4187006c545ac3a203fae9e18bc6c3",
+        "pixels": [
+          [
+            15,
+            15
+          ],
+          [
+            15,
+            16
+          ],
+          [
+            16,
+            15
+          ],
+          [
+            16,
+            16
+          ]
+        ],
+        "plan_id": "installed-browser-prepared-sbas",
+        "reference_date": "2014-12-13",
+        "reference_pixel": [
+          16,
+          16
+        ],
+        "schema_version": "insar-sbas-observation-plan/1"
+      },
+      "plan_sha256": "bff8d51d2b8af5360e8f44403745330b3a7bdeceb1fd22ecb7aaa19c769c2db7",
+      "policy": {
+        "displacement_tolerance_mm": 1,
+        "frozen_at_utc": "2026-12-05T20:29:24.890000Z",
+        "min_common_points": 4,
+        "schema_version": "insar-numerical-policy/1",
+        "velocity_tolerance_mm_year": 0.5
+      },
+      "policy_sha256": "bdaf7dd81d6480b4ea30961fcbdaff23731ad1ae31daf9f6e987226ec241288c",
+      "predeclared_exclusions": [],
+      "preflight_inventory_sha256": "f8f6e2448c1cf5b8a60944c2180ba493a6a24fc1b817a76de59babd3cdbf75d5",
+      "processing_scope": {
+        "candidate_specification_sha256": "57cc139b706ca77df2cce155563b60ee1aa1a79c4f1463105c548049e5117c34",
+        "input_content_inventory_sha256": "be9b895200c4cca07d47cf63f8e50da26b29c4b7101ae21b6d468f065b4eb5e6",
+        "kind": "sbas",
+        "preflight_inventory_sha256": "f8f6e2448c1cf5b8a60944c2180ba493a6a24fc1b817a76de59babd3cdbf75d5"
+      },
+      "processing_scope_sha256": "5e613a90015ae53c3613cc037bb923df43bb5ceacbd354d2f07e1963688a8677",
+      "profile": "SBAS_PRODUCT_NUMERICAL/1",
+      "protocol_id": "installed-browser-prepared-sbas-v1",
+      "protocol_sha256": "0a41842e71b4281853cde0e7c599d1e365b3c7fadf4f30ebac95f74cca5eb94b",
+      "schema_version": "insar-validation-protocol/2",
+      "support": {
+        "grid_id": "5fd037d91982abb349779c167e203af0da4187006c545ac3a203fae9e18bc6c3",
+        "pixels": [
+          [
+            15,
+            15
+          ],
+          [
+            15,
+            16
+          ],
+          [
+            16,
+            15
+          ],
+          [
+            16,
+            16
+          ]
+        ],
+        "reference_date": "2014-12-13",
+        "reference_pixel": [
+          16,
+          16
+        ]
+      },
+      "support_sha256": "299aafc629fd3ba8eb13e08746b64d8709ff190e3ba180db29b57e2c08d7ffc6"
+    }
+  },
+  "browser_version": "158.0.8127.88",
+  "console_page_errors": [],
+  "unexpected_external_requests": [],
+  "server_shutdown": {
+    "http_status": 200,
+    "ui_acknowledged": true
+  },
+  "status": "PASS"
+}

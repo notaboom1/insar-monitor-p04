@@ -1,10 +1,12 @@
 InSAR Monitor Native Desktop для Windows x86-64
 
 СТАТУС RELEASE AUDIT 2026-12-05
-Поточні зміни source-кандидата ще не включені в portable ZIP або Setup.exe та не
-пройшли exact-artifact acceptance. Попередній пакет 0.3.0 приймався окремо за
-ранішим SHA; він не містить нових фінальних SAFE/scene comparison маршрутів і
-validation protocol /2. Див. docs/SUPPORT_EVIDENCE_MATRIX_2026-12-05_UK.md.
+Ці зміни залишаються source-кандидатом: нові portable ZIP і Setup.exe не зібрані
+та не пройшли exact-artifact acceptance. Пакет 0.3.0 належить попередньому SHA і
+не містить ці SAFE/scene comparison маршрути або validation protocol /2.
+Source-browser результати й відкриті gate-и: docs/SUPPORT_EVIDENCE_MATRIX_2026-12-05_UK.md.
+Перший pilot має статус BLOCKED_INPUTS_NOT_SUPPLIED; список необхідних файлів і
+умов: docs/FIRST_NUMERICAL_PILOT_MANIFEST_2026-12-05_UK.json.
 
 Після приймання нового пакета:
 
@@ -30,6 +32,15 @@ Portable:
 Confirmatory comparison вимагає candidate з validation protocol /2,
 прив'язаним до запуску; PS reference має бути незалежним hash-bound descriptor,
 а SBAS reference може бути native product або MintPy export adapter.
+
+За замовчуванням preregistration checkbox вимкнений і новий candidate є
+exploratory. Для confirmatory запуску відкрийте preregistration, заповніть
+Protocol ID, policy та observation plan, а checkbox увімкніть до submit. Якщо
+будь-яке поле порожнє, UI блокує bind і постановку в queue. Після успішної
+прив'язки exact protocol `/2` записується у JSON форми, checkbox вимикається;
+повторне подання того самого bound JSON зберігає його SHA й не виконує новий
+bind. «Скинути форму» повертає чернетки до початкового стану; «Відкрити приклад
+Fernandina» перемикає в exploratory режим і прибирає bound JSON та Protocol ID.
 
 Точні джерело, версії, SHA-256, payload manifest і acceptance докази мають
 зберігатися біля кожного зібраного пакета. Не називайте source tests або CI на

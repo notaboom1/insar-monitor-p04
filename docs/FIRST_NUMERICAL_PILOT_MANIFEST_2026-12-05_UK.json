@@ -1,0 +1,86 @@
+{
+  "schema_version": "insar-controlled-pilot-manifest/1",
+  "campaign_id": "first-prepared-sbas-independent-reference",
+  "created_date": "2026-12-05",
+  "status": "BLOCKED_INPUTS_NOT_SUPPLIED",
+  "scientific_readiness": "NOT_VALIDATED",
+  "scientific_acceptance": false,
+  "audit_baseline_commit": "4b92e0ef71da29e9def1189a59152abb5a17d741",
+  "source_implementation_commit": "dec57bb2bdae214c724a6a3c7fcac15fbabb2521",
+  "candidate_route": "prepared_sbas",
+  "reference_route": "independent_mintpy_sbas_export",
+  "scope": "One prepared SBAS final-product comparison against a separately produced MintPy reference, after all identities and the protocol have been frozen.",
+  "not_executed_reason": "The audit directory contains regression fixtures, not the real candidate input or an independent reference export. No campaign measurements or provenance were inferred from test fixtures.",
+  "required_candidate_inputs": [
+    {
+      "role": "prepared_interferogram_stack",
+      "accepted_formats": ["Native SBAS HDF5", "MintPy ifgramStack.h5"],
+      "required_evidence": ["absolute local path", "SHA-256", "byte size", "exact acquisition instants and time basis", "IFG pairs and retained network", "grid identity", "units", "LOS sign", "component datum", "reference information", "mask/validity policy"],
+      "status": "NOT_SUPPLIED"
+    },
+    {
+      "role": "geometry_and_time_assets",
+      "required_evidence": ["geometry/time contract", "each referenced geometry asset path and SHA-256", "CRS/grid and pixel mapping", "exact UTC instants", "LOS convention", "units and reference datum"],
+      "status": "NOT_SUPPLIED"
+    },
+    {
+      "role": "corrections_if_applied",
+      "required_evidence": ["each correction file path and SHA-256", "source input identity", "effect identity", "units", "uncertainty declaration"],
+      "status": "NOT_SUPPLIED_OR_DECLARED_NONE"
+    },
+    {
+      "role": "candidate_processing_receipt",
+      "required_evidence": ["normalized request", "preflight inventory", "worker completion receipt", "final native_sbas.h5 SHA-256", "run.json SHA-256", "geometry_time_contract.json SHA-256", "engine/runtime identity"],
+      "status": "NOT_CREATED"
+    }
+  ],
+  "required_independent_reference": {
+    "schema_version": "insar-mintpy-sbas-reference/1",
+    "engine": {
+      "name": "MintPy",
+      "required_version": "1.6.2",
+      "required_provenance": ["pinned source revision", "local artifact path", "artifact SHA-256", "execution/configuration identity"],
+      "status": "PINNED_WRITER_FIXTURE_NOT_AVAILABLE_LOCALLY"
+    },
+    "files": [
+      {"role": "timeseries", "filename": "timeseries.h5", "required_datasets": ["/date", "/timeseries"], "status": "NOT_SUPPLIED"},
+      {"role": "velocity", "filename": "velocity.h5", "required_datasets": ["/velocity"], "status": "NOT_SUPPLIED"},
+      {"role": "mask", "filename": "maskTempCoh.h5", "required_datasets": ["/mask"], "status": "NOT_SUPPLIED"},
+      {"role": "geometry_time_contract", "filename": "geometry_time_contract.json", "status": "NOT_SUPPLIED"},
+      {"role": "reference_receipt", "filename": "reference_receipt.json", "status": "NOT_SUPPLIED"}
+    ],
+    "additional_required_evidence": ["geometry assets and individual SHA-256 values", "source input SHA-256", "processing configuration SHA-256", "spatial reference pixel and epoch", "mask policy", "units", "LOS sign", "component datum", "exact UTC acquisition instants", "upstream source/provenance"],
+    "status": "NOT_SUPPLIED"
+  },
+  "preregister_before_candidate_submission": {
+    "protocol_schema": "insar-validation-protocol/2",
+    "protocol_id": "OWNER_TO_ASSIGN",
+    "policy": {
+      "schema_version": "insar-numerical-policy/1",
+      "velocity_tolerance_mm_year": "OWNER_TO_FREEZE",
+      "displacement_tolerance_mm": "OWNER_TO_FREEZE",
+      "min_common_points": "OWNER_TO_FREEZE",
+      "frozen_at_utc": "MUST_PRECEDE_CANDIDATE_CREATION"
+    },
+    "observation_plan": {
+      "schema_version": "insar-sbas-observation-plan/1",
+      "plan_id": "OWNER_TO_ASSIGN",
+      "grid_id": "MUST_MATCH_VERIFIED_PRODUCTS",
+      "pixels": "OWNER_TO_SELECT_AND_FREEZE",
+      "reference_pixel": "MUST_MATCH_VERIFIED_DATUM",
+      "reference_date": "MUST_BE_AN_EXACT_COMMON_UTC_INSTANT"
+    },
+    "predeclared_exclusions": [],
+    "requirements": ["Freeze policy and support before queueing the candidate.", "Record provenance, units, grid/time, LOS sign, datum and validity support before binding.", "The current source contract requires an empty predeclared_exclusions list; declare the exact selected support in the plan."],
+    "status": "BLOCKED_UNTIL_REAL_INPUTS_AND_OWNER_POLICY_ARE_AVAILABLE"
+  },
+  "decision_rules": [
+    "Any missing, changed or incompatible product, receipt, geometry asset, grid/time, units, LOS sign, datum or mask evidence blocks admission.",
+    "A numerical PASS or FAIL is limited to the frozen selected support and tolerances; it does not establish geodetic accuracy or physical reference stability.",
+    "Keep scientific_readiness=NOT_VALIDATED and scientific_acceptance=false unless separate independent scientific acceptance criteria are met."
+  ],
+  "command_after_inputs_and_protocol_exist": "insar-monitor compare-products REQUEST --reports-dir DIR",
+  "request_contract": "insar-comparison-request/1; see docs/V2_COMPARISON_RUNNER_UK.md and examples/desktop/",
+  "package_gate": "The command above is a source-level route only. The updated portable ZIP and Setup have not been built or accepted for this source state; use the exact package private runtime only after that gate passes.",
+  "execution_result": "NOT_RUN"
+}

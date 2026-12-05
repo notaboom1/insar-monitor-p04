@@ -1,0 +1,104 @@
+{
+  "schema_version": "insar-validation-workflow-evidence/1",
+  "date": "2026-12-05",
+  "audit_baseline_commit": "4b92e0ef71da29e9def1189a59152abb5a17d741",
+  "source_implementation_commit": "dec57bb2bdae214c724a6a3c7fcac15fbabb2521",
+  "file_inventory": "reports/validation-workflow-r7-20261205/files.json",
+  "results": {
+    "full_test_suite": {
+      "status": "PASS",
+      "python": "3.12.16",
+      "h5py": "3.16.0 (project pins 3.15.1)",
+      "passed": 1981,
+      "skipped": 21,
+      "subtests": 23,
+      "elapsed_seconds": 449.72,
+      "command": ".venv312\\Scripts\\python.exe -m pytest -p no:cacheprovider -q --basetemp=$env:TEMP\\codex-r7-full-1205-rerun"
+    },
+    "focused_pinned_h5py": {
+      "status": "PASS",
+      "python": "3.11.0",
+      "h5py": "3.15.1",
+      "passed": 10,
+      "deselected": 22,
+      "elapsed_seconds": 9.71,
+      "scope": "MintPy metadata parsing/output cleanup; content inventory; desktop comparison worker; scene ESD admission"
+    },
+    "focused_postfix": {
+      "status": "PASS",
+      "passed": 7,
+      "deselected": 55,
+      "scope": "desktop comparison worker and prepared-input protocol inventory"
+    },
+    "source_chrome_confirmatory": {
+      "status": "PASS",
+      "report": "reports/r7-final-c/browser-report.json",
+      "report_sha256": "d13c8be2d52b1f17636f706b5c4676d7b8b44ed6f98a399f5c65225b88bc9e57",
+      "screenshot_sha256": {
+        "desktop-mobile.png": "65ad8c9beba00fd0f82a2bfc160bec5482a5b8fcee55038b05f3671d3211b447",
+        "desktop-real-result.png": "7ce5a8566d371c462dc8d6f207fbc4b63af64549079e16fa71a6cec78ad076c6"
+      },
+      "browser": "Chrome 158.0.8127.88",
+      "completed_jobs": 3,
+      "incomplete_protocol_rejected_before_bind_or_queue": true,
+      "successful_bind_calls": 1,
+      "already_bound_protocol_sha256": "0a41842e71b4281853cde0e7c599d1e365b3c7fadf4f30ebac95f74cca5eb94b",
+      "viewer_identity_check": "PASS",
+      "independent_reference": false,
+      "scientific_acceptance": false
+    },
+    "source_chrome_exploratory": {
+      "status": "PASS",
+      "report": "reports/r7-final-d/browser-report.json",
+      "report_sha256": "ff1e87aa5c61fb6996da4c8c071f4ab6a0cafc7ad3b8b67bf96871c6fb602fcd",
+      "screenshot_sha256": "139a96648e20e78163bcbfaf03d417f705e432617ed826e922d14f56daa29f1b",
+      "browser": "Chrome 158.0.8127.88",
+      "protocol_checkbox_default": false,
+      "bind_calls": 0,
+      "input_sha256": "41faf356e2dd741f4d200b1df733679416606934e31c4f288dbbc590dd62763a",
+      "input_sha256_after_run": "41faf356e2dd741f4d200b1df733679416606934e31c4f288dbbc590dd62763a",
+      "product_sha256": "0fb442b8de71d1c6e0f34a8094de7bc631b714aa4f1f8a2587099a0056beeb5d",
+      "shape": "32x32",
+      "scientific_readiness": "NOT_VALIDATED",
+      "scientific_acceptance": false
+    },
+    "source_release_input_check": {
+      "status": "PASS",
+      "report": "reports/validation-workflow-r7-20261205/release-inputs-check.json",
+      "revision": "dec57bb2bdae214c724a6a3c7fcac15fbabb2521",
+      "declared_source_inputs": 27,
+      "private_build_matrix_included": false
+    },
+    "project_check": {
+      "status": "FAIL_ENVIRONMENT_DEPENDENCY_MISMATCH",
+      "python312": [
+        "h5py 3.16.0 installed; 3.15.1 pinned"
+      ],
+      "python311": [
+        "setuptools 65.5.0 installed; 84.2.1 pinned",
+        "tifffile 2026.3.3 installed; 2026.5.15 pinned"
+      ],
+      "reports": [
+        "reports/validation-workflow-r7-20261205/project-check.json",
+        "reports/validation-workflow-r7-20261205/project-check-py311.json"
+      ]
+    },
+    "exact_windows_package": {
+      "status": "NOT_BUILT_OR_ACCEPTED",
+      "version": "0.3.0",
+      "reasons": [
+        "work/native-desktop-inputs absent",
+        "private build input matrix unavailable",
+        "zig/makensis/iscc unavailable on current Windows host",
+        "builder requires Linux"
+      ]
+    },
+    "first_numerical_pilot": {
+      "status": "BLOCKED_INPUTS_NOT_SUPPLIED",
+      "manifest": "docs/FIRST_NUMERICAL_PILOT_MANIFEST_2026-12-05_UK.json",
+      "execution": "NOT_RUN",
+      "scientific_readiness": "NOT_VALIDATED",
+      "scientific_acceptance": false
+    }
+  }
+}

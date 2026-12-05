@@ -1,0 +1,149 @@
+{
+  "schema_version": "insar-validation-file-inventory/1",
+  "date": "2026-12-05",
+  "audit_baseline_commit": "4b92e0ef71da29e9def1189a59152abb5a17d741",
+  "source_implementation_commit": "dec57bb2bdae214c724a6a3c7fcac15fbabb2521",
+  "note": "SHA-256 and byte size for the current R7 handoff files. This file and validation.json are excluded to avoid self-referential hashes.",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 28429,
+      "sha256": "51d5565400aae1ff39e6688311bb1f6611f5b1031cfecc9f5a3ee75f974deac1"
+    },
+    {
+      "path": "START_WINDOWS_UK.md",
+      "bytes": 8566,
+      "sha256": "029d2d783253e401255743d6a0a2a1d46849faf44c415638d177f341ff8b81b2"
+    },
+    {
+      "path": "TODO.md",
+      "bytes": 204512,
+      "sha256": "c825c9601b63a027d899829d8662c2ffe31e6531b2e3def8fea549158748c82b"
+    },
+    {
+      "path": "FILES.md",
+      "bytes": 40045,
+      "sha256": "047cb19ec720ebc655b41607fc8a8bef605b89533e0db5b84b28d5d7c9481efd"
+    },
+    {
+      "path": "HANDOFF_MANIFEST.json",
+      "bytes": 50469,
+      "sha256": "5672c327530970dc6f849b30ba9c993edfbfdecce9da79dfceb8f1362303c2a5"
+    },
+    {
+      "path": "packaging/native_desktop/README_UK.txt",
+      "bytes": 4000,
+      "sha256": "2ff0abb98f875e999715171ec4f8effd8f858a07ee465bf86f6c2f7ab4aed6a0"
+    },
+    {
+      "path": "docs/SUPPORT_EVIDENCE_MATRIX_2026-12-05_UK.md",
+      "bytes": 9051,
+      "sha256": "c487c7709ef7b673d73acf2bd42d21789646002fe4971d727c33f8452967f494"
+    },
+    {
+      "path": "docs/RELEASE_CANDIDATE_HANDOFF_2026-12-05_UK.md",
+      "bytes": 6160,
+      "sha256": "584a95334a2ae37b5a112ec1067abab39865409b348eef0a9a1bda18d0e6b84b"
+    },
+    {
+      "path": "docs/FIRST_NUMERICAL_PILOT_MANIFEST_2026-12-05_UK.json",
+      "bytes": 5644,
+      "sha256": "85e5cac474a20f1ea0fc31058c192e6a4c701352be4b7fa21e8cb16e6f1c0458"
+    },
+    {
+      "path": "scripts/accept_native_desktop_installer.ps1",
+      "bytes": 24088,
+      "sha256": "c2d8a896707b311c622ad53fea3fe213b3c371fca9835e6a6ed6d0c47a1c76fc"
+    },
+    {
+      "path": "scripts/browser_native_desktop_smoke.py",
+      "bytes": 44622,
+      "sha256": "8e27e642203c59607d936daf2ec0e0789e53258451f454400c4e662115e81c40"
+    },
+    {
+      "path": "src/insar_monitor/comparison.py",
+      "bytes": 117247,
+      "sha256": "c46e52e4b0677236ac4d93ea11375a70a05872c85f485b8da03e4e607708e9fc"
+    },
+    {
+      "path": "src/insar_monitor/desktop_web/app.js",
+      "bytes": 32362,
+      "sha256": "30845044d6f09c70300c0c9efb2464dcf5ffe5f9b2ca5fca443c71b586d6de03"
+    },
+    {
+      "path": "src/insar_monitor/desktop_web/index.html",
+      "bytes": 19259,
+      "sha256": "8d376a29a2060a025c43921a8d2d4666615bfc91d9b2cb3ec65a57f34fd7225a"
+    },
+    {
+      "path": "src/insar_monitor/processing/native_pipeline.py",
+      "bytes": 187524,
+      "sha256": "61044534314c1c9059a1b34df20483c5ab631fce3dfa4ead41c1a45d5c1b0614"
+    },
+    {
+      "path": "src/insar_monitor/processing/native_sbas_workflow.py",
+      "bytes": 53407,
+      "sha256": "0a70fc4a75ad881f24bf494978e22d32aefda46f1988bfb8bdbac0cf904d88db"
+    },
+    {
+      "path": "tests/test_comparison.py",
+      "bytes": 40793,
+      "sha256": "11df1c3d0d6f524da93eafbf7e5aa79d918c6a79aef380043881ecfcd8a87a63"
+    },
+    {
+      "path": "tests/test_native_desktop.py",
+      "bytes": 69482,
+      "sha256": "ca74f45c98e57039f82541f5851463813cda3d0d874056fe5faf8004998cd4fd"
+    },
+    {
+      "path": "tests/test_native_pipeline.py",
+      "bytes": 44790,
+      "sha256": "6a1aae391d2df0f1617bc9773232ad641cdee35d7d264dc6f5cfcd74530bcac6"
+    },
+    {
+      "path": "tests/test_v4_scene_worker.py",
+      "bytes": 21310,
+      "sha256": "be2a162eceae23e9e2637aeaedbc104db0958746e065d4eab44bca265c34574e"
+    },
+    {
+      "path": "reports/r7-final-c/browser-report.json",
+      "bytes": 7111,
+      "sha256": "d13c8be2d52b1f17636f706b5c4676d7b8b44ed6f98a399f5c65225b88bc9e57"
+    },
+    {
+      "path": "reports/r7-final-c/desktop-mobile.png",
+      "bytes": 267602,
+      "sha256": "65ad8c9beba00fd0f82a2bfc160bec5482a5b8fcee55038b05f3671d3211b447"
+    },
+    {
+      "path": "reports/r7-final-c/desktop-real-result.png",
+      "bytes": 343391,
+      "sha256": "7ce5a8566d371c462dc8d6f207fbc4b63af64549079e16fa71a6cec78ad076c6"
+    },
+    {
+      "path": "reports/r7-final-d/browser-report.json",
+      "bytes": 3123,
+      "sha256": "ff1e87aa5c61fb6996da4c8c071f4ab6a0cafc7ad3b8b67bf96871c6fb602fcd"
+    },
+    {
+      "path": "reports/r7-final-d/desktop-default-example-result.png",
+      "bytes": 253292,
+      "sha256": "139a96648e20e78163bcbfaf03d417f705e432617ed826e922d14f56daa29f1b"
+    },
+    {
+      "path": "reports/validation-workflow-r7-20261205/project-check.json",
+      "bytes": 6416,
+      "sha256": "997d1b65cfdc0e957569e51a7ff2e764ad674defd563fd0282132f4856ba340f"
+    },
+    {
+      "path": "reports/validation-workflow-r7-20261205/project-check-py311.json",
+      "bytes": 6488,
+      "sha256": "c05160ef58b1d693b00c4cfa5abf95172d3cffae5816754dc745c26d64ad0b03"
+    },
+    {
+      "path": "reports/validation-workflow-r7-20261205/release-inputs-check.json",
+      "bytes": 755,
+      "sha256": "75a44730c34e0052914eb66304b98085056372f06ce0e62d268a849c6a8e97d6"
+    }
+  ]
+}
