@@ -1650,7 +1650,14 @@ def run_comparison_request(request_path: str | Path, report_directory: str | Pat
                         requested_products.append(product_path.resolve(strict=True))
             protected_directories = tuple(requested_products)
             with tempfile.TemporaryDirectory(prefix="insar-mintpy-adapter-") as scratch:
-                core = _run_sbas_profile(request, base, Path(scratch))
+                scratch_path = Path(scratch)
+                if scratch_path.is_symlink():
+                    raise _Blocked("COMPARISON_PATH_UNSAFE", "MintPy adapter temporary root cannot be a symbolic link")
+                # macOS may expose its system temporary directory through /var,
+                # a symlink to /private/var. Resolve the owned TemporaryDirectory
+                # before the adapter applies its stricter path traversal checks.
+                adapter_scratch = scratch_path.resolve(strict=True)
+                core = _run_sbas_profile(request, base, adapter_scratch)
         elif profile == "GNSS_RELATIVE_LOS/1":
             manifest_descriptor = request.get("quality_manifest")
             if isinstance(manifest_descriptor, dict) and isinstance(manifest_descriptor.get("path"), str):
