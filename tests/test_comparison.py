@@ -505,8 +505,9 @@ def test_mintpy_adapter_rejects_symlink_directory_and_cleans_failed_output(tmp_p
     receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
     descriptor["mask_sha256"] = receipt["mask_sha256"] = _sha(mask_path.read_bytes())
     descriptor["receipt_sha256"] = _sha(_write_json(receipt_path, receipt))
-    with pytest.raises(_Blocked, match="COMPARISON_PRODUCT_INVALID"):
+    with pytest.raises(_Blocked) as invalid_product:
         _load_mintpy_sbas_reference(descriptor, "reference", tmp_path, adapter_directory)
+    assert invalid_product.value.code == "COMPARISON_PRODUCT_INVALID"
     assert list(adapter_directory.iterdir()) == []
 
 
