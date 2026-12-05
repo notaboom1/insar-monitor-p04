@@ -340,6 +340,15 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         from .processing.native_pipeline import preflight_native_job
         return _json_safe(preflight_native_job(body["specification"]))
 
+    @app.post("/api/validation-protocol/bind")
+    def bind_validation_protocol_route(body: dict):
+        expected = {"specification", "protocol_id", "policy", "plan"}
+        if set(body) != expected:
+            raise ValueError("Supply specification, protocol_id, policy, and plan")
+        from .processing.native_pipeline import bind_validation_protocol
+        return _json_safe(bind_validation_protocol(body["specification"],
+            protocol_id=body["protocol_id"], policy=body["policy"], plan=body["plan"]))
+
     @app.get("/api/jobs")
     def jobs():
         return {"jobs": queue.list(), "queue_status": queue.health()}

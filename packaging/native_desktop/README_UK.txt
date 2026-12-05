@@ -1,35 +1,40 @@
-InSAR Monitor Desktop для Windows x86-64
+InSAR Monitor Native Desktop для Windows x86-64
 
-Запуск portable-версії:
-1. Розпакуйте весь ZIP в окремий каталог.
+СТАТУС RELEASE AUDIT 2026-12-05
+Поточні зміни source-кандидата ще не включені в portable ZIP або Setup.exe та не
+пройшли exact-artifact acceptance. Попередній пакет 0.3.0 приймався окремо за
+ранішим SHA; він не містить нових фінальних SAFE/scene comparison маршрутів і
+validation protocol /2. Див. docs/SUPPORT_EVIDENCE_MATRIX_2026-12-05_UK.md.
+
+Після приймання нового пакета:
+
+Portable:
+1. Розпакуйте весь ZIP в окрему постійну теку.
 2. Запустіть InSARMonitor.exe. Інтерфейс відкриється у стандартному браузері.
-   Обчислення виконує локальний worker. Сервер слухає тільки 127.0.0.1.
+3. Worker і Python runtime постачаються в комплекті. Сервер слухає тільки
+   127.0.0.1; не переміщуйте окремі файли всередині каталогу bundle.
 
 Встановлення:
-Запустіть InSARMonitor-<version>-windows-x86_64-Setup.exe. Програма встановлюється
-для поточного користувача, без прав адміністратора. Python, пакети, числові
-модулі й runtime входять до комплекту. WSL, Ubuntu, MATLAB, conda та окреме
-встановлення Python для цієї програми не потрібні.
-Повторне встановлення потребує порожнього каталогу. Перед видаленням закрийте
-програму. Якщо її файл заблоковано, видалення повідомляє про помилку і зберігає
-реєстрацію у Windows Apps для повторної спроби. Невідомі файли в каталозі
-програми не видаляються; за потреби перенесіть їх перед новим встановленням.
+Запустіть InSARMonitor-<version>-windows-x86_64-Setup.exe для поточного
+користувача. Python, пакети, числові модулі та runtime входять до комплекту;
+окремі Python, WSL, conda, MATLAB і Docker для bundled desktop не потрібні.
 
-Завдання і журнали:
+Дані користувача:
 %LOCALAPPDATA%\InSARMonitorDesktop
-Журнал запуску: підкаталог logs. Завдання: підкаталог jobs.
-Видалення програми через Windows Apps зберігає ці дані користувача.
+Задачі та журнали — jobs; comparison reports — comparison-reports.
+Видалення програми зберігає ці дані.
 
-Комплект містить власні SBAS і PS компоненти та наявний native Sentinel-1
-preprocessing. Вхідні сцени, орбіти, DEM і зовнішні корекції користувач надає
-окремо. Успішна інсталяція не є науковою валідацією; статус залишається
-NOT_VALIDATED до незалежних перевірок даних і результатів.
+Підтримувані native jobs: prepared PS/SBAS, SAFE PS/SBAS та scene PS/SBAS.
+Файли SAFE, orbit, DEM, scene manifests, corrections та зовнішні reference
+подаються користувачем локально. Preflight показує вхідний інвентар до submit.
+Confirmatory comparison вимагає candidate з validation protocol /2,
+прив'язаним до запуску; PS reference має бути незалежним hash-bound descriptor,
+а SBAS reference може бути native product або MintPy export adapter.
 
-Цей артефакт зібрано на Linux: Windows PE-файли та залежності перевірено
-статично. Запуск і встановлення на справжній Windows-машині ще не виконано.
-Цифровий підпис видавця відсутній. Точні версії, хеші й межі перевірки містяться
-у payload-manifest.json та окремому build-report.json.
+Точні джерело, версії, SHA-256, payload manifest і acceptance докази мають
+зберігатися біля кожного зібраного пакета. Не називайте source tests або CI на
+host Python перевіркою встановленого runtime. PASS numerical comparison,
+успішна інсталяція та завершений worker не дорівнюють науковій валідності:
+scientific_readiness залишається NOT_VALIDATED до незалежної кампанії.
 
-Ліцензії й походження компонентів: licenses та metadata пакетів у
-python\Lib\site-packages\*.dist-info. Під час запуску програма не встановлює
-пакетів і не завантажує runtime.
+Публікацію release виконуйте лише після окремого рішення власника проєкту.

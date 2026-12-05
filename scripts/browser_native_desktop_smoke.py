@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Opt-in real local browser/worker smoke; uses an explicitly selected real fixture.
 
-No synthetic production data, no external page requests, no Windows claim.
+Synthetic route fixtures are never represented as independent products. No external
+page requests are permitted, and this driver alone makes no Windows claim.
 Outputs are written to a NEW evidence directory, separate from historical QA.
 """
 from __future__ import annotations
@@ -17,9 +18,18 @@ def main():
         help='Exercise an already running local desktop; the caller owns its lifecycle.')
     parser.add_argument('--external-session-file',type=Path,
         help='Use an already bootstrapped local desktop session; the caller owns its lifecycle.')
+    parser.add_argument('--bundle-dir',type=Path,
+        help='Exact installed Windows bundle used to prepare a private-runtime comparison fixture.')
+    parser.add_argument('--acceptance-driver',type=Path,
+        help='Windows bundle acceptance driver containing the private MintPy fixture writer.')
+    parser.add_argument('--comparison-input',type=Path,
+        help='Explicit synthetic exact-time stack used only by the installed comparison UI route smoke.')
     args=parser.parse_args()
     if args.external_connection_file is not None and args.external_session_file is not None:
         parser.error('Choose one external connection or session file.')
+    route_arguments=(args.bundle_dir,args.acceptance_driver,args.comparison_input)
+    if any(value is not None for value in route_arguments) and not all(value is not None for value in route_arguments):
+        parser.error('--bundle-dir, --acceptance-driver, and --comparison-input must be supplied together.')
     output=args.output.absolute();output.mkdir(parents=True,exist_ok=False)
     external_server=args.external_connection_file is not None or args.external_session_file is not None
     session_cookie=None
@@ -87,8 +97,40 @@ def main():
                     'unsafeNumberRejected':True}:
                 raise AssertionError('Browser point ID conversion lost signed int64 precision')
             page.locator('#load-example').click()
+            if args.comparison_input is not None:
+                page.locator('#input').fill(str(args.comparison_input.resolve(strict=True)))
+                page.locator('#format').select_option('native')
             page.locator('#inspect').click()
             page.locator('#input-summary').filter(has_text='36 епох').wait_for(timeout=15000)
+            inspected=page.evaluate("""async () => {
+                const input=document.querySelector('#input').value;
+                const response=await fetch('/api/inspect',{method:'POST',credentials:'same-origin',
+                    headers:{'Content-Type':'application/json','X-Insar-Request':'1'},
+                    body:JSON.stringify({input,input_format:document.querySelector('#format').value})});
+                if(!response.ok)throw new Error('Exact product inspection failed in browser preregistration.');
+                return await response.json();
+            }""")
+            geometry_contract=inspected.get('metadata',{}).get('geometry_time_contract')
+            if not isinstance(geometry_contract,dict) or not isinstance(geometry_contract.get('grid_id'),str):
+                raise ValueError('The exact browser fixture has no grid identity for preregistration.')
+            raw_date=str(inspected['dates'][0])
+            reference_date=(f'{raw_date[:4]}-{raw_date[4:6]}-{raw_date[6:8]}'
+                if len(raw_date)==8 and raw_date.isdigit() else raw_date[:10])
+            if len(reference_date)!=10 or reference_date[4:5]!='-' or reference_date[7:8]!='-':
+                raise ValueError('The browser fixture has no canonical product date for preregistration.')
+            policy={'schema_version':'insar-numerical-policy/1','velocity_tolerance_mm_year':.5,
+                'displacement_tolerance_mm':1.,'min_common_points':4,
+                'frozen_at_utc':page.evaluate("new Date(Date.now()-60000).toISOString()")}
+            validation_plan={'schema_version':'insar-sbas-observation-plan/1',
+                'plan_id':'installed-browser-prepared-sbas','grid_id':geometry_contract['grid_id'],
+                'pixels':[[15,15],[15,16],[16,15],[16,16]],'reference_pixel':[16,16],
+                'reference_date':reference_date}
+            page.locator('#validation-protocol-fields > summary').click()
+            page.locator('#validation-protocol-fields > details').nth(0).locator('summary').click()
+            page.locator('#validation-protocol-fields > details').nth(1).locator('summary').click()
+            page.locator('#validation-protocol-id').fill('installed-browser-prepared-sbas-v1')
+            page.locator('#validation-policy-input').fill(json.dumps(policy,ensure_ascii=False))
+            page.locator('#validation-plan-input').fill(json.dumps(validation_plan,ensure_ascii=False))
             label_a='AUDIT-A'
             label_b='AUDIT-B'
             page.locator('#label').fill(label_a)
@@ -107,6 +149,8 @@ def main():
             metadata_summary_a=page.locator('#result-metadata').inner_text()
             report['header_summary']=page.locator('#input-summary').inner_text()
 
+            page.locator('#specification-details > summary').click()
+            page.locator('#use-json').uncheck()
             page.locator('#label').fill(label_b)
             page.locator('#ref-y').fill('15');page.locator('#ref-x').fill('15')
             page.locator('#submit').click()
@@ -116,6 +160,9 @@ def main():
             job_a=next(job for job in jobs if job['label']==label_a)
             job_b=next(job for job in jobs if job['label']==label_b)
             job_a_id,job_b_id=job_a['id'],job_b['id']
+            if (job_a.get('validation_protocol_sha256') is None
+                    or job_a.get('validation_protocol',{}).get('protocol_sha256')!=job_a['validation_protocol_sha256']):
+                raise AssertionError('The UI candidate did not retain its immutable preregistration protocol.')
             map_a_response=page.request.get(f"{details['origin']}/api/jobs/{job_a_id}/map")
             map_b_response=page.request.get(f"{details['origin']}/api/jobs/{job_b_id}/map")
             if map_a_response.status!=200 or map_b_response.status!=200:
@@ -151,6 +198,62 @@ def main():
                 raise AssertionError('The pixel request was not bound to the visible job A map')
             report['independent_viewer_check']={'status':'PASSED','displayed_job_id':job_a_id,
                 'log_job_id':job_b_id,'distinct_reference_map_max_difference_mm_year':max_difference}
+            if args.bundle_dir is not None:
+                fixture_directory=output/'synthetic-mintpy-reference'
+                fixture_directory.parent.mkdir(parents=True,exist_ok=True)
+                private_python=args.bundle_dir.resolve(strict=True)/'python'/'python.exe'
+                fixture_command=[str(private_python),'-I','-B','-u','-X','utf8',
+                    str(args.acceptance_driver.resolve(strict=True)),'--internal-mintpy-fixture',
+                    '--bundle-dir',str(args.bundle_dir.resolve(strict=True)),'--queue-root',
+                    str(Path(job_a['output_directory']).resolve(strict=True).parent.parent),
+                    '--job-id',job_a_id,'--output-dir',str(fixture_directory),
+                    '--reference-row','16','--reference-column','16','--reference-date',reference_date]
+                fixture_environment=dict(os.environ)
+                for key in list(fixture_environment):
+                    if key.startswith(('PYTHON','CONDA')) or key in ('VIRTUAL_ENV','PSINSAR_NATIVE_LIBRARY'):
+                        fixture_environment.pop(key,None)
+                fixture_environment.update(PSINSAR_NATIVE='require',OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1',MKL_NUM_THREADS='1')
+                fixture_process=subprocess.run(fixture_command,cwd=output,env=fixture_environment,
+                    stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
+                    text=True,encoding='utf-8',timeout=180,shell=False,check=False)
+                if fixture_process.returncode:
+                    raise RuntimeError('Private installed runtime could not prepare the explicit synthetic adapter fixture: '
+                        +fixture_process.stderr[-4000:])
+                fixture_report=json.loads(fixture_process.stdout.splitlines()[-1])
+                reference=json.loads((fixture_directory/'reference.json').read_text(encoding='utf-8'))
+                if fixture_report.get('independent_reference') is not False:
+                    raise AssertionError('The adapter route fixture must be explicitly marked non-independent.')
+                page.wait_for_function("""value => [...document.querySelector('#comparison-candidate').options]
+                    .some(option => option.value === value)""",f'{job_a_id}:0',timeout=15000)
+                page.locator('#comparison-candidate').select_option(value=f'{job_a_id}:0')
+                page.locator('#comparison-reference').select_option(value='external_sbas_reference')
+                page.locator('#comparison-sbas-reference-descriptor').fill(json.dumps(reference,ensure_ascii=False))
+                page.locator('#submit-comparison').wait_for(state='visible',timeout=10000)
+                page.wait_for_function("!document.querySelector('#submit-comparison').disabled",timeout=10000)
+                page.locator('#submit-comparison').click()
+                comparison_job=None;comparison_deadline=time.monotonic()+120
+                while time.monotonic()<comparison_deadline:
+                    comparison_jobs=[item for item in page.request.get(details['origin']+'/api/jobs').json()['jobs']
+                        if item.get('kind')=='comparison']
+                    if comparison_jobs and comparison_jobs[-1].get('state') in ('COMPLETED','FAILED','CANCELLED','INTERRUPTED'):
+                        comparison_job=comparison_jobs[-1];break
+                    time.sleep(.2)
+                if comparison_job is None or comparison_job.get('state')!='COMPLETED':
+                    raise RuntimeError('The installed UI comparison did not complete; inspect the retained queue receipt.')
+                comparison_card=page.locator('.job').filter(has_text='SBAS_PRODUCT_NUMERICAL/1')
+                comparison_card.get_by_role('button',name='Відкрити звіт',exact=True).click()
+                page.locator('#comparison-report').filter(has_text='NUMERICAL_PASS').wait_for(timeout=15000)
+                comparison_report=json.loads(page.locator('#comparison-report').inner_text())
+                if (comparison_report.get('validation_protocol',{}).get('protocol_sha256')
+                        !=job_a['validation_protocol_sha256']):
+                    raise AssertionError('The installed comparison UI report changed the candidate protocol identity.')
+                report['installed_comparison_ui']={'status':'PASSED','candidate_job_id':job_a_id,
+                    'comparison_job_id':comparison_job['id'],'decision':comparison_report['decision'],
+                    'report_sha256':comparison_report['report_sha256'],
+                    'validation_protocol_sha256':comparison_report['validation_protocol']['protocol_sha256'],
+                    'fixture_source':'candidate-derived; adapter and UI route smoke only',
+                    'independent_reference':False,'scientific_acceptance':False,
+                    'private_fixture_sha256':fixture_report['descriptor_sha256']}
             page.screenshot(path=str(output/'desktop-real-result.png'),full_page=True)
             page.set_viewport_size({'width':390,'height':844})
             report['mobile_horizontal_overflow']=page.evaluate('document.documentElement.scrollWidth > innerWidth')

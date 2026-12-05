@@ -230,6 +230,73 @@ def _write_sbas_job(root: Path, job_id: str, *, reference_pixel=(0, 0), referenc
         "engine": {"name": engine["id"], "version": engine["version"], "sha256": engine["sha256"]}}
 
 
+def _mintpy_reference(root: Path, native_candidate: dict) -> dict:
+    """Create a synthetic MintPy-shaped export; this is adapter coverage, not science."""
+    import h5py
+
+    product = root / "mintpy-reference"
+    product.mkdir(parents=True)
+    native_dir = Path(native_candidate["job_directory"]) / "output" / "sbas"
+    native_data = native_dir / "native_sbas.h5"
+    with h5py.File(native_data, "r") as source:
+        series = np.asarray(source["timeseries"], dtype=np.float64)
+        velocity = np.asarray(source["velocity"], dtype=np.float64)
+        status = np.asarray(source["status"], dtype=np.uint8)
+        dates = [bytes(value).decode("ascii")[:10] for value in source["dates"]]
+    anchor, epoch = (0, 1), 1
+    referenced_series = series - series[epoch:epoch+1] - series[:, anchor[0], anchor[1]][:, None, None] + series[epoch, anchor[0], anchor[1]]
+    referenced_velocity = velocity - velocity[anchor]
+    contract = _read_json(native_dir / "geometry_time_contract.json")
+    contract["spatial_reference"] = {"pixel_row_column": [anchor[0], anchor[1]], "epoch_index": epoch,
+        "epoch": dates[epoch], "physically_stable": "NOT_ESTABLISHED"}
+    contract_bytes = _write_json(product / "geometry_time_contract.json", contract)
+    geometry_path = Path(native_candidate["geometry_assets"][0]["path"])
+    geometry_hash = _sha(geometry_path.read_bytes())
+
+    timeseries_path = product / "timeseries.h5"
+    with h5py.File(timeseries_path, "w") as handle:
+        handle.attrs["UNIT"] = "m"
+        handle.attrs["REF_X"] = anchor[1]
+        handle.attrs["REF_Y"] = anchor[0]
+        handle.create_dataset("date", data=np.asarray([value.replace("-", "") for value in dates], dtype="S8"))
+        handle.create_dataset("timeseries", data=referenced_series)
+    velocity_path = product / "velocity.h5"
+    with h5py.File(velocity_path, "w") as handle:
+        handle.attrs["UNIT"] = "m/year"
+        handle.create_dataset("velocity", data=referenced_velocity)
+    mask_path = product / "maskTempCoh.h5"
+    with h5py.File(mask_path, "w") as handle:
+        handle.create_dataset("mask", data=np.where(status > 0, 1, 0).astype(np.uint8))
+    artifact = product / "mintpy-source.py"
+    artifact.write_bytes(b"synthetic pinned MintPy identity; adapter test only\n")
+    file_hashes = {"timeseries": _sha(timeseries_path.read_bytes()),
+        "velocity": _sha(velocity_path.read_bytes()), "mask": _sha(mask_path.read_bytes())}
+    engine = {"name": "MintPy", "version": "1.6.2", "repository": "https://github.com/insarlab/MintPy",
+        "commit": "1" * 40, "artifact_path": str(artifact), "artifact_sha256": _sha(artifact.read_bytes())}
+    spatial = contract["spatial_reference"]
+    receipt = {"schema_version": "insar-mintpy-sbas-reference-receipt/1", "reference_id": "mintpy-synthetic-01",
+        "source_input_sha256": _sha(b"synthetic source inputs; test only"),
+        "configuration_sha256": _sha(b"synthetic config; test only"),
+        "timeseries_sha256": file_hashes["timeseries"], "velocity_sha256": file_hashes["velocity"],
+        "mask_sha256": file_hashes["mask"], "geometry_time_contract_sha256": _sha(contract_bytes),
+        "spatial_reference": spatial,
+        "engine": {"name": engine["name"], "version": engine["version"],
+            "repository": engine["repository"], "commit": engine["commit"], "artifact_sha256": engine["artifact_sha256"]}}
+    receipt_bytes = _write_json(product / "reference_receipt.json", receipt)
+    return {"source_kind": "external_sbas_reference", "schema_version": "insar-mintpy-sbas-reference/1",
+        "reference_id": receipt["reference_id"], "product_directory": str(product),
+        "timeseries_file": "timeseries.h5", "timeseries_sha256": file_hashes["timeseries"],
+        "velocity_file": "velocity.h5", "velocity_sha256": file_hashes["velocity"],
+        "mask_file": "maskTempCoh.h5", "mask_sha256": file_hashes["mask"],
+        "receipt_file": "reference_receipt.json", "receipt_sha256": _sha(receipt_bytes),
+        "geometry_time_contract_file": "geometry_time_contract.json",
+        "geometry_time_contract_sha256": _sha(contract_bytes),
+        "geometry_assets": [{"path": str(geometry_path), "sha256": geometry_hash}],
+        "source_input_sha256": receipt["source_input_sha256"],
+        "configuration_sha256": receipt["configuration_sha256"],
+        "spatial_reference": spatial, "engine": engine}
+
+
 def _sbas_request(root: Path, *, reference_instants=None, perturb=False) -> Path:
     candidate = _write_sbas_job(root, "candidate", reference_pixel=(0, 0), reference_epoch=0)
     reference = _write_sbas_job(root, "reference", reference_pixel=(0, 1), reference_epoch=1,
@@ -272,6 +339,35 @@ def test_numerical_fail_is_persisted_and_not_promoted(tmp_path):
     assert result["report"]["decision"] == "NUMERICAL_FAIL"
     assert result["report"]["metrics"]["displacement_mm"]["max_absolute"] > 1.
     assert read_comparison_report(result["path"])["decision"] == "NUMERICAL_FAIL"
+
+
+def test_mintpy_reference_adapter_compares_hash_bound_final_export(tmp_path):
+    native_request = _sbas_request(tmp_path)
+    request = _read_json(native_request)
+    request["reference"] = _mintpy_reference(tmp_path, request["candidate"])
+    _write_json(native_request, request)
+
+    result = run_comparison_request(native_request, tmp_path / "reports")
+
+    assert result["report"]["decision"] == "NUMERICAL_PASS", result["report"]
+    assert result["report"]["reference"]["source_kind"] == "external_sbas_reference"
+    assert result["report"]["reference"]["engine"]["name"] == "MintPy"
+    assert result["report"]["validation_protocol"]["status"] == "UNBOUND_EXPLORATORY"
+    assert result["report"]["scientific_readiness"] == "NOT_VALIDATED"
+
+
+def test_mintpy_reference_adapter_blocks_changed_hdf5_bytes(tmp_path):
+    native_request = _sbas_request(tmp_path)
+    request = _read_json(native_request)
+    request["reference"] = _mintpy_reference(tmp_path, request["candidate"])
+    timeseries = Path(request["reference"]["product_directory"]) / "timeseries.h5"
+    timeseries.write_bytes(timeseries.read_bytes() + b"tampered")
+    _write_json(native_request, request)
+
+    result = run_comparison_request(native_request, tmp_path / "reports")
+
+    assert result["report"]["decision"] == "BLOCKED"
+    assert result["report"]["reason_codes"] == ["COMPARISON_HASH_MISMATCH"]
 
 
 def test_sbas_final_products_rebase_to_frozen_pixel_and_exact_epoch(tmp_path):

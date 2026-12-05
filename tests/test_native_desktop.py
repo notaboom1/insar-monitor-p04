@@ -1,6 +1,7 @@
 """Real local HTTP/process boundary tests; analytic scenes exist only in tests."""
 from dataclasses import asdict
 import csv
+from datetime import datetime, timedelta, timezone
 import hashlib
 import insar_monitor.desktop_jobs as desktop_jobs_module
 import importlib.metadata
@@ -87,6 +88,50 @@ def finish(queue, job_id, timeout=30):
             return record
         time.sleep(.05)
     pytest.fail("Local child worker did not finish before test deadline")
+
+
+def bind_candidate_via_api(client, headers, specification, protocol_id, policy, plan):
+    response = client.post("/api/validation-protocol/bind", headers=headers, json={
+        "specification": specification, "protocol_id": protocol_id, "policy": policy, "plan": plan})
+    assert response.status_code == 200, response.text
+    return response.json()["normalized_specification"]
+
+
+def unavailable_ps_reference(path):
+    return {"source_kind": "independent_ps_reference", "reference_id": "missing-independent-ps-reference",
+        "product_directory": str(path), "data_sha256": "a" * 64, "receipt_sha256": "b" * 64,
+        "geometry_time_contract_sha256": "c" * 64,
+        "geometry_assets": [{"path": str(path / "geometry.bin"), "sha256": "d" * 64}],
+        "engine": {"name": "independent-processor", "version": "test-fixture", "sha256": "e" * 64}}
+
+
+def unavailable_sbas_reference(path):
+    return {"source_kind": "external_sbas_reference", "schema_version": "insar-mintpy-sbas-reference/1",
+        "reference_id": "missing-independent-sbas-reference", "product_directory": str(path),
+        "timeseries_file": "timeseries.h5", "timeseries_sha256": "a" * 64,
+        "velocity_file": "velocity.h5", "velocity_sha256": "b" * 64,
+        "mask_file": "maskTempCoh.h5", "mask_sha256": "c" * 64,
+        "receipt_file": "reference_receipt.json", "receipt_sha256": "d" * 64,
+        "geometry_time_contract_file": "geometry_time_contract.json", "geometry_time_contract_sha256": "e" * 64,
+        "geometry_assets": [], "source_input_sha256": "1" * 64, "configuration_sha256": "2" * 64,
+        "spatial_reference": {"pixel_row_column": [0, 0], "epoch_index": 0,
+            "epoch": "2020-01-01", "physically_stable": "NOT_ESTABLISHED"},
+        "engine": {"name": "MintPy", "version": "1.6.2", "repository": "https://github.com/insarlab/MintPy",
+            "commit": "3" * 40, "artifact_path": str(path / "mintpy-source.py"), "artifact_sha256": "4" * 64}}
+
+
+def assert_queued_comparison_blocks_missing_reference(client, headers, queue, candidate_id, reference,
+                                                        policy, plan):
+    response = client.post("/api/comparisons", headers=headers, json={
+        "candidate": {"job_id": candidate_id, "product_index": 0}, "reference": reference,
+        "policy": policy, "plan": plan})
+    assert response.status_code == 201, response.text
+    job = finish(queue, response.json()["id"], timeout=60)
+    assert job["state"] == "COMPLETED", job.get("error")
+    report = client.get(f"/api/comparisons/{job['id']}/report", headers=headers)
+    assert report.status_code == 200, report.text
+    assert report.json()["decision"] == "BLOCKED"
+    assert report.json()["reason_codes"] == ["COMPARISON_INPUT_UNAVAILABLE"], report.json()
 
 
 def client_for(tmp_path):
@@ -631,8 +676,15 @@ def test_safe_ps_queue_completion_and_observation_csv_use_final_mm_contract(tmp_
     safe_root.mkdir()
     spec = _safe_input(safe_root, epochs=5, bursts=1, method="ps")
     spec["ps_execution"] = {"mode": mode}
+    policy = {"schema_version": "insar-numerical-policy/1", "velocity_tolerance_mm_year": .5,
+        "displacement_tolerance_mm": 1., "min_common_points": 4,
+        "frozen_at_utc": "2024-01-01T00:00:00.000000Z"}
+    plan = {"schema_version": "insar-observation-plan/1", "plan_id": f"safe-ps-{mode}-plan",
+        "point_ids": ["978", "984", "990", "996"], "reference_point_id": "990",
+        "reference_date": "2024-01-01"}
     with client_for(tmp_path) as client:
         headers = authenticate(client)
+        spec = bind_candidate_via_api(client, headers, spec, f"safe-ps-{mode}-preregistration", policy, plan)
         submitted = client.post("/api/jobs", json={"specification": spec}, headers=headers)
         assert submitted.status_code == 201, submitted.text
         job_id = submitted.json()["id"]
@@ -691,6 +743,16 @@ def test_safe_ps_queue_completion_and_observation_csv_use_final_mm_contract(tmp_
                 float(geometry_values[sample_row, sample_column]))
             del geometry_values
 
+        from insar_monitor.desktop_comparison import completed_product_descriptor
+        candidate_descriptor = completed_product_descriptor(client.app.state.queue.root, job_id, 0)
+        assert candidate_descriptor["parent_job_kind"] == "safe_ps"
+        assert candidate_descriptor["product_kind"] == "ps"
+        page = client.get("/", headers=headers)
+        assert 'id="comparison-sbas-reference-descriptor"' in page.text
+        assert 'id="comparison-ps-reference-descriptor"' not in page.text
+        assert_queued_comparison_blocks_missing_reference(client, headers, client.app.state.queue,
+            job_id, unavailable_ps_reference(tmp_path / "missing-safe-ps-reference"), policy, plan)
+
         if mode == "standard":
             asset = contract["geometry_assets"][0]
             geometry_path = Path(record["output_directory"]) / asset["path_relative_to_job"]
@@ -707,8 +769,15 @@ def test_safe_sbas_queue_observation_csv_reads_hash_bound_geometry_and_exact_tim
     spec = _safe_input(safe_root, epochs=3, bursts=1, method="sbas")
     spec["connections"] = 1
     spec["pair_config"]["unwrap_method"] = "icu"
+    policy = {"schema_version": "insar-numerical-policy/1", "velocity_tolerance_mm_year": .5,
+        "displacement_tolerance_mm": 1., "min_common_points": 2,
+        "frozen_at_utc": "2024-01-01T00:00:00.000000Z"}
+    plan = {"schema_version": "insar-sbas-observation-plan/1", "plan_id": "safe-sbas-missing-reference-plan",
+        "grid_id": "0" * 64, "pixels": [[0, 0], [0, 1]], "reference_pixel": [0, 0],
+        "reference_date": "2024-01-01"}
     with client_for(tmp_path) as client:
         headers = authenticate(client)
+        spec = bind_candidate_via_api(client, headers, spec, "safe-sbas-preregistration", policy, plan)
         submitted = client.post("/api/jobs", json={"specification": spec}, headers=headers)
         assert submitted.status_code == 201, submitted.text
         job_id = submitted.json()["id"]
@@ -739,6 +808,12 @@ def test_safe_sbas_queue_observation_csv_reads_hash_bound_geometry_and_exact_tim
         bundle = assert_observation_bundle_parity(client, job_id, headers,
             {"row": row, "column": column}, expected_product=record["completion"]["products"][0])
         np.testing.assert_allclose([item["displacement_mm"] for item in bundle["epochs"]], expected, atol=1e-9)
+        from insar_monitor.desktop_comparison import completed_product_descriptor
+        candidate_descriptor = completed_product_descriptor(client.app.state.queue.root, job_id, 0)
+        assert candidate_descriptor["parent_job_kind"] == "safe_sbas"
+        assert candidate_descriptor["product_kind"] == "sbas"
+        assert_queued_comparison_blocks_missing_reference(client, headers, client.app.state.queue,
+            job_id, unavailable_sbas_reference(tmp_path / "missing-safe-sbas-reference"), policy, plan)
         assert bundle["time"]["acquisition_instants_utc"][0] == contract["time"]["acquisition_instants_utc"][0]
 
 
@@ -970,6 +1045,48 @@ def _seed_completed_comparison_product(queue_root, job_id, engine_sha, *, indepe
     atomic_json(directory / "job.json", record)
 
 
+def _bind_seeded_candidate_protocol(queue_root, job_id, policy, plan, protocol_id):
+    from insar_monitor.processing.native_pipeline import _canonical_sha256, _validation_protocol_hashes
+
+    directory = queue_root / job_id
+    request_path = directory / "request.json"
+    specification = read_json(request_path)
+    record = read_json(directory / "job.json")
+    created = datetime.fromisoformat(record["created_utc"].replace("Z", "+00:00"))
+    bound_at = (created - timedelta(days=1)).astimezone(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
+    preflight_path = directory / "preflight.json"
+    preflight = (read_json(preflight_path) if preflight_path.exists() else {
+        "schema_version": "insar-native-preflight/1", "ready": True,
+        "inventory": {"seeded_test_candidate": job_id}})
+    candidate_sha256 = _canonical_sha256(specification)
+    inventory_sha256 = _canonical_sha256(preflight["inventory"])
+    hashes = _validation_protocol_hashes(kind=record["kind"], candidate_sha256=candidate_sha256,
+        inventory_sha256=inventory_sha256, policy=policy, plan=plan)
+    core = {"schema_version": "insar-validation-protocol/2", "protocol_id": protocol_id,
+        "profile": "PS_PRODUCT_NUMERICAL/1" if record["kind"] in {"ps", "safe_ps", "scene_ps"}
+            else "SBAS_PRODUCT_NUMERICAL/1", "bound_at_utc": bound_at,
+        "candidate_specification_sha256": candidate_sha256,
+        "preflight_inventory_sha256": inventory_sha256, "policy": policy, "plan": plan, **hashes}
+    protocol = {**core, "protocol_sha256": _canonical_sha256(core)}
+    specification["validation_protocol"] = protocol
+    atomic_json(request_path, specification)
+    preflight["normalized_specification"] = specification
+    atomic_json(preflight_path, preflight)
+    result_path = directory / "result.json"
+    result = read_json(result_path)
+    result["validation_protocol"] = protocol
+    atomic_json(result_path, result)
+    atomic_json(directory / "output" / "job.json", result)
+    record["request_sha256"] = sha256_file(request_path)
+    record["validation_protocol"] = protocol
+    record["validation_protocol_sha256"] = protocol["protocol_sha256"]
+    record["candidate_specification_sha256"] = protocol["candidate_specification_sha256"]
+    record["preflight_sha256"] = sha256_file(preflight_path)
+    record["completion"] = _completion_inventory(directory, record, result)
+    atomic_json(directory / "job.json", record)
+    return protocol
+
+
 def test_comparison_desktop_worker_persists_and_serves_verified_report(tmp_path, monkeypatch):
     use_source_tree_for_worker(monkeypatch)
     from test_comparison import _externalize_reference
@@ -998,10 +1115,18 @@ def test_comparison_desktop_worker_persists_and_serves_verified_report(tmp_path,
             "reference": reference,
             "policy": {"schema_version": "insar-numerical-policy/1",
                 "velocity_tolerance_mm_year": .5, "displacement_tolerance_mm": 1.,
-                "min_common_points": 4, "frozen_at_utc": "2026-12-01T00:00:00Z"},
+                "min_common_points": 4, "frozen_at_utc": "2026-11-30T00:00:00.000000Z"},
             "plan": {"schema_version": "insar-observation-plan/1", "plan_id": "desktop-test-plan",
                 "point_ids": ["100", "101", "102", "103"], "reference_point_id": "100",
                 "reference_date": "2020-01-01"}}
+        candidate_protocol = _bind_seeded_candidate_protocol(queue.root, candidate_id, request_body["policy"],
+            request_body["plan"], "desktop-ps-preregistration")
+        altered = dict(request_body)
+        altered["policy"] = {**request_body["policy"], "velocity_tolerance_mm_year": 10.}
+        mismatch = client.post("/api/comparisons", headers=headers, json=altered)
+        assert mismatch.status_code == 400
+        assert "exactly match" in mismatch.text
+
         native_reference = client.post("/api/comparisons", headers=headers, json={
             **request_body, "reference": {"job_id": reference_id, "product_index": 0}})
         assert native_reference.status_code == 400
@@ -1019,6 +1144,13 @@ def test_comparison_desktop_worker_persists_and_serves_verified_report(tmp_path,
         assert report["decision"] == "NUMERICAL_PASS", {
             key: report.get(key) for key in ("reason_codes", "reasons", "details")}
         assert report["scientific_acceptance"] is False
+        protocol_report = report["validation_protocol"]
+        assert protocol_report["protocol_sha256"] == candidate_protocol["protocol_sha256"]
+        assert protocol_report["policy_sha256"] == report["policy"]["sha256"]
+        assert protocol_report["plan_sha256"] == report["plan"]["sha256"]
+        assert protocol_report["support_sha256"] and protocol_report["exclusions_sha256"]
+        comparison_request = read_json(queue.root / response.json()["id"] / "comparison-request.json")
+        assert comparison_request["validation_protocol_sha256"] == candidate_protocol["protocol_sha256"]
         report_path = queue.root.parent / "comparison-reports" / job["result"]["comparison_report"]["filename"]
         report_path.write_bytes(report_path.read_bytes() + b" ")
         changed = client.get(f"/api/comparisons/{job['id']}/report", headers=headers)
@@ -1057,15 +1189,18 @@ def test_sbas_comparison_desktop_worker_persists_and_serves_report(tmp_path, mon
             reference_pixel=(0, 1), reference_epoch=1)
         contract = read_json(queue.root / candidate_id / "output" / "sbas" / "geometry_time_contract.json")
 
+        policy = {"schema_version": "insar-numerical-policy/1",
+            "velocity_tolerance_mm_year": .5, "displacement_tolerance_mm": 1.,
+            "min_common_points": 3, "frozen_at_utc": "2024-01-01T00:00:00.000000Z"}
+        plan = {"schema_version": "insar-sbas-observation-plan/1", "plan_id": "desktop-sbas-test-plan",
+            "grid_id": contract["grid_id"], "pixels": [[0, 1], [0, 2], [0, 3], [0, 4]],
+            "reference_pixel": [0, 2], "reference_date": "2020-01-02"}
+        candidate_protocol = _bind_seeded_candidate_protocol(queue.root, candidate_id, policy, plan,
+            "desktop-sbas-preregistration")
         response = client.post("/api/comparisons", headers=headers, json={
             "candidate": {"job_id": candidate_id, "product_index": 0},
             "reference": {"job_id": reference_id, "product_index": 0},
-            "policy": {"schema_version": "insar-numerical-policy/1",
-                "velocity_tolerance_mm_year": .5, "displacement_tolerance_mm": 1.,
-                "min_common_points": 3, "frozen_at_utc": "2026-11-30T00:00:00Z"},
-            "plan": {"schema_version": "insar-sbas-observation-plan/1", "plan_id": "desktop-sbas-test-plan",
-                "grid_id": contract["grid_id"], "pixels": [[0, 1], [0, 2], [0, 3], [0, 4]],
-                "reference_pixel": [0, 2], "reference_date": "2020-01-02"}})
+            "policy": policy, "plan": plan})
         assert response.status_code == 201, response.text
         job = finish(queue, response.json()["id"], timeout=40)
         assert job["state"] == "COMPLETED", job.get("error")
@@ -1075,3 +1210,8 @@ def test_sbas_comparison_desktop_worker_persists_and_serves_report(tmp_path, mon
         assert report["decision"] == "NUMERICAL_PASS", report
         assert report["scientific_readiness"] == "NOT_VALIDATED"
         assert report["scientific_acceptance"] is False
+        assert report["validation_protocol"]["protocol_sha256"] == candidate_protocol["protocol_sha256"]
+        assert report["policy"]["sha256"] == candidate_protocol["policy_sha256"]
+        assert report["plan"]["sha256"] == candidate_protocol["plan_sha256"]
+        comparison_request = read_json(queue.root / response.json()["id"] / "comparison-request.json")
+        assert comparison_request["validation_protocol_sha256"] == candidate_protocol["protocol_sha256"]

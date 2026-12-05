@@ -1,0 +1,38 @@
+{
+  "source_kind": "external_sbas_reference",
+  "schema_version": "insar-mintpy-sbas-reference/1",
+  "reference_id": "replace-with-independent-reference-id",
+  "product_directory": "C:/data/mintpy-export",
+  "timeseries_file": "timeseries.h5",
+  "timeseries_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "velocity_file": "velocity.h5",
+  "velocity_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "mask_file": "maskTempCoh.h5",
+  "mask_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "receipt_file": "reference_receipt.json",
+  "receipt_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "geometry_time_contract_file": "geometry_time_contract.json",
+  "geometry_time_contract_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "geometry_assets": [
+    {
+      "path": "C:/data/mintpy-export/geometryRadar.h5",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ],
+  "source_input_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "configuration_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "spatial_reference": {
+    "pixel_row_column": [0, 0],
+    "epoch_index": 0,
+    "epoch": "2024-01-01",
+    "physically_stable": "NOT_ESTABLISHED"
+  },
+  "engine": {
+    "name": "MintPy",
+    "version": "1.6.2",
+    "repository": "https://github.com/insarlab/MintPy",
+    "commit": "1111111111111111111111111111111111111111",
+    "artifact_path": "C:/data/mintpy-source/README.md",
+    "artifact_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  }
+}

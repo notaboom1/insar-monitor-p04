@@ -1,0 +1,8 @@
+{
+  "schema_version": "insar-sbas-observation-plan/1",
+  "plan_id": "replace-with-campaign-and-aoi-id",
+  "grid_id": "0000000000000000000000000000000000000000000000000000000000000000",
+  "pixels": [[0, 0], [0, 1], [1, 0], [1, 1]],
+  "reference_pixel": [0, 0],
+  "reference_date": "2024-01-01"
+}

@@ -1,12 +1,20 @@
-# InSAR Monitor - готовий source tree для Codex
+# InSAR Monitor — локальний InSAR Monitor
+
+**Release audit, 2026-12-05:** у вихідному коді інтегровано завершені SAFE/scene PS/SBAS продукти, зовнішній MintPy SBAS adapter та validation protocol `/2`. Цільові Windows-тести проходять на синтетичних даних. Новий portable/Setup ще не зібраний і не прийнятий. За висновком аудиту обмежений numerical pilot на prepared PS/SBAS можна починати з реальними даними й незалежним reference після попереднього замороження протоколу; його фактичні наукові висновки тут не перевірялися. Статус лишається `NOT_VALIDATED`. Докази: [матриця 2026-12-05](docs/SUPPORT_EVIDENCE_MATRIX_2026-12-05_UK.md), [release handoff](docs/RELEASE_CANDIDATE_HANDOFF_2026-12-05_UK.md).
+
+**Поточний bundled desktop quickstart:** [START_WINDOWS_UK.md](START_WINDOWS_UK.md). Нові comparison маршрути доступні у вихідній збірці цього аудиту; попередній пакет 0.3.0 не містить їх і не є цим кандидатом.
+
+## Історичні записи
+
+Release follow-up 2026-12-03, P04 audit 2026-12-01 і M0.2 validation нижче описують попередні SHA/артефакти; вони не підтверджують цей незакомічений кандидат.
 
 **Release follow-up 2026-12-03:** hosted-перевірки справжнього PS wheel,
 Docker/P0.4 та Windows installer/portable пройшли на commit
 `fdf54a9051badd5e77b2bfda11e5cfc0545ab37a`. Перевірка in-place оновлення
 інсталятора ще відкрита; наукова готовність залишається `NOT_VALIDATED`.
-Актуальні межі й артефакти: [матриця доказів](docs/SUPPORT_EVIDENCE_MATRIX_2026-12-02_UK.md).
+Історичні межі й артефакти: [матриця доказів 2026-12-02](docs/SUPPORT_EVIDENCE_MATRIX_2026-12-02_UK.md).
 
-**Поточний аудит P04 (2026-12-01):** до актуального source додано Native SBAS 0.1.0 і локальний Native Desktop 0.2.0 як окремий profile. Сумісні поточні ISCE2 0.4.0, PS engine 0.2.0 та геодезичне ядро збережені. Деталі, статус D01–D28/G01–G06 і критерії завершення: [єдиний план](docs/PROJECT_COMPLETION_PLAN_UK.md).
+**Попередній аудит P04 (2026-12-01):** до версії 0.3.0 додано Native SBAS 0.1.0 і локальний Native Desktop 0.2.0 як окремий profile. Попередні ISCE2 0.4.0, PS engine 0.2.0 та геодезичне ядро збережені. Історичні деталі D01–D28/G01–G06: [план проєкту](docs/PROJECT_COMPLETION_PLAN_UK.md).
 
 
 **Оновлення 2026-11-29:** реалізовано offline geodetic validation core:
@@ -22,9 +30,9 @@ Docker/P0.4 та Windows installer/portable пройшли на commit
 Поточний аудит наукової валідації: [висновки та підтверджені дефекти](docs/SCIENTIFIC_VALIDATION_AUDIT_20261129_UK.md).
 Наступна обмежена послідовність для Codex: [інструкція](docs/CODEX_SCIENTIFIC_VALIDATION_NEXT_UK.txt).
 
-Windows quick start: [START_WINDOWS_UK.md](START_WINDOWS_UK.md).
+Поточний bundled quick start: [START_WINDOWS_UK.md](START_WINDOWS_UK.md). Legacy metadata quickstart: [docs/QUICKSTART_UK.md](docs/QUICKSTART_UK.md).
 
-**Актуальна база:** P04 / application version 0.3.0. Погоджена архітектура та попередні API, workers, ISCE2, PS і geodetic modules збережені. Додані окремий Native SBAS рушій і локальний desktop profile.
+**Попередня опублікована база:** P04 / application version 0.3.0. У ній погоджена архітектура та попередні API, workers, ISCE2, PS і geodetic modules; додані окремий Native SBAS рушій і локальний desktop profile. Точний статус змін цього аудиту наведено у верхньому release banner.
 
 Native SBAS 0.1.0 обробляє підготовлені розгорнуті IFG у власному перевіреному HDF5-контракті або сумісному ifgramStack.h5; це не повна реалізація MintPy. safe_sbas та safe_ps використовують чинний P04 ISCE2 для локальних SAFE/DEM/orbit inputs і явної конфігурації кожного burst. Native Desktop надає локальну чергу, карту, pixel/time-series перегляд і експорт. Server /v1/processing/runs запускає PS jobs через локальний SQLite worker; це не production PG/Celery.
 

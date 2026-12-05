@@ -1,5 +1,19 @@
 # Наступні задачі InSAR Monitor
 
+## Release audit 2026-12-05 — джерело готове, exact artifact відкритий
+
+- [x] Виправити перевірку PS resume та preflight adjacent ESD overlap для SAFE/scene.
+- [x] Під'єднати фінальні продукти `ps`, `sbas`, `safe_ps`, `safe_sbas`, `scene_ps`, `scene_sbas` до comparison backend, local queue і UI.
+- [x] Додати hash-verified MintPy SBAS export adapter як незалежний reference interchange path. Synthetic adapter PASS/FAIL не є реальною незалежною науковою перевіркою.
+- [x] Прив'язати `insar-validation-protocol/2` до candidate до submit: hashes policy, plan, selected support/exclusions, preflight inventory і processing scope проходять queue → worker receipt → comparison request → report.
+- [x] Оновити Windows quickstart, packaging handoff, comparison docs та desktop JSON templates; задокументувати GNSS builder як окремий deliverable, бо перша кампанія — numeric product/reference comparison.
+- [x] Цільовий фінальний gate: **20 passed**; `tests/test_comparison.py`: **29 passed**. Повний root suite: **1951 passed, 20 skipped, 23 subtests passed** за 450.81s.
+- [ ] Зібрати і прогнати exact portable ZIP та installed Setup саме з чистого candidate SHA. Цей source state ще не має commit/version/artifact identity; немає `work/native-desktop-inputs` та локального `makensis`/`iscc`. Див. [release handoff](docs/RELEASE_CANDIDATE_HANDOFF_2026-12-05_UK.md) і [матрицю доказів](docs/SUPPORT_EVIDENCE_MATRIX_2026-12-05_UK.md).
+- [x] Розширити acceptance драйвери: до запуску прив'язувати protocol для prepared SBAS, перевіряти JSON/HDF5/CSV exports і виконувати MintPy adapter comparison у packaged worker; у installed browser smoke натискати comparison form/report з candidate-derived синтетичною fixture.
+- [ ] Зібрати exact portable/Setup з чистого SHA та прогнати оновлені acceptance драйвери. Потім додати SAFE/scene PS/SBAS-to-report маршрути всередині private runtime кожного artifact і зберегти manifests та report hashes. Синтетична fixture перевіряє маршрут, не незалежну точність.
+- [ ] Обмежений numeric pilot на prepared PS/SBAS можна почати після надання реальних candidate/reference даних і попереднього frozen protocol; у цій теці кампанійних входів та незалежного reference немає. Для SAFE/scene pilot окремо пройти exact bundled Windows artifact gate. Статус лишається `NOT_VALIDATED`.
+- GNSS evidence builder не входить у перший numeric campaign scope; не генерувати синтетичну заміну controls/ties/covariance.
+
 ## Аудит кінцевого маршруту продукту 2026-12-04
 
 - [x] **A03 — scene network normalization.** Canonical scene specs are idempotent: omitted defaults stay omitted, explicit SBAS pairs/connections survive, and scene PS keeps its measured reference-star network.

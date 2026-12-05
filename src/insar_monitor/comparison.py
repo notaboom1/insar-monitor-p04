@@ -214,6 +214,68 @@ def _check_geometry_assets(descriptor: dict, contract: dict, base: Path) -> list
     return sorted(observed, key=lambda item: item["sha256"])
 
 
+def _geometry_contract_without_local_paths(contract: dict) -> dict:
+    """Remove host-local asset paths while preserving geometry identity/content."""
+    normalized = json.loads(_canonical(contract).decode("utf-8"))
+    single = normalized.get("geometry_asset")
+    if isinstance(single, dict):
+        single.pop("path_relative_to_job", None)
+    many = normalized.get("geometry_assets")
+    if isinstance(many, list):
+        for item in many:
+            if isinstance(item, dict):
+                item.pop("path_relative_to_job", None)
+    return normalized
+
+
+def _job_validation_protocol(job_directory: Path, record: dict, job_result: dict,
+                            descriptor: dict, name: str) -> dict | None:
+    specification, request_hash, _ = _read_bounded_json(job_directory / "request.json", maximum=MAX_REQUEST_BYTES)
+    if request_hash != record.get("request_sha256"):
+        raise _Blocked("COMPARISON_COMPLETION_INVALID", f"{name} candidate request hash changed")
+    protocol = specification.get("validation_protocol")
+    if (protocol != descriptor.get("validation_protocol") or protocol != job_result.get("validation_protocol")
+            or protocol != record.get("validation_protocol")
+            or record.get("validation_protocol_sha256") != (protocol.get("protocol_sha256") if protocol else None)
+            or record.get("candidate_specification_sha256") != (protocol.get("candidate_specification_sha256") if protocol else None)):
+        raise _Blocked("COMPARISON_PROTOCOL_MISMATCH", f"{name} job, worker receipt and descriptor disagree on validation protocol")
+    if protocol is None:
+        return None
+    try:
+        from .processing.native_pipeline import verify_validation_protocol
+        verified = verify_validation_protocol(specification)
+        preflight, preflight_hash, _ = _read_bounded_json(job_directory / "preflight.json", maximum=MAX_REQUEST_BYTES)
+        if preflight_hash != record.get("preflight_sha256"):
+            raise ValueError("preflight file hash changed")
+        if preflight.get("normalized_specification", {}).get("validation_protocol") != verified:
+            raise ValueError("preflight does not retain the bound protocol")
+        from .processing.native_pipeline import _canonical_sha256
+        if _canonical_sha256(preflight.get("inventory")) != verified["preflight_inventory_sha256"]:
+            raise ValueError("preflight inventory differs from the bound protocol scope")
+        bound_at = _utc_instant(verified["bound_at_utc"], f"{name}.validation_protocol.bound_at_utc")[0]
+        created_at = _utc_instant(record.get("created_utc"), f"{name}.job.created_utc")[0]
+    except Exception as exc:
+        raise _Blocked("COMPARISON_PROTOCOL_INVALID", f"{name} validation protocol failed verification: {exc}") from exc
+    if bound_at > created_at:
+        raise _Blocked("COMPARISON_PROTOCOL_NOT_PREREGISTERED", f"{name} protocol was bound after candidate submission")
+    return verified
+
+
+def _protocol_report_summary(protocol):
+    if protocol is None:
+        return {"status": "UNBOUND_EXPLORATORY"}
+    return {"status": "BOUND_BEFORE_CANDIDATE", "protocol_id": protocol["protocol_id"],
+        "protocol_sha256": protocol["protocol_sha256"],
+        "candidate_specification_sha256": protocol["candidate_specification_sha256"],
+        "preflight_inventory_sha256": protocol["preflight_inventory_sha256"],
+        "policy_sha256": protocol["policy_sha256"], "plan_sha256": protocol["plan_sha256"],
+        "support": protocol["support"], "support_sha256": protocol["support_sha256"],
+        "predeclared_exclusions": protocol["predeclared_exclusions"],
+        "exclusions_sha256": protocol["exclusions_sha256"],
+        "processing_scope": protocol["processing_scope"],
+        "processing_scope_sha256": protocol["processing_scope_sha256"]}
+
+
 def _load_ps_product(descriptor: Any, name: str, base: Path) -> dict:
     if not isinstance(descriptor, dict):
         raise _Blocked("COMPARISON_PRODUCT_INVALID", f"{name} product descriptor must be an object")
@@ -233,7 +295,7 @@ def _load_ps_product(descriptor: Any, name: str, base: Path) -> dict:
     record_path, result_path = job_directory / "job.json", job_directory / "result.json"
     record, record_hash, _ = _read_bounded_json(record_path, maximum=MAX_REQUEST_BYTES)
     job_result, job_result_hash, _ = _read_bounded_json(result_path, maximum=MAX_REQUEST_BYTES)
-    if (record.get("id") != job_id or record.get("kind") != "ps"
+    if (record.get("id") != job_id or record.get("kind") not in {"ps", "safe_ps", "scene_ps"}
             or record.get("state") != "COMPLETED"):
         raise _Blocked("COMPARISON_JOB_INVALID", f"{name} job record is not the declared completed PS job")
     try:
@@ -241,13 +303,16 @@ def _load_ps_product(descriptor: Any, name: str, base: Path) -> dict:
         completion = _completion_inventory(job_directory, record, job_result)
     except Exception as exc:
         raise _Blocked("COMPARISON_COMPLETION_INVALID", f"{name} completed job inventory failed verification: {exc}") from exc
+    validation_protocol = _job_validation_protocol(job_directory, record, job_result, descriptor, name)
     products = job_result.get("products", [])
     if not isinstance(products, list) or not 0 <= product_index < len(products):
         raise _Blocked("COMPARISON_PRODUCT_INVALID", f"{name} job has no product at the requested index")
     product_item = products[product_index]
     product_inventory = completion["products"][product_index]
-    if product_item.get("kind") != "ps" or product_inventory.get("kind") != "ps":
-        raise _Blocked("COMPARISON_PROFILE_UNSUPPORTED", f"{name} final-product comparison supports PS products only")
+    if (product_item.get("kind") != "ps" or product_inventory.get("kind") != "ps"
+            or descriptor.get("parent_job_kind", record["kind"]) != record["kind"]
+            or descriptor.get("product_kind", "ps") != "ps"):
+        raise _Blocked("COMPARISON_PROFILE_UNSUPPORTED", f"{name} final-product comparison supports verified PS products only")
     # Queue records derive this path from their owned job directory at read
     # time; older persisted records do not duplicate it into job.json.
     output_directory = _path(record.get("output_directory", str(job_directory / "output")), base,
@@ -330,14 +395,17 @@ def _load_ps_product(descriptor: Any, name: str, base: Path) -> dict:
     source_hash = result.metadata.get("input_sha256")
     if not isinstance(source_hash, str) or not _SHA.fullmatch(source_hash):
         raise _Blocked("COMPARISON_SOURCE_IDENTITY_MISSING", f"{name} result has no exact source input hash")
-    identity = {"job_id": job_id, "product_directory": product_directory.name, "product_index": product_index,
+    identity = {"job_id": job_id, "parent_job_kind": record["kind"],
+                "product_directory": product_directory.name, "product_index": product_index,
                 "job_record_sha256": record_hash, "job_result_sha256": job_result_hash,
                 "pipeline_receipt_sha256": completion["pipeline_receipt_sha256"], "kind": "ps",
                 "data_sha256": data_actual, "receipt_sha256": receipt_hash,
                 "geometry_time_contract_sha256": contract_hash, "geometry_assets": assets,
                 "source_sha256": source_hash, "created_utc": _utc_instant(record.get("created_utc"),
-                    f"{name}.job.created_utc")[1], "engine": engine_identity}
-    return {"identity": identity, "contract": contract, "result": result, "root": product_directory}
+                    f"{name}.job.created_utc")[1], "engine": engine_identity,
+                "validation_protocol_sha256": validation_protocol.get("protocol_sha256") if validation_protocol else None}
+    return {"identity": identity, "contract": contract, "result": result,
+        "validation_protocol": validation_protocol, "root": product_directory}
 
 
 def _load_independent_ps_reference(descriptor: dict, base: Path) -> dict:
@@ -434,19 +502,23 @@ def _load_sbas_job_product(descriptor: Any, name: str, base: Path) -> dict:
     record_path, result_path = job_directory / "job.json", job_directory / "result.json"
     record, record_hash, _ = _read_bounded_json(record_path, maximum=MAX_REQUEST_BYTES)
     job_result, result_hash, _ = _read_bounded_json(result_path, maximum=MAX_REQUEST_BYTES)
-    if record.get("id") != job_id or record.get("kind") != "sbas" or record.get("state") != "COMPLETED":
+    if (record.get("id") != job_id or record.get("kind") not in {"sbas", "safe_sbas", "scene_sbas"}
+            or record.get("state") != "COMPLETED"):
         raise _Blocked("COMPARISON_JOB_INVALID", f"{name} job record is not the declared completed SBAS job")
     try:
         from .desktop_jobs import _completion_inventory
         completion = _completion_inventory(job_directory, record, job_result)
     except Exception as exc:
         raise _Blocked("COMPARISON_COMPLETION_INVALID", f"{name} completed SBAS inventory failed verification: {exc}") from exc
+    validation_protocol = _job_validation_protocol(job_directory, record, job_result, descriptor, name)
     products = job_result.get("products", [])
     if not isinstance(products, list) or not 0 <= product_index < len(products):
         raise _Blocked("COMPARISON_PRODUCT_INVALID", f"{name} job has no product at the requested index")
     item, inventory = products[product_index], completion["products"][product_index]
-    if item.get("kind") != "sbas" or inventory.get("kind") != "sbas":
-        raise _Blocked("COMPARISON_PROFILE_UNSUPPORTED", f"{name} requested product is not a final SBAS product")
+    if (item.get("kind") != "sbas" or inventory.get("kind") != "sbas"
+            or descriptor.get("parent_job_kind", record["kind"]) != record["kind"]
+            or descriptor.get("product_kind", "sbas") != "sbas"):
+        raise _Blocked("COMPARISON_PROFILE_UNSUPPORTED", f"{name} requested product is not a verified final SBAS product")
     # Queue records derive this path from their owned job directory at read
     # time; older persisted records do not duplicate it into job.json.
     output_directory = _path(record.get("output_directory", str(job_directory / "output")), base,
@@ -488,10 +560,13 @@ def _load_sbas_job_product(descriptor: Any, name: str, base: Path) -> dict:
         raise _Blocked("COMPARISON_PRODUCT_INVALID", f"{name} SBAS output verification failed: {exc}") from exc
     if verified.get("run") != receipt:
         raise _Blocked("COMPARISON_RECEIPT_MISMATCH", f"{name} SBAS receipt changed while it was verified")
+    receipt_contract = receipt.get("geometry_time_contract")
     if (contract.get("schema_version") != "insar-geometry-time-contract/1"
             or not isinstance(contract.get("grid_id"), str) or not _SHA.fullmatch(contract["grid_id"])
             or not isinstance(contract.get("grid"), dict)
-            or receipt.get("geometry_time_contract") != contract):
+            or not isinstance(receipt_contract, dict)
+            or _geometry_contract_without_local_paths(receipt_contract)
+                != _geometry_contract_without_local_paths(contract)):
         raise _Blocked("COMPARISON_GEOMETRY_INVALID", f"{name} SBAS product and sidecar contract disagree")
     assets = _check_geometry_assets(descriptor, contract, base)
     engine = receipt.get("engine")
@@ -514,7 +589,8 @@ def _load_sbas_job_product(descriptor: Any, name: str, base: Path) -> dict:
             embedded = handle.attrs.get("NATIVE_GEOMETRY_TIME_CONTRACT_JSON")
             if isinstance(embedded, bytes):
                 embedded = embedded.decode("utf-8")
-            if embedded is None or json.loads(str(embedded)) != contract:
+            if (embedded is None or _geometry_contract_without_local_paths(json.loads(str(embedded)))
+                    != _geometry_contract_without_local_paths(contract)):
                 raise ValueError("embedded geometry/time contract differs")
     except Exception as exc:
         raise _Blocked("COMPARISON_CONTRACT_MISMATCH", f"{name} SBAS HDF5 does not bind its geometry/time contract") from exc
@@ -528,12 +604,14 @@ def _load_sbas_job_product(descriptor: Any, name: str, base: Path) -> dict:
     source_hash = receipt.get("input", {}).get("sha256") if isinstance(receipt.get("input"), dict) else None
     if not isinstance(source_hash, str) or not _SHA.fullmatch(source_hash):
         raise _Blocked("COMPARISON_SOURCE_IDENTITY_MISSING", f"{name} SBAS receipt has no exact source input hash")
-    identity = {"job_id": job_id, "product_directory": product_directory.name,
+    identity = {"job_id": job_id, "parent_job_kind": record["kind"], "product_directory": product_directory.name,
         "product_index": product_index, "kind": "sbas", **bound_hashes,
         "geometry_assets": assets, "source_sha256": source_hash,
         "created_utc": _utc_instant(record.get("created_utc"), f"{name}.job.created_utc")[1],
-        "engine": engine_identity}
-    return {"identity": identity, "contract": contract, "run": receipt, "data_path": data_path,
+        "engine": engine_identity,
+        "validation_protocol_sha256": validation_protocol.get("protocol_sha256") if validation_protocol else None}
+    return {"identity": identity, "contract": contract, "run": receipt,
+        "validation_protocol": validation_protocol, "data_path": data_path,
         "receipt_path": receipt_path, "contract_path": contract_path,
         "job_record_path": record_path, "job_result_path": result_path,
         "pipeline_receipt_path": output_directory / "job.json", "descriptor": descriptor,
@@ -639,6 +717,11 @@ def _run_ps_profile(request: dict, base: Path) -> dict:
         raise _Blocked("COMPARISON_PLAN_INVALID", "plan.reference_date is invalid") from exc
     policy = _numeric_policy(request.get("policy"))
     candidate = _load_ps_product(request.get("candidate"), "candidate", base)
+    validation_protocol = candidate.get("validation_protocol")
+    if validation_protocol is not None and (
+            _canonical(validation_protocol["policy"]) != _canonical(policy)
+            or _canonical(validation_protocol["plan"]) != _canonical(plan)):
+        raise _Blocked("COMPARISON_PROTOCOL_MISMATCH", "comparison policy/plan differ from the immutable candidate protocol")
     reference = _load_ps_product(request.get("reference"), "reference", base)
     frozen_at = _utc_instant(policy["frozen_at_utc"], "policy.frozen_at_utc")[0]
     candidate_created = _utc_instant(candidate["identity"]["created_utc"], "candidate.job.created_utc")[0]
@@ -745,8 +828,12 @@ def _run_ps_profile(request: dict, base: Path) -> dict:
         raise _Blocked(code, message) from exc
     report = {"profile": "PS_PRODUCT_NUMERICAL/1", "decision": comparison["status"],
         "candidate": candidate["identity"], "reference": reference["identity"],
-        "policy": {"sha256": hashlib.sha256(_canonical(policy)).hexdigest(), "value": policy},
-        "plan": {"plan_id": plan_id, "sha256": hashlib.sha256(_canonical({**plan, "point_ids": [str(v) for v in point_ids],
+        "policy": {"sha256": validation_protocol["policy_sha256"] if validation_protocol else hashlib.sha256(_canonical(policy)).hexdigest(),
+                   "value": policy},
+        "validation_protocol": _protocol_report_summary(validation_protocol),
+        "plan": {"plan_id": plan_id,
+                 "sha256": validation_protocol["plan_sha256"] if validation_protocol else hashlib.sha256(_canonical(plan)).hexdigest(),
+                 "normalized_sha256": hashlib.sha256(_canonical({**plan, "point_ids": [str(v) for v in point_ids],
                     "reference_point_id": str(anchor), "reference_date": reference_date})).hexdigest(),
                  "reference_point_id": str(anchor), "reference_date": reference_date,
                  "point_ids": [str(value) for value in point_ids], "date_labels": labels_a,
@@ -772,7 +859,222 @@ def _run_ps_profile(request: dict, base: Path) -> dict:
     return report
 
 
-def _run_sbas_profile(request: dict, base: Path) -> dict:
+
+def _load_mintpy_sbas_reference(descriptor: Any, name: str, base: Path,
+                                adapter_directory: Path) -> dict:
+    """Verify MintPy HDF5 outputs and create a temporary comparison-only view."""
+    required = {"source_kind", "schema_version", "reference_id", "product_directory",
+        "timeseries_file", "timeseries_sha256", "velocity_file", "velocity_sha256",
+        "mask_file", "mask_sha256", "receipt_file", "receipt_sha256",
+        "geometry_time_contract_file", "geometry_time_contract_sha256", "geometry_assets",
+        "source_input_sha256", "configuration_sha256", "spatial_reference", "engine"}
+    if (not isinstance(descriptor, dict) or set(descriptor) != required
+            or descriptor.get("source_kind") != "external_sbas_reference"
+            or descriptor.get("schema_version") != "insar-mintpy-sbas-reference/1"):
+        raise _Blocked("COMPARISON_PRODUCT_INVALID", f"{name} external SBAS descriptor schema is unsupported")
+    reference_id = _text(descriptor.get("reference_id"), f"{name}.reference_id")
+    product_directory = _path(descriptor.get("product_directory"), base,
+        f"{name}.product_directory", directory=True)
+
+    def product_file(filename_key, digest_key, default_name, maximum=MAX_PRODUCT_BYTES):
+        filename = descriptor.get(filename_key)
+        if (not isinstance(filename, str) or filename != default_name
+                or Path(filename).name != filename or Path(filename).is_absolute()):
+            raise _Blocked("COMPARISON_PRODUCT_INVALID", f"{name}.{filename_key} must be {default_name}")
+        file_path = _path(filename, product_directory, f"{name}.{filename_key}")
+        if file_path.parent != product_directory:
+            raise _Blocked("COMPARISON_PATH_UNSAFE", f"{name}.{filename_key} must stay in its product directory")
+        expected = _digest(descriptor.get(digest_key), f"{name}.{digest_key}")
+        actual, _, signature = _hash_file(file_path, maximum=maximum)
+        if actual != expected:
+            raise _Blocked("COMPARISON_HASH_MISMATCH", f"{name}.{filename_key} hash changed")
+        return file_path, actual, signature
+
+    timeseries_path, timeseries_hash, timeseries_sig = product_file("timeseries_file", "timeseries_sha256", "timeseries.h5")
+    velocity_path, velocity_hash, velocity_sig = product_file("velocity_file", "velocity_sha256", "velocity.h5")
+    mask_path, mask_hash, mask_sig = product_file("mask_file", "mask_sha256", "maskTempCoh.h5")
+    receipt_path, receipt_hash, receipt_sig = product_file("receipt_file", "receipt_sha256", "reference_receipt.json", 2 * 1024**2)
+    contract_path, contract_hash, contract_sig = product_file("geometry_time_contract_file",
+        "geometry_time_contract_sha256", "geometry_time_contract.json", 65536)
+    receipt, actual_receipt_hash, _ = _read_bounded_json(receipt_path, maximum=2 * 1024**2)
+    contract, actual_contract_hash, _ = _read_bounded_json(contract_path, maximum=65536)
+    if receipt_hash != actual_receipt_hash or contract_hash != actual_contract_hash:
+        raise _Blocked("COMPARISON_HASH_MISMATCH", f"{name} MintPy receipt or geometry contract changed")
+
+    engine = descriptor.get("engine")
+    engine_fields = {"name", "version", "repository", "commit", "artifact_path", "artifact_sha256"}
+    if (not isinstance(engine, dict) or set(engine) != engine_fields
+            or engine.get("name") != "MintPy"
+            or engine.get("repository") != "https://github.com/insarlab/MintPy"
+            or not isinstance(engine.get("commit"), str) or not re.fullmatch(r"[0-9a-f]{40}", engine["commit"])):
+        raise _Blocked("COMPARISON_ENGINE_INVALID", f"{name} must identify a pinned MintPy release")
+    engine_version = _text(engine.get("version"), f"{name}.engine.version")
+    engine_path = _path(engine.get("artifact_path"), base, f"{name}.engine.artifact_path")
+    engine_hash = _digest(engine.get("artifact_sha256"), f"{name}.engine.artifact_sha256")
+    observed_engine_hash, _, engine_sig = _hash_file(engine_path, maximum=MAX_PRODUCT_BYTES)
+    if observed_engine_hash != engine_hash:
+        raise _Blocked("COMPARISON_ENGINE_MISMATCH", f"{name} MintPy source artifact hash changed")
+    source_hash = _digest(descriptor.get("source_input_sha256"), f"{name}.source_input_sha256")
+    config_hash = _digest(descriptor.get("configuration_sha256"), f"{name}.configuration_sha256")
+
+    spatial = descriptor.get("spatial_reference")
+    if (not isinstance(spatial, dict) or set(spatial) != {
+            "pixel_row_column", "epoch_index", "epoch", "physically_stable"}
+            or spatial.get("physically_stable") != "NOT_ESTABLISHED"):
+        raise _Blocked("COMPARISON_REFERENCE_INVALID", f"{name} MintPy spatial reference is incomplete")
+    pixel, epoch_index = spatial.get("pixel_row_column"), spatial.get("epoch_index")
+    if (not isinstance(pixel, list) or len(pixel) != 2
+            or any(isinstance(value, bool) or not isinstance(value, int) or value < 0 for value in pixel)
+            or isinstance(epoch_index, bool) or not isinstance(epoch_index, int) or epoch_index < 0):
+        raise _Blocked("COMPARISON_REFERENCE_INVALID", f"{name} MintPy reference pixel/epoch is invalid")
+    epoch_label = _date_label(spatial.get("epoch"), f"{name}.spatial_reference.epoch")
+    expected_engine_receipt = {"name": "MintPy", "version": engine_version,
+        "repository": engine["repository"], "commit": engine["commit"], "artifact_sha256": engine_hash}
+    if (receipt.get("schema_version") != "insar-mintpy-sbas-reference-receipt/1"
+            or receipt.get("reference_id") != reference_id
+            or receipt.get("source_input_sha256") != source_hash
+            or receipt.get("configuration_sha256") != config_hash
+            or receipt.get("timeseries_sha256") != timeseries_hash
+            or receipt.get("velocity_sha256") != velocity_hash
+            or receipt.get("mask_sha256") != mask_hash
+            or receipt.get("geometry_time_contract_sha256") != contract_hash
+            or receipt.get("spatial_reference") != spatial
+            or receipt.get("engine") != expected_engine_receipt):
+        raise _Blocked("COMPARISON_RECEIPT_MISMATCH", f"{name} MintPy receipt does not bind its files and run")
+
+    if (contract.get("schema_version") != "insar-geometry-time-contract/1"
+            or not isinstance(contract.get("grid_id"), str) or not _SHA.fullmatch(contract["grid_id"])
+            or not isinstance(contract.get("grid"), dict)):
+        raise _Blocked("COMPARISON_GEOMETRY_INVALID", f"{name} MintPy geometry/time contract is unsupported")
+    time_contract, units = contract.get("time"), contract.get("units")
+    output_contract, los = contract.get("output_contract"), contract.get("los")
+    spatial_contract = contract.get("spatial_reference")
+    if (not isinstance(time_contract, dict) or not isinstance(time_contract.get("date_labels"), list)
+            or not isinstance(units, dict) or units.get("displacement") != "m" or units.get("velocity") != "m/year"
+            or not isinstance(output_contract, dict) or output_contract.get("displacement_unit") != "m"
+            or output_contract.get("velocity_unit") != "m/year"
+            or not isinstance(los, dict) or los.get("positive") != "toward_satellite"
+            or not isinstance(spatial_contract, dict)
+            or spatial_contract.get("pixel_row_column") != pixel
+            or spatial_contract.get("epoch_index") != epoch_index
+            or _date_label(spatial_contract.get("epoch"), f"{name}.contract.reference.epoch") != epoch_label):
+        raise _Blocked("COMPARISON_CONTRACT_MISMATCH", f"{name} MintPy output does not match units/sign/reference")
+    assets = _check_geometry_assets(descriptor, contract, base)
+
+    try:
+        import h5py
+        import numpy as np
+        from .processing.native_sbas_workflow import STATUS_CODES
+
+        with h5py.File(timeseries_path, "r") as ts_file, h5py.File(velocity_path, "r") as vel_file, h5py.File(mask_path, "r") as mask_file:
+            def dataset(handle, key, role):
+                link = handle.get(key, getlink=True)
+                value = handle.get(key)
+                if (not isinstance(link, h5py.HardLink) or not isinstance(value, h5py.Dataset)
+                        or value.is_virtual or value.external):
+                    raise _Blocked("COMPARISON_PRODUCT_INVALID", f"{name} MintPy {role} must be a local HDF5 dataset")
+                return value
+            series = dataset(ts_file, "timeseries", "timeseries")
+            dates_ds = dataset(ts_file, "date", "date")
+            velocity = dataset(vel_file, "velocity", "velocity")
+            mask = dataset(mask_file, "mask", "mask")
+            if (series.ndim != 3 or series.dtype.kind != "f" or dates_ds.ndim != 1
+                    or dates_ds.shape[0] != series.shape[0] or velocity.ndim != 2
+                    or velocity.dtype.kind != "f" or mask.ndim != 2 or mask.dtype.kind not in "iub"):
+                raise _Blocked("COMPARISON_PRODUCT_INVALID", f"{name} MintPy HDF5 shape or dtype is invalid")
+            height, width = series.shape[1:]
+            if velocity.shape != (height, width) or mask.shape != (height, width):
+                raise _Blocked("COMPARISON_GRID_MISMATCH", f"{name} MintPy output arrays use different grids")
+            def unit(handle, key):
+                value = handle.attrs.get(key, "")
+                return value.decode("ascii") if isinstance(value, bytes) else str(value)
+            if unit(ts_file, "UNIT") != "m" or unit(vel_file, "UNIT") != "m/year":
+                raise _Blocked("COMPARISON_UNITS_MISMATCH", f"{name} MintPy files must declare m and m/year")
+            ref_x, ref_y = ts_file.attrs.get("REF_X"), ts_file.attrs.get("REF_Y")
+            if (isinstance(ref_x, (bool, np.bool_)) or isinstance(ref_y, (bool, np.bool_))
+                    or not isinstance(ref_x, (int, np.integer)) or not isinstance(ref_y, (int, np.integer))
+                    or [int(ref_y), int(ref_x)] != pixel):
+                raise _Blocked("COMPARISON_REFERENCE_INVALID", f"{name} MintPy REF_X/REF_Y disagree with the receipt")
+            date_labels = []
+            for value in dates_ds[...]:
+                if isinstance(value, (bytes, np.bytes_)):
+                    value = bytes(value).decode("ascii")
+                date_labels.append(_date_label(str(value).strip("\x00 "), f"{name}.MintPy.date"))
+            contract_labels = [_date_label(value, f"{name}.contract.date_labels") for value in time_contract["date_labels"]]
+            if (date_labels != contract_labels or epoch_index >= len(date_labels)
+                    or date_labels[epoch_index] != epoch_label):
+                raise _Blocked("COMPARISON_TIME_MISMATCH", f"{name} MintPy dates differ from the bound acquisition axis")
+            if (contract.get("grid", {}).get("product_shape") != [height, width]
+                    or pixel[0] >= height or pixel[1] >= width
+                    or int(mask[pixel[0], pixel[1]]) != 1):
+                raise _Blocked("COMPARISON_GRID_MISMATCH", f"{name} MintPy shape or reference pixel is invalid")
+
+            adapter_directory.mkdir(parents=True, exist_ok=True)
+            normalized_path = adapter_directory / f"{reference_id}-mintpy-normalized.h5"
+            chunk_rows = max(1, min(64, height))
+            with h5py.File(normalized_path, "w") as normalized:
+                normalized.attrs["NATIVE_GEOMETRY_TIME_CONTRACT_JSON"] = _canonical(contract).decode("utf-8")
+                normalized_series = normalized.create_dataset("timeseries", (series.shape[0], height, width),
+                    dtype="f8", chunks=(1, chunk_rows, width), compression="gzip", compression_opts=1)
+                normalized_velocity = normalized.create_dataset("velocity", (height, width),
+                    dtype="f8", chunks=(chunk_rows, width), compression="gzip", compression_opts=1)
+                normalized_status = normalized.create_dataset("status", (height, width),
+                    dtype="u1", chunks=(chunk_rows, width), compression="gzip", compression_opts=1, fillvalue=0)
+                for row_start in range(0, height, chunk_rows):
+                    row_stop = min(height, row_start + chunk_rows)
+                    mask_values = np.asarray(mask[row_start:row_stop, :])
+                    if not np.isin(mask_values, (0, 1)).all():
+                        raise _Blocked("COMPARISON_PRODUCT_INVALID", f"{name} MintPy mask must contain only 0/1")
+                    valid = mask_values.astype(bool)
+                    velocity_values = np.asarray(velocity[row_start:row_stop, :], dtype=np.float64)
+                    if np.any(valid & ~np.isfinite(velocity_values)):
+                        raise _Blocked("COMPARISON_NUMERICAL_INVALID", f"{name} MintPy velocity is non-finite inside its mask")
+                    normalized_velocity[row_start:row_stop, :] = velocity_values
+                    normalized_status[row_start:row_stop, :] = np.where(valid, STATUS_CODES["SOLVED"], 0)
+                    for epoch in range(series.shape[0]):
+                        values = np.asarray(series[epoch, row_start:row_stop, :], dtype=np.float64)
+                        if np.any(valid & ~np.isfinite(values)):
+                            raise _Blocked("COMPARISON_NUMERICAL_INVALID", f"{name} MintPy timeseries is non-finite inside its mask")
+                        normalized_series[epoch, row_start:row_stop, :] = values
+                normalized_status[pixel[0], pixel[1]] = STATUS_CODES["REFERENCE_ANCHOR"]
+    except _Blocked:
+        raise
+    except Exception as exc:
+        raise _Blocked("COMPARISON_PRODUCT_INVALID", f"{name} MintPy HDF5 could not be verified: {exc}") from exc
+
+    for file_path, expected, signature, maximum in (
+            (timeseries_path, timeseries_hash, timeseries_sig, MAX_PRODUCT_BYTES),
+            (velocity_path, velocity_hash, velocity_sig, MAX_PRODUCT_BYTES),
+            (mask_path, mask_hash, mask_sig, MAX_PRODUCT_BYTES),
+            (receipt_path, receipt_hash, receipt_sig, 2 * 1024**2),
+            (contract_path, contract_hash, contract_sig, 65536),
+            (engine_path, engine_hash, engine_sig, MAX_PRODUCT_BYTES)):
+        actual, _, current_signature = _hash_file(file_path, maximum=maximum)
+        if actual != expected or current_signature != signature:
+            raise _Blocked("COMPARISON_INPUT_CHANGED", f"{name} MintPy source changed while being normalized")
+
+    normalized_hash, _, _ = _hash_file(normalized_path, maximum=MAX_PRODUCT_BYTES)
+    identity = {"source_kind": "external_sbas_reference", "reference_id": reference_id,
+        "kind": "sbas", "data_sha256": normalized_hash,
+        "source_sha256": source_hash, "configuration_sha256": config_hash,
+        "timeseries_sha256": timeseries_hash, "velocity_sha256": velocity_hash,
+        "mask_sha256": mask_hash, "receipt_sha256": receipt_hash,
+        "geometry_time_contract_sha256": contract_hash, "geometry_assets": assets,
+        "engine": {"name": "MintPy", "version": engine_version, "repository": engine["repository"],
+            "commit": engine["commit"], "sha256": engine_hash, "binding": "EXTERNAL_ENGINE_ARTIFACT"}}
+    spatial_reference = {"pixel_row_column": pixel, "epoch_index": epoch_index,
+        "epoch": epoch_label, "physically_stable": "NOT_ESTABLISHED"}
+    run = {"shape": {"height": height, "width": width},
+        "dates": list(time_contract["acquisition_instants_utc"]), "time_basis": "UTC_INSTANT",
+        "spatial_reference": spatial_reference,
+        "reference": {"pixel": pixel, "epoch_index": epoch_index, "epoch": epoch_label}}
+    return {"identity": identity, "contract": contract, "run": run,
+        "data_path": normalized_path, "root": product_directory,
+        "external_receipt_path": receipt_path, "contract_path": contract_path, "descriptor": descriptor}
+
+
+
+def _run_sbas_profile(request: dict, base: Path, adapter_directory: Path | None = None) -> dict:
     """Compare selected pixels from two verified final native SBAS products."""
     plan = request.get("plan")
     if not isinstance(plan, dict) or plan.get("schema_version") != "insar-sbas-observation-plan/1":
@@ -804,7 +1106,18 @@ def _run_sbas_profile(request: dict, base: Path) -> dict:
         raise _Blocked("COMPARISON_PLAN_INVALID", "plan.reference_date is invalid") from exc
     policy = _numeric_policy(request.get("policy"))
     candidate = _load_sbas_job_product(request.get("candidate"), "candidate", base)
-    reference = _load_sbas_job_product(request.get("reference"), "reference", base)
+    validation_protocol = candidate.get("validation_protocol")
+    if validation_protocol is not None and (
+            _canonical(validation_protocol["policy"]) != _canonical(policy)
+            or _canonical(validation_protocol["plan"]) != _canonical(plan)):
+        raise _Blocked("COMPARISON_PROTOCOL_MISMATCH", "comparison policy/plan differ from the immutable candidate protocol")
+    reference_descriptor = request.get("reference")
+    if isinstance(reference_descriptor, dict) and reference_descriptor.get("source_kind") == "external_sbas_reference":
+        if adapter_directory is None:
+            raise _Blocked("COMPARISON_ADAPTER_UNAVAILABLE", "MintPy normalization needs temporary adapter storage")
+        reference = _load_mintpy_sbas_reference(reference_descriptor, "reference", base, adapter_directory)
+    else:
+        reference = _load_sbas_job_product(reference_descriptor, "reference", base)
     if candidate["root"] == reference["root"]:
         raise _Blocked("COMPARISON_PRODUCT_INVALID", "candidate and reference must be distinct SBAS products")
     frozen_at = _utc_instant(policy["frozen_at_utc"], "policy.frozen_at_utc")[0]
@@ -948,13 +1261,16 @@ def _run_sbas_profile(request: dict, base: Path) -> dict:
 
     for product, name in ((candidate, "candidate"), (reference, "reference")):
         identity = product["identity"]
-        for path, expected, field, maximum in (
-                (product["data_path"], identity["data_sha256"], "final product", MAX_PRODUCT_BYTES),
-                (product["receipt_path"], identity["receipt_sha256"], "engine receipt", 2 * 1024**2),
-                (product["contract_path"], identity["geometry_time_contract_sha256"], "geometry/time contract", 65536),
-                (product["job_record_path"], identity["job_record_sha256"], "job record", MAX_REQUEST_BYTES),
-                (product["job_result_path"], identity["job_result_sha256"], "job result", MAX_REQUEST_BYTES),
-                (product["pipeline_receipt_path"], identity["pipeline_receipt_sha256"], "pipeline receipt", MAX_REQUEST_BYTES)):
+        files_to_verify = [(product["data_path"], identity["data_sha256"], "final product", MAX_PRODUCT_BYTES)]
+        for path_key, identity_key, field, maximum in (
+                ("receipt_path", "receipt_sha256", "engine receipt", 2 * 1024**2),
+                ("contract_path", "geometry_time_contract_sha256", "geometry/time contract", 65536),
+                ("job_record_path", "job_record_sha256", "job record", MAX_REQUEST_BYTES),
+                ("job_result_path", "job_result_sha256", "job result", MAX_REQUEST_BYTES),
+                ("pipeline_receipt_path", "pipeline_receipt_sha256", "pipeline receipt", MAX_REQUEST_BYTES)):
+            if path_key in product and identity_key in identity:
+                files_to_verify.append((product[path_key], identity[identity_key], field, maximum))
+        for path, expected, field, maximum in files_to_verify:
             actual, _, _ = _hash_file(path, maximum=maximum)
             if actual != expected:
                 raise _Blocked("COMPARISON_INPUT_CHANGED", f"{name} {field} changed during numerical comparison")
@@ -998,8 +1314,12 @@ def _run_sbas_profile(request: dict, base: Path) -> dict:
         "reference_only_pixels": reference_only, "invalid_in_both_pixels": neither}
     return {"profile": "SBAS_PRODUCT_NUMERICAL/1", "decision": decision, "reason_codes": reason_codes,
         "candidate": candidate["identity"], "reference": reference["identity"],
-        "policy": {"sha256": hashlib.sha256(_canonical(policy)).hexdigest(), "value": policy},
-        "plan": {"plan_id": plan_id, "sha256": hashlib.sha256(_canonical(plan_core)).hexdigest(), **plan_core},
+        "policy": {"sha256": validation_protocol["policy_sha256"] if validation_protocol else hashlib.sha256(_canonical(policy)).hexdigest(),
+                   "value": policy},
+        "validation_protocol": _protocol_report_summary(validation_protocol),
+        "plan": {"plan_id": plan_id,
+            "sha256": validation_protocol["plan_sha256"] if validation_protocol else hashlib.sha256(_canonical(plan)).hexdigest(),
+            "normalized_sha256": hashlib.sha256(_canonical(plan_core)).hexdigest(), **plan_core},
         "engine_hashes": {"candidate": candidate["identity"]["engine"]["sha256"],
                           "reference": reference["identity"]["engine"]["sha256"]},
         "support": support,
@@ -1022,7 +1342,8 @@ def _run_sbas_profile(request: dict, base: Path) -> dict:
         "limitations": ["Comparison covers only the frozen selected raster pixels and acquisition epochs.",
             "Output covariance and cross-pixel covariance are not part of this numerical agreement decision.",
             "Agreement is not scientific validation; no physical stability or product promotion is implied.",
-            "The reference must be a completed native SBAS job in this schema version."]}
+            "The reference may be a completed native SBAS job or a hash-bound MintPy export adapter.",
+            "MintPy receipt and source identities are hash-bound local attestations, not third-party signatures."]}
 
 
 def _run_gnss_profile(request: dict, base: Path) -> dict:
@@ -1221,8 +1542,15 @@ def run_comparison_request(request_path: str | Path, report_directory: str | Pat
                     if not job_path.is_absolute():
                         job_path = path.parent / job_path
                     requested_products.append(job_path.resolve(strict=True))
+                elif isinstance(descriptor, dict) and descriptor.get("source_kind") == "external_sbas_reference":
+                    product_path = Path(str(descriptor.get("product_directory", "")))
+                    if not product_path.is_absolute():
+                        product_path = path.parent / product_path
+                    if product_path.exists() and not product_path.is_symlink():
+                        requested_products.append(product_path.resolve(strict=True))
             protected_directories = tuple(requested_products)
-            core = _run_sbas_profile(request, base)
+            with tempfile.TemporaryDirectory(prefix="insar-mintpy-adapter-") as scratch:
+                core = _run_sbas_profile(request, base, Path(scratch))
         elif profile == "GNSS_RELATIVE_LOS/1":
             manifest_descriptor = request.get("quality_manifest")
             if isinstance(manifest_descriptor, dict) and isinstance(manifest_descriptor.get("path"), str):
@@ -1234,6 +1562,13 @@ def run_comparison_request(request_path: str | Path, report_directory: str | Pat
             core = _run_gnss_profile(request, base)
         else:
             raise _Blocked("COMPARISON_PROFILE_UNSUPPORTED", "unsupported comparison profile")
+        if profile in {"PS_PRODUCT_NUMERICAL/1", "SBAS_PRODUCT_NUMERICAL/1"}:
+            bound = core.get("validation_protocol", {})
+            expected_protocol_sha256 = (bound.get("protocol_sha256")
+                if bound.get("status") == "BOUND_BEFORE_CANDIDATE" else None)
+            if request.get("validation_protocol_sha256") != expected_protocol_sha256:
+                raise _Blocked("COMPARISON_PROTOCOL_IDENTITY_MISMATCH",
+                    "comparison request protocol identity differs from the candidate's preregistration")
         core.update(schema_version=REPORT_SCHEMA, request_sha256=request_hash,
                     scientific_readiness="NOT_VALIDATED", scientific_acceptance=False)
     except Exception as exc:

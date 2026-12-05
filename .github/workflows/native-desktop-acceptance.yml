@@ -199,8 +199,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Portable Windows runtime acceptance exited with code $LASTEXITCODE." }
           $portableReport = Get-Content -LiteralPath (Join-Path $portableEvidence 'acceptance.json') -Raw -Encoding UTF8 | ConvertFrom-Json
           if ($portableReport.status -ne 'WINDOWS_BUNDLE_RUNTIME_ACCEPTANCE_PASSED' -or
-              -not $portableReport.native_launcher_automated_execution) {
-            throw 'Portable runtime acceptance did not execute the bundled launcher and worker successfully.'
+              -not $portableReport.native_launcher_automated_execution -or
+              $portableReport.external_sbas_comparison.decision -ne 'NUMERICAL_PASS' -or
+              -not $portableReport.validation_protocol.protocol_sha256 -or
+              -not $portableReport.observation_exports.hdf5_sha256) {
+            throw 'Portable acceptance did not complete the preregistered SBAS-to-report route inside the bundled runtime.'
           }
           Write-Output ("PORTABLE_ACCEPTANCE=" + $portableReport.status)
       - name: Retain Windows acceptance evidence

@@ -10,8 +10,8 @@ import numpy as np
 import pytest
 
 from insar_monitor.processing.native_pipeline import (
-    NativePipelineError, _Job, _load_ps, _safe_ps_stack,
-    preflight_native_job, run_native_job, validate_native_job,
+    NativePipelineError, _Job, _canonical_sha256, _load_ps, _safe_ps_stack, bind_validation_protocol,
+    preflight_native_job, run_native_job, validate_native_job, verify_validation_protocol,
 )
 from insar_monitor.processing.native_sbas_io import create_native_stack
 from insar_monitor.processing.native_sbas_workflow import read_native_sbas_pixel
@@ -142,6 +142,73 @@ def test_prepared_sbas_job_runs_actual_solver_and_preserves_source(tmp_path):
     assert hashlib.sha256(source.read_bytes()).hexdigest() == before
     assert any(event.get("component") == "sbas" for event in events)
     assert json.loads((tmp_path / "output space" / "job.json").read_text(encoding="utf-8"))["state"] == "COMPLETED"
+
+
+@pytest.mark.parametrize("mode", ["standard", "tiled"])
+def test_completed_prepared_ps_resume_ignores_artifact_inventory_order(tmp_path, mode):
+    spec, _ = _ps_input(tmp_path)
+    spec["ps_execution"] = {"mode": mode}
+    output = tmp_path / f"completed-ps-{mode}"
+
+    first = run_native_job(spec, output)
+    assert first["state"] == "COMPLETED"
+    resumed = run_native_job(spec, output, resume=True)
+
+    assert resumed == first
+
+
+def test_validation_protocol_binds_exact_normalized_candidate_before_execution(tmp_path):
+    spec, _ = _ps_input(tmp_path)
+    policy = {"schema_version": "insar-numerical-policy/1", "velocity_tolerance_mm_year": .5,
+        "displacement_tolerance_mm": 1., "min_common_points": 4,
+        "frozen_at_utc": "2024-01-01T00:00:00Z"}
+    plan = {"schema_version": "insar-observation-plan/1", "plan_id": "m1-first-pass",
+        "point_ids": ["0", "1", "2", "3"], "reference_point_id": "0",
+        "reference_date": "2024-01-01"}
+
+    bound = bind_validation_protocol(spec, protocol_id="campaign-m1-aoi-01", policy=policy, plan=plan)
+    normalized = bound["normalized_specification"]
+    protocol = verify_validation_protocol(normalized)
+
+    assert normalized["validation_protocol"] == protocol
+    assert protocol["profile"] == "PS_PRODUCT_NUMERICAL/1"
+    assert protocol["schema_version"] == "insar-validation-protocol/2"
+    assert protocol["plan"] == plan
+    assert protocol["policy"]["frozen_at_utc"] == "2024-01-01T00:00:00.000000Z"
+    assert protocol["candidate_specification_sha256"]
+    assert protocol["preflight_inventory_sha256"] == _canonical_sha256(bound["preflight_summary"]["inventory"])
+    assert protocol["policy_sha256"] and protocol["plan_sha256"]
+    assert protocol["support_sha256"] and protocol["exclusions_sha256"]
+    assert protocol["processing_scope_sha256"]
+    assert validate_native_job(normalized) == normalized
+
+    changed_candidate = deepcopy(normalized)
+    changed_candidate["timeout_seconds"] += 1
+    with pytest.raises(NativePipelineError, match="VALIDATION_PROTOCOL_SCOPE_MISMATCH"):
+        validate_native_job(changed_candidate)
+
+    changed_protocol = deepcopy(normalized)
+    changed_protocol["validation_protocol"]["plan"]["plan_id"] = "changed-after-binding"
+    with pytest.raises(NativePipelineError, match="VALIDATION_PROTOCOL_HASH_MISMATCH"):
+        validate_native_job(changed_protocol)
+
+    changed_policy = deepcopy(normalized)
+    changed_policy["validation_protocol"]["policy"]["velocity_tolerance_mm_year"] = 10.
+    with pytest.raises(NativePipelineError, match="VALIDATION_PROTOCOL_HASH_MISMATCH"):
+        validate_native_job(changed_policy)
+
+    changed_inventory = deepcopy(normalized)
+    changed_scope = changed_inventory["validation_protocol"]
+    changed_scope["preflight_inventory_sha256"] = "0" * 64
+    changed_scope["processing_scope"] = {"kind": "ps",
+        "candidate_specification_sha256": changed_scope["candidate_specification_sha256"],
+        "preflight_inventory_sha256": "0" * 64}
+    changed_scope["processing_scope_sha256"] = _canonical_sha256(changed_scope["processing_scope"])
+    changed_scope["protocol_sha256"] = _canonical_sha256({key: value for key, value in changed_scope.items()
+        if key != "protocol_sha256"})
+    inventory_check = preflight_native_job(changed_inventory)
+    assert inventory_check["ready"] is False
+    assert inventory_check["blocking_issues"][0]["code"] == "VALIDATION_PROTOCOL_SCOPE_MISMATCH"
 
 
 def test_completed_native_resume_reverifies_product_before_reusing_receipt(tmp_path):

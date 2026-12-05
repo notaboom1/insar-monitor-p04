@@ -119,3 +119,6 @@ insar-monitor download-burst work/live-02/subset.json --stack 0 --epoch 0 --burs
 
 Після успішного реального запуску наступною задачею буде перевірка фактичних SAFE особливостей і
 сумісності з рушієм. Це ще не дозвіл переходити одразу до повного PS-InSAR.
+# Історичний quickstart metadata профілю
+
+Цей документ стосується старого M0.2/API сценарію: каталог ASF, отримання одного burst і offline validation. Він не є інструкцією для Native Desktop або PS/SBAS processing. Для Windows пакета відкрийте актуальний [bundled desktop quickstart](../START_WINDOWS_UK.md); нові source-кандидат межі й acceptance — у [матриці 2026-12-05](SUPPORT_EVIDENCE_MATRIX_2026-12-05_UK.md).

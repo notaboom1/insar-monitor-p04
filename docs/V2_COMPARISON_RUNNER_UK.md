@@ -18,13 +18,15 @@ The frozen observation plan selects exact signed-int64 point IDs, a common spati
 
 ### `SBAS_PRODUCT_NUMERICAL/1`
 
-The candidate and reference must each be a hash-verified completed native SBAS job product. The frozen plan binds the exact grid ID, raster pixel selection, common reference pixel, and reference date. Admission checks the job inventory, final `native_sbas.h5`, `run.json`, embedded and sidecar geometry/time contracts, geometry assets, exact UTC axis, units, LOS sign, component datum, and engine fingerprint.
+The candidate is a hash-verified completed native SBAS product. A native job product or the versioned external MintPy adapter may provide the reference. The frozen plan binds the exact grid ID, raster pixel selection, common reference pixel, and reference date. Admission checks the job inventory, final `native_sbas.h5`, `run.json`, embedded and sidecar geometry/time contracts, geometry assets, exact UTC axis, units, LOS sign, component datum, and engine fingerprint.
 
 The comparator reads only the frozen pixels. It rebases both time series to the same pixel and exact acquisition epoch, then reports coverage/exclusions plus bias, RMSE, and maximum absolute error for displacement and velocity. Pixels without valid status and finite values are excluded and listed. The declared minimum common-pixel count must pass before a numerical decision is possible. This is a final-product comparison; the existing kernel benchmark is not used as a substitute.
 
 The bounded comparison input is limited to 5,000,000 selected-pixel × epoch values, in addition to the request and product byte limits.
 
-Native SBAS run receipts now bind a canonical SHA-256 fingerprint over the workflow, input reader, dense/sparse solvers, correction code, and NumPy/SciPy/h5py runtime versions. The HDF5 product repeats the fingerprint, and the product verifier checks both values. V2 blocks older products that lack this identity.
+Native SBAS run receipts bind a canonical SHA-256 fingerprint over the workflow, input reader, dense/sparse solvers, correction code, and NumPy/SciPy/h5py runtime versions. The HDF5 product repeats the fingerprint, and the product verifier checks both values. V2 blocks older products that lack this identity.
+
+The `insar-mintpy-sbas-reference/1` adapter verifies MintPy `timeseries.h5`, `velocity.h5`, `maskTempCoh.h5`, geometry/time contract, local engine artifact, source/config hashes, and a receipt that binds them together. It reads exact UTC instants from the explicit geometry/time contract; missing units, LOS sign, datum, masks, reference or dates block admission. Receipt verification is a local hash check, not an upstream signature.
 
 ### `GNSS_RELATIVE_LOS/1`
 
@@ -47,16 +49,20 @@ The current result is `99 passed, 1 skipped`. The V1 prepared-SBAS observation e
 ## V3 CLI and desktop flow
 
 - CLI: `insar-monitor compare-products REQUEST --reports-dir DIR`. The request is an `insar-comparison-request/1` JSON file; the command prints the immutable report path, SHA-256, decision, and unchanged scientific readiness. PASS/NUMERICAL_PASS exits 0, numerical failure exits 2, INCONCLUSIVE exits 3, and a persisted BLOCKED report exits 4.
-- Desktop: select a completed local native candidate. SBAS uses a second completed native SBAS job as reference. PS requires a canonical independent PS reference descriptor with its result, receipt, geometry/time contract, geometry assets, and engine identity; another ordinary native PS job is rejected because it is not an independent reference. The policy freeze time must predate the candidate job. Descriptor verification, numerical comparison, and report persistence happen in `desktop_worker`.
+- Desktop: select a completed local candidate from `ps`, `sbas`, `safe_ps`, `safe_sbas`, `scene_ps` or `scene_sbas`; comparison consumes the final PS/SBAS child product and its verified parent lineage. SBAS can use a second native product or MintPy descriptor. PS requires a canonical independent PS reference descriptor with its result, receipt, geometry/time contract, geometry assets, and engine identity; another ordinary native PS job is rejected as an independent reference. Descriptor verification, numerical comparison, and report persistence happen in `desktop_worker`.
 - Completed comparison jobs expose a report action in the queue. The report endpoint re-verifies the content-addressed report before returning it to the UI. Blocked reports are retained and viewable. Scientific readiness remains `NOT_VALIDATED` and acceptance remains false.
-- The desktop action accepts prepared native `ps` and `sbas` candidates. For PS, paste the `independent_ps_reference` JSON descriptor into the UI; its paths stay on the local machine and the worker rechecks the file hashes and receipt. The CLI remains the route for GNSS relative-LOS requests and other requests that already have explicit descriptors. SAFE/scene job records are not admitted by the current V2 product loaders.
+- The desktop action accepts final products from all six native parent kinds. For PS, provide an `independent_ps_reference` JSON descriptor; SBAS accepts an external MintPy descriptor. Paths stay local, and the worker rechecks product, receipt and asset hashes. The CLI remains the route for GNSS relative-LOS requests.
 - Desktop queue/worker acceptance and visual UI inspection are recorded in `TODO.md`.
 
 ## Limits and next work
 
-- The SBAS profile currently consumes completed native SBAS jobs in this schema. A third-party SBAS reference needs its own verified product adapter.
+- Source support does not imply exact portable/installed acceptance: those artifacts must be built from the exact candidate SHA and each route rerun with private package Python. This audit source tree has not yet passed that gate.
 - Product engine identity is hash-bound to output metadata/receipts. Quality manifests verify the declared engine artifact bytes. Neither mechanism is independent attestation.
 - Source input hashes are inherited from verified product metadata; the original raw input bytes are not re-read during comparison.
 - SBAS output covariance and cross-pixel covariance are not part of this numerical agreement decision. Numerical agreement does not establish geodetic accuracy or physical reference stability.
-- The V3 desktop action does not construct or freeze scientific thresholds or support plans; users provide those JSON records, and the runner blocks late or incompatible policy/plan inputs.
-- The PS profile supports external canonical PS references through a receipt. The SBAS profile currently expects both products to be completed local native jobs.
+- Validation protocol `insar-validation-protocol/2` is bound to the normalized candidate before queue submission. It carries separate hashes for candidate, policy, plan, predeclared support/exclusions, preflight inventory, and processing scope. The queue, worker completion receipt, comparison request and final report cross-check the same protocol identity. Explicit non-empty predeclared exclusions are currently rejected; the exact selected support must be declared in the plan.
+- GNSS evidence builder is not in the first numeric product-comparison campaign; it remains a separate next deliverable. No GNSS controls or physical ties are fabricated by these workflows.
+
+## Audit addendum — 2026-12-05
+
+Current source regression results: `tests/test_comparison.py` **29 passed**; the final combined resume/preflight/scene/desktop gate **20 passed in 134.12s**; full repository suite **1951 passed, 20 skipped, 23 subtests passed** in 450.81s. They are source tests; integration fixtures are synthetic. The bundled Windows portable/Setup for this source SHA is not built or accepted, and the report status remains `scientific_readiness=NOT_VALIDATED`, `scientific_acceptance=false`.

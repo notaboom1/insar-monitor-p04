@@ -80,6 +80,129 @@ def _object(value, allowed, required=(), label="object"):
         _fail("JOB_INVALID", f"{label} has missing or unsupported fields")
 
 
+def _canonical_sha256(value):
+    encoded = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+                         allow_nan=False).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _validation_profile(kind):
+    return "PS_PRODUCT_NUMERICAL/1" if kind in ("ps", "safe_ps", "scene_ps") else "SBAS_PRODUCT_NUMERICAL/1"
+
+
+def _validation_support_scope(plan, profile):
+    """Return the exact predeclared observations and datum used by a protocol."""
+    if profile.startswith("PS_"):
+        fields = ("point_ids", "reference_point_id", "reference_date")
+    else:
+        fields = ("grid_id", "pixels", "reference_pixel", "reference_date")
+    if not isinstance(plan, dict) or any(key not in plan for key in fields):
+        _fail("VALIDATION_PROTOCOL_PLAN_INVALID", "observation plan is missing required support or reference fields")
+    return {key: _json_copy(plan[key]) for key in fields}
+
+
+def _validation_protocol_hashes(*, kind, candidate_sha256, inventory_sha256, policy, plan):
+    profile = _validation_profile(kind)
+    support = _validation_support_scope(plan, profile)
+    exclusions = plan.get("predeclared_exclusions", [])
+    if exclusions != []:
+        _fail("VALIDATION_PROTOCOL_PLAN_INVALID", "explicit exclusions are not supported; freeze the exact selected support instead")
+    processing_scope = {"kind": kind, "candidate_specification_sha256": candidate_sha256,
+                        "preflight_inventory_sha256": inventory_sha256}
+    return {"support": support, "predeclared_exclusions": exclusions,
+        "processing_scope": processing_scope,
+        "policy_sha256": _canonical_sha256(policy), "plan_sha256": _canonical_sha256(plan),
+        "support_sha256": _canonical_sha256(support),
+        "exclusions_sha256": _canonical_sha256(exclusions),
+        "processing_scope_sha256": _canonical_sha256(processing_scope)}
+
+
+def _canonical_utc(value, field):
+    if type(value) is not str or len(value) > 40:
+        _fail("VALIDATION_PROTOCOL_INVALID", f"{field} must be a canonical UTC instant")
+    try:
+        instant = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if instant.tzinfo is None or instant.utcoffset() != timezone.utc.utcoffset(instant):
+            raise ValueError("UTC offset required")
+        canonical = instant.astimezone(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
+    except (ValueError, OverflowError) as exc:
+        raise NativePipelineError("VALIDATION_PROTOCOL_INVALID", f"{field} must be a canonical UTC instant") from exc
+    if value != canonical:
+        _fail("VALIDATION_PROTOCOL_INVALID", f"{field} must use canonical microsecond UTC form")
+    return instant.astimezone(timezone.utc)
+
+
+def verify_validation_protocol(specification):
+    """Verify a protocol's immutable binding to one normalized native request."""
+    if type(specification) is not dict:
+        _fail("VALIDATION_PROTOCOL_INVALID", "native specification must be an object")
+    protocol = specification.get("validation_protocol")
+    if protocol is None:
+        return None
+    fields = {"schema_version", "protocol_id", "profile", "bound_at_utc",
+        "candidate_specification_sha256", "preflight_inventory_sha256", "policy", "plan",
+        "policy_sha256", "plan_sha256", "support", "support_sha256",
+        "predeclared_exclusions", "exclusions_sha256", "processing_scope",
+        "processing_scope_sha256", "protocol_sha256"}
+    if type(protocol) is not dict or set(protocol) != fields:
+        _fail("VALIDATION_PROTOCOL_INVALID", "validation_protocol has missing or unsupported fields")
+    kind = specification.get("kind")
+    if protocol.get("schema_version") != "insar-validation-protocol/2":
+        _fail("VALIDATION_PROTOCOL_INVALID", "schema_version must be insar-validation-protocol/2")
+    if (type(protocol.get("protocol_id")) is not str or not protocol["protocol_id"].strip()
+            or len(protocol["protocol_id"]) > 128 or "\0" in protocol["protocol_id"]):
+        _fail("VALIDATION_PROTOCOL_INVALID", "protocol_id must be nonempty text of at most 128 characters")
+    expected_profile = _validation_profile(kind)
+    if protocol.get("profile") != expected_profile:
+        _fail("VALIDATION_PROTOCOL_INVALID", "validation profile does not match the final product kind")
+    _canonical_utc(protocol.get("bound_at_utc"), "bound_at_utc")
+    policy = protocol.get("policy")
+    if (type(policy) is not dict or set(policy) != {"schema_version", "velocity_tolerance_mm_year",
+            "displacement_tolerance_mm", "min_common_points", "frozen_at_utc"}
+            or policy.get("schema_version") != "insar-numerical-policy/1"):
+        _fail("VALIDATION_PROTOCOL_INVALID", "protocol policy must use the exact insar-numerical-policy/1 fields")
+    for field in ("velocity_tolerance_mm_year", "displacement_tolerance_mm"):
+        value = policy.get(field)
+        if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+            _fail("VALIDATION_PROTOCOL_INVALID", f"policy.{field} must be finite and nonnegative")
+    minimum = policy.get("min_common_points")
+    if type(minimum) is not int or not 2 <= minimum <= 100_000:
+        _fail("VALIDATION_PROTOCOL_INVALID", "policy.min_common_points is outside its bounded integer range")
+    frozen_at = _canonical_utc(policy.get("frozen_at_utc"), "policy.frozen_at_utc")
+    bound_at = _canonical_utc(protocol["bound_at_utc"], "bound_at_utc")
+    if frozen_at > bound_at:
+        _fail("VALIDATION_PROTOCOL_INVALID", "policy must be frozen no later than protocol binding")
+    plan = protocol.get("plan")
+    expected_plan = "insar-observation-plan/1" if expected_profile.startswith("PS_") else "insar-sbas-observation-plan/1"
+    if type(plan) is not dict or plan.get("schema_version") != expected_plan:
+        _fail("VALIDATION_PROTOCOL_INVALID", f"protocol plan must use {expected_plan}")
+    body = dict(specification)
+    body.pop("validation_protocol", None)
+    body_hash = _canonical_sha256(body)
+    if protocol.get("candidate_specification_sha256") != body_hash:
+        _fail("VALIDATION_PROTOCOL_SCOPE_MISMATCH", "protocol no longer binds this exact normalized candidate specification")
+    inventory_hash = protocol.get("preflight_inventory_sha256")
+    if type(inventory_hash) is not str or not re.fullmatch(r"[0-9a-f]{64}", inventory_hash):
+        _fail("VALIDATION_PROTOCOL_INVALID", "preflight_inventory_sha256 must be a SHA-256 digest")
+    hashes = _validation_protocol_hashes(kind=kind, candidate_sha256=body_hash,
+        inventory_sha256=inventory_hash, policy=policy, plan=plan)
+    for name, expected in hashes.items():
+        if protocol.get(name) != expected:
+            _fail("VALIDATION_PROTOCOL_HASH_MISMATCH", f"validation protocol {name} changed after binding")
+    protocol_body = {key: value for key, value in protocol.items() if key != "protocol_sha256"}
+    if protocol.get("protocol_sha256") != _canonical_sha256(protocol_body):
+        _fail("VALIDATION_PROTOCOL_HASH_MISMATCH", "protocol contents changed after binding")
+    return _json_copy(protocol)
+
+
+def _apply_validation_protocol(specification, normalized):
+    if "validation_protocol" not in specification:
+        return normalized
+    normalized["validation_protocol"] = _json_copy(specification["validation_protocol"])
+    verify_validation_protocol(normalized)
+    return normalized
+
+
 def _input_path(value, *, directory=False):
     if type(value) is not str or not value or "\0" in value:
         _fail("INPUT_PATH_INVALID", "input paths must be nonempty absolute strings")
@@ -196,7 +319,7 @@ def validate_native_job(spec: dict[str, Any], *, allow_missing_esd_prior: bool =
     if type(seconds) not in (int, float) or not 0 < seconds <= 7 * 86400:
         _fail("TIMEOUT_INVALID", "timeout_seconds must be positive and at most seven days")
     result = {"schema_version": SCHEMA_VERSION, "kind": kind, "timeout_seconds": float(seconds)}
-    common = {"schema_version", "kind", "timeout_seconds"}
+    common = {"schema_version", "kind", "timeout_seconds", "validation_protocol"}
     if kind in ("scene_sbas", "scene_ps"):
         allowed = common | {"preparation_manifests", "acquisition_paths", "asset_root", "dem",
             "pair_config", "grid", "mosaic_config", "pairs", "connections", "atmospheric_files",
@@ -312,7 +435,7 @@ def validate_native_job(spec: dict[str, Any], *, allow_missing_esd_prior: bool =
             if type(spec["scene_build_digest"]) is not str or not re.fullmatch(r"[0-9a-f]{64}", spec["scene_build_digest"]):
                 _fail("ENGINE_BUILD_MISMATCH", "scene_build_digest must be a SHA-256 string")
             result["scene_build_digest"] = spec["scene_build_digest"]
-        return result
+        return _apply_validation_protocol(spec, result)
     if kind in ("sbas", "ps"):
         allowed = common | {"input", "parameters", "input_format" if kind == "sbas" else "stable_control_ids"}
         if kind == "ps":
@@ -336,7 +459,7 @@ def validate_native_job(spec: dict[str, Any], *, allow_missing_esd_prior: bool =
             if "stable_control_ids" in spec:
                 result["stable_control_ids"] = _ids(spec["stable_control_ids"], "stable_control_ids")
             _prepared_ps_temporal_preflight(result["input"], result["parameters"], result["ps_execution"])
-        return result
+        return _apply_validation_protocol(spec, result)
     allowed_safe = common | {"acquisitions", "dem", "reference_date", "pair_config", "bursts", "pairs", "connections", "qualification_policy", "qualification_request"}
     if kind == "safe_ps":
         allowed_safe.add("ps_execution")
@@ -464,7 +587,47 @@ def validate_native_job(spec: dict[str, Any], *, allow_missing_esd_prior: bool =
         if type(connections) is not int or connections < 1:
             _fail("NETWORK_INVALID", "connections must be a positive integer")
         result["connections"] = connections
-    return result
+    return _apply_validation_protocol(spec, result)
+
+
+def bind_validation_protocol(specification, *, protocol_id, policy, plan):
+    """Normalize a candidate and bind its exact request, thresholds and support before submission."""
+    if not isinstance(specification, dict) or "validation_protocol" in specification:
+        _fail("VALIDATION_PROTOCOL_INVALID", "bind an unbound native specification exactly once")
+    if type(protocol_id) is not str or not protocol_id.strip() or len(protocol_id) > 128 or "\0" in protocol_id:
+        _fail("VALIDATION_PROTOCOL_INVALID", "protocol_id must be nonempty text of at most 128 characters")
+    preflight = preflight_native_job(specification)
+    if not preflight.get("ready"):
+        codes = ", ".join(issue.get("code", "UNKNOWN") for issue in preflight.get("blocking_issues", []))
+        _fail("JOB_PREFLIGHT_BLOCKED", f"candidate preflight must pass before protocol binding: {codes}")
+    normalized = preflight["normalized_specification"]
+    try:
+        from ..comparison import _numeric_policy
+        normalized_policy = _numeric_policy(_json_copy(policy))
+    except Exception as exc:
+        raise NativePipelineError("VALIDATION_PROTOCOL_POLICY_INVALID", str(exc)) from exc
+    normalized_plan = _json_copy(plan)
+    expected_profile = _validation_profile(normalized["kind"])
+    expected_plan = "insar-observation-plan/1" if expected_profile.startswith("PS_") else "insar-sbas-observation-plan/1"
+    if type(normalized_plan) is not dict or normalized_plan.get("schema_version") != expected_plan:
+        _fail("VALIDATION_PROTOCOL_PLAN_INVALID", f"plan must use {expected_plan}")
+    bound_at = datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
+    candidate_sha256 = _canonical_sha256(normalized)
+    inventory_sha256 = _canonical_sha256(preflight["inventory"])
+    hashes = _validation_protocol_hashes(kind=normalized["kind"], candidate_sha256=candidate_sha256,
+        inventory_sha256=inventory_sha256, policy=normalized_policy, plan=normalized_plan)
+    core = {"schema_version": "insar-validation-protocol/2", "protocol_id": protocol_id.strip(),
+        "profile": expected_profile, "bound_at_utc": bound_at,
+        "candidate_specification_sha256": candidate_sha256,
+        "preflight_inventory_sha256": inventory_sha256,
+        "policy": normalized_policy, "plan": normalized_plan, **hashes}
+    protocol = {**core, "protocol_sha256": _canonical_sha256(core)}
+    bound = {**normalized, "validation_protocol": protocol}
+    validated = validate_native_job(bound)
+    summary = {key: preflight[key] for key in ("ready", "inventory", "resource_estimate", "warnings")
+        if key in preflight}
+    return {"normalized_specification": validated, "validation_protocol": protocol,
+        "preflight_summary": summary}
 
 
 def _scene_reference_instant(scene_request, requested):
@@ -515,6 +678,62 @@ def _esd_overlap_topology(matches):
     return overlaps
 
 
+
+def _scene_esd_overlap_topology(normalized, scene_request):
+    """Check each scene reference/secondary pair before queueing ESD work.
+
+    Only SAFE annotation/orbit metadata and the DEM are used to match burst
+    footprints; no SLC samples are read during this admission check.
+    """
+    from isce2_s1.coregistration import match_bursts
+    from isce2_s1.geometry import RegularDEM
+    from isce2_s1.pipeline import PairConfig
+    from isce2_s1.safe import read_safe
+
+    pair = PairConfig(**normalized["pair_config"])
+    terrain = RegularDEM.load(normalized["dem"], height_reference="ELLIPSOIDAL_H")
+    inventory, missing = {}, []
+    for swath in scene_request["swaths"]:
+        acquisition_dates = scene_request["acquisition_dates"][swath]
+        acquisition_by_date = {date: acquisition_id
+            for acquisition_id, date in acquisition_dates.items()}
+        reference_id = scene_request["master_acquisition_ids"][swath]
+        reference_date = scene_request["reference_date"]
+        if acquisition_by_date.get(reference_date) != reference_id:
+            _fail("SCENE_REFERENCE_MISMATCH", f"{swath} reference acquisition does not match its prepared date")
+        paths = normalized["acquisition_paths"][swath]
+
+        def load_acquisition(acquisition_id):
+            item = paths.get(acquisition_id)
+            if not isinstance(item, dict) or "safe" not in item:
+                _fail("SCENE_ACQUISITION_PATHS", f"{swath} has no SAFE path for acquisition {acquisition_id}")
+            swath_data = read_safe(item["safe"], swath, pair.polarization, item.get("orbit"))
+            if swath_data.acquisition_id != acquisition_id:
+                _fail("SCENE_ACQUISITION_MISMATCH", f"{swath} SAFE path does not match acquisition {acquisition_id}")
+            return swath_data
+
+        reference = load_acquisition(reference_id)
+        for date in scene_request["dates"]:
+            if date == reference_date:
+                continue
+            secondary_id = acquisition_by_date.get(date)
+            if secondary_id is None:
+                _fail("SCENE_ACQUISITION_MISMATCH", f"{swath} has no acquisition bound to date {date}")
+            secondary = load_acquisition(secondary_id)
+            matches = match_bursts(reference, secondary, terrain)
+            overlaps = _esd_overlap_topology(matches)
+            scope = f"{swath}/{secondary_id}"
+            inventory[scope] = {"reference_acquisition_id": reference_id,
+                "secondary_acquisition_id": secondary_id,
+                "matched_burst_pairs": [[rb.index, sb.index] for rb, sb in matches],
+                "adjacent_overlaps": overlaps}
+            if not overlaps:
+                missing.append({"code": "ESD_OVERLAP_REQUIRED",
+                    "message": (f"ESD scene scope {swath}/{secondary_id} needs at least two matching adjacent bursts "
+                                "with positive common sensing-time overlap; explicitly choose geometry for single-burst work")})
+    return inventory, missing
+
+
 def _preflight_scene_job(normalized, plan):
     try:
         from isce2_s1.mosaic import GeoGrid, MosaicConfig
@@ -539,6 +758,12 @@ def _preflight_scene_job(normalized, plan):
             _fail("SCENE_PARAMETERS_MISMATCH", "Submitted scene request differs from the installed host's canonical parameters")
         normalized["scene_request"] = scene_request
         normalized["scene_build_digest"] = build_digest
+        overlap_inventory = None
+        if PairConfig(**normalized["pair_config"]).coregistration == "esd":
+            overlap_inventory, overlap_issues = _scene_esd_overlap_topology(normalized, scene_request)
+            if overlap_issues:
+                plan["ready"] = False
+                plan["blocking_issues"].extend(overlap_issues)
         if normalized["kind"] == "scene_sbas":
             normalized["parameters"]["reference_epoch"] = _scene_reference_instant(
                 scene_request, normalized["parameters"]["reference_epoch"])
@@ -547,6 +772,8 @@ def _preflight_scene_job(normalized, plan):
             "acquisition_instants_utc": scene_request["acquisition_instants_utc"],
             "grid": scene_request["parameters"]["grid"], "scene_preparation_id": scene_request["scene_preparation_id"],
             "export": "geographic_mintpy_inputs" if normalized["kind"] == "scene_sbas" else "geographic_ps_candidates"}
+        if overlap_inventory is not None:
+            plan["inventory"]["esd_adjacent_overlap_by_swath_acquisition"] = overlap_inventory
         pixels = normalized["grid"]["width"] * normalized["grid"]["height"]
         plan["resource_estimate"] = {"method": "common_geographic_scene_grid_upper_bound",
             "grid_pixels": pixels, "grid_shape": [normalized["grid"]["height"], normalized["grid"]["width"]],
@@ -594,6 +821,19 @@ def _preflight_scene_job(normalized, plan):
     return plan
 
 
+def _verify_preflight_protocol_inventory(plan):
+    """Ensure queue-time and worker-time inventories match the preregistration."""
+    protocol = plan.get("normalized_specification", {}).get("validation_protocol")
+    if plan.get("ready") and protocol is not None:
+        inventory = plan.get("inventory")
+        observed = _canonical_sha256(inventory) if isinstance(inventory, dict) else None
+        if observed != protocol.get("preflight_inventory_sha256"):
+            plan["ready"] = False
+            plan.setdefault("blocking_issues", []).append({"code": "VALIDATION_PROTOCOL_SCOPE_MISMATCH",
+                "message": "Input inventory differs from the inventory frozen before candidate submission"})
+    return plan
+
+
 def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
     """Inventory a local job before queueing; SAFE mode reads metadata, never SLC pixels."""
     normalized = validate_native_job(spec, allow_missing_esd_prior=True)
@@ -601,7 +841,7 @@ def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
             "ready": True, "blocking_issues": [], "warnings": [],
             "normalized_specification": normalized}
     if normalized["kind"] in ("scene_sbas", "scene_ps"):
-        return _preflight_scene_job(normalized, plan)
+        return _verify_preflight_protocol_inventory(_preflight_scene_job(normalized, plan))
     if not normalized["kind"].startswith("safe_"):
         plan["inventory"] = {"input": normalized["input"], "mode": "prepared_product_header"}
         if normalized["kind"] == "ps":
@@ -627,7 +867,7 @@ def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
                 "max_working_memory_mb": normalized["parameters"]["max_working_memory_mb"],
                 "max_tile_points": execution.get("tile_config", {}).get("max_tile_points"),
                 "max_merge_memory_mb": execution.get("tile_config", {}).get("max_merge_memory_mb")}
-        return plan
+        return _verify_preflight_protocol_inventory(plan)
 
     from isce2_s1.coregistration import match_bursts, validate_pair
     from isce2_s1.esd_prior import prior_for_pair
@@ -849,7 +1089,7 @@ def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
             max_tile_points=execution.get("tile_config", {}).get("max_tile_points"),
             max_merge_memory_mb=execution.get("tile_config", {}).get("max_merge_memory_mb"))
     plan["ready"] = not plan["blocking_issues"]
-    return plan
+    return _verify_preflight_protocol_inventory(plan)
 
 
 class _Job:
@@ -1568,7 +1808,12 @@ def _safe_ps_stack(root, manifest, burst, settings, job, *, working_directory,
     def track(path):
         candidate = Path(path)
         try:
-            relative = candidate.relative_to(root).as_posix()
+            # Resolve both sides before containment checks. Windows may spell
+            # one temp directory through an 8.3 alias in ``root`` and its long
+            # user name in paths read back from the SAFE manifest.
+            resolved_root = Path(root).resolve(strict=True)
+            resolved_candidate = candidate.resolve(strict=True)
+            relative = resolved_candidate.relative_to(resolved_root).as_posix()
         except ValueError as exc:
             raise NativePipelineError("SAFE_STACK_INVALID", "a SAFE stack source escaped its root") from exc
         path = _owned(root, relative)
@@ -2357,8 +2602,12 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
                             geometry_record = _record(geometry_asset, job)
                             if geometry_record["sha256"] != contract.get("geometry_asset", {}).get("sha256"):
                                 _fail("GEOMETRY_ASSET_HASH_MISMATCH", "SAFE geometry asset changed after export")
+                            # Preserve the manifest's root-relative path rather than deriving it
+                            # from resolved absolute paths. On Windows, the same temp directory
+                            # can resolve once through its long user name and once through its
+                            # 8.3 alias, making pathlib.relative_to reject equivalent locations.
                             contract = {**contract, "geometry_asset": {**contract["geometry_asset"],
-                                "path_relative_to_job": geometry_asset.relative_to(target).as_posix()}}
+                                "path_relative_to_job": (Path("safe_stack") / bundle["geometryRadar"]).as_posix()}}
                         contract_record = _persist_geometry_time_contract(directory, contract, job, resume=resume)
                         commit_stage(stage_key, receipt_sha256=sha256_file(directory / "run.json"),
                             data_sha256=sha256_file(directory / "native_sbas.h5"), contract_descriptor=contract_record)
@@ -2437,6 +2686,7 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
         job.emit({"stage": "FINALIZING", "products": len(products)})
         receipt = {"schema_version": RESULT_SCHEMA_VERSION, "state": "COMPLETED", "kind": kind,
             "products": products, "elapsed_seconds": time.monotonic() - started,
+            "validation_protocol": spec.get("validation_protocol"),
             "scientific_readiness": "NOT_VALIDATED", "scientific_acceptance": False,
             "sources": [{key: item[key] for key in ("path", "bytes", "sha256")} for item in records]}
         receipt_path = target / "job.json"
@@ -2446,9 +2696,24 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
             retained_receipt = _read_json(receipt_path)
             if not isinstance(retained_receipt, dict):
                 _fail("RESUME_CHECKPOINT_CORRUPT", "retained native job receipt is invalid")
-            expected_identity, retained_identity = dict(receipt), dict(retained_receipt)
-            expected_identity.pop("elapsed_seconds", None)
-            retained_identity.pop("elapsed_seconds", None)
+            def resume_identity(value):
+                identity = dict(value)
+                identity.pop("elapsed_seconds", None)
+                products = identity.get("products")
+                if isinstance(products, list):
+                    normalized_products = []
+                    for product in products:
+                        if isinstance(product, dict) and isinstance(product.get("artifacts"), list):
+                            artifacts = sorted(product["artifacts"], key=lambda item: (
+                                str(item.get("filename", "")), str(item.get("sha256", "")),
+                                str(item.get("bytes", ""))) if isinstance(item, dict) else ("", "", ""))
+                            product = {**product, "artifacts": artifacts}
+                        normalized_products.append(product)
+                    identity["products"] = normalized_products
+                return identity
+
+            expected_identity = resume_identity(receipt)
+            retained_identity = resume_identity(retained_receipt)
             if retained_identity != expected_identity:
                 _fail("RESUME_CHECKPOINT_CORRUPT", "retained native job receipt conflicts with this attempt")
             receipt = retained_receipt

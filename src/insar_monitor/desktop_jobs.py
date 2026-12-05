@@ -312,6 +312,24 @@ def _completion_inventory(directory, record, result):
         raise ValueError("Worker result has an invalid completion contract")
     if sha256_file(directory / "request.json") != record["request_sha256"]:
         raise ValueError("Submitted request changed during processing")
+    specification = read_json(directory / "request.json")
+    protocol = specification.get("validation_protocol")
+    if (result.get("validation_protocol") != protocol
+            or record.get("validation_protocol") != protocol
+            or record.get("validation_protocol_sha256") != (protocol.get("protocol_sha256") if protocol else None)
+            or record.get("candidate_specification_sha256") != (protocol.get("candidate_specification_sha256") if protocol else None)):
+        raise ValueError("Worker result lost or changed the immutable validation protocol")
+    if protocol is not None:
+        preflight_path = directory / "preflight.json"
+        if sha256_file(preflight_path) != record.get("preflight_sha256"):
+            raise ValueError("Submitted preflight inventory changed during processing")
+        preflight = read_json(preflight_path)
+        if preflight.get("normalized_specification", {}).get("validation_protocol") != protocol:
+            raise ValueError("Preflight did not retain the candidate validation protocol")
+        from .processing.native_pipeline import _canonical_sha256, verify_validation_protocol
+        verify_validation_protocol(specification)
+        if _canonical_sha256(preflight.get("inventory")) != protocol.get("preflight_inventory_sha256"):
+            raise ValueError("Preflight inventory differs from the validation protocol scope")
     if read_json(directory / "output" / "job.json") != result:
         raise ValueError("Worker result disagrees with the pipeline receipt")
     products, names = [], set()
@@ -587,6 +605,9 @@ class LocalJobQueue:
             record = {"id": job_id, "label": label.strip() or specification["kind"].upper(),
                 "kind": specification["kind"], "state": "QUEUED", "created_utc": utc_now(),
                 "started_utc": None, "finished_utc": None, "scientific_readiness": "NOT_VALIDATED",
+                "validation_protocol": specification.get("validation_protocol"),
+                "validation_protocol_sha256": (specification.get("validation_protocol") or {}).get("protocol_sha256"),
+                "candidate_specification_sha256": (specification.get("validation_protocol") or {}).get("candidate_specification_sha256"),
                 "attempt": 0, "attempts": [],
                 "request_sha256": sha256_file(directory / "request.json"),
                 "preflight_sha256": sha256_file(directory / "preflight.json")}
@@ -603,6 +624,7 @@ class LocalJobQueue:
                 or not isinstance(body.get("plan"), dict)):
             raise ValueError("Supply candidate, reference, frozen policy, and observation plan objects")
         selections, product_kinds = {}, {}
+        candidate_record = None
         for role in ("candidate",):
             selection = body[role]
             if set(selection) != {"job_id", "product_index"}:
@@ -613,14 +635,41 @@ class LocalJobQueue:
             if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < 16:
                 raise ValueError(f"{role}.product_index is outside its bounded range")
             record = self.get(job_id)
-            if record.get("state") != "COMPLETED" or record.get("kind") not in {"ps", "sbas"}:
-                raise ValueError(f"{role} must select a completed native PS or SBAS job")
+            if (record.get("state") != "COMPLETED"
+                    or record.get("kind") not in {"ps", "sbas", "safe_ps", "safe_sbas", "scene_ps", "scene_sbas"}):
+                raise ValueError(f"{role} must select a completed supported native product job")
+            candidate_record = record
             products = record.get("result", {}).get("products", [])
+            parent_kind = record["kind"]
+            expected_kind = {"ps": "ps", "safe_ps": "ps", "scene_ps": "ps",
+                             "sbas": "sbas", "safe_sbas": "sbas", "scene_sbas": "sbas"}[parent_kind]
             if (not isinstance(products, list) or index >= len(products)
-                    or products[index].get("kind") != record["kind"]):
-                raise ValueError(f"{role} must select a completed final {record['kind'].upper()} product")
+                    or not isinstance(products[index], dict) or products[index].get("kind") != expected_kind):
+                raise ValueError(f"{role} must select a completed final {expected_kind.upper()} product")
             selections[role] = {"job_id": job_id, "product_index": index}
-            product_kinds[role] = record["kind"]
+            product_kinds[role] = expected_kind
+        from .processing.native_pipeline import _canonical_sha256, verify_validation_protocol
+        candidate_directory = self._directory(selections["candidate"]["job_id"])
+        candidate_specification = read_json(candidate_directory / "request.json")
+        try:
+            protocol = verify_validation_protocol(candidate_specification)
+        except ValueError as exc:
+            raise ValueError(f"Candidate validation protocol is invalid: {exc}") from exc
+        if protocol is None:
+            raise ValueError("Candidate has no preregistered validation protocol; bind policy and plan before running it")
+        expected_profile = "PS_PRODUCT_NUMERICAL/1" if product_kinds["candidate"] == "ps" else "SBAS_PRODUCT_NUMERICAL/1"
+        if protocol["profile"] != expected_profile:
+            raise ValueError("Candidate validation protocol profile does not match its final product")
+        try:
+            bound_at = datetime.fromisoformat(protocol["bound_at_utc"].replace("Z", "+00:00"))
+            created_at = datetime.fromisoformat(candidate_record["created_utc"].replace("Z", "+00:00"))
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("Candidate protocol binding or submission timestamp is invalid") from exc
+        if bound_at > created_at:
+            raise ValueError("Candidate validation protocol was bound after candidate submission")
+        if (_canonical_sha256(body["policy"]) != _canonical_sha256(protocol["policy"])
+                or _canonical_sha256(body["plan"]) != _canonical_sha256(protocol["plan"])):
+            raise ValueError("Comparison policy and observation plan must exactly match the candidate's immutable protocol")
         reference = body["reference"]
         if reference.get("source_kind") == "independent_ps_reference":
             required = {"source_kind", "reference_id", "product_directory", "data_sha256",
@@ -656,6 +705,18 @@ class LocalJobQueue:
                 raise ValueError("PS reference engine identity is invalid")
             selections["reference"] = reference
             product_kinds["reference"] = "ps"
+        elif reference.get("source_kind") == "external_sbas_reference":
+            required = {"source_kind", "schema_version", "reference_id", "product_directory",
+                "timeseries_file", "timeseries_sha256", "velocity_file", "velocity_sha256",
+                "mask_file", "mask_sha256", "receipt_file", "receipt_sha256",
+                "geometry_time_contract_file", "geometry_time_contract_sha256", "geometry_assets",
+                "source_input_sha256", "configuration_sha256", "spatial_reference", "engine"}
+            if set(reference) != required or reference.get("schema_version") != "insar-mintpy-sbas-reference/1":
+                raise ValueError("External SBAS reference descriptor must use insar-mintpy-sbas-reference/1")
+            if product_kinds["candidate"] != "sbas":
+                raise ValueError("External SBAS references can only be paired with an SBAS candidate")
+            selections["reference"] = reference
+            product_kinds["reference"] = "sbas"
         else:
             if product_kinds["candidate"] == "ps":
                 raise ValueError("A PS candidate requires an independent PS reference descriptor with a verified receipt")
@@ -667,11 +728,12 @@ class LocalJobQueue:
             if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < 16:
                 raise ValueError("reference.product_index is outside its bounded range")
             record = self.get(job_id)
-            if record.get("state") != "COMPLETED" or record.get("kind") != "sbas":
-                raise ValueError("SBAS reference must select a completed native SBAS job")
+            if (record.get("state") != "COMPLETED"
+                    or record.get("kind") not in {"sbas", "safe_sbas", "scene_sbas"}):
+                raise ValueError("SBAS reference must select a completed native SBAS product job")
             products = record.get("result", {}).get("products", [])
             if (not isinstance(products, list) or index >= len(products)
-                    or products[index].get("kind") != "sbas"):
+                    or not isinstance(products[index], dict) or products[index].get("kind") != "sbas"):
                 raise ValueError("reference must select a completed final SBAS product")
             selections["reference"] = {"job_id": job_id, "product_index": index}
             product_kinds["reference"] = "sbas"

@@ -126,13 +126,16 @@ function Install-And-Verify([string]$Label, $BuildReport) {
     $acceptance = Get-Content -LiteralPath $acceptancePath -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($acceptance.status -ne 'WINDOWS_BUNDLE_RUNTIME_ACCEPTANCE_PASSED' -or
         -not $acceptance.native_launcher_automated_execution -or
-        -not $acceptance.http_worker_job) {
+        -not $acceptance.http_worker_job -or
+        $acceptance.external_sbas_comparison.decision -ne 'NUMERICAL_PASS' -or
+        -not $acceptance.observation_exports.json_sha256 -or
+        -not $acceptance.validation_protocol.protocol_sha256) {
         throw "$Label did not complete the private runtime, actual launcher and HTTP worker acceptance."
     }
     return $acceptance
 }
 
-function Invoke-InstalledBrowserAcceptance {
+function Invoke-InstalledBrowserAcceptance([string]$ComparisonInputPath) {
     $session = [Microsoft.PowerShell.Commands.WebRequestSession]::new()
     $serverProcess = $null
     $browserProcess = $null
@@ -180,7 +183,9 @@ function Invoke-InstalledBrowserAcceptance {
             $browserSession = [ordered]@{ origin = $origin; session_cookie = [string]$sessionCookie[0].Value }
             [IO.File]::WriteAllText($browserSessionFile, ($browserSession | ConvertTo-Json -Compress), [Text.UTF8Encoding]::new($false))
             $browserArguments = @('-I','-B','-u',('"' + $browserScript + '"'), '--output',
-                ('"' + $browserOutput + '"'), '--external-session-file',('"' + $browserSessionFile + '"'))
+                ('"' + $browserOutput + '"'), '--external-session-file',('"' + $browserSessionFile + '"'),
+                '--bundle-dir',('"' + $installDirectory + '"'), '--acceptance-driver',('"' + $driver + '"'),
+                '--comparison-input',('"' + $ComparisonInputPath + '"'))
             $browserProcess = Start-Process -FilePath $browserPython -ArgumentList $browserArguments `
                 -WorkingDirectory $sourceRoot -WindowStyle Hidden -PassThru `
                 -RedirectStandardOutput $browserStdout -RedirectStandardError $browserStderr
@@ -195,8 +200,10 @@ function Invoke-InstalledBrowserAcceptance {
             $browserReport = Get-Content -LiteralPath $browserReportPath -Raw -Encoding UTF8 | ConvertFrom-Json
             if ($browserReport.status -ne 'PASS' -or
                 $browserReport.windows_execution -ne 'INSTALLED_BUNDLE_BROWSER_WORKER_PASS' -or
-                $browserReport.independent_viewer_check.status -ne 'PASSED') {
-                throw 'Installed browser driver did not pass the independent map identity check.'
+                $browserReport.independent_viewer_check.status -ne 'PASSED' -or
+                $browserReport.installed_comparison_ui.decision -ne 'NUMERICAL_PASS' -or
+                -not $browserReport.installed_comparison_ui.validation_protocol_sha256) {
+                throw 'Installed browser driver did not pass the map identity and preregistered comparison UI checks.'
             }
         }
         else {
@@ -235,6 +242,7 @@ function Invoke-InstalledBrowserAcceptance {
             log_job_id = [string]$jobB[0].id
             distinct_map_max_difference_mm_year = $maxDifference
             installed_ui_report = if ($null -ne $browserReport) { $browserReport.independent_viewer_check } else { $null }
+            comparison_ui_report = if ($null -ne $browserReport) { $browserReport.installed_comparison_ui } else { $null }
         }
     }
     finally {
@@ -296,8 +304,12 @@ try {
         direct_bundled_job = $runtimeReport.direct_bundled_job
         http_worker_job = $runtimeReport.http_worker_job
         http_viewer = $runtimeReport.http_viewer
+        observation_exports = $runtimeReport.observation_exports
+        validation_protocol = $runtimeReport.validation_protocol
+        external_sbas_comparison = $runtimeReport.external_sbas_comparison
+        comparison_input_fixture = $runtimeReport.comparison_input_fixture
     }
-    Invoke-InstalledBrowserAcceptance
+    Invoke-InstalledBrowserAcceptance -ComparisonInputPath $runtimeReport.comparison_input_fixture.path
 
     $jobsDirectory = Join-Path $userDataDirectory 'jobs'
     New-Item -ItemType Directory -Path $jobsDirectory -Force | Out-Null

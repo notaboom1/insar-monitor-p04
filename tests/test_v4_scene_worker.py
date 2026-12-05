@@ -12,8 +12,10 @@ import tifffile
 
 from fixtures import DEFAULT_TIME, make_eof, synthetic_orbit
 from insar_monitor.processing.isce2_embedded import preparation_digest
+from insar_monitor.processing.native_pipeline import preflight_native_job
 from insar_monitor.processing.isce2_scene_embedded import installed_scene_build_digest
 from insar_monitor.processing.native_sbas_workflow import STATUS_CODES
+from isce2_s1.esd_prior import normalize_esd_prior
 from isce2_s1.mosaic import MosaicConfig
 from isce2_s1.safe import read_safe
 from test_native_desktop import (ORIGIN, TOKEN, assert_observation_bundle_parity,
@@ -51,12 +53,12 @@ def _write_scene_raster(path, values, nodata):
         "geotransform": [-10., scale, 0., 10., 0., -scale], "grid_id": "V4_SYNTHETIC_GRID"}
 
 
-def _scene_spec(tmp_path, kind, *, ps_mode="standard"):
+def _scene_spec(tmp_path, kind, *, ps_mode="standard", bursts=1):
     epochs = 5 if kind == "scene_ps" else 3
     phases = (0., .1, .2, .3, .4) if kind == "scene_ps" else (0., .4, .9)
     root = tmp_path / "scene-assets"
     root.mkdir()
-    safes, _, grid = multi_scenes(root, phases=phases, bursts=1, swaths=("IW2",))
+    safes, _, grid = multi_scenes(root, phases=phases, bursts=bursts, swaths=("IW2",))
     raster_shape = (80, 80)
     dem = root / "synthetic-ellipsoid-dem.tif"
     mask = root / "synthetic-valid-mask.tif"
@@ -155,6 +157,55 @@ def _scene_spec(tmp_path, kind, *, ps_mode="standard"):
     return spec, grid
 
 
+@pytest.mark.parametrize(
+    ("kind", "bursts", "ready"),
+    [
+        ("scene_sbas", 1, False),
+        ("scene_ps", 1, False),
+        ("scene_sbas", 2, True),
+        ("scene_ps", 2, True),
+    ],
+)
+def test_scene_esd_overlap_is_admitted_before_queueing(tmp_path, kind, bursts, ready):
+    spec, _ = _scene_spec(tmp_path, kind, bursts=bursts)
+    manifest_path = Path(spec["preparation_manifests"]["IW2"])
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    reference_id = manifest["master_selection"]["master_acquisition_id"]
+    prior = {
+        "schema_version": "isce2-s1-esd-prior/1",
+        "axis": "secondary_azimuth_sampling_row",
+        "source": {
+            "kind": "external_estimator",
+            "method": "synthetic acceptance fixture",
+            "reference": "test-only",
+            "created_utc": "2000-01-01T00:00:00Z",
+        },
+        "pairs": [
+            {
+                "reference_acquisition_id": reference_id,
+                "secondary_acquisition_id": item["acquisition_id"],
+                "center_pixels": 0.0,
+                "half_width_pixels": 0.05,
+            }
+            for item in manifest["acquisitions"]
+            if item["acquisition_id"] != reference_id
+        ],
+    }
+    spec["pair_config"].update(coregistration="esd", esd_prior=normalize_esd_prior(prior))
+    manifest["parameters"]["isce2_s1"] = spec["pair_config"]
+    manifest["preparation_id"] = preparation_digest(manifest)
+    manifest_path.write_text(json.dumps(manifest, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+
+    result = preflight_native_job(spec)
+    assert result["ready"] is ready, result["blocking_issues"]
+    if ready:
+        scopes = result["inventory"]["esd_adjacent_overlap_by_swath_acquisition"]
+        assert scopes
+        assert all(scope["adjacent_overlaps"] for scope in scopes.values())
+    else:
+        assert any(issue["code"] == "ESD_OVERLAP_REQUIRED" for issue in result["blocking_issues"])
+
+
 def _run_scene_job(tmp_path, monkeypatch, kind, *, ps_mode="standard"):
     use_source_tree_for_worker(monkeypatch)
     spec, grid = _scene_spec(tmp_path, kind, ps_mode=ps_mode)
@@ -181,6 +232,10 @@ def _run_scene_job(tmp_path, monkeypatch, kind, *, ps_mode="standard"):
         assert contract["time"]["axis_time_basis"] == "UTC_INSTANT"
         assert len(contract["time"]["acquisition_instants_utc"]) == (5 if kind == "scene_ps" else 3)
         descriptor = record["completion"]["products"][0]
+        from insar_monitor.desktop_comparison import completed_product_descriptor
+        comparison_descriptor = completed_product_descriptor(client.app.state.queue.root, job_id, 0)
+        assert comparison_descriptor["parent_job_kind"] == kind
+        assert comparison_descriptor["product_kind"] == descriptor["kind"]
 
         if kind == "scene_sbas":
             assert map_response.json()["kind"] == "raster"
@@ -250,12 +305,28 @@ def test_v4_actual_completed_sbas_workers_produce_verified_comparison_report(tmp
     with client_for(tmp_path) as client:
         headers = authenticate(client)
         jobs = []
+        policy = {"schema_version": "insar-numerical-policy/1",
+            "velocity_tolerance_mm_year": .5, "displacement_tolerance_mm": 1.,
+            "min_common_points": 4, "frozen_at_utc": "2024-01-01T00:00:00.000000Z"}
         for role in ("candidate", "reference"):
             inputs = tmp_path / role
             inputs.mkdir()
             spec, _ = contracted_sbas_specification(inputs, exact_time=True)
             preflight = client.post("/api/preflight", json={"specification": spec}, headers=headers)
             assert preflight.status_code == 200 and preflight.json()["ready"] is True
+            if role == "candidate":
+                from insar_monitor.processing.native_sbas_io import StackReader
+                with StackReader(spec["input"]) as reader:
+                    input_contract = reader.metadata["geometry_time_contract"]
+                plan = {"schema_version": "insar-sbas-observation-plan/1",
+                    "plan_id": "v4-actual-worker-sbas-plan", "grid_id": input_contract["grid_id"],
+                    "pixels": [[0, 1], [0, 2], [1, 1], [1, 2]],
+                    "reference_pixel": [0, 2], "reference_date": input_contract["time"]["date_labels"][0]}
+                bound = client.post("/api/validation-protocol/bind", headers=headers, json={
+                    "specification": preflight.json()["normalized_specification"],
+                    "protocol_id": "v4-actual-worker-sbas-preregistration", "policy": policy, "plan": plan})
+                assert bound.status_code == 200, bound.text
+                spec = bound.json()["normalized_specification"]
             submitted = client.post("/api/jobs", json={"specification": spec, "label": f"V4 {role}"},
                                     headers=headers)
             assert submitted.status_code == 201, submitted.text
@@ -268,13 +339,7 @@ def test_v4_actual_completed_sbas_workers_produce_verified_comparison_report(tmp
         comparison = client.post("/api/comparisons", headers=headers, json={
             "candidate": {"job_id": jobs[0], "product_index": 0},
             "reference": {"job_id": jobs[1], "product_index": 0},
-            "policy": {"schema_version": "insar-numerical-policy/1",
-                "velocity_tolerance_mm_year": .5, "displacement_tolerance_mm": 1.,
-                "min_common_points": 4, "frozen_at_utc": "2026-12-04T00:00:00Z"},
-            "plan": {"schema_version": "insar-sbas-observation-plan/1",
-                "plan_id": "v4-actual-worker-sbas-plan", "grid_id": contract["grid_id"],
-                "pixels": [[0, 1], [0, 2], [1, 1], [1, 2]],
-                "reference_pixel": [0, 2], "reference_date": contract["time"]["date_labels"][0]},
+            "policy": policy, "plan": plan,
         })
         assert comparison.status_code == 201, comparison.text
         report_job = finish(client.app.state.queue, comparison.json()["id"], timeout=60)

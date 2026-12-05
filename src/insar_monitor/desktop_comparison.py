@@ -80,7 +80,7 @@ def completed_product_descriptor(queue_root: Path, job_id: str, product_index: i
     record = read_json(directory / "job.json")
     result = read_json(directory / "result.json")
     if (record.get("id") != job_id or record.get("state") != "COMPLETED"
-            or record.get("kind") not in {"ps", "sbas"}):
+            or record.get("kind") not in {"ps", "sbas", "safe_ps", "safe_sbas", "scene_ps", "scene_sbas"}):
         raise ValueError("Selected job is not a completed native PS or SBAS job")
     inventory = _completion_inventory(directory, record, result)
     products = result.get("products")
@@ -88,14 +88,17 @@ def completed_product_descriptor(queue_root: Path, job_id: str, product_index: i
         raise ValueError("Selected completed job has no product at this index")
     product = products[product_index]
     product_inventory = inventory["products"][product_index]
-    if product.get("kind") != record["kind"] or product_inventory.get("kind") != record["kind"]:
-        raise ValueError("Selected completed product does not match its job kind")
+    expected_kind = {"ps": "ps", "safe_ps": "ps", "scene_ps": "ps",
+                     "sbas": "sbas", "safe_sbas": "sbas", "scene_sbas": "sbas"}[record["kind"]]
+    if product.get("kind") != expected_kind or product_inventory.get("kind") != expected_kind:
+        raise ValueError("Selected completed product kind does not match its parent job")
     output_directory = directory / "output"
     product_directory = owned_product_directory(output_directory, product["directory"])
     contract_path = product_directory / "geometry_time_contract.json"
     contract = read_json(contract_path, limit=65536)
     source_request = read_json(directory / "request.json")
     descriptor = {"source_kind": "insar_monitor_job", "job_id": job_id,
+        "parent_job_kind": record["kind"], "product_kind": product["kind"],
         "job_directory": str(directory), "product_index": product_index,
         "job_record_sha256": _sha256(directory / "job.json"),
         "job_result_sha256": inventory["result_sha256"],
@@ -103,8 +106,9 @@ def completed_product_descriptor(queue_root: Path, job_id: str, product_index: i
         "data_sha256": product_inventory["data_sha256"],
         "receipt_sha256": product_inventory["receipt_sha256"],
         "geometry_time_contract_sha256": product_inventory["geometry_time_contract"]["sha256"],
-        "geometry_assets": _geometry_assets(product_directory, output_directory, product, source_request, contract)}
-    if record["kind"] == "ps":
+        "geometry_assets": _geometry_assets(product_directory, output_directory, product, source_request, contract),
+        "validation_protocol": source_request.get("validation_protocol")}
+    if product["kind"] == "ps":
         import h5py
         data_path = product_directory / "result.h5"
         with h5py.File(data_path, "r") as handle:
@@ -143,21 +147,22 @@ def run_desktop_comparison(directory: Path, specification: dict) -> dict:
         raise ValueError("Desktop comparison job is missing its selected product identities")
     candidate = completed_product_descriptor(queue_root, candidate_selection.get("job_id"),
                                              candidate_selection.get("product_index"))
-    source_candidate = read_json(Path(candidate["job_directory"]) / "job.json")
-    candidate_kind = source_candidate.get("kind")
+    candidate_kind = candidate["product_kind"]
     if candidate_kind == "ps":
         if reference_selection.get("source_kind") != "independent_ps_reference":
             raise ValueError("A PS candidate requires an independent PS reference descriptor")
         reference = reference_selection
         profile = "PS_PRODUCT_NUMERICAL/1"
     elif candidate_kind == "sbas":
-        reference = completed_product_descriptor(queue_root, reference_selection.get("job_id"),
-                                                 reference_selection.get("product_index"))
-        source_reference = read_json(Path(reference["job_directory"]) / "job.json")
-        if (source_reference.get("kind") != "sbas"
-                or (candidate["job_id"] == reference["job_id"]
-                    and candidate["product_index"] == reference["product_index"])):
-            raise ValueError("SBAS candidate and reference must be distinct completed SBAS products")
+        if isinstance(reference_selection, dict) and reference_selection.get("source_kind") == "external_sbas_reference":
+            reference = reference_selection
+        else:
+            reference = completed_product_descriptor(queue_root, reference_selection.get("job_id"),
+                                                     reference_selection.get("product_index"))
+            if (reference.get("product_kind") != "sbas"
+                    or (candidate["job_id"] == reference["job_id"]
+                        and candidate["product_index"] == reference["product_index"])):
+                raise ValueError("SBAS candidate and reference must be distinct completed SBAS products")
         profile = "SBAS_PRODUCT_NUMERICAL/1"
     else:
         raise ValueError("Desktop comparisons support completed native PS or SBAS candidates")
@@ -165,7 +170,8 @@ def run_desktop_comparison(directory: Path, specification: dict) -> dict:
         raise ValueError("Selected products do not expose a verified engine identity")
     request = {"schema_version": "insar-comparison-request/1", "profile": profile,
         "candidate": candidate, "reference": reference,
-        "policy": specification.get("policy"), "plan": specification.get("plan")}
+        "policy": specification.get("policy"), "plan": specification.get("plan"),
+        "validation_protocol_sha256": (candidate.get("validation_protocol") or {}).get("protocol_sha256")}
     request_path = directory / "comparison-request.json"
     atomic_json(request_path, request)
     report_directory = directory.parent.parent / "comparison-reports"
