@@ -6,7 +6,7 @@ page requests are permitted, and this driver alone makes no Windows claim.
 Outputs are written to a NEW evidence directory, separate from historical QA.
 """
 from __future__ import annotations
-import argparse,json,math,os,re,shutil,subprocess,sys,time
+import argparse,hashlib,json,math,os,re,shutil,subprocess,sys,time
 from pathlib import Path
 
 
@@ -42,7 +42,7 @@ def candidate_diagnostics(page, origin, label):
             queue = {"http_status": response.status, "body": response.text()[:2000]}
     except Exception as exc:
         queue = {"diagnostic_error": str(exc)}
-    card = page.locator(".job").filter(has_text=label)
+    card = page.locator(".job").filter(has=page.locator(".job-name").get_by_text(label, exact=True))
     state = ""
     try:
         if card.count():
@@ -78,7 +78,7 @@ def wait_for_candidate(page, origin, label, report, timeout=120000):
             f"{json.dumps(diagnostic, ensure_ascii=False)}"
         ) from exc
     diagnostic = candidate_diagnostics(page, origin, label)
-    card = page.locator(".job").filter(has_text=label)
+    card = page.locator(".job").filter(has=page.locator(".job-name").get_by_text(label, exact=True))
     if not card.count() or not card.locator(".job-state.COMPLETED").count():
         report["candidate_submission_diagnostic"] = diagnostic
         raise RuntimeError(
@@ -148,6 +148,134 @@ def click_raster_cell(page, job_id, map_data, row, column):
         'pixel_request_http_status': response.status}
 
 
+def run_default_example_route(page, details, output, report, protocol_bind_requests,
+                              candidate_submissions):
+    """Run the untouched bundled Fernandina example through the exploratory UI route."""
+    capabilities_response = page.request.get(details['origin'] + '/api/capabilities')
+    if not capabilities_response.ok:
+        raise RuntimeError('The local desktop did not expose its bundled example.')
+    capabilities = capabilities_response.json()
+    example = next((item for item in capabilities.get('examples', [])
+                    if item.get('id') == 'fernandina'), None)
+    if not isinstance(example, dict):
+        raise RuntimeError('The bundled Fernandina example is missing from local capabilities.')
+    source = Path(example['input']).resolve(strict=True)
+    source_digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    checkbox = page.locator('#preregister-validation')
+    if checkbox.is_checked():
+        raise AssertionError('A fresh desktop form must default to exploratory mode.')
+    if page.locator('#use-json').is_checked():
+        raise AssertionError('A fresh desktop form must use the bundled example request controls.')
+    if page.locator('#validation-protocol-fields').evaluate('(node) => node.open'):
+        raise AssertionError('The advanced protocol fields must remain closed in the default route.')
+
+    page.locator('#load-example').click()
+    loaded_source = Path(page.locator('#input').input_value()).resolve(strict=True)
+    if loaded_source != source:
+        raise AssertionError('Load Fernandina did not select the bundled example unchanged.')
+    if checkbox.is_checked() or page.locator('#use-json').is_checked():
+        raise AssertionError('Loading the example must preserve the unchecked exploratory/default route.')
+    if page.locator('#validation-protocol-id').input_value().strip():
+        raise AssertionError('Loading the example must not populate a validation protocol ID.')
+    label = page.locator('#label').input_value()
+    row = int(page.locator('#ref-y').input_value())
+    column = int(page.locator('#ref-x').input_value())
+    page.locator('#submit').click()
+    card = wait_for_candidate(page, details['origin'], label, report, timeout=300000)
+    jobs_response = page.request.get(details['origin'] + '/api/jobs')
+    if not jobs_response.ok:
+        raise RuntimeError('The desktop queue could not be read after the Fernandina run.')
+    matching = [item for item in jobs_response.json().get('jobs', []) if item.get('label') == label]
+    if len(matching) != 1:
+        raise AssertionError('Expected one completed bundled Fernandina candidate.')
+    job = matching[0]
+    if job.get('state') != 'COMPLETED' or job.get('validation_protocol') is not None:
+        raise AssertionError('The default exploratory candidate did not complete without a bound protocol.')
+    if protocol_bind_requests:
+        raise AssertionError('The default exploratory route must not call the protocol bind endpoint.')
+    matching_submissions = [item for item in candidate_submissions if item.get('label') == label]
+    if len(matching_submissions) != 1:
+        raise AssertionError('Expected one native job submission from the default form.')
+    submitted_specification = matching_submissions[0].get('specification', {})
+    if (Path(submitted_specification.get('input', '')).resolve(strict=True) != source
+            or submitted_specification.get('validation_protocol') is not None):
+        raise AssertionError('The default UI changed the example input or attached hidden protocol state.')
+
+    product = (job.get('result') or {}).get('products', [None])[0]
+    if not isinstance(product, dict) or product.get('kind') != 'sbas':
+        raise AssertionError('The default Fernandina route produced no SBAS product identity.')
+    product_directory = Path(job['output_directory']).resolve(strict=True) / product['directory']
+    native_product = product_directory / 'native_sbas.h5'
+    product_receipt = product_directory / 'run.json'
+    if not native_product.is_file() or not product_receipt.is_file():
+        raise AssertionError('The completed SBAS product or its run receipt is missing.')
+    product_report = json.loads(product_receipt.read_text(encoding='utf-8'))
+    if product_report.get('scientific_acceptance') is not False:
+        raise AssertionError('The bundled fixture must not claim scientific acceptance.')
+    source_digest_after = hashlib.sha256(source.read_bytes()).hexdigest()
+    if source_digest_after != source_digest:
+        raise AssertionError('The bundled Fernandina source changed during the exploratory run.')
+
+    export_reports = {}
+    base = f"{details['origin']}/api/jobs/{job['id']}/observations"
+    for label_name, suffix in (
+            ('json', f'.bundle.json?row={row}&column={column}'),
+            ('hdf5', f'.bundle.h5?row={row}&column={column}'),
+            ('csv', f'.csv?row={row}&column={column}')):
+        response = page.request.get(base + suffix)
+        if not response.ok:
+            raise RuntimeError(f"Fernandina observation {label_name} export returned HTTP {response.status}.")
+        body = response.body()
+        if not body:
+            raise AssertionError(f'Fernandina observation {label_name} export was empty.')
+        entry = {'http_status': response.status, 'content_type': response.headers.get('content-type'),
+            'bytes': len(body), 'sha256': hashlib.sha256(body).hexdigest()}
+        if label_name == 'json':
+            bundle = json.loads(body.decode('utf-8'))
+            if (bundle.get('schema_version') != 'insar-observation-bundle/1'
+                    or not isinstance(bundle.get('bundle_sha256'), str)
+                    or len(bundle.get('epochs', [])) != 36):
+                raise AssertionError('Fernandina JSON export does not match the 36-epoch observation contract.')
+            entry.update(schema_version=bundle['schema_version'], epochs=len(bundle['epochs']),
+                bundle_sha256=bundle['bundle_sha256'])
+        elif label_name == 'hdf5' and not body.startswith(b'\x89HDF\r\n\x1a\n'):
+            raise AssertionError('Fernandina HDF5 export has no HDF5 signature.')
+        elif label_name == 'csv' and len(body.splitlines()) != 37:
+            raise AssertionError('Fernandina CSV export does not contain a header plus 36 epochs.')
+        export_reports[label_name] = entry
+
+    map_response = page.request.get(f"{details['origin']}/api/jobs/{job['id']}/map")
+    if not map_response.ok:
+        raise RuntimeError('The completed default Fernandina result map is unavailable.')
+    map_data = map_response.json()
+    pixel_row, pixel_column, _ = finite_raster_cell(map_data)
+    card.get_by_role('button', name='Відкрити результат', exact=True).click()
+    page.locator('#viewer-content').wait_for(state='visible')
+    page.locator('#result-subtitle').wait_for(state='visible', timeout=15000)
+    selected_pixel = click_raster_cell(page, job['id'], map_data, pixel_row, pixel_column)
+    page.locator('#pixel-summary').filter(has_text='мм/рік').wait_for(timeout=15000)
+    report['default_example_route'] = {
+        'status': 'PASSED', 'ui_sequence': 'fresh form -> Load Fernandina -> Add to queue -> open result',
+        'protocol_checkbox_default': False, 'advanced_protocol_fields_open': False,
+        'protocol_bind_calls': len(protocol_bind_requests), 'candidate_job_id': job['id'],
+        'candidate_state': job['state'], 'validation_protocol': None,
+        'input': {'path': str(source), 'bytes': source.stat().st_size, 'sha256': source_digest,
+            'sha256_after_run': source_digest_after},
+        'product': {'kind': product['kind'], 'directory': product['directory'],
+            'native_sbas_sha256': hashlib.sha256(native_product.read_bytes()).hexdigest(),
+            'run_receipt_sha256': hashlib.sha256(product_receipt.read_bytes()).hexdigest(),
+            'shape': [len(map_data['values_mm_year']), len(map_data['values_mm_year'][0])],
+            'scientific_readiness': job['result'].get('scientific_readiness'),
+            'scientific_acceptance': job['result'].get('scientific_acceptance')},
+        'observation_exports': export_reports,
+        'selected_pixel': selected_pixel,
+        'pixel_summary': page.locator('#pixel-summary').inner_text(),
+        'map_summary': page.locator('#result-subtitle').inner_text(),
+        'scientific_acceptance': False,
+    }
+    page.screenshot(path=str(output / 'desktop-default-example-result.png'), full_page=True)
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',type=Path,required=True)
@@ -162,12 +290,16 @@ def main():
         help='Windows bundle acceptance driver containing the private MintPy fixture writer.')
     parser.add_argument('--comparison-input',type=Path,
         help='Explicit synthetic exact-time stack used only by the installed comparison UI route smoke.')
+    parser.add_argument('--default-example',action='store_true',
+        help='Exercise fresh UI -> untouched bundled Fernandina example -> exploratory result and observation exports.')
     args=parser.parse_args()
     if args.external_connection_file is not None and args.external_session_file is not None:
         parser.error('Choose one external connection or session file.')
     route_arguments=(args.bundle_dir,args.acceptance_driver,args.comparison_input)
     if any(value is not None for value in route_arguments) and not all(value is not None for value in route_arguments):
         parser.error('--bundle-dir, --acceptance-driver, and --comparison-input must be supplied together.')
+    if args.default_example and any(value is not None for value in route_arguments):
+        parser.error('--default-example is a separate route from the preregistered comparison smoke.')
     output=args.output.absolute();output.mkdir(parents=True,exist_ok=False)
     external_server=args.external_connection_file is not None or args.external_session_file is not None
     session_cookie=None
@@ -215,6 +347,16 @@ def main():
             api_job_requests=[]
             page.on('request',lambda request:api_job_requests.append(request.url)
                 if '/api/jobs/' in request.url and ('/map?' in request.url or '/pixel?' in request.url) else None)
+            protocol_bind_requests=[]
+            candidate_submissions=[]
+            def observe_request(request):
+                path=request.url.split('?',1)[0]
+                if request.method=='POST' and path.endswith('/api/validation-protocol/bind'):
+                    protocol_bind_requests.append(request.url)
+                if request.method=='POST' and path.endswith('/api/jobs'):
+                    try:candidate_submissions.append(json.loads(request.post_data or '{}'))
+                    except (TypeError,ValueError):candidate_submissions.append({})
+            page.on('request',observe_request)
             def route(request):
                 if request.request.url.startswith(details['origin']+'/'):
                     request.continue_()
@@ -234,6 +376,40 @@ def main():
                     'aboveSafeInteger':'9007199254740993','maximum':'9223372036854775807',
                     'unsafeNumberRejected':True}:
                 raise AssertionError('Browser point ID conversion lost signed int64 precision')
+            if args.default_example:
+                run_default_example_route(page,details,output,report,protocol_bind_requests,candidate_submissions)
+                report['browser_version']=browser.version
+                report['console_page_errors']=errors
+                report['unexpected_external_requests']=external
+                if errors or external:
+                    raise AssertionError('Default example browser route produced page errors or external requests')
+                if not external_server:
+                    with page.expect_response(
+                            lambda response: response.url.endswith('/api/shutdown')
+                            and response.request.method == 'POST', timeout=15000) as shutdown_info:
+                        page.locator('#shutdown').click()
+                    shutdown_response=shutdown_info.value
+                    if not shutdown_response.ok:
+                        raise RuntimeError(f'Desktop shutdown returned HTTP {shutdown_response.status}')
+                    page.locator('#engine-state').filter(has_text='Застосунок завершено').wait_for(
+                        state='attached',timeout=15000)
+                    report['server_shutdown']={'http_status':shutdown_response.status,'ui_acknowledged':True}
+                browser.close()
+                if process is not None:
+                    try:process.wait(timeout=45)
+                    except subprocess.TimeoutExpired as exc:
+                        server_log=(output/'server.log').read_text(encoding='utf-8',errors='replace')
+                        raise RuntimeError('Desktop server did not stop after default example acceptance; '
+                            f'server.log tail: {server_log[-4000:]}') from exc
+                    if process.returncode:
+                        raise RuntimeError(f'Desktop shutdown exited with status {process.returncode}')
+                report['status']='PASS'
+                if sys.platform=='win32':
+                    report['windows_execution']='INSTALLED_BUNDLE_DEFAULT_EXAMPLE_BROWSER_PASS' if external_server else 'SOURCE_DEFAULT_EXAMPLE_BROWSER_PASS'
+                (output/'browser-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+                print(json.dumps({'status':report['status'],'default_example_route':report['default_example_route'],
+                    'browser_version':report['browser_version'],'mobile_horizontal_overflow':False}))
+                return
             page.locator('#load-example').click()
             comparison_input=args.comparison_input
             if comparison_input is None:
@@ -266,6 +442,23 @@ def main():
                 if len(raw_date)==8 and raw_date.isdigit() else raw_date[:10])
             if len(reference_date)!=10 or reference_date[4:5]!='-' or reference_date[7:8]!='-':
                 raise ValueError('The browser fixture has no canonical product date for preregistration.')
+            page.locator('#validation-protocol-fields').evaluate(
+                "details => { details.open = true; details.querySelectorAll('details').forEach(child => child.open = true); }")
+            page.locator('#validation-protocol-id').fill('')
+            page.locator('#validation-plan-input').fill('')
+            page.locator('#preregister-validation').check()
+            page.locator('#submit').click()
+            page.locator('#message').filter(has_text='Protocol ID').wait_for(timeout=15000)
+            incomplete_message=page.locator('#message').inner_text()
+            report['incomplete_preregistration_attempt']={
+                'message':incomplete_message,
+                'invalid_form_controls':page.locator('#job-form').evaluate(
+                    "form => [...form.querySelectorAll(':invalid')].map(control => ({id:control.id, name:control.name, value:control.value}))")}
+            if 'Protocol ID' not in incomplete_message or 'observation plan' not in incomplete_message:
+                raise AssertionError('Explicit incomplete preregistration did not explain the missing fields.')
+            if protocol_bind_requests or candidate_submissions:
+                raise AssertionError('Incomplete preregistration must be rejected before bind or queue submission.')
+
             policy={'schema_version':'insar-numerical-policy/1','velocity_tolerance_mm_year':.5,
                 'displacement_tolerance_mm':1.,'min_common_points':4,
                 'frozen_at_utc':page.evaluate("new Date(Date.now()-60000).toISOString()")}
@@ -273,12 +466,10 @@ def main():
                 'plan_id':'installed-browser-prepared-sbas','grid_id':geometry_contract['grid_id'],
                 'pixels':[[15,15],[15,16],[16,15],[16,16]],'reference_pixel':[16,16],
                 'reference_date':reference_date}
-            page.locator('#validation-protocol-fields > summary').click()
-            page.locator('#validation-protocol-fields > details').nth(0).locator('summary').click()
-            page.locator('#validation-protocol-fields > details').nth(1).locator('summary').click()
             page.locator('#validation-protocol-id').fill('installed-browser-prepared-sbas-v1')
             page.locator('#validation-policy-input').fill(json.dumps(policy,ensure_ascii=False))
             page.locator('#validation-plan-input').fill(json.dumps(validation_plan,ensure_ascii=False))
+            page.locator('#preregister-validation').check()
             label_a='AUDIT-A'
             label_b='AUDIT-B'
             page.locator('#label').fill(label_a)
@@ -302,6 +493,23 @@ def main():
             map_summary_a=page.locator('#result-subtitle').inner_text()
             metadata_summary_a=page.locator('#result-metadata').inner_text()
             report['header_summary']=page.locator('#input-summary').inner_text()
+
+            saved_bound_spec=json.loads(page.locator('#specification').input_value())
+            if (not page.locator('#use-json').is_checked() or page.locator('#preregister-validation').is_checked()
+                    or not saved_bound_spec.get('validation_protocol')):
+                raise AssertionError('A successful bind must save the exact bound JSON and turn off the bind checkbox.')
+            bound_hash=saved_bound_spec['validation_protocol']['protocol_sha256']
+            page.locator('#label').fill('AUDIT-BOUND-JSON')
+            page.locator('#submit').click()
+            card_bound=wait_for_candidate(page,details['origin'],'AUDIT-BOUND-JSON',report)
+            jobs=page.request.get(details['origin']+'/api/jobs').json()['jobs']
+            job_bound=next(job for job in jobs if job['label']=='AUDIT-BOUND-JSON')
+            if (job_bound.get('validation_protocol_sha256')!=bound_hash
+                    or job_bound.get('validation_protocol',{}).get('protocol_sha256')!=bound_hash
+                    or len(protocol_bind_requests)!=1):
+                raise AssertionError('Submitting already-bound JSON must retain its protocol without rebinding.')
+            report['already_bound_json_route']={'status':'PASSED','job_id':job_bound['id'],
+                'protocol_sha256':bound_hash,'protocol_bind_calls_after_resubmit':len(protocol_bind_requests)}
 
             page.locator('#specification-details > summary').click()
             page.locator('#use-json').uncheck()

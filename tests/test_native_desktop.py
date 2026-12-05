@@ -1046,7 +1046,9 @@ def _seed_completed_comparison_product(queue_root, job_id, engine_sha, *, indepe
 
 
 def _bind_seeded_candidate_protocol(queue_root, job_id, policy, plan, protocol_id):
-    from insar_monitor.processing.native_pipeline import _canonical_sha256, _validation_protocol_hashes
+    from insar_monitor.processing.native_pipeline import (
+        _canonical_sha256, _prepared_input_content_inventory, _validation_protocol_hashes,
+    )
 
     directory = queue_root / job_id
     request_path = directory / "request.json"
@@ -1058,15 +1060,25 @@ def _bind_seeded_candidate_protocol(queue_root, job_id, policy, plan, protocol_i
     preflight = (read_json(preflight_path) if preflight_path.exists() else {
         "schema_version": "insar-native-preflight/1", "ready": True,
         "inventory": {"seeded_test_candidate": job_id}})
+    input_content_inventory = _prepared_input_content_inventory(specification)
+    input_content_inventory_sha256 = (_canonical_sha256(input_content_inventory)
+        if input_content_inventory is not None else None)
+    if input_content_inventory is not None:
+        preflight["inventory"] = {**preflight["inventory"],
+            "input_content_inventory": input_content_inventory}
     candidate_sha256 = _canonical_sha256(specification)
     inventory_sha256 = _canonical_sha256(preflight["inventory"])
     hashes = _validation_protocol_hashes(kind=record["kind"], candidate_sha256=candidate_sha256,
-        inventory_sha256=inventory_sha256, policy=policy, plan=plan)
+        inventory_sha256=inventory_sha256, policy=policy, plan=plan,
+        input_content_inventory_sha256=input_content_inventory_sha256)
     core = {"schema_version": "insar-validation-protocol/2", "protocol_id": protocol_id,
         "profile": "PS_PRODUCT_NUMERICAL/1" if record["kind"] in {"ps", "safe_ps", "scene_ps"}
             else "SBAS_PRODUCT_NUMERICAL/1", "bound_at_utc": bound_at,
         "candidate_specification_sha256": candidate_sha256,
-        "preflight_inventory_sha256": inventory_sha256, "policy": policy, "plan": plan, **hashes}
+        "preflight_inventory_sha256": inventory_sha256,
+        "input_content_inventory": input_content_inventory,
+        "input_content_inventory_sha256": input_content_inventory_sha256,
+        "policy": policy, "plan": plan, **hashes}
     protocol = {**core, "protocol_sha256": _canonical_sha256(core)}
     # Match the browser JSON.stringify wire form, which writes 1.0 as 1.
     wire_policy = dict(protocol["policy"])

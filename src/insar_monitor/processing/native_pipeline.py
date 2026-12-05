@@ -101,20 +101,216 @@ def _validation_support_scope(plan, profile):
     return {key: _json_copy(plan[key]) for key in fields}
 
 
-def _validation_protocol_hashes(*, kind, candidate_sha256, inventory_sha256, policy, plan):
+def _validation_protocol_hashes(*, kind, candidate_sha256, inventory_sha256, policy, plan,
+                                input_content_inventory_sha256=None):
     profile = _validation_profile(kind)
     support = _validation_support_scope(plan, profile)
     exclusions = plan.get("predeclared_exclusions", [])
     if exclusions != []:
         _fail("VALIDATION_PROTOCOL_PLAN_INVALID", "explicit exclusions are not supported; freeze the exact selected support instead")
     processing_scope = {"kind": kind, "candidate_specification_sha256": candidate_sha256,
-                        "preflight_inventory_sha256": inventory_sha256}
+                        "preflight_inventory_sha256": inventory_sha256,
+                        "input_content_inventory_sha256": input_content_inventory_sha256}
     return {"support": support, "predeclared_exclusions": exclusions,
         "processing_scope": processing_scope,
         "policy_sha256": _canonical_sha256(policy), "plan_sha256": _canonical_sha256(plan),
         "support_sha256": _canonical_sha256(support),
         "exclusions_sha256": _canonical_sha256(exclusions),
         "processing_scope_sha256": _canonical_sha256(processing_scope)}
+
+
+def _prepared_input_content_inventory(specification):
+    """Hash prepared input bytes and referenced arrays for confirmatory binding only."""
+    kind = specification.get("kind") if isinstance(specification, dict) else None
+    if kind not in {"ps", "sbas"}:
+        return None
+
+    from ..comparison import MAX_PRODUCT_BYTES, _hash_file
+
+    files = []
+
+    def add(role, raw_path):
+        path = Path(raw_path)
+        if any(parent.is_symlink() for parent in (path, *path.parents)):
+            _fail("INPUT_CONTENT_PATH_UNSAFE", f"{role} cannot traverse a symbolic link")
+        try:
+            resolved = path.resolve(strict=True)
+            if not resolved.is_file():
+                _fail("INPUT_CONTENT_PATH_INVALID", f"{role} must be a regular file")
+            digest, size, _ = _hash_file(resolved, maximum=MAX_PRODUCT_BYTES)
+        except NativePipelineError:
+            raise
+        except Exception as exc:
+            raise NativePipelineError("INPUT_CONTENT_UNAVAILABLE", f"cannot bind {role}") from exc
+        item = {"role": role, "path": str(resolved), "size_bytes": size, "sha256": digest}
+        files.append(item)
+        return item
+
+    source = Path(specification["input"])
+    add("input", source)
+    if kind == "ps" and source.suffix.lower() == ".json":
+        manifest = _read_json(source)
+        arrays = manifest.get("arrays") if isinstance(manifest, dict) else None
+        if type(arrays) is not dict or set(arrays) - set(_PS_ARRAYS):
+            _fail("PS_INPUT_INVALID", "PS manifest requires canonical array path fields")
+        for name, relative in sorted(arrays.items()):
+            array_path = _owned(source.parent, relative)
+            if array_path.suffix.lower() != ".npy":
+                _fail("PS_INPUT_INVALID", "PS manifest arrays must be .npy files")
+            add(f"ps_array:{name}", array_path)
+    geometry_contract = _prepared_input_geometry_contract(specification)
+    if geometry_contract is not None:
+        geometry_entries = []
+        single = geometry_contract.get("geometry_asset")
+        if isinstance(single, dict):
+            geometry_entries.append(single)
+        multiple = geometry_contract.get("geometry_assets")
+        if isinstance(multiple, list):
+            geometry_entries.extend(multiple)
+        for index, asset in enumerate(geometry_entries):
+            if not isinstance(asset, dict):
+                _fail("INPUT_CONTENT_ASSET_INVALID", "prepared geometry asset entries must be objects")
+            expected_sha = asset.get("sha256")
+            if type(expected_sha) is not str or not re.fullmatch(r"[0-9a-f]{64}", expected_sha):
+                _fail("INPUT_CONTENT_ASSET_INVALID", "prepared geometry assets require a SHA-256 identity")
+            declared_bytes = asset.get("bytes", asset.get("size_bytes"))
+            if declared_bytes is not None and (type(declared_bytes) is not int or declared_bytes < 1):
+                _fail("INPUT_CONTENT_ASSET_INVALID", "prepared geometry asset byte sizes must be positive integers")
+            candidates = []
+            raw_path = asset.get("path") or asset.get("path_relative_to_input") or asset.get("path_relative_to_job")
+            if isinstance(raw_path, str) and raw_path and "\0" not in raw_path:
+                selected_path = Path(raw_path)
+                if selected_path.is_absolute():
+                    candidates.append(selected_path)
+                else:
+                    if any(part in {".", ".."} for part in selected_path.parts):
+                        _fail("INPUT_CONTENT_ASSET_INVALID", "prepared geometry asset paths cannot traverse parent directories")
+                    candidates.extend(parent / selected_path for parent in source.parents[:5])
+                    candidates.append(source.parent / selected_path)
+            name = asset.get("name")
+            if (isinstance(name, str) and name and "\0" not in name
+                    and not Path(name).is_absolute() and Path(name).name == name
+                    and name not in {".", ".."}):
+                candidates.append(source.parent / name)
+            existing = next((candidate for candidate in candidates if candidate.exists()), None)
+            if existing is None:
+                _fail("INPUT_CONTENT_ASSET_UNAVAILABLE", "a prepared geometry asset declared by the input is unavailable")
+            item = add(f"geometry_asset:{index}", existing)
+            if item["sha256"] != expected_sha or (declared_bytes is not None and item["size_bytes"] != declared_bytes):
+                _fail("INPUT_CONTENT_ASSET_CHANGED", "prepared geometry asset bytes disagree with the input contract")
+    for index, path in enumerate(specification.get("parameters", {}).get("correction_files", [])):
+        add(f"correction:{index}", path)
+    files.sort(key=lambda item: (item["role"], item["path"]))
+    return {"schema_version": "insar-prepared-input-content-inventory/1", "files": files}
+
+
+def _prepared_input_geometry_contract(specification):
+    """Read only the bounded geometry/time metadata that can name external assets."""
+    source = Path(specification["input"])
+    kind = specification.get("kind")
+    if kind == "sbas":
+        if source.suffix.lower() not in {".h5", ".hdf5"}:
+            return None
+        try:
+            import h5py
+            if not h5py.is_hdf5(source):
+                return None
+            with h5py.File(source, "r") as handle:
+                raw = handle.attrs.get("NATIVE_GEOMETRY_TIME_CONTRACT_JSON")
+            if raw is None:
+                return None
+            contract = _parse_json(raw)
+        except NativePipelineError:
+            raise
+        except Exception as exc:
+            raise NativePipelineError("INPUT_CONTENT_ASSET_INVALID", "prepared SBAS geometry/time metadata is unreadable") from exc
+        return contract
+    if kind != "ps":
+        return None
+    try:
+        if source.suffix.lower() in {".h5", ".hdf5"}:
+            import h5py
+            if not h5py.is_hdf5(source):
+                return None
+            with h5py.File(source, "r") as handle:
+                raw = handle.attrs.get("manifest_json")
+            if raw is None:
+                return None
+            manifest = _parse_json(raw)
+        elif source.suffix.lower() == ".npz":
+            with np.load(source, allow_pickle=False) as handle:
+                if "manifest_json" not in handle:
+                    return None
+                manifest = _parse_json(str(handle["manifest_json"]))
+        else:
+            manifest = _read_json(source)
+    except NativePipelineError:
+        raise
+    except Exception as exc:
+        raise NativePipelineError("INPUT_CONTENT_ASSET_INVALID", "prepared PS geometry/time metadata is unreadable") from exc
+    metadata = manifest.get("metadata") if isinstance(manifest, dict) else None
+    if not isinstance(metadata, dict):
+        return None
+    contract = metadata.get("geometry_time_contract")
+    if contract is not None and not isinstance(contract, dict):
+        _fail("INPUT_CONTENT_ASSET_INVALID", "prepared PS geometry/time contract must be an object")
+    return contract
+
+
+def _verify_current_prepared_input_content(specification):
+    protocol = specification.get("validation_protocol")
+    expected = protocol.get("input_content_inventory") if isinstance(protocol, dict) else None
+    if expected is None:
+        return None
+    try:
+        observed = _prepared_input_content_inventory(specification)
+    except NativePipelineError as exc:
+        _fail("VALIDATION_PROTOCOL_INPUT_CHANGED", str(exc))
+    if observed != expected:
+        _fail("VALIDATION_PROTOCOL_INPUT_CHANGED",
+              "Prepared input, manifest arrays or correction bytes differ from the preregistered content inventory")
+    return expected
+
+
+def _verify_recorded_prepared_input_content(specification, records, job):
+    expected = _verify_current_prepared_input_content(specification)
+    if expected is None:
+        return
+    by_path = {str(Path(record["path"]).resolve(strict=True)): record for record in records}
+    for entry in expected["files"]:
+        record = by_path.get(entry["path"])
+        if record is None:
+            record = _record(entry["path"], job)
+            records.append(record)
+            by_path[entry["path"]] = record
+        if record.get("sha256") != entry["sha256"] or record.get("bytes") != entry["size_bytes"]:
+            _fail("VALIDATION_PROTOCOL_INPUT_CHANGED",
+                  f"The processing input identity differs from the bound bytes for {entry['role']}")
+
+
+def _verify_input_content_inventory_shape(value, kind):
+    if kind not in {"ps", "sbas"}:
+        if value is not None:
+            _fail("VALIDATION_PROTOCOL_INVALID", "only prepared PS/SBAS protocols may declare input content")
+        return None
+    if (type(value) is not dict or set(value) != {"schema_version", "files"}
+            or value.get("schema_version") != "insar-prepared-input-content-inventory/1"
+            or type(value.get("files")) is not list or not value["files"]):
+        _fail("VALIDATION_PROTOCOL_INVALID", "prepared PS/SBAS protocols require a content inventory")
+    roles = []
+    for entry in value["files"]:
+        if (type(entry) is not dict or set(entry) != {"role", "path", "size_bytes", "sha256"}
+                or type(entry.get("role")) is not str or not entry["role"]
+                or type(entry.get("path")) is not str or not Path(entry["path"]).is_absolute()
+                or type(entry.get("size_bytes")) is not int or entry["size_bytes"] < 1
+                or type(entry.get("sha256")) is not str
+                or not re.fullmatch(r"[0-9a-f]{64}", entry["sha256"])):
+            _fail("VALIDATION_PROTOCOL_INVALID", "prepared input content entries need absolute paths, byte sizes and SHA-256")
+        roles.append(entry["role"])
+    ordered = sorted(value["files"], key=lambda item: (item["role"], item["path"]))
+    if value["files"] != ordered or roles.count("input") != 1:
+        _fail("VALIDATION_PROTOCOL_INVALID", "prepared input content entries must be sorted and contain one primary input")
+    return _canonical_sha256(value)
 
 
 def _canonical_utc(value, field):
@@ -140,7 +336,8 @@ def verify_validation_protocol(specification):
     if protocol is None:
         return None
     fields = {"schema_version", "protocol_id", "profile", "bound_at_utc",
-        "candidate_specification_sha256", "preflight_inventory_sha256", "policy", "plan",
+        "candidate_specification_sha256", "preflight_inventory_sha256",
+        "input_content_inventory", "input_content_inventory_sha256", "policy", "plan",
         "policy_sha256", "plan_sha256", "support", "support_sha256",
         "predeclared_exclusions", "exclusions_sha256", "processing_scope",
         "processing_scope_sha256", "protocol_sha256"}
@@ -184,6 +381,11 @@ def verify_validation_protocol(specification):
     inventory_hash = protocol.get("preflight_inventory_sha256")
     if type(inventory_hash) is not str or not re.fullmatch(r"[0-9a-f]{64}", inventory_hash):
         _fail("VALIDATION_PROTOCOL_INVALID", "preflight_inventory_sha256 must be a SHA-256 digest")
+    input_content_inventory = protocol.get("input_content_inventory")
+    observed_content_inventory_sha256 = _verify_input_content_inventory_shape(input_content_inventory, kind)
+    input_content_inventory_sha256 = protocol.get("input_content_inventory_sha256")
+    if input_content_inventory_sha256 != observed_content_inventory_sha256:
+        _fail("VALIDATION_PROTOCOL_HASH_MISMATCH", "prepared input content inventory changed after binding")
     # JavaScript JSON.stringify writes an integral number such as 1.0 as 1.
     # Canonicalize the numeric policy fields before hashing so an immutable
     # protocol survives the browser's JSON round trip without weakening value checks.
@@ -191,7 +393,8 @@ def verify_validation_protocol(specification):
     hash_policy["velocity_tolerance_mm_year"] = float(policy["velocity_tolerance_mm_year"])
     hash_policy["displacement_tolerance_mm"] = float(policy["displacement_tolerance_mm"])
     hashes = _validation_protocol_hashes(kind=kind, candidate_sha256=body_hash,
-        inventory_sha256=inventory_hash, policy=hash_policy, plan=plan)
+        inventory_sha256=inventory_hash, policy=hash_policy, plan=plan,
+        input_content_inventory_sha256=input_content_inventory_sha256)
     for name, expected in hashes.items():
         if protocol.get(name) != expected:
             _fail("VALIDATION_PROTOCOL_HASH_MISMATCH", f"validation protocol {name} changed after binding")
@@ -618,15 +821,24 @@ def bind_validation_protocol(specification, *, protocol_id, policy, plan):
     expected_plan = "insar-observation-plan/1" if expected_profile.startswith("PS_") else "insar-sbas-observation-plan/1"
     if type(normalized_plan) is not dict or normalized_plan.get("schema_version") != expected_plan:
         _fail("VALIDATION_PROTOCOL_PLAN_INVALID", f"plan must use {expected_plan}")
+    input_content_inventory = _prepared_input_content_inventory(normalized)
+    input_content_inventory_sha256 = (_canonical_sha256(input_content_inventory)
+        if input_content_inventory is not None else None)
+    if input_content_inventory is not None:
+        preflight["inventory"] = {**preflight["inventory"],
+            "input_content_inventory": input_content_inventory}
     bound_at = datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
     candidate_sha256 = _canonical_sha256(normalized)
     inventory_sha256 = _canonical_sha256(preflight["inventory"])
     hashes = _validation_protocol_hashes(kind=normalized["kind"], candidate_sha256=candidate_sha256,
-        inventory_sha256=inventory_sha256, policy=normalized_policy, plan=normalized_plan)
+        inventory_sha256=inventory_sha256, policy=normalized_policy, plan=normalized_plan,
+        input_content_inventory_sha256=input_content_inventory_sha256)
     core = {"schema_version": "insar-validation-protocol/2", "protocol_id": protocol_id.strip(),
         "profile": expected_profile, "bound_at_utc": bound_at,
         "candidate_specification_sha256": candidate_sha256,
         "preflight_inventory_sha256": inventory_sha256,
+        "input_content_inventory": input_content_inventory,
+        "input_content_inventory_sha256": input_content_inventory_sha256,
         "policy": normalized_policy, "plan": normalized_plan, **hashes}
     protocol = {**core, "protocol_sha256": _canonical_sha256(core)}
     bound = {**normalized, "validation_protocol": protocol}
@@ -745,6 +957,9 @@ def _preflight_scene_job(normalized, plan):
     try:
         from isce2_s1.mosaic import GeoGrid, MosaicConfig
         from isce2_s1.pipeline import PairConfig
+        from isce2_s1.safe import read_safe
+        from isce2_s1.scene import _scene_esd_prior_scopes
+        from isce2_s1.esd_prior import esd_prior_sha256, prior_for_pair
         from .isce2_scene_embedded import installed_scene_build_digest, prepare_scene_request
 
         manifests = {name: _read_json(path) for name, path in normalized["preparation_manifests"].items()}
@@ -766,11 +981,31 @@ def _preflight_scene_job(normalized, plan):
         normalized["scene_request"] = scene_request
         normalized["scene_build_digest"] = build_digest
         overlap_inventory = None
-        if PairConfig(**normalized["pair_config"]).coregistration == "esd":
+        esd_prior_scope = None
+        pair_config = PairConfig(**normalized["pair_config"])
+        if pair_config.coregistration == "esd":
             overlap_inventory, overlap_issues = _scene_esd_overlap_topology(normalized, scene_request)
             if overlap_issues:
                 plan["ready"] = False
                 plan["blocking_issues"].extend(overlap_issues)
+            by_swath = {}
+            for swath in scene_request["swaths"]:
+                by_swath[swath] = {}
+                for acquisition in normalized["acquisition_paths"][swath].values():
+                    observed = read_safe(acquisition["safe"], swath=swath,
+                        polarization=pair_config.polarization, orbit_file=acquisition.get("orbit"))
+                    date = observed.acquisition_id[:8]
+                    if date in by_swath[swath]:
+                        _fail("ACQUISITION_EPOCH_DUPLICATE", f"Scene {swath} has more than one SAFE for {date}")
+                    by_swath[swath][date] = (acquisition, observed)
+            parent_prior, pairs_by_swath, all_pairs = _scene_esd_prior_scopes(
+                by_swath, scene_request["swaths"], scene_request["reference_date"], pair_config.esd_prior)
+            for reference_id, secondary_id in all_pairs:
+                prior_for_pair(parent_prior, reference_id, secondary_id, pair_config.esd_maximum_shift)
+            esd_prior_scope = {"sha256": esd_prior_sha256(parent_prior),
+                "pairs_by_swath": {name: [list(pair) for pair in values]
+                    for name, values in pairs_by_swath.items()},
+                "all_pairs": [list(pair) for pair in all_pairs]}
         if normalized["kind"] == "scene_sbas":
             normalized["parameters"]["reference_epoch"] = _scene_reference_instant(
                 scene_request, normalized["parameters"]["reference_epoch"])
@@ -781,6 +1016,8 @@ def _preflight_scene_job(normalized, plan):
             "export": "geographic_mintpy_inputs" if normalized["kind"] == "scene_sbas" else "geographic_ps_candidates"}
         if overlap_inventory is not None:
             plan["inventory"]["esd_adjacent_overlap_by_swath_acquisition"] = overlap_inventory
+        if esd_prior_scope is not None:
+            plan["inventory"]["esd_prior_scope"] = esd_prior_scope
         pixels = normalized["grid"]["width"] * normalized["grid"]["height"]
         plan["resource_estimate"] = {"method": "common_geographic_scene_grid_upper_bound",
             "grid_pixels": pixels, "grid_shape": [normalized["grid"]["height"], normalized["grid"]["width"]],
@@ -832,6 +1069,21 @@ def _verify_preflight_protocol_inventory(plan):
     """Ensure queue-time and worker-time inventories match the preregistration."""
     protocol = plan.get("normalized_specification", {}).get("validation_protocol")
     if plan.get("ready") and protocol is not None:
+        expected_content = protocol.get("input_content_inventory")
+        if expected_content is not None:
+            try:
+                observed_content = _prepared_input_content_inventory(plan["normalized_specification"])
+            except NativePipelineError as exc:
+                plan["ready"] = False
+                plan.setdefault("blocking_issues", []).append({"code": "VALIDATION_PROTOCOL_INPUT_CHANGED",
+                    "message": f"Bound prepared input content is unavailable or changed: {exc}"})
+                return plan
+            if observed_content != expected_content:
+                plan["ready"] = False
+                plan.setdefault("blocking_issues", []).append({"code": "VALIDATION_PROTOCOL_INPUT_CHANGED",
+                    "message": "Prepared input, manifest arrays or correction bytes differ from the preregistered content inventory"})
+                return plan
+            plan["inventory"] = {**plan["inventory"], "input_content_inventory": observed_content}
         inventory = plan.get("inventory")
         observed = _canonical_sha256(inventory) if isinstance(inventory, dict) else None
         if observed != protocol.get("preflight_inventory_sha256"):
@@ -2432,12 +2684,16 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
         reasons = "; ".join(f"{item['code']}: {item['message']}" for item in preflight["blocking_issues"])
         _fail("JOB_PREFLIGHT_BLOCKED", reasons)
     spec = preflight["normalized_specification"]
+    bound_input_content = ((spec.get("validation_protocol") or {}).get("input_content_inventory")
+        if isinstance(spec.get("validation_protocol"), dict) else None)
     if type(resume) is not bool:
         _fail("RESUME_INVALID", "resume must be boolean")
     job = _Job(spec["timeout_seconds"], progress, cancel)
     job.check()
     target = Path(output_directory).absolute()
     sources = _input_paths(spec)
+    if bound_input_content is not None:
+        sources.extend(Path(entry["path"]) for entry in bound_input_content["files"])
     protect_output(target, sources, new_file=False)
     if target.is_symlink() or any(target.resolve() in source.resolve().parents for source in sources):
         _fail("OUTPUT_NOT_NEW", "output directory cannot be a link or inside an input")
@@ -2504,6 +2760,15 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
         if kind == "sbas":
             from .native_sbas_workflow import NativeSBASConfig, run_native_sbas
             directory = target / "sbas"
+            expected_input = None
+            expected_corrections = None
+            if bound_input_content is not None:
+                _verify_current_prepared_input_content(spec)
+                expected_input = next(item for item in bound_input_content["files"] if item["role"] == "input")
+                expected_corrections = {item["path"]: item for item in bound_input_content["files"]
+                    if item["role"].startswith("correction:")}
+                records.extend(_record(item["path"], job) for item in bound_input_content["files"])
+                _verify_recorded_prepared_input_content(spec, records, job)
             if resume and directory.exists():
                 if "sbas" not in state["completed_stages"]:
                     _fail("RESUME_RESTART_REQUIRED", "native SBAS solver has no resumable checkpoint for this partial attempt")
@@ -2520,7 +2785,22 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
                     spec["parameters"].get("correction_files", []), job)
             else:
                 sbas_report = run_native_sbas(spec["input"], directory, config=NativeSBASConfig(**spec["parameters"]),
-                    input_format=spec["input_format"], progress=lambda event: job.emit(event, component="sbas"), cancel=job.cancelled)
+                    input_format=spec["input_format"], progress=lambda event: job.emit(event, component="sbas"),
+                    cancel=job.cancelled,
+                    expected_input_sha256=expected_input["sha256"] if expected_input is not None else None,
+                    expected_correction_identities=expected_corrections)
+            if expected_input is not None:
+                input_receipt = sbas_report.get("input", {})
+                if (input_receipt.get("sha256") != expected_input["sha256"]
+                        or input_receipt.get("bytes") != expected_input["size_bytes"]):
+                    _fail("VALIDATION_PROTOCOL_INPUT_CHANGED",
+                          "SBAS processing receipt does not match the preregistered input bytes")
+                correction_receipts = sbas_report.get("corrections_applied_by_engine", [])
+                actual_corrections = {item.get("path"): item.get("sha256") for item in correction_receipts
+                    if isinstance(item, dict)}
+                if actual_corrections != {path: item["sha256"] for path, item in expected_corrections.items()}:
+                    _fail("VALIDATION_PROTOCOL_INPUT_CHANGED",
+                          "SBAS processing receipt does not match the preregistered correction inputs")
             contract_record = _persist_geometry_time_contract(directory,
                 sbas_report.get("geometry_time_contract"), job, resume=resume)
             commit_stage("sbas", receipt_sha256=sha256_file(directory / "run.json"),
@@ -2530,8 +2810,12 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
                 product["geometry_time_contract"] = contract_record
             products.append(product)
         elif kind == "ps":
+            if bound_input_content is not None:
+                _verify_current_prepared_input_content(spec)
             stack, records = _load_ps(spec["input"], _pipeline_config(spec["parameters"]), job,
                 spec["ps_execution"], target / "ps_inputs" / "input_cache")
+            if bound_input_content is not None:
+                _verify_recorded_prepared_input_content(spec, records, job)
             product = _run_ps(stack, spec, target / "ps", job,
                 execution=spec["ps_execution"], resume=resume)
             contract_record = _persist_geometry_time_contract(target / "ps",
@@ -2689,6 +2973,8 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
                 contract_record = _record(contract_path, job)
                 if contract_record["sha256"] != descriptor["sha256"] or contract_record["bytes"] != descriptor["bytes"]:
                     _fail("GEOMETRY_TIME_CONTRACT_CHANGED", "product geometry/time contract changed before publication")
+        if bound_input_content is not None:
+            _verify_recorded_prepared_input_content(spec, records, job)
         _unchanged(records)
         job.emit({"stage": "FINALIZING", "products": len(products)})
         receipt = {"schema_version": RESULT_SCHEMA_VERSION, "state": "COMPLETED", "kind": kind,

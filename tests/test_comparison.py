@@ -7,7 +7,8 @@ import shutil
 import numpy as np
 import pytest
 
-from insar_monitor.comparison import read_comparison_report, run_comparison_request
+from insar_monitor.comparison import (_Blocked, _load_mintpy_sbas_reference,
+    read_comparison_report, run_comparison_request)
 from psinsar.io import Result, write_result
 
 
@@ -354,6 +355,158 @@ def test_mintpy_reference_adapter_compares_hash_bound_final_export(tmp_path):
     assert result["report"]["reference"]["engine"]["name"] == "MintPy"
     assert result["report"]["validation_protocol"]["status"] == "UNBOUND_EXPLORATORY"
     assert result["report"]["scientific_readiness"] == "NOT_VALIDATED"
+
+
+def test_mintpy_adapter_temporary_directory_is_removed_after_success_and_late_failure(tmp_path, monkeypatch):
+    import tempfile
+
+    temporary_root = tmp_path / "temporary-root"
+    temporary_root.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(temporary_root))
+
+    success_root = tmp_path / "success"
+    success_root.mkdir()
+    success_request_path = _sbas_request(success_root)
+    success_request = _read_json(success_request_path)
+    success_request["reference"] = _mintpy_reference(success_root, success_request["candidate"])
+    _write_json(success_request_path, success_request)
+    success = run_comparison_request(success_request_path, success_root / "reports")
+    assert success["report"]["decision"] == "NUMERICAL_PASS"
+    assert not list(temporary_root.glob("insar-mintpy-adapter-*"))
+
+    failure_root = tmp_path / "late-failure"
+    failure_root.mkdir()
+    failure_request_path = _sbas_request(failure_root)
+    failure_request = _read_json(failure_request_path)
+    failure_request["reference"] = _mintpy_reference(failure_root, failure_request["candidate"])
+    failure_request["validation_protocol_sha256"] = "0" * 64
+    _write_json(failure_request_path, failure_request)
+    failure = run_comparison_request(failure_request_path, failure_root / "reports")
+    assert failure["report"]["decision"] == "BLOCKED"
+    assert failure["report"]["reason_codes"] == ["COMPARISON_PROTOCOL_IDENTITY_MISMATCH"]
+    assert not list(temporary_root.glob("insar-mintpy-adapter-*"))
+
+
+def _update_mintpy_receipt(descriptor, *, reference_id=None, timeseries_sha256=None):
+    product = Path(descriptor["product_directory"])
+    receipt_path = product / descriptor["receipt_file"]
+    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    if reference_id is not None:
+        descriptor["reference_id"] = reference_id
+        receipt["reference_id"] = reference_id
+    if timeseries_sha256 is not None:
+        descriptor["timeseries_sha256"] = timeseries_sha256
+        receipt["timeseries_sha256"] = timeseries_sha256
+    descriptor["receipt_sha256"] = _sha(_write_json(receipt_path, receipt))
+
+
+@pytest.mark.parametrize("reference_id", [
+    "../escaped", "../../escaped", r"..\escaped", r"C:\\audit\\marker",
+    r"D:\\temp\\reference", "/absolute/reference",
+])
+def test_mintpy_reference_id_never_controls_adapter_output_path(tmp_path, reference_id):
+    import h5py
+
+    native_request = _sbas_request(tmp_path)
+    request = _read_json(native_request)
+    descriptor = _mintpy_reference(tmp_path, request["candidate"])
+    _update_mintpy_receipt(descriptor, reference_id=reference_id)
+    product = Path(descriptor["product_directory"])
+    with h5py.File(product / "timeseries.h5", "r+") as handle:
+        handle.attrs["REF_X"] = str(int(handle.attrs["REF_X"]))
+        handle.attrs["REF_Y"] = str(int(handle.attrs["REF_Y"]))
+    _update_mintpy_receipt(descriptor,
+        timeseries_sha256=_sha((product / "timeseries.h5").read_bytes()))
+    marker = tmp_path / "escaped-mintpy-normalized.h5"
+    marker.write_bytes(b"audit marker must remain untouched")
+    marker_before = marker.read_bytes()
+    adapter_directory = tmp_path / "owned-adapter"
+
+    loaded = _load_mintpy_sbas_reference(descriptor, "reference", tmp_path, adapter_directory)
+
+    output_path = Path(loaded["data_path"])
+    assert output_path.parent.resolve() == adapter_directory.resolve()
+    assert output_path.name.startswith("mintpy-normalized-")
+    assert loaded["identity"]["reference_id"] == reference_id
+    assert marker.read_bytes() == marker_before
+    assert output_path.is_file()
+
+
+@pytest.mark.parametrize("attribute_value", [
+    True, 1.5, "01", "-1", "9223372036854775808", b"\xff", "not-an-index", "999",
+])
+def test_mintpy_reference_attributes_reject_bad_or_mismatched_values(tmp_path, attribute_value):
+    import h5py
+
+    native_request = _sbas_request(tmp_path)
+    request = _read_json(native_request)
+    descriptor = _mintpy_reference(tmp_path, request["candidate"])
+    product = Path(descriptor["product_directory"])
+    timeseries_path = product / "timeseries.h5"
+    with h5py.File(timeseries_path, "r+") as handle:
+        del handle.attrs["REF_X"]
+        handle.attrs["REF_X"] = attribute_value
+    _update_mintpy_receipt(descriptor, timeseries_sha256=_sha(timeseries_path.read_bytes()))
+    request["reference"] = descriptor
+    _write_json(native_request, request)
+
+    result = run_comparison_request(native_request, tmp_path / "reports")
+
+    assert result["report"]["decision"] == "BLOCKED"
+    assert result["report"]["reason_codes"] == ["COMPARISON_REFERENCE_INVALID"]
+
+
+def test_mintpy_integer_and_upstream_decimal_reference_attributes_agree(tmp_path):
+    import h5py
+
+    native_request = _sbas_request(tmp_path)
+    request = _read_json(native_request)
+    descriptor = _mintpy_reference(tmp_path, request["candidate"])
+    request["reference"] = descriptor
+    _write_json(native_request, request)
+    integer_result = run_comparison_request(native_request, tmp_path / "integer-reports")["report"]
+
+    product = Path(descriptor["product_directory"])
+    with h5py.File(product / "timeseries.h5", "r+") as handle:
+        handle.attrs["REF_X"] = str(int(handle.attrs["REF_X"]))
+        handle.attrs["REF_Y"] = str(int(handle.attrs["REF_Y"]))
+    _update_mintpy_receipt(descriptor,
+        timeseries_sha256=_sha((product / "timeseries.h5").read_bytes()))
+    request["reference"] = descriptor
+    _write_json(native_request, request)
+    string_result = run_comparison_request(native_request, tmp_path / "string-reports")["report"]
+
+    assert integer_result["decision"] == string_result["decision"] == "NUMERICAL_PASS"
+    assert integer_result["metrics"] == string_result["metrics"]
+
+
+def test_mintpy_adapter_rejects_symlink_directory_and_cleans_failed_output(tmp_path):
+    import h5py
+
+    native_request = _sbas_request(tmp_path)
+    request = _read_json(native_request)
+    descriptor = _mintpy_reference(tmp_path, request["candidate"])
+    adapter_directory = tmp_path / "adapter-target"
+    adapter_directory.mkdir()
+    link = tmp_path / "adapter-link"
+    try:
+        link.symlink_to(adapter_directory, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("directory symlink creation is unavailable on this Windows account")
+    with pytest.raises(_Blocked, match="COMPARISON_PATH_UNSAFE"):
+        _load_mintpy_sbas_reference(descriptor, "reference", tmp_path, link)
+
+    product = Path(descriptor["product_directory"])
+    mask_path = product / "maskTempCoh.h5"
+    with h5py.File(mask_path, "r+") as handle:
+        handle["mask"][0, 0] = 3
+    receipt_path = product / descriptor["receipt_file"]
+    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    descriptor["mask_sha256"] = receipt["mask_sha256"] = _sha(mask_path.read_bytes())
+    descriptor["receipt_sha256"] = _sha(_write_json(receipt_path, receipt))
+    with pytest.raises(_Blocked, match="COMPARISON_PRODUCT_INVALID"):
+        _load_mintpy_sbas_reference(descriptor, "reference", tmp_path, adapter_directory)
+    assert list(adapter_directory.iterdir()) == []
 
 
 def test_mintpy_reference_adapter_blocks_changed_hdf5_bytes(tmp_path):

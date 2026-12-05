@@ -294,7 +294,9 @@ def _window_layout(reader, config, corrections):
 def run_native_sbas(input_path: Path | str, output_directory: Path | str, *,
                     config: NativeSBASConfig, input_format: str = "native",
                     progress: Callable[[dict[str, Any]], None] | None = None,
-                    cancel: Callable[[], bool] | None = None) -> dict[str, Any]:
+                    cancel: Callable[[], bool] | None = None,
+                    expected_input_sha256: str | None = None,
+                    expected_correction_identities: dict[str, dict] | None = None) -> dict[str, Any]:
     """Invert prepared IFGs with bounded 2D I/O and optional measured corrections.
 
     A completed run.json publishes the product. Corrections are bound to the
@@ -331,6 +333,19 @@ def run_native_sbas(input_path: Path | str, output_directory: Path | str, *,
 
     emit("VALIDATING_INPUT")
     input_hash = _hash_file(source, checkpoint)
+    if expected_input_sha256 is not None and input_hash != expected_input_sha256:
+        raise NativeSBASWorkflowError("VALIDATION_PROTOCOL_INPUT_CHANGED",
+            "prepared SBAS input bytes changed after protocol binding")
+    if expected_correction_identities is not None:
+        if set(expected_correction_identities) != {str(path) for path in correction_paths}:
+            raise NativeSBASWorkflowError("VALIDATION_PROTOCOL_INPUT_CHANGED",
+                "prepared SBAS correction inventory differs from protocol binding")
+        for path in correction_paths:
+            expected = expected_correction_identities[str(path)]
+            if (_hash_file(path, checkpoint) != expected.get("sha256")
+                    or path.stat().st_size != expected.get("size_bytes")):
+                raise NativeSBASWorkflowError("VALIDATION_PROTOCOL_INPUT_CHANGED",
+                    "prepared SBAS correction bytes changed after protocol binding")
     parameters = asdict(config)
     config_hash = hashlib.sha256(json.dumps(parameters, sort_keys=True,
         separators=(",", ":"), allow_nan=False).encode()).hexdigest()
@@ -383,11 +398,16 @@ def run_native_sbas(input_path: Path | str, output_directory: Path | str, *,
                 apply_corrections_tile, validate_correction_effects)
             grid_id = correction_grid_id(input_hash, reader.shape)
             for path in correction_paths:
-                corrections.append(contexts.enter_context(CorrectionReader(path,
+                correction = contexts.enter_context(CorrectionReader(path,
                     dates=reader.dates, pairs=reader.pairs, shape=reader.shape,
                     target_stack_sha256=input_hash, grid_id=grid_id,
                     max_input_bytes=config.max_input_bytes, max_tile_bytes=config.max_tile_bytes,
-                    max_covariance_bytes=config.max_covariance_bytes)))
+                    max_covariance_bytes=config.max_covariance_bytes))
+                if (expected_correction_identities is not None
+                        and correction.correction_id != expected_correction_identities[str(path)].get("sha256")):
+                    raise NativeSBASWorkflowError("VALIDATION_PROTOCOL_INPUT_CHANGED",
+                        "loaded correction identity differs from the preregistered input bytes")
+                corrections.append(correction)
             validate_correction_effects(corrections)
         effects = [c.effect_id for c in corrections]
         if len(effects) != len(set(effects)):
@@ -620,6 +640,10 @@ def run_native_sbas(input_path: Path | str, output_directory: Path | str, *,
             for correction in corrections:
                 if _hash_file(correction.path, checkpoint) != correction.correction_id:
                     raise NativeSBASWorkflowError("CORRECTION_CHANGED", "correction bytes changed during the run")
+                if (expected_correction_identities is not None
+                        and correction.path.stat().st_size != expected_correction_identities[str(correction.path)].get("size_bytes")):
+                    raise NativeSBASWorkflowError("VALIDATION_PROTOCOL_INPUT_CHANGED",
+                        "prepared SBAS correction size changed during the run")
             output_hash = _hash_file(partial, checkpoint)
             if partial.stat().st_size > config.max_output_bytes:
                 raise NativeSBASWorkflowError("OUTPUT_SIZE_LIMIT", "actual product exceeds the declared disk budget")

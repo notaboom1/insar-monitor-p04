@@ -75,6 +75,7 @@ def _scene_spec(tmp_path, kind, *, ps_mode="standard", bursts=1):
                               start_time=timestamp)
         measurement = next((safe / "measurement").glob("*.tiff"))
         annotation = next((safe / "annotation").glob("*.xml"))
+        burst_layout = [f"BURST-{burst.index + 1}" for burst in swath.bursts]
         acquisitions.append({
             "acquisition_id": acquisition_id,
             "scene_id": f"V4_SYNTHETIC_{index}",
@@ -86,9 +87,10 @@ def _scene_spec(tmp_path, kind, *, ps_mode="standard", bursts=1):
             "relative_orbit": swath.relative_orbit,
             "start_utc": _utc(timestamp),
             "stop_utc": _utc(timestamp + 5.),
-            "burst_layout": ["BURST-1"],
+            "burst_layout": burst_layout,
             "assets": [
-                _asset(measurement, root, "SLC_BURST", f"synthetic-slc-{index}", "BURST-1"),
+                *[_asset(measurement, root, "SLC_BURST", f"synthetic-slc-{index}-{burst_id}", burst_id)
+                    for burst_id in burst_layout],
                 _asset(annotation, root, "ANNOTATION", f"synthetic-annotation-{index}"),
                 _asset(safe / "manifest.safe", root, "MANIFEST", f"synthetic-manifest-{index}"),
             ],
@@ -202,8 +204,50 @@ def test_scene_esd_overlap_is_admitted_before_queueing(tmp_path, kind, bursts, r
         scopes = result["inventory"]["esd_adjacent_overlap_by_swath_acquisition"]
         assert scopes
         assert all(scope["adjacent_overlaps"] for scope in scopes.values())
+        prior_scope = result["inventory"]["esd_prior_scope"]
+        assert prior_scope["pairs_by_swath"]["IW2"]
+        assert len(prior_scope["all_pairs"]) == len(manifest["acquisitions"]) - 1
     else:
         assert any(issue["code"] == "ESD_OVERLAP_REQUIRED" for issue in result["blocking_issues"])
+
+
+@pytest.mark.parametrize("kind", ["scene_sbas", "scene_ps"])
+@pytest.mark.parametrize("prior_mode", ["missing", "incomplete", "wrong_scope"])
+def test_scene_esd_prior_is_checked_during_admission(tmp_path, kind, prior_mode):
+    spec, _ = _scene_spec(tmp_path, kind, bursts=2)
+    manifest_path = Path(spec["preparation_manifests"]["IW2"])
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    reference_id = manifest["master_selection"]["master_acquisition_id"]
+    pairs = [{"reference_acquisition_id": reference_id,
+        "secondary_acquisition_id": item["acquisition_id"], "center_pixels": 0.0,
+        "half_width_pixels": 0.05}
+        for item in manifest["acquisitions"] if item["acquisition_id"] != reference_id]
+    if prior_mode == "incomplete":
+        pairs = pairs[:1]
+    elif prior_mode == "wrong_scope":
+        secondary_id = pairs[0]["secondary_acquisition_id"]
+        pairs.append({"reference_acquisition_id": secondary_id,
+            "secondary_acquisition_id": reference_id, "center_pixels": 0.0,
+            "half_width_pixels": 0.05})
+    prior = {"schema_version": "isce2-s1-esd-prior/1",
+        "axis": "secondary_azimuth_sampling_row",
+        "source": {"kind": "external_estimator", "method": "synthetic admission fixture",
+            "reference": "test-only", "created_utc": "2000-01-01T00:00:00Z"},
+        "pairs": pairs}
+    spec["pair_config"].update(coregistration="esd")
+    if prior_mode != "missing":
+        spec["pair_config"]["esd_prior"] = normalize_esd_prior(prior)
+    manifest["parameters"]["isce2_s1"] = spec["pair_config"]
+    manifest["preparation_id"] = preparation_digest(manifest)
+    manifest_path.write_text(json.dumps(manifest, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+
+    result = preflight_native_job(spec)
+
+    assert result["ready"] is False
+    codes = {issue["code"] for issue in result["blocking_issues"]}
+    expected = {"missing": "ESD_PRIOR_MISSING", "incomplete": "ESD_PRIOR_PAIR_MISSING",
+        "wrong_scope": "ESD_PRIOR_PAIR_UNUSED"}[prior_mode]
+    assert expected in codes
 
 
 def _run_scene_job(tmp_path, monkeypatch, kind, *, ps_mode="standard"):

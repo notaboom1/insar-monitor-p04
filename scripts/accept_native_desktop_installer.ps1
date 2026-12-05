@@ -205,6 +205,44 @@ function Invoke-InstalledBrowserAcceptance([string]$ComparisonInputPath) {
                 -not $browserReport.installed_comparison_ui.validation_protocol_sha256) {
                 throw 'Installed browser driver did not pass the map identity and preregistered comparison UI checks.'
             }
+
+            $defaultBrowserOutput = Join-Path $evidence 'browser-default-example-acceptance'
+            $defaultBrowserStdout = Join-Path $evidence 'browser-default-example.stdout.log'
+            $defaultBrowserStderr = Join-Path $evidence 'browser-default-example.stderr.log'
+            $defaultBrowserArguments = @('-I','-B','-u',('"' + $browserScript + '"'), '--output',
+                ('"' + $defaultBrowserOutput + '"'), '--external-session-file',('"' + $browserSessionFile + '"'),
+                '--default-example')
+            $browserProcess = Start-Process -FilePath $browserPython -ArgumentList $defaultBrowserArguments `
+                -WorkingDirectory $sourceRoot -WindowStyle Hidden -PassThru `
+                -RedirectStandardOutput $defaultBrowserStdout -RedirectStandardError $defaultBrowserStderr
+            if (-not $browserProcess.WaitForExit(600 * 1000)) {
+                throw 'Installed default-example browser acceptance exceeded 600 seconds.'
+            }
+            $browserProcess.Refresh()
+            if ($browserProcess.ExitCode -ne 0) {
+                throw "Installed default-example browser acceptance failed; inspect $defaultBrowserStdout, $defaultBrowserStderr and browser-report.json."
+            }
+            $defaultBrowserReportPath = Join-Path $defaultBrowserOutput 'browser-report.json'
+            $defaultBrowserReport = Get-Content -LiteralPath $defaultBrowserReportPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($defaultBrowserReport.status -ne 'PASS' -or
+                $defaultBrowserReport.windows_execution -ne 'INSTALLED_BUNDLE_DEFAULT_EXAMPLE_BROWSER_PASS' -or
+                $defaultBrowserReport.default_example_route.candidate_state -ne 'COMPLETED' -or
+                $defaultBrowserReport.default_example_route.protocol_bind_calls -ne 0 -or
+                $defaultBrowserReport.default_example_route.scientific_acceptance -ne $false -or
+                -not $defaultBrowserReport.default_example_route.observation_exports.json.bundle_sha256 -or
+                -not $defaultBrowserReport.default_example_route.observation_exports.hdf5.sha256 -or
+                -not $defaultBrowserReport.default_example_route.observation_exports.csv.sha256) {
+                throw 'Installed browser did not complete the untouched exploratory Fernandina route and observation exports.'
+            }
+            $report.browser_default_example_check = [ordered]@{
+                status = 'PASSED'
+                mode = 'AUTOMATED_PLAYWRIGHT'
+                candidate_job_id = [string]$defaultBrowserReport.default_example_route.candidate_job_id
+                candidate_state = [string]$defaultBrowserReport.default_example_route.candidate_state
+                protocol_bind_calls = [int]$defaultBrowserReport.default_example_route.protocol_bind_calls
+                observation_exports = $defaultBrowserReport.default_example_route.observation_exports
+                scientific_acceptance = $false
+            }
         }
         else {
             Write-Host 'In the opened browser: run the pinned Fernandina crop twice.'

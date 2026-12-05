@@ -211,13 +211,154 @@ def test_validation_protocol_binds_exact_normalized_candidate_before_execution(t
     changed_scope["preflight_inventory_sha256"] = "0" * 64
     changed_scope["processing_scope"] = {"kind": "ps",
         "candidate_specification_sha256": changed_scope["candidate_specification_sha256"],
-        "preflight_inventory_sha256": "0" * 64}
+        "preflight_inventory_sha256": "0" * 64,
+        "input_content_inventory_sha256": changed_scope["input_content_inventory_sha256"]}
     changed_scope["processing_scope_sha256"] = _canonical_sha256(changed_scope["processing_scope"])
     changed_scope["protocol_sha256"] = _canonical_sha256({key: value for key, value in changed_scope.items()
         if key != "protocol_sha256"})
     inventory_check = preflight_native_job(changed_inventory)
     assert inventory_check["ready"] is False
     assert inventory_check["blocking_issues"][0]["code"] == "VALIDATION_PROTOCOL_SCOPE_MISMATCH"
+
+
+@pytest.mark.parametrize("storage", ["hdf5", "manifest"])
+def test_validation_protocol_rejects_prepared_ps_bytes_changed_before_admission(tmp_path, storage):
+    from insar_monitor.processing.native_pipeline import _prepared_input_content_inventory
+
+    spec, _ = _ps_input(tmp_path, suffix=".json" if storage == "manifest" else ".h5")
+    policy = {"schema_version": "insar-numerical-policy/1", "velocity_tolerance_mm_year": .5,
+        "displacement_tolerance_mm": 1., "min_common_points": 4,
+        "frozen_at_utc": "2024-01-01T00:00:00Z"}
+    plan = {"schema_version": "insar-observation-plan/1", "plan_id": "ps-input-content",
+        "point_ids": ["0", "1", "2", "3"], "reference_point_id": "0",
+        "reference_date": "2024-01-01"}
+    bound = bind_validation_protocol(spec, protocol_id=f"ps-input-{storage}", policy=policy, plan=plan)
+    inventory = bound["validation_protocol"]["input_content_inventory"]
+    assert inventory == _prepared_input_content_inventory(bound["normalized_specification"])
+    if storage == "manifest":
+        target = Path(spec["input"]).parent / "phase_rad.npy"
+        array = np.load(target, allow_pickle=False)
+        array[0, 0] += 0.125
+        np.save(target, array, allow_pickle=False)
+    else:
+        with Path(spec["input"]).open("ab") as stream:
+            stream.write(b"\x00")
+    preflight = preflight_native_job(bound["normalized_specification"])
+    assert preflight["ready"] is False
+    assert preflight["blocking_issues"][0]["code"] == "VALIDATION_PROTOCOL_INPUT_CHANGED"
+    output = tmp_path / "rejected-worker-output"
+    with pytest.raises(NativePipelineError, match="VALIDATION_PROTOCOL_INPUT_CHANGED"):
+        run_native_job(bound["normalized_specification"], output)
+    assert not output.exists()
+
+
+def test_validation_protocol_rejects_prepared_sbas_correction_mutation_before_admission(tmp_path):
+    spec = _sbas_input(tmp_path)
+    correction = tmp_path / "correction-input.csv"
+    correction.write_text("placeholder bytes bound before engine validation\n", encoding="utf-8")
+    spec["parameters"]["correction_files"] = [str(correction)]
+    policy = {"schema_version": "insar-numerical-policy/1", "velocity_tolerance_mm_year": .5,
+        "displacement_tolerance_mm": 1., "min_common_points": 2,
+        "frozen_at_utc": "2024-01-01T00:00:00Z"}
+    plan = {"schema_version": "insar-sbas-observation-plan/1", "plan_id": "sbas-correction-content",
+        "grid_id": "a" * 64, "pixels": [[0, 0], [0, 1]], "reference_pixel": [0, 0],
+        "reference_date": "2024-01-01"}
+    bound = bind_validation_protocol(spec, protocol_id="sbas-correction-content", policy=policy, plan=plan)
+    correction.write_text("changed bytes after binding\n", encoding="utf-8")
+    preflight = preflight_native_job(bound["normalized_specification"])
+    assert preflight["ready"] is False
+    assert preflight["blocking_issues"][0]["code"] == "VALIDATION_PROTOCOL_INPUT_CHANGED"
+
+
+def test_validation_protocol_binds_prepared_geometry_asset_bytes(tmp_path):
+    from insar_monitor.processing.native_pipeline import _prepared_input_content_inventory
+
+    spec, _ = _ps_input(tmp_path)
+    geometry = Path(spec["input"]).with_name("geometryRadar.h5")
+    geometry.write_bytes(b"prepared measured geometry bytes")
+    with h5py.File(spec["input"], "r+") as handle:
+        manifest = json.loads(handle.attrs["manifest_json"])
+        dates = [value.decode("ascii") if isinstance(value, bytes) else str(value)
+                 for value in handle["dates"][...]]
+        manifest["metadata"]["geometry_time_contract"] = {
+            "schema_version": "insar-geometry-time-contract/1",
+            "geometry_asset": {"name": geometry.name,
+                "sha256": hashlib.sha256(geometry.read_bytes()).hexdigest(),
+                "bytes": geometry.stat().st_size},
+            "time": {"date_labels": [value.replace("-", "") for value in dates]},
+            "units": {"displacement": "mm", "velocity": "mm/year"}}
+        handle.attrs["manifest_json"] = json.dumps(manifest, sort_keys=True, separators=(",", ":"))
+    policy = {"schema_version": "insar-numerical-policy/1", "velocity_tolerance_mm_year": .5,
+        "displacement_tolerance_mm": 1., "min_common_points": 4,
+        "frozen_at_utc": "2024-01-01T00:00:00Z"}
+    plan = {"schema_version": "insar-observation-plan/1", "plan_id": "ps-geometry-content",
+        "point_ids": ["0", "1", "2", "3"], "reference_point_id": "0",
+        "reference_date": "2024-01-01"}
+    bound = bind_validation_protocol(spec, protocol_id="ps-geometry-content", policy=policy, plan=plan)
+    inventory = bound["validation_protocol"]["input_content_inventory"]
+    assert inventory == _prepared_input_content_inventory(bound["normalized_specification"])
+    geometry_entry = next(item for item in inventory["files"] if item["role"] == "geometry_asset:0")
+    assert geometry_entry["path"] == str(geometry.resolve())
+
+    geometry.write_bytes(b"geometry changed after binding")
+    preflight = preflight_native_job(bound["normalized_specification"])
+    assert preflight["ready"] is False
+    assert preflight["blocking_issues"][0]["code"] == "VALIDATION_PROTOCOL_INPUT_CHANGED"
+
+
+@pytest.mark.parametrize("kind", ["ps", "sbas"])
+def test_validation_protocol_inventory_hashes_input_without_hdf5_metadata(tmp_path, kind):
+    from insar_monitor.processing.native_pipeline import _prepared_input_content_inventory
+
+    spec = _sbas_input(tmp_path) if kind == "sbas" else _ps_input(tmp_path)[0]
+    source = Path(spec["input"])
+    source.write_bytes(b"declared source input")
+
+    inventory = _prepared_input_content_inventory(spec)
+
+    assert len(inventory["files"]) == 1
+    assert inventory["files"][0]["role"] == "input"
+    assert inventory["files"][0]["sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
+
+
+@pytest.mark.parametrize("kind", ["ps", "sbas"])
+def test_validation_protocol_preserves_unchanged_prepared_numerical_run(tmp_path, kind):
+    policy = {"schema_version": "insar-numerical-policy/1", "velocity_tolerance_mm_year": .5,
+        "displacement_tolerance_mm": 1., "min_common_points": 2 if kind == "sbas" else 4,
+        "frozen_at_utc": "2024-01-01T00:00:00Z"}
+    if kind == "ps":
+        spec, _ = _ps_input(tmp_path)
+        plan = {"schema_version": "insar-observation-plan/1", "plan_id": "ps-numerical-smoke",
+            "point_ids": ["0", "1", "2", "3"], "reference_point_id": "0",
+            "reference_date": "2024-01-01"}
+    else:
+        spec = _sbas_input(tmp_path)
+        plan = {"schema_version": "insar-sbas-observation-plan/1", "plan_id": "sbas-numerical-smoke",
+            "grid_id": "a" * 64, "pixels": [[0, 0], [0, 1]], "reference_pixel": [0, 0],
+            "reference_date": "2024-01-01"}
+
+    plain_output, bound_output = tmp_path / "plain-output", tmp_path / "bound-output"
+    plain = run_native_job(spec, plain_output)
+    bound = bind_validation_protocol(spec, protocol_id=f"prepared-{kind}-positive", policy=policy, plan=plan)
+    confirmed = run_native_job(bound["normalized_specification"], bound_output)
+    assert confirmed["state"] == "COMPLETED"
+    assert confirmed["scientific_acceptance"] is False
+    assert confirmed["validation_protocol"] == bound["validation_protocol"]
+    receipt = json.loads((bound_output / "job.json").read_text(encoding="utf-8"))
+    assert receipt["validation_protocol"]["protocol_sha256"] == bound["validation_protocol"]["protocol_sha256"]
+    source_record = next(item for item in receipt["sources"] if item["path"] == str(Path(spec["input"]).resolve()))
+    assert source_record["sha256"] == hashlib.sha256(Path(spec["input"]).read_bytes()).hexdigest()
+
+    if kind == "ps":
+        plain_product = read_result(plain_output / plain["products"][0]["directory"] / "result.h5")
+        bound_product = read_result(bound_output / confirmed["products"][0]["directory"] / "result.h5")
+        for name in plain_product.arrays:
+            np.testing.assert_array_equal(bound_product.arrays[name], plain_product.arrays[name])
+    else:
+        plain_pixel = read_native_sbas_pixel(plain_output / "sbas", 1, 2)
+        bound_pixel = read_native_sbas_pixel(bound_output / "sbas", 1, 2)
+        np.testing.assert_array_equal(bound_pixel["timeseries_m"], plain_pixel["timeseries_m"])
+        np.testing.assert_allclose(bound_pixel["timeseries_m"], [0., .001, .003], atol=1e-15)
 
 
 def test_completed_native_resume_reverifies_product_before_reusing_receipt(tmp_path):

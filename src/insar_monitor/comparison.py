@@ -964,6 +964,20 @@ def _load_mintpy_sbas_reference(descriptor: Any, name: str, base: Path,
         raise _Blocked("COMPARISON_CONTRACT_MISMATCH", f"{name} MintPy output does not match units/sign/reference")
     assets = _check_geometry_assets(descriptor, contract, base)
 
+    normalized_path = None
+    normalized_identity = None
+
+    def remove_owned_normalized_file():
+        if normalized_path is None or normalized_identity is None:
+            return
+        try:
+            current = normalized_path.lstat()
+            if (not stat.S_ISLNK(current.st_mode)
+                    and (current.st_dev, current.st_ino) == normalized_identity):
+                normalized_path.unlink()
+        except OSError:
+            pass
+
     try:
         import h5py
         import numpy as np
@@ -994,9 +1008,37 @@ def _load_mintpy_sbas_reference(descriptor: Any, name: str, base: Path,
             if unit(ts_file, "UNIT") != "m" or unit(vel_file, "UNIT") != "m/year":
                 raise _Blocked("COMPARISON_UNITS_MISMATCH", f"{name} MintPy files must declare m and m/year")
             ref_x, ref_y = ts_file.attrs.get("REF_X"), ts_file.attrs.get("REF_Y")
-            if (isinstance(ref_x, (bool, np.bool_)) or isinstance(ref_y, (bool, np.bool_))
-                    or not isinstance(ref_x, (int, np.integer)) or not isinstance(ref_y, (int, np.integer))
-                    or [int(ref_y), int(ref_x)] != pixel):
+            def mintpy_reference_index(value, field):
+                if isinstance(value, np.generic):
+                    value = value.item()
+                if type(value) is int:
+                    index = value
+                elif type(value) is bytes:
+                    try:
+                        text = value.decode("ascii")
+                    except UnicodeDecodeError as exc:
+                        raise _Blocked("COMPARISON_REFERENCE_INVALID",
+                            f"{name} MintPy {field} must be a canonical decimal integer") from exc
+                    if len(text) > 19 or not re.fullmatch(r"(?:0|[1-9][0-9]*)", text):
+                        raise _Blocked("COMPARISON_REFERENCE_INVALID",
+                            f"{name} MintPy {field} must be a canonical decimal integer")
+                    index = int(text)
+                elif type(value) is str:
+                    if len(value) > 19 or not re.fullmatch(r"(?:0|[1-9][0-9]*)", value):
+                        raise _Blocked("COMPARISON_REFERENCE_INVALID",
+                            f"{name} MintPy {field} must be a canonical decimal integer")
+                    index = int(value)
+                else:
+                    raise _Blocked("COMPARISON_REFERENCE_INVALID",
+                        f"{name} MintPy {field} must be an integer or canonical decimal text")
+                if not 0 <= index <= 2**63 - 1:
+                    raise _Blocked("COMPARISON_REFERENCE_INVALID",
+                        f"{name} MintPy {field} is outside the supported integer range")
+                return index
+
+            ref_x = mintpy_reference_index(ref_x, "REF_X")
+            ref_y = mintpy_reference_index(ref_y, "REF_Y")
+            if [ref_y, ref_x] != pixel:
                 raise _Blocked("COMPARISON_REFERENCE_INVALID", f"{name} MintPy REF_X/REF_Y disagree with the receipt")
             date_labels = []
             for value in dates_ds[...]:
@@ -1012,51 +1054,103 @@ def _load_mintpy_sbas_reference(descriptor: Any, name: str, base: Path,
                     or int(mask[pixel[0], pixel[1]]) != 1):
                 raise _Blocked("COMPARISON_GRID_MISMATCH", f"{name} MintPy shape or reference pixel is invalid")
 
-            adapter_directory.mkdir(parents=True, exist_ok=True)
-            normalized_path = adapter_directory / f"{reference_id}-mintpy-normalized.h5"
+            adapter_directory = Path(adapter_directory).absolute()
+            if any(parent.is_symlink() for parent in (adapter_directory, *adapter_directory.parents)):
+                raise _Blocked("COMPARISON_PATH_UNSAFE", "MintPy adapter storage cannot traverse symbolic links")
+            if not adapter_directory.exists():
+                try:
+                    adapter_directory.mkdir(mode=0o700)
+                except FileExistsError:
+                    pass
+            if adapter_directory.is_symlink() or not adapter_directory.is_dir():
+                raise _Blocked("COMPARISON_PATH_UNSAFE", "MintPy adapter storage must be an owned regular directory")
+            adapter_root = adapter_directory.resolve(strict=True)
+            directory_stat = adapter_root.stat()
+            if hasattr(os, "geteuid") and directory_stat.st_uid != os.geteuid():
+                raise _Blocked("COMPARISON_PATH_UNSAFE", "MintPy adapter storage must be owned by this process")
+            fd, output_name = tempfile.mkstemp(prefix="mintpy-normalized-", suffix=".h5", dir=adapter_root)
+            normalized_path = Path(output_name)
+            opened_stat = os.fstat(fd)
+            path_stat = normalized_path.lstat()
+            normalized_identity = (opened_stat.st_dev, opened_stat.st_ino)
+            if (not stat.S_ISREG(opened_stat.st_mode) or stat.S_ISLNK(path_stat.st_mode)
+                    or path_stat.st_nlink != 1
+                    or (opened_stat.st_dev, opened_stat.st_ino) != (path_stat.st_dev, path_stat.st_ino)
+                    or (hasattr(directory_stat, "st_uid") and opened_stat.st_uid != directory_stat.st_uid)
+                    or (hasattr(os, "geteuid") and opened_stat.st_uid != os.geteuid())
+                    or normalized_path.resolve(strict=True).parent != adapter_root):
+                os.close(fd)
+                remove_owned_normalized_file()
+                normalized_path = None
+                normalized_identity = None
+                raise _Blocked("COMPARISON_PATH_UNSAFE", "MintPy adapter output is not a new owned file inside its temporary directory")
             chunk_rows = max(1, min(64, height))
-            with h5py.File(normalized_path, "w") as normalized:
-                normalized.attrs["NATIVE_GEOMETRY_TIME_CONTRACT_JSON"] = _canonical(contract).decode("utf-8")
-                normalized_series = normalized.create_dataset("timeseries", (series.shape[0], height, width),
-                    dtype="f8", chunks=(1, chunk_rows, width), compression="gzip", compression_opts=1)
-                normalized_velocity = normalized.create_dataset("velocity", (height, width),
-                    dtype="f8", chunks=(chunk_rows, width), compression="gzip", compression_opts=1)
-                normalized_status = normalized.create_dataset("status", (height, width),
-                    dtype="u1", chunks=(chunk_rows, width), compression="gzip", compression_opts=1, fillvalue=0)
-                for row_start in range(0, height, chunk_rows):
-                    row_stop = min(height, row_start + chunk_rows)
-                    mask_values = np.asarray(mask[row_start:row_stop, :])
-                    if not np.isin(mask_values, (0, 1)).all():
-                        raise _Blocked("COMPARISON_PRODUCT_INVALID", f"{name} MintPy mask must contain only 0/1")
-                    valid = mask_values.astype(bool)
-                    velocity_values = np.asarray(velocity[row_start:row_stop, :], dtype=np.float64)
-                    if np.any(valid & ~np.isfinite(velocity_values)):
-                        raise _Blocked("COMPARISON_NUMERICAL_INVALID", f"{name} MintPy velocity is non-finite inside its mask")
-                    normalized_velocity[row_start:row_stop, :] = velocity_values
-                    normalized_status[row_start:row_stop, :] = np.where(valid, STATUS_CODES["SOLVED"], 0)
-                    for epoch in range(series.shape[0]):
-                        values = np.asarray(series[epoch, row_start:row_stop, :], dtype=np.float64)
-                        if np.any(valid & ~np.isfinite(values)):
-                            raise _Blocked("COMPARISON_NUMERICAL_INVALID", f"{name} MintPy timeseries is non-finite inside its mask")
-                        normalized_series[epoch, row_start:row_stop, :] = values
-                normalized_status[pixel[0], pixel[1]] = STATUS_CODES["REFERENCE_ANCHOR"]
+            with os.fdopen(fd, "r+b") as output_stream:
+                with h5py.File(output_stream, "w") as normalized:
+                    normalized.attrs["NATIVE_GEOMETRY_TIME_CONTRACT_JSON"] = _canonical(contract).decode("utf-8")
+                    normalized_series = normalized.create_dataset("timeseries", (series.shape[0], height, width),
+                        dtype="f8", chunks=(1, chunk_rows, width), compression="gzip", compression_opts=1)
+                    normalized_velocity = normalized.create_dataset("velocity", (height, width),
+                        dtype="f8", chunks=(chunk_rows, width), compression="gzip", compression_opts=1)
+                    normalized_status = normalized.create_dataset("status", (height, width),
+                        dtype="u1", chunks=(chunk_rows, width), compression="gzip", compression_opts=1, fillvalue=0)
+                    for row_start in range(0, height, chunk_rows):
+                        row_stop = min(height, row_start + chunk_rows)
+                        mask_values = np.asarray(mask[row_start:row_stop, :])
+                        if not np.isin(mask_values, (0, 1)).all():
+                            raise _Blocked("COMPARISON_PRODUCT_INVALID", f"{name} MintPy mask must contain only 0/1")
+                        valid = mask_values.astype(bool)
+                        velocity_values = np.asarray(velocity[row_start:row_stop, :], dtype=np.float64)
+                        if np.any(valid & ~np.isfinite(velocity_values)):
+                            raise _Blocked("COMPARISON_NUMERICAL_INVALID", f"{name} MintPy velocity is non-finite inside its mask")
+                        normalized_velocity[row_start:row_stop, :] = velocity_values
+                        normalized_status[row_start:row_stop, :] = np.where(valid, STATUS_CODES["SOLVED"], 0)
+                        for epoch in range(series.shape[0]):
+                            values = np.asarray(series[epoch, row_start:row_stop, :], dtype=np.float64)
+                            if np.any(valid & ~np.isfinite(values)):
+                                raise _Blocked("COMPARISON_NUMERICAL_INVALID", f"{name} MintPy timeseries is non-finite inside its mask")
+                            normalized_series[epoch, row_start:row_stop, :] = values
+                    normalized_status[pixel[0], pixel[1]] = STATUS_CODES["REFERENCE_ANCHOR"]
     except _Blocked:
+        remove_owned_normalized_file()
         raise
     except Exception as exc:
+        remove_owned_normalized_file()
         raise _Blocked("COMPARISON_PRODUCT_INVALID", f"{name} MintPy HDF5 could not be verified: {exc}") from exc
 
-    for file_path, expected, signature, maximum in (
-            (timeseries_path, timeseries_hash, timeseries_sig, MAX_PRODUCT_BYTES),
-            (velocity_path, velocity_hash, velocity_sig, MAX_PRODUCT_BYTES),
-            (mask_path, mask_hash, mask_sig, MAX_PRODUCT_BYTES),
-            (receipt_path, receipt_hash, receipt_sig, 2 * 1024**2),
-            (contract_path, contract_hash, contract_sig, 65536),
-            (engine_path, engine_hash, engine_sig, MAX_PRODUCT_BYTES)):
-        actual, _, current_signature = _hash_file(file_path, maximum=maximum)
-        if actual != expected or current_signature != signature:
-            raise _Blocked("COMPARISON_INPUT_CHANGED", f"{name} MintPy source changed while being normalized")
+    try:
+        for file_path, expected, signature, maximum in (
+                (timeseries_path, timeseries_hash, timeseries_sig, MAX_PRODUCT_BYTES),
+                (velocity_path, velocity_hash, velocity_sig, MAX_PRODUCT_BYTES),
+                (mask_path, mask_hash, mask_sig, MAX_PRODUCT_BYTES),
+                (receipt_path, receipt_hash, receipt_sig, 2 * 1024**2),
+                (contract_path, contract_hash, contract_sig, 65536),
+                (engine_path, engine_hash, engine_sig, MAX_PRODUCT_BYTES)):
+            actual, _, current_signature = _hash_file(file_path, maximum=maximum)
+            if actual != expected or current_signature != signature:
+                raise _Blocked("COMPARISON_INPUT_CHANGED", f"{name} MintPy source changed while being normalized")
+    except _Blocked:
+        remove_owned_normalized_file()
+        raise
+    except Exception as exc:
+        remove_owned_normalized_file()
+        raise _Blocked("COMPARISON_INPUT_CHANGED", f"{name} MintPy source could not be reverified") from exc
 
-    normalized_hash, _, _ = _hash_file(normalized_path, maximum=MAX_PRODUCT_BYTES)
+    try:
+        if (normalized_path is None or normalized_path.is_symlink()
+                or normalized_path.resolve(strict=True).parent != adapter_root):
+            raise _Blocked("COMPARISON_PATH_UNSAFE", "MintPy adapter output left its owned temporary directory")
+        final_stat = normalized_path.stat()
+        if (normalized_identity != (final_stat.st_dev, final_stat.st_ino)
+                or final_stat.st_nlink != 1):
+            raise _Blocked("COMPARISON_PATH_UNSAFE", "MintPy adapter output no longer matches its owned file")
+        normalized_hash, _, _ = _hash_file(normalized_path, maximum=MAX_PRODUCT_BYTES)
+    except _Blocked:
+        remove_owned_normalized_file()
+        raise
+    except Exception as exc:
+        remove_owned_normalized_file()
+        raise _Blocked("COMPARISON_PATH_UNSAFE", f"{name} MintPy adapter output could not be reverified") from exc
     identity = {"source_kind": "external_sbas_reference", "reference_id": reference_id,
         "kind": "sbas", "data_sha256": normalized_hash,
         "source_sha256": source_hash, "configuration_sha256": config_hash,
