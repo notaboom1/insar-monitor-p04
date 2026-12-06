@@ -43,6 +43,7 @@ jobs:
           repository: ASFHyP3/burst2safe
           ref: b5436cea79885bf95bc49114060b906392741917
           path: work/asf-upstream
+          fetch-depth: 0
           persist-credentials: false
       - uses: conda-incubator/setup-miniconda@v4
         with:
@@ -50,6 +51,7 @@ jobs:
           environment-file: packaging/native_desktop/asf-runtime-environment.yml
           activate-environment: insar-asf-runtime
           auto-activate: true
+          conda-remove-defaults: 'true'
       - name: Install the pinned burst2safe source without dependency resolution
         working-directory: work/asf-upstream
         shell: pwsh

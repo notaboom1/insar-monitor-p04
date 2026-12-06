@@ -282,6 +282,9 @@ def build(args) -> dict:
         raise ValueError("ASF runtime prefix has no conda metadata")
 
     source_sha = _source_archive_sha256(source)
+    upstream_tag = _git(source, "describe", "--exact-match", "--tags", "HEAD")
+    if upstream_tag != f"v{ASF_UPSTREAM_VERSION}":
+        raise ValueError("ASF source commit is not the exact pinned release tag")
     for filename, expected in LICENSE_GIT_BLOBS.items():
         if _git(source, "rev-parse", f"HEAD:{filename}") != expected:
             raise ValueError(f"Pinned ASF license identity differs: {filename}")
