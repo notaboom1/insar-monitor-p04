@@ -305,6 +305,36 @@ def _completion_inventory(directory, record, result):
         return {"result_sha256": sha256_file(directory / "result.json"),
                 "pipeline_receipt_sha256": sha256_file(directory / "output" / "job.json"),
                 "comparison_report": dict(comparison)}
+    if record.get("kind") == "asf_stack":
+        if (result.get("schema_version") != "insar-native-job-result/1"
+                or result.get("state") != "COMPLETED" or result.get("kind") != "asf_stack"
+                or result.get("scientific_readiness") != "NOT_VALIDATED"
+                or result.get("scientific_acceptance") is not False or result.get("products") != []):
+            raise ValueError("Worker ASF stack result has an invalid completion contract")
+        if sha256_file(directory / "request.json") != record.get("request_sha256"):
+            raise ValueError("Submitted ASF stack request changed during processing")
+        if sha256_file(directory / "preflight.json") != record.get("preflight_sha256"):
+            raise ValueError("Submitted ASF stack preflight changed during processing")
+        if read_json(directory / "output" / "job.json") != result:
+            raise ValueError("Worker result disagrees with its ASF stack receipt")
+        descriptor = result.get("asf_stack_report")
+        if (not isinstance(descriptor, dict)
+                or set(descriptor) != {"filename", "report_sha256", "status", "epoch_count"}
+                or descriptor.get("filename") != "asf-stack-report.json"
+                or not isinstance(descriptor.get("report_sha256"), str)
+                or not re.fullmatch(r"[0-9a-f]{64}", descriptor["report_sha256"])
+                or type(descriptor.get("epoch_count")) is not int or descriptor["epoch_count"] < 2):
+            raise ValueError("Worker ASF stack report descriptor is invalid")
+        report_path = directory / "output" / descriptor["filename"]
+        report = read_json(report_path, limit=32 * 1024**2)
+        if (sha256_file(report_path) != descriptor["report_sha256"]
+                or report.get("status") != descriptor["status"]
+                or report.get("epoch_count") != descriptor["epoch_count"]
+                or report.get("scientific_readiness") != "NOT_VALIDATED"):
+            raise ValueError("ASF stack report does not match its completed job receipt")
+        return {"result_sha256": sha256_file(directory / "result.json"),
+                "pipeline_receipt_sha256": sha256_file(directory / "output" / "job.json"),
+                "asf_stack_report": dict(descriptor)}
     if (result.get("schema_version") != "insar-native-job-result/1" or result.get("state") != "COMPLETED"
             or result.get("kind") != record["kind"] or result.get("scientific_readiness") != "NOT_VALIDATED"
             or result.get("scientific_acceptance") is not False
@@ -493,8 +523,16 @@ def _completion_inventory(directory, record, result):
             "receipt": receipt_name, "receipt_sha256": sha256_file(product / receipt_name),
             "data": data_name, "data_sha256": digest, "data_bytes": file_identity(product / data_name)[2],
             **({"geometry_time_contract": contract_descriptor} if contract_descriptor is not None else {})})
-    return {"result_sha256": sha256_file(directory / "result.json"),
-            "pipeline_receipt_sha256": sha256_file(directory / "output" / "job.json"), "products": products}
+    completion = {"result_sha256": sha256_file(directory / "result.json"),
+        "pipeline_receipt_sha256": sha256_file(directory / "output" / "job.json"), "products": products}
+    if specification.get("auto_fetch_precise_orbits") is True:
+        from .automatic_inputs import verify_auto_orbit_manifest
+        manifest_path = directory / "auxiliary" / "poeorb-manifest.json"
+        verified = verify_auto_orbit_manifest(specification, manifest_path)
+        completion["automatic_inputs"] = {"filename": "auxiliary/poeorb-manifest.json",
+            "manifest_sha256": verified["manifest_sha256"],
+            "entry_count": verified["entry_count"], "acquisition_ids": verified["acquisition_ids"]}
+    return completion
 
 
 class LocalJobQueue:
@@ -608,6 +646,56 @@ class LocalJobQueue:
                 "validation_protocol": specification.get("validation_protocol"),
                 "validation_protocol_sha256": (specification.get("validation_protocol") or {}).get("protocol_sha256"),
                 "candidate_specification_sha256": (specification.get("validation_protocol") or {}).get("candidate_specification_sha256"),
+                "attempt": 0, "attempts": [],
+                "request_sha256": sha256_file(directory / "request.json"),
+                "preflight_sha256": sha256_file(directory / "preflight.json")}
+            atomic_json(directory / "job.json", record)
+            self._wake.set()
+            return record
+
+    def submit_asf_stack(self, body, *, label="ASF багатодатний стек"):
+        """Queue an explicitly confirmed, bounded ASF burst stack acquisition."""
+        if (not isinstance(body, dict) or set(body) != {"plan", "stack_index", "confirm_download", "keep_files"}
+                or not isinstance(body.get("plan"), dict)
+                or type(body.get("stack_index")) is not int or body["stack_index"] < 0
+                or body.get("confirm_download") is not True
+                or type(body.get("keep_files")) is not bool):
+            raise ValueError("ASF stack submission requires an integrity checked plan, stack index, and explicit download confirmation")
+        from .download_config import load_download_settings
+        from .multiburst import prepare_multiburst_stack_request
+        from .multiburst_runner import asf_runtime_status
+        runtime = asf_runtime_status()
+        if not runtime.get("available"):
+            raise ValueError("The pinned private ASF runtime is unavailable; no download task was queued")
+        settings = load_download_settings().model_copy(update={
+            "cache_dir": (self.root.parent / "asf-burst-cache").resolve(),
+        })
+        preview = prepare_multiburst_stack_request(body["plan"], body["stack_index"], self.root / "asf-stack-preview")
+        if preview.catalogued_burst_bytes > settings.max_transfer_bytes:
+            raise ValueError("Catalogue size estimate exceeds the configured ASF transfer limit")
+        specification = {
+            "schema_version": "insar-desktop-asf-stack-job/1", "kind": "asf_stack",
+            "plan": body["plan"], "stack_index": body["stack_index"],
+            "confirm_download": True, "keep_files": body["keep_files"],
+            "settings": settings.model_dump(mode="json"),
+        }
+        preflight = {**preview.model_dump(), "status": "MULTIBURST_STACK_PREPARED_DOWNLOAD_CONFIRMED",
+                     "configured_limits": settings.model_dump(mode="json"),
+                     "network_started": False}
+        if len(json.dumps(specification, ensure_ascii=False).encode("utf-8")) > 2 * 1024**2:
+            raise ValueError("Prepared ASF stack request exceeds the local queue record limit")
+        if not isinstance(label, str) or len(label) > 240 or "\0" in label:
+            raise ValueError("Job label must contain at most 240 characters without NUL")
+        with self._mutex:
+            self._require_running()
+            job_id = uuid.uuid4().hex
+            directory = self.root / job_id
+            directory.mkdir(mode=0o700)
+            atomic_json(directory / "request.json", specification)
+            atomic_json(directory / "preflight.json", preflight)
+            record = {"id": job_id, "label": label.strip() or "ASF багатодатний стек",
+                "kind": "asf_stack", "state": "QUEUED", "created_utc": utc_now(),
+                "started_utc": None, "finished_utc": None, "scientific_readiness": "NOT_VALIDATED",
                 "attempt": 0, "attempts": [],
                 "request_sha256": sha256_file(directory / "request.json"),
                 "preflight_sha256": sha256_file(directory / "preflight.json")}

@@ -256,7 +256,8 @@ def _check_tiff(path: Path) -> dict[str, Any]:
 
 
 def read_safe(path: str | Path, swath: str = "IW2", polarization: str = "VV",
-              orbit_file: str | Path | None = None) -> Swath:
+              orbit_file: str | Path | None = None, *,
+              require_orbit_coverage: bool = True) -> Swath:
     """Read one focused IW subswath/polarization from an unpacked SAFE.
 
     External orbits override annotation vectors after mission/coverage checks.
@@ -360,8 +361,13 @@ def read_safe(path: str | Path, swath: str = "IW2", polarization: str = "VV",
         if file_type not in {"AUX_POEORB", "AUX_RESORB"}:
             raise ProcessingError("ORBIT_TYPE_UNSUPPORTED", "Use precise or restituted Sentinel-1 orbit files")
         source = file_type + ":" + Path(orbit_file).name
-    # Orbit.interpolate enforces its finite time domain and available stencil.
-    orbit.interpolate(np.array([bursts[0].sensing_start, max(b.sensing_stop for b in bursts)]))
+    # Metadata-only admission may inspect acquisition identity and burst times
+    # before an explicit precise orbit has been resolved. Processing and normal
+    # preflight retain the strict coverage check.
+    if type(require_orbit_coverage) is not bool:
+        raise ProcessingError("ORBIT_COVERAGE_POLICY", "require_orbit_coverage must be boolean")
+    if require_orbit_coverage:
+        orbit.interpolate(np.array([bursts[0].sensing_start, max(b.sensing_stop for b in bursts)]))
     start_text = _text(root, "adsHeader/startTime")
     start = _utc(start_text)
     acquisition_instant_utc = _utc_iso(start_text)

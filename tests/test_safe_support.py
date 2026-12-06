@@ -7,6 +7,7 @@ import pytest
 
 from insar_monitor.safe_support import (
     _sample_aoi, _locate, _annotation_support, inspect_multiburst_pair_aoi_support,
+    inspect_multiburst_safe_aoi_support, inspect_multiburst_stack_aoi_support,
 )
 from insar_monitor.transfer import IntegrityError
 
@@ -39,6 +40,35 @@ def annotation(invalid_row=None):
             }.items():
                 ET.SubElement(point, key).text = str(value)
     return root
+
+
+def geolocated_safe(tmp_path, day='2020-01-01'):
+    from datetime import timedelta
+    from test_safe_validation_m02 import multi_fixture
+    from m02_helpers import refresh_manifest, write_safe
+    from xml.etree import ElementTree as ET
+
+    source, expected = multi_fixture(tmp_path / 'source', day=day)
+    files = {path.relative_to(source).as_posix(): path.read_bytes()
+             for path in source.rglob('*') if path.is_file()}
+    root = ET.fromstring(files['annotation/synthetic.xml'])
+    grid = root.find('geolocationGrid/geolocationGridPointList')
+    grid.clear()
+    origin = datetime.fromisoformat(f'{day}T01:01:01+00:00')
+    for line, seconds in ((0, 0), (6, 1.5), (12, 3)):
+        for pixel, longitude in ((0, 30.0), (4, 30.004), (7, 30.007)):
+            point = ET.SubElement(grid, 'geolocationGridPoint')
+            values = {
+                'line': line, 'pixel': pixel, 'latitude': 50 + seconds * .001,
+                'longitude': longitude, 'height': 100,
+                'azimuthTime': (origin + timedelta(seconds=seconds)).strftime('%Y-%m-%dT%H:%M:%S.%f'),
+            }
+            for key, value in values.items():
+                ET.SubElement(point, key).text = str(value)
+    grid.set('count', '9')
+    files['annotation/synthetic.xml'] = ET.tostring(root)
+    refresh_manifest(files)
+    return write_safe(tmp_path / 'ready', files), expected
 
 
 def inspect(root, aoi=None, spacing=25):
@@ -101,6 +131,72 @@ def test_internal_invalid_row_is_a_hole_even_inside_geolocation_footprint():
     assert report['unlocated_centres'] == 0
     assert 0 < supported.sum() < report['sampled_centres']
     assert report['located_without_valid_support_centres'] > 0
+
+
+def test_multiburst_safe_aoi_support_reads_real_complex_samples_at_valid_centres(tmp_path, monkeypatch):
+    from insar_monitor import safe_support
+    from insar_monitor.download_config import DownloadSettings
+
+    root, expected = geolocated_safe(tmp_path)
+    aoi = rectangle(30.001, 50.0002, 30.006, 50.0011)
+    calls = []
+    original = safe_support.inspect_complex_tiff
+
+    def record_reads(path, width, height, locations):
+        calls.append((width, height, list(locations)))
+        return original(path, width, height, locations)
+
+    monkeypatch.setattr(safe_support, 'inspect_complex_tiff', record_reads)
+    result, supported = inspect_multiburst_safe_aoi_support(
+        root, expected, aoi, spacing_m=20,
+        settings=DownloadSettings(reserve_free_bytes=0, max_unpacked_bytes=1024**2))
+    report = result['aoi_support']
+    assert result['status'] == 'MULTIBURST_SAFE_AOI_SAMPLE_SUPPORT_CHECKED_NOT_INSAR_READY'
+    assert report['valid_support_centres'] > 0
+    assert report['finite_complex_samples_read'] == sum(supported)
+    assert report['nonzero_complex_samples_read'] == report['finite_complex_samples_read']
+    assert calls and len(calls[0][2]) == sum(supported)
+    assert all(0 <= row < calls[0][1] and 0 <= col < calls[0][0]
+               for row, col in calls[0][2])
+    assert result['scientific_readiness'] == 'NOT_VALIDATED'
+
+
+def test_stack_support_intersects_actual_sampled_coverage_across_every_epoch(tmp_path):
+    from insar_monitor.download_config import DownloadSettings
+
+    reference, reference_bursts = geolocated_safe(tmp_path / 'reference')
+    secondary, secondary_bursts = geolocated_safe(tmp_path / 'secondary', day='2020-01-13')
+    result = inspect_multiburst_stack_aoi_support(
+        [reference, secondary], [reference_bursts, secondary_bursts],
+        rectangle(30.001, 50.0002, 30.006, 50.0011), spacing_m=20,
+        settings=DownloadSettings(reserve_free_bytes=0, max_unpacked_bytes=1024**2))
+    assert result['status'] == 'MULTIBURST_STACK_AOI_SAMPLE_SUPPORT_CHECKED_NOT_INSAR_READY'
+    assert result['epoch_count'] == 2
+    assert result['common_valid_support_centres'] > 0
+    assert result['common_valid_support_sample_fraction'] > 0
+    assert all(epoch['aoi_support']['finite_complex_samples_read'] > 0
+               for epoch in result['epochs'])
+
+
+def test_multidate_runner_requires_sampled_iq_support_to_meet_prepared_aoi_threshold(tmp_path):
+    from insar_monitor.multiburst_runner import MultiBurstExecutionError, _inspect_stack_epoch_aoi_support
+    from insar_monitor.download_config import DownloadSettings
+    from test_multiburst import two_epoch_two_burst_plan
+
+    root, expected = geolocated_safe(tmp_path)
+    plan = two_epoch_two_burst_plan()
+    plan['query']['aoi'] = rectangle(30.001, 50.0002, 30.006, 50.0011)
+    plan['query']['stack_policy']['min_coverage_fraction'] = .1
+    report, support = _inspect_stack_epoch_aoi_support(
+        root, expected, plan, DownloadSettings(reserve_free_bytes=0, max_unpacked_bytes=1024**2))
+    assert sum(support) > 0
+    assert report['aoi_support']['finite_complex_samples_read'] == sum(support)
+
+    plan['query']['stack_policy']['min_coverage_fraction'] = 1.0
+    with pytest.raises(MultiBurstExecutionError, match='below the prepared AOI threshold'):
+        _inspect_stack_epoch_aoi_support(
+            root, expected, plan,
+            DownloadSettings(reserve_free_bytes=0, max_unpacked_bytes=1024**2))
 
 
 def test_aoi_outside_grid_is_unlocated_not_valid():

@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
 from .download_config import DownloadSettings
+from .burst_assets import BurstAssetDownloader, burst_asset_sources as burst_asset_sources
 from .models import Scene
 from .planning import canonical_hash
 from .provenance import atomic_json, code_hash
@@ -64,6 +65,14 @@ def select_burst(plan: dict, stack_index: int, epoch_index: int, burst_index: in
     url = urlunsplit((parsed.scheme, parsed.netloc, parsed.path.removesuffix('.tiff') + '.zip', '', ''))
     validate_source(url)
     return chosen, url
+
+
+def fetch_burst_assets(scene: Scene, downloader: BurstAssetDownloader, *, offline: bool = False) -> dict:
+    """Fetch the exact local2safe TIFF/XML inputs through a shared bounded downloader."""
+    tiff = downloader.fetch_asset(scene, 'tiff', offline=offline)
+    xml = downloader.fetch_asset(scene, 'xml', offline=offline)
+    return {'granule_id': scene.granule_id, 'parent_slc_id': scene.parent_slc_id,
+            'burst_index': scene.burst_index, 'tiff': tiff, 'xml': xml}
 
 
 def _existing_parent(path):

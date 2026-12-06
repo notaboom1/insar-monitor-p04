@@ -9,6 +9,7 @@ from insar_monitor.multiburst import (
     MultiBurstPlanError,
     prepare_multiburst_pair_request,
     prepare_multiburst_request,
+    prepare_multiburst_stack_request,
 )
 from insar_monitor.planning import canonical_hash
 from m02_helpers import plan, rehash, scene
@@ -25,6 +26,8 @@ def two_burst_plan():
         "burst_index": 3,
         "acquired_at": datetime(2020, 1, 1, 1, 1, 4, 500000, tzinfo=timezone.utc),
         "url": first.url.replace("/2.tiff", "/3.tiff"),
+        "additional_urls": [url.rsplit("/", 1)[0] + "/3.xml"
+                             for url in first.additional_urls],
     })
     value["stacks"][0]["required_full_burst_ids"] = [first.full_burst_id, second.full_burst_id]
     value["stacks"][0]["epochs"][0]["granule_ids"] = [first.granule_id, second.granule_id]
@@ -161,6 +164,32 @@ def test_prepare_same_track_multiburst_pair_without_running_download():
         "S1_123457_IW2_20200113T010104_VV_ABCD-BURST",
     ]
     assert evidence["scientific_readiness"] == "NOT_VALIDATED"
+
+
+def test_prepare_complete_chronological_multidate_stack_without_download():
+    request=prepare_multiburst_stack_request(two_epoch_two_burst_plan(),0,"work/full-stack")
+    evidence=request.model_dump()
+    assert evidence["status"]=="MULTIBURST_STACK_PREPARED_NOT_EXECUTED"
+    assert evidence["epoch_count"]==2
+    assert evidence["direction"]=="DESCENDING"
+    assert evidence["catalogued_burst_bytes"]==768
+    assert evidence["unknown_size_count"]==0
+    assert [epoch["epoch_index"] for epoch in evidence["epochs"]]==[0,1]
+    assert evidence["scientific_readiness"]=="NOT_VALIDATED"
+
+
+def test_stack_preparation_rejects_single_or_layout_mismatch():
+    single=two_burst_plan()
+    with pytest.raises(MultiBurstPlanError,match="at least two"):
+        prepare_multiburst_stack_request(single,0,"work/full-stack")
+
+    mismatch=two_epoch_two_burst_plan()
+    mismatch["stacks"][0]["epochs"][1]["granule_ids"][1]="S1_123458_IW2_20200113T010104_VV_ABCD-BURST"
+    mismatch["burst_products"][-1]["granule_id"]="S1_123458_IW2_20200113T010104_VV_ABCD-BURST"
+    mismatch["burst_products"][-1]["full_burst_id"]="045_123458_IW2"
+    rehash(mismatch)
+    with pytest.raises(MultiBurstPlanError,match="required burst layout"):
+        prepare_multiburst_stack_request(mismatch,0,"work/full-stack")
 
 
 def test_multiburst_pair_requires_distinct_epochs_in_chronological_order():

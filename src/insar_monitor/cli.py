@@ -4,6 +4,7 @@ from datetime import datetime
 import getpass
 import json
 import os
+import sys
 from pathlib import Path
 from .acquire import acquire_epoch
 from .catalogue import AsfCatalogue
@@ -17,13 +18,16 @@ from .replay import replay_run
 from .subset import prepare_subset
 from .download_config import load_download_settings
 from .ingestion import preflight_burst, download_burst
-from .multiburst import prepare_multiburst_pair_request, prepare_multiburst_request
-from .multiburst_runner import assemble_multiburst_pair, checkpoint_local_multiburst_pair
+from .multiburst import (prepare_multiburst_pair_request, prepare_multiburst_request,
+                         prepare_multiburst_stack_request)
+from .multiburst_runner import (assemble_multiburst_pair, assemble_multiburst_stack,
+                                checkpoint_local_multiburst_pair)
 from .controlled_pair import assemble_controlled_pair
 from .safe_validation import extract_and_validate, validate_safe, validate_multiburst_safe, validate_multiburst_pair
 from .safe_support import inspect_multiburst_pair_aoi_support
 from .diagnostics import doctor, live_check
 from .providers.cdse import CdseClient, CdseCredentials
+from .orbits import fetch_precise_orbit
 
 
 def _cdse_datetime(value: str | None):
@@ -88,6 +92,29 @@ def main(argv=None) -> int | None:
         help='burst2safe executable name or absolute path')
     multiburst.add_argument('--output',type=Path,required=True,
         help='JSON request evidence; no credentials are included')
+    multiburst_stack=sub.add_parser('prepare-multiburst-stack',
+        help='Validate every complete acquisition in one ASF stack; metadata only, no data download')
+    multiburst_stack.add_argument('plan',type=Path,help='Integrity-checked PREPARED_METADATA_ONLY subset JSON')
+    multiburst_stack.add_argument('--stack',type=int,default=0)
+    multiburst_stack.add_argument('--output-dir',type=Path,required=True,
+        help='Proposed output directory; it is not created')
+    multiburst_stack.add_argument('--output',type=Path,required=True,
+        help='JSON review evidence; no credentials are included')
+    assemble_stack=sub.add_parser('assemble-multiburst-stack',
+        help='Assemble every selected ASF epoch through the pinned offline local2safe runtime')
+    assemble_stack.add_argument('plan',type=Path,help='Integrity-checked PREPARED_METADATA_ONLY subset JSON')
+    assemble_stack.add_argument('--stack',type=int,default=0)
+    assemble_stack.add_argument('--output-dir',type=Path,required=True,
+        help='New stack directory, or checkpointed directory when --resume is selected')
+    assemble_stack.add_argument('--output',type=Path,required=True,help='New stack report JSON path')
+    assemble_stack.add_argument('--confirm-download',action='store_true',
+        help='Required before the bounded ASF transfer can start')
+    assemble_stack.add_argument('--resume',action='store_true',help='Resume only from the matching stack checkpoint')
+    assemble_stack.add_argument('--offline',action='store_true',help='Use verified asset cache only; never request data')
+    assemble_stack.add_argument('--retry-partial',action='store_true',
+        help='Preserve failed epoch files and assemble the retry in a new epoch directory')
+    assemble_stack.add_argument('--keep-files',action='store_true',
+        help='Copy each selected TIFF/XML asset into its epoch output for audit handoff')
     multiburst_pair=sub.add_parser('prepare-multiburst-pair',
         help='Validate reference/secondary bursts in one orbit stack; does not download')
     multiburst_pair.add_argument('plan',type=Path,help='Integrity-checked PREPARED_METADATA_ONLY subset JSON')
@@ -101,15 +128,15 @@ def main(argv=None) -> int | None:
     multiburst_pair.add_argument('--output',type=Path,required=True,
         help='JSON pair-candidate evidence; no credentials are included')
     assemble_pair=sub.add_parser('assemble-multiburst-pair',
-        help='Explicitly retrieve and assemble one prepared ASF pair via burst2safe, then validate both SAFEs')
+        help='Retrieve an explicitly confirmed prepared ASF pair through the bounded downloader and offline local2safe')
     assemble_pair.add_argument('plan',type=Path,help='Integrity-checked PREPARED_METADATA_ONLY subset JSON')
     assemble_pair.add_argument('--stack',type=int,default=0)
     assemble_pair.add_argument('--reference-epoch',type=int,required=True)
     assemble_pair.add_argument('--secondary-epoch',type=int,required=True)
     assemble_pair.add_argument('--output-dir',type=Path,required=True,
         help='New directory for both SAFEs, or checkpointed directory with --resume')
-    assemble_pair.add_argument('--executable',default='burst2safe',
-        help='burst2safe executable name or path in an isolated SAR environment')
+    assemble_pair.add_argument('--confirm-download',action='store_true',
+        help='Required before the bounded ASF transfer can start')
     assemble_pair.add_argument('--keep-files',action='store_true',
         help='Preserve selected burst TIFF/XML inputs after SAFE assembly for offline audit')
     assemble_pair.add_argument('--resume',action='store_true',
@@ -209,6 +236,14 @@ def main(argv=None) -> int | None:
     live.add_argument('request',type=Path)
     live.add_argument('--output',type=Path,required=True,help='New directory for live evidence')
     live.add_argument('--download-one-burst',action='store_true')
+    orbit=sub.add_parser('fetch-poeorb',help='Fetch one exact, verified ESA Sentinel-1 precise orbit for a local acquisition')
+    orbit.add_argument('--platform',choices=['S1A','S1B','S1C','S1D'],required=True)
+    orbit.add_argument('--start-utc',required=True,help='Acquisition start in ISO-8601 with UTC offset')
+    orbit.add_argument('--stop-utc',required=True,help='Acquisition stop in ISO-8601 with UTC offset')
+    orbit.add_argument('--output-dir',type=Path,required=True,help='Cache/output directory for the verified .EOF and source ZIP')
+    orbit.add_argument('--output',type=Path,required=True,help='New JSON provenance receipt path')
+    orbit.add_argument('--confirm',action='store_true',required=True,
+                       help='Required to allow bounded requests to the official ESA POEORB catalogue')
     cdse_search = sub.add_parser('cdse-search', help='Search the public CDSE Sentinel-1 burst catalogue')
     cdse_search.add_argument('--parent-product-name')
     cdse_search.add_argument('--start')
@@ -279,6 +314,12 @@ def main(argv=None) -> int | None:
     native_run.add_argument('--input-format', choices=('native', 'mintpy'), default='native')
     native_run.add_argument('--parameters', type=Path, required=True)
     native_run.add_argument('--output-dir', type=Path, required=True)
+    native_job = sub.add_parser('run-native-job', help='Run one local native-job/1 specification; no SLC downloads')
+    native_job.add_argument('specification', type=Path, help='Local insar-native-job/1 JSON')
+    native_job.add_argument('--output-dir', type=Path, required=True)
+    native_job.add_argument('--resume', action='store_true', help='Resume only a matching retained native output')
+    native_job.add_argument('--confirm-auxiliary-downloads', action='store_true',
+        help='Required if the SAFE specification opts into bounded official ESA POEORB retrieval')
     native_verify = sub.add_parser('verify-native-sbas', help='Verify a completed Native SBAS product and its integrity receipt')
     native_verify.add_argument('run_dir', type=Path)
     for command, help_text in (
@@ -331,6 +372,9 @@ def main(argv=None) -> int | None:
             protect_output(args.output, inputs, new_file=args.command not in directory_commands)
         if hasattr(args, 'output_dir'):
             protect_output(args.output_dir, inputs, new_file=False)
+        if args.command == 'fetch-poeorb':
+            protect_output(args.output, [args.output_dir], new_file=True)
+            protect_output(args.output_dir, [args.output], new_file=False)
         if hasattr(args, 'reports_dir'):
             protect_output(args.reports_dir, inputs, new_file=False)
         if args.command == 'run-mintpy-sbas':
@@ -370,6 +414,25 @@ def main(argv=None) -> int | None:
                 config=load_native_sbas_config(args.parameters), input_format=args.input_format)
             print(json.dumps(result, indent=2, ensure_ascii=True, allow_nan=False))
             return
+        if args.command == 'run-native-job':
+            from .processing.native_pipeline import run_native_job
+            specification = json.loads(args.specification.read_text(encoding='utf-8'))
+            automatic_inputs = None
+            if isinstance(specification, dict) and specification.get('auto_fetch_precise_orbits') is True:
+                if not args.confirm_auxiliary_downloads:
+                    parser.error('--confirm-auxiliary-downloads is required by auto_fetch_precise_orbits=true')
+                auxiliary = args.output_dir.absolute().parent / (args.output_dir.name + '.auxiliary')
+                protect_output(auxiliary, inputs, new_file=False)
+                from .automatic_inputs import prepare_native_job_inputs
+                specification, automatic_inputs = prepare_native_job_inputs(specification, auxiliary,
+                    confirmed=True, progress=lambda event: print(json.dumps(event, ensure_ascii=False), file=sys.stderr, flush=True))
+            result = run_native_job(specification, args.output_dir, resume=args.resume)
+            print(json.dumps({"result": result,
+                "automatic_inputs": ({"manifest_sha256": automatic_inputs["manifest_sha256"],
+                    "entry_count": automatic_inputs["entry_count"],
+                    "acquisition_ids": automatic_inputs["acquisition_ids"]} if automatic_inputs else None)},
+                indent=2, ensure_ascii=True, allow_nan=False))
+            return 0
         elif args.command == 'verify-native-sbas':
             from .processing.native_sbas_workflow import verify_native_sbas_output
             print(json.dumps(verify_native_sbas_output(args.run_dir), indent=2, ensure_ascii=True, allow_nan=False))
@@ -498,6 +561,18 @@ def main(argv=None) -> int | None:
             plan=json.loads(args.plan.read_text(encoding='utf-8'))
             result=prepare_multiburst_request(plan,args.stack,args.epoch,args.output_dir,
                                               executable=args.executable).model_dump()
+        elif args.command=='prepare-multiburst-stack':
+            plan=json.loads(args.plan.read_text(encoding='utf-8'))
+            result=prepare_multiburst_stack_request(plan,args.stack,args.output_dir).model_dump()
+        elif args.command=='assemble-multiburst-stack':
+            plan=json.loads(args.plan.read_text(encoding='utf-8'))
+            result=assemble_multiburst_stack(
+                plan,args.stack,args.output_dir,args.output,confirm_download=args.confirm_download,
+                resume=args.resume,offline=args.offline,retry_partial=args.retry_partial,
+                keep_files=args.keep_files,
+                settings=load_download_settings(args.config))
+            print(json.dumps(result,indent=2,ensure_ascii=False))
+            return
         elif args.command=='prepare-multiburst-pair':
             plan=json.loads(args.plan.read_text(encoding='utf-8'))
             result=prepare_multiburst_pair_request(
@@ -507,7 +582,8 @@ def main(argv=None) -> int | None:
             plan=json.loads(args.plan.read_text(encoding='utf-8'))
             result=assemble_multiburst_pair(
                 plan,args.stack,args.reference_epoch,args.secondary_epoch,args.output_dir,args.output,
-                executable=args.executable,keep_files=args.keep_files,resume=args.resume,offline=args.offline,retry_partial=args.retry_partial,
+                keep_files=args.keep_files,confirm_download=args.confirm_download,
+                resume=args.resume,offline=args.offline,retry_partial=args.retry_partial,
                 settings=load_download_settings(args.config))
             print(json.dumps(result,indent=2,ensure_ascii=False))
             return
@@ -607,6 +683,13 @@ def main(argv=None) -> int | None:
             if report['status']!='PASSED':
                 parser.exit(1,'Live validation failed; inspect validation.json and catalogue_runs. No fallback data.\n')
             return
+        elif args.command == 'fetch-poeorb':
+            result = fetch_precise_orbit(args.platform, args.start_utc, args.stop_utc,
+                args.output_dir, confirmed=args.confirm,
+                progress=lambda event: print(json.dumps(event, ensure_ascii=False), file=sys.stderr))
+            atomic_json(args.output, result)
+            print(str(args.output))
+            return 0
         elif args.command == 'cdse-search':
             aoi_document = None
             if args.aoi_json:

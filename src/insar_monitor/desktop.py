@@ -281,6 +281,7 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                      "uncertainty_mode": "residual_iid", "coherence_min": .3}]
         from .processing.native_sbas_workflow import ENGINE_VERSION
         from .processing.isce2_scene_embedded import installed_scene_build_digest
+        from .multiburst_runner import asf_runtime_status
         versions = {name: _distribution_version(name) for name in ("numpy", "scipy", "h5py", "pyTMD")}
         tide_available = versions["pyTMD"] == "3.1.0"
         corrections = ["troposphere", "ionosphere", "dem_error", "orbital_ramp"]
@@ -291,6 +292,9 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
             "engines": {"sbas": ENGINE_VERSION, "sentinel1": backend_info(), "ps": native_status()},
             "scene_preparation": {"engine_build_digest": installed_scene_build_digest(),
                 "required_manifest_field": "engine.build_digest"},
+            "asf_stack_assembly": {"provider": "ASF", "assembler": "pinned offline burst2safe local2safe",
+                "runtime": asf_runtime_status(), "download_requires_explicit_confirmation": True,
+                "scientific_readiness": "NOT_VALIDATED"},
             "jobs_directory": str(queue.root), "scientific_readiness": "NOT_VALIDATED",
             "corrections": corrections,
             "correction_backends": {"solid_earth_tide": {"package": "pyTMD", "required_version": "3.1.0",
@@ -349,6 +353,87 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         return _json_safe(bind_validation_protocol(body["specification"],
             protocol_id=body["protocol_id"], policy=body["policy"], plan=body["plan"]))
 
+    @app.post("/api/asf-stacks/search")
+    def search_asf_stack(body: dict):
+        if set(body) != {"query"} or not isinstance(body.get("query"), dict):
+            raise ValueError("Supply one ASF burst catalogue query")
+        from .catalogue import AsfCatalogue, CatalogueUnavailable
+        from .config import load_settings
+        from .models import SearchRequest
+        from .planning import build_burst_plan
+        try:
+            query = SearchRequest.model_validate(body["query"])
+            catalogue_settings = load_settings().model_copy(update={
+                "data_dir": Path(data_directory) / "catalogue-runs",
+            })
+            discovery = AsfCatalogue(settings=catalogue_settings).search(query, bursts=True)
+            plan = build_burst_plan(discovery)
+        except CatalogueUnavailable as exc:
+            raise HTTPException(503, "ASF burst catalogue is unavailable; no plan was created") from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        if len(json.dumps(plan, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > 900_000:
+            raise HTTPException(413, "Prepared ASF plan exceeds the Desktop transfer limit; reduce max_products")
+        stacks = []
+        for index, item in enumerate(plan["stacks"]):
+            scenes = [scene for scene in discovery.products
+                      if scene.stack_key == item.get("stack_key") and scene.subswath == item.get("subswath")]
+            target_coverage = [scene.target_coverage_fraction for scene in scenes
+                               if scene.target_coverage_fraction is not None]
+            processing_coverage = [scene.processing_coverage_fraction for scene in scenes
+                                   if scene.processing_coverage_fraction is not None]
+            stacks.append({"stack_index": index, "stack_key": item.get("stack_key"),
+                "direction": scenes[0].direction if scenes else None,
+                "relative_orbit": scenes[0].relative_orbit if scenes else None,
+                "polarization": scenes[0].polarization if scenes else None,
+                "subswath": item.get("subswath"), "epoch_count": len(item.get("epochs", [])),
+                "complete_acquisition_count": item.get("complete_acquisition_count"),
+                "required_full_burst_ids": item.get("required_full_burst_ids", []),
+                "catalogue_footprint_coverage_only": {
+                    "target_min_fraction": min(target_coverage) if target_coverage else None,
+                    "processing_min_fraction": min(processing_coverage) if processing_coverage else None}})
+        return {"plan": plan, "summary": {"provider": "ASF", "query_kind": "BURST",
+            "product_count": len(discovery.products), "catalogue_complete": discovery.catalogue_complete,
+            "metadata_valid": discovery.metadata_valid, "rejected_count": len(discovery.rejected),
+            "warnings": discovery.warnings, "stacks": stacks,
+            "network_data_downloaded": False, "scientific_readiness": "NOT_VALIDATED"}}
+
+    @app.post("/api/asf-stacks/preflight")
+    def preflight_asf_stack(body: dict):
+        if (set(body) != {"plan", "stack_index"} or not isinstance(body.get("plan"), dict)
+                or type(body.get("stack_index")) is not int or body["stack_index"] < 0):
+            raise ValueError("Supply a prepared ASF plan and non-negative stack index")
+        from .multiburst import prepare_multiburst_stack_request
+        from .download_config import load_download_settings
+        from .models import Scene
+        request = prepare_multiburst_stack_request(body["plan"], body["stack_index"], "asf-stack-preview")
+        limits = load_download_settings()
+        if request.catalogued_burst_bytes > limits.max_transfer_bytes:
+            raise ValueError("Catalogue size estimate exceeds the configured ASF transfer limit")
+        preview = request.model_dump()
+        products_by_id = {item.get("granule_id"): Scene.model_validate(item)
+                          for item in body["plan"].get("burst_products", [])}
+        for epoch in preview["epochs"]:
+            scenes = [products_by_id[granule_id] for granule_id in epoch["granule_ids"]]
+            target_coverage = [scene.target_coverage_fraction for scene in scenes
+                               if scene.target_coverage_fraction is not None]
+            processing_coverage = [scene.processing_coverage_fraction for scene in scenes
+                                   if scene.processing_coverage_fraction is not None]
+            epoch["catalogue_footprint_coverage_only"] = {
+                "target_min_fraction": min(target_coverage) if target_coverage else None,
+                "processing_min_fraction": min(processing_coverage) if processing_coverage else None}
+        return _json_safe({**preview, "configured_limits": limits.model_dump(mode="json"),
+                           "network_started": False,
+                           "private_runtime": asf_runtime_status()})
+
+    @app.post("/api/asf-stacks", status_code=201)
+    def submit_asf_stack(body: dict):
+        expected = {"plan", "stack_index", "confirm_download", "keep_files", "label"}
+        if set(body) != expected:
+            raise ValueError("Supply plan, stack_index, explicit confirmation, keep_files, and label")
+        return queue.submit_asf_stack({key: body[key] for key in
+            ("plan", "stack_index", "confirm_download", "keep_files")}, label=body["label"])
+
     @app.get("/api/jobs")
     def jobs():
         return {"jobs": queue.list(), "queue_status": queue.health()}
@@ -370,6 +455,22 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
     @app.get("/api/jobs/{job_id}")
     def job(job_id: str):
         return get_job(job_id)
+
+    @app.get("/api/asf-stacks/{job_id}/report")
+    def asf_stack_report(job_id: str):
+        record = get_job(job_id)
+        if record.get("kind") != "asf_stack" or record.get("state") != "COMPLETED":
+            raise HTTPException(409, "Only completed ASF stack jobs have a report")
+        descriptor = record.get("result", {}).get("asf_stack_report")
+        if (not isinstance(descriptor, dict) or descriptor.get("filename") != "asf-stack-report.json"
+                or not isinstance(descriptor.get("report_sha256"), str)
+                or not re.fullmatch(r"[0-9a-f]{64}", descriptor["report_sha256"])):
+            raise ValueError("Completed ASF stack job has an invalid report descriptor")
+        report_path = queue._directory(job_id) / "output" / descriptor["filename"]
+        report = read_json(report_path, limit=32 * 1024**2)
+        if sha256_file(report_path) != descriptor["report_sha256"]:
+            raise ValueError("ASF stack report does not match the completed job inventory")
+        return _json_safe(report)
 
     @app.get("/api/comparisons/{job_id}/report")
     def comparison_report(job_id: str):

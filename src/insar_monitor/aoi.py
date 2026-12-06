@@ -5,7 +5,7 @@ import math
 from typing import Any
 
 from pyproj import CRS, Geod, Transformer
-from shapely.geometry import mapping, shape
+from shapely.geometry import Point, mapping, shape
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import transform, unary_union
 from shapely.validation import explain_validity
@@ -105,6 +105,37 @@ def buffered_aoi(value: dict[str, Any], buffer_m: float) -> dict[str, Any]:
     result_json = mapping(result)
     parse_aoi(result_json)
     return result_json
+
+
+def buffered_control_points(points: Any, buffer_m: float, *, max_points: int = 512) -> dict[str, Any]:
+    """Build a WGS84 AOI from control-point coordinates and a metric radius.
+
+    Each point is buffered in its own local azimuthal-equidistant projection,
+    then the resulting footprints are unioned. The original points remain in
+    the search request as provenance; this geometry is only the catalogue AOI.
+    """
+    if (not isinstance(points, (list, tuple)) or not points or len(points) > max_points
+            or isinstance(buffer_m, bool) or not isinstance(buffer_m, (int, float))
+            or not math.isfinite(buffer_m) or not 0 < buffer_m <= 30000):
+        raise ValueError("Control points need a positive buffer up to 30000 m and a bounded non-empty point list")
+    polygons = []
+    for pair in points:
+        if (not isinstance(pair, (list, tuple)) or len(pair) != 2
+                or any(isinstance(value, bool) or not isinstance(value, (int, float))
+                       or not math.isfinite(value) for value in pair)):
+            raise ValueError("Each control point must be a finite [longitude, latitude] pair")
+        longitude, latitude = float(pair[0]), float(pair[1])
+        if not -180 <= longitude <= 180 or not -80 <= latitude <= 80:
+            raise ValueError("Control points must use WGS84 longitude/latitude between 80S and 80N")
+        local = CRS.from_proj4(
+            f"+proj=aeqd +lat_0={latitude} +lon_0={longitude} +datum=WGS84 +units=m")
+        forward = Transformer.from_crs(4326, local, always_xy=True).transform
+        backward = Transformer.from_crs(local, 4326, always_xy=True).transform
+        circle = transform(backward, transform(forward, Point(longitude, latitude)).buffer(float(buffer_m)))
+        polygons.append(circle)
+    result = mapping(unary_union(polygons))
+    parse_aoi(result)
+    return result
 
 
 def area_m2(geom: BaseGeometry) -> float:

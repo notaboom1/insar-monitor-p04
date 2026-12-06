@@ -1,5 +1,15 @@
 # Матриця підтримки та доказів — 2026-12-02
 
+## ASF stack code increment — 2026-12-06
+
+| Gate | Поточний стан | Межа |
+|---|---|---|
+| ASF multi-date SAFE code path | Metadata-only Desktop search приймає GeoJSON, BBOX або WGS84 контрольні точки з явним метричним радіусом; CLI приймає ті самі поля в SearchRequest JSON. Preflight показує epochs, burst IDs, catalogue footprint coverage та квоти. Підтверджений runner використовує bounded TIFF/XML cache, resume/checkpoint і pinned offline `local2safe`. Hash-bound звіт може передати SAFE paths до наявної `safe_ps`/`safe_sbas` форми без копіювання. ASF component pinned до `burst2safe 2.0.3` / commit `b5436cea79885bf95bc49114060b906392741917`. | Жоден Sentinel payload не завантажувався. Перед запуском engines користувач має подати та пройти preflight для точних POEORB, DEM, master і ESD/support. Автоматичне отримання допоміжних даних та автономний engine submit цим increment не приймаються; SAFE залишається лише структурно перевіреним. |
+| Private Windows ASF runtime | Builder перевіряє локальний runtime ZIP: повний file inventory, pinned upstream identity, GDAL/PROJ версії та upstream license files; Windows smoke має імпортувати `local2safe` і `burst2stack`. Builder і payload acceptance тепер вимагають цей runtime і відмовляються від ASF-disabled artifacts. | Це не приватний runtime package acceptance; Python 3.14.8 dev environment поза контрактом 3.10–3.13. Runtime ZIP, CPython/wheelhouse та Zig inputs відсутні; worktree не є clean committed checkout. Portable/Setup не будувалися. |
+| Numerical campaign pilot | `NOT_VALIDATED`; downstream Native PS/SBAS і MintPy adapter не змінювали scientific gates. | Campaign inputs, повний незалежний MintPy export і frozen policy/support відсутні; candidate-derived fixture не є незалежною reference. |
+
+`check_project.py` пройшов на Python 3.12.16 з усіма задекларованими dependency pins; `check_native_release_inputs.py` — 27/27; свіжий targeted offline run — 37 passed, включно з control-point AOI та round-trip збереженого discovery. Повний pytest не завершився: Windows sandbox відмовляє у створенні підкаталогів, потрібних `tmp_path`; це не є повним regression result. Перевірки збережено в [project check](../work/project-check-asf-final-20261206.json), [release source preflight](../work/native-release-inputs-asf-final-20261206.json) і [targeted JUnit report](../work/asf-stack-targeted-final-20261206.xml). Hosted artifacts з інших revisions не є package acceptance цього worktree.
+
 ## Свіже продовження release follow-up — 2026-12-03
 
 Перевірений source commit для завершених hosted gates: `fdf54a9051badd5e77b2bfda11e5cfc0545ab37a`.

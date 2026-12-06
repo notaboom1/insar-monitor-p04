@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import math
 import os
 from pathlib import Path
@@ -89,6 +90,65 @@ def main(argv=None):
             raise InterruptedError("Processing cancelled before launch")
         specification = read_json(directory / "request.json")
         kind = specification["kind"]
+        if kind == "asf_stack":
+            if (specification.get("schema_version") != "insar-desktop-asf-stack-job/1"
+                    or specification.get("confirm_download") is not True
+                    or type(specification.get("keep_files")) is not bool):
+                raise ValueError("Desktop ASF stack request is invalid or lacks download confirmation")
+            from .download_config import DownloadSettings
+            from .multiburst import prepare_multiburst_stack_request
+            from .multiburst_runner import assemble_multiburst_stack, asf_runtime_status
+            settings = DownloadSettings.model_validate(specification.get("settings"))
+            output_root = directory / "output"
+            stack_output = output_root / "asf-stack"
+            report_path = output_root / "asf-stack-report.json"
+            prepared = prepare_multiburst_stack_request(
+                specification["plan"], specification["stack_index"], stack_output)
+            if prepared.catalogued_burst_bytes > settings.max_transfer_bytes:
+                raise ValueError("Catalogue size estimate exceeds the configured ASF transfer limit")
+            runtime = asf_runtime_status()
+            if not runtime.get("available"):
+                raise RuntimeError("The private ASF runtime is unavailable; no data request was started")
+            output_root.mkdir(mode=0o700, exist_ok=True)
+            if args.resume and report_path.exists():
+                if report_path.is_symlink() or report_path.is_junction() or not report_path.is_file():
+                    raise ValueError("Previous ASF stack report is linked or invalid")
+                previous = read_json(report_path, limit=32 * 1024**2)
+                if (previous.get("plan_hash") != specification["plan"].get("manifest_hash")
+                        or previous.get("stack_index") != specification["stack_index"]
+                        or previous.get("status") not in {
+                            "MULTIBURST_STACK_FAILED", "MULTIBURST_STACK_ASSEMBLED_STRUCTURALLY_VALIDATED"}):
+                    raise ValueError("Previous ASF report does not match this stack request")
+                attempt_directory = directory / "attempts" / f"{record.get('attempt', 0):04d}"
+                attempt_directory.mkdir(mode=0o700, exist_ok=True)
+                archived_report = attempt_directory / "previous-asf-stack-report.json"
+                if archived_report.exists() or archived_report.is_symlink():
+                    raise ValueError("Previous ASF report archive path already exists")
+                os.replace(report_path, archived_report)
+            progress({"stage": "ASF_STACK_READY", "fraction": 0.05,
+                      "epoch_count": len(prepared.epochs), "network_started": False})
+            threading.Thread(target=watch_parent, name="desktop-parent-watch", daemon=True).start()
+            if cancelled():
+                raise InterruptedError("ASF stack cancelled before the first request")
+            progress({"stage": "ASF_ASSET_TRANSFER_AND_OFFLINE_SAFE_ASSEMBLY",
+                      "fraction": None, "epoch_count": len(prepared.epochs)})
+            report = assemble_multiburst_stack(
+                specification["plan"], specification["stack_index"], stack_output, report_path,
+                confirm_download=True, resume=args.resume, retry_partial=args.resume,
+                keep_files=specification["keep_files"], settings=settings, cancelled=cancelled)
+            if cancelled():
+                raise InterruptedError("ASF stack cancelled before completion publication")
+            descriptor = {"filename": report_path.name,
+                "report_sha256": hashlib.sha256(report_path.read_bytes()).hexdigest(),
+                "status": report["status"], "epoch_count": report["epoch_count"]}
+            result = {"schema_version": "insar-native-job-result/1", "state": "COMPLETED",
+                "kind": "asf_stack", "scientific_readiness": "NOT_VALIDATED",
+                "scientific_acceptance": False, "products": [], "asf_stack_report": descriptor}
+            atomic_json(output_root / "job.json", result)
+            atomic_json(directory / "result.json", result)
+            print(f"ASF stack report {descriptor['report_sha256']} persisted; scientific readiness NOT_VALIDATED",
+                  flush=True)
+            return 0
         if kind == "comparison":
             print("Building hash-bound product descriptors", flush=True)
             # Complete scientific C-extension imports before starting the raw
@@ -143,6 +203,13 @@ def main(argv=None):
         if cancelled():
             raise InterruptedError("Processing cancelled before launch")
         print("Native processing started", flush=True)
+        if specification.get("auto_fetch_precise_orbits") is True:
+            from .automatic_inputs import prepare_native_job_inputs
+            print("Resolving explicitly requested ESA POEORB inputs", flush=True)
+            specification, orbit_manifest = prepare_native_job_inputs(
+                specification, directory / "auxiliary", confirmed=True,
+                progress=progress, cancelled=cancelled)
+            print("POEORB manifest " + orbit_manifest["manifest_sha256"] + " verified", flush=True)
         result = run_native_job(specification, directory / "output", progress=progress,
                                 cancel=cancelled, resume=args.resume)
         if result.get("state") != "COMPLETED":

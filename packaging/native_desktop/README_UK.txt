@@ -15,6 +15,13 @@ Portable:
 3. Worker і Python runtime постачаються в комплекті. Сервер слухає тільки
    127.0.0.1; не переміщуйте окремі файли всередині каталогу bundle.
 
+ASF multi-date SAFE assembly є окремою можливістю. Вона доступна лише коли
+payload-manifest.json має asf_stack_runtime_included=true і комплект містить
+asf_runtime з окремим Python, pinned burst2safe 2.0.3 та GDAL/PROJ DLL/data.
+Builder вимагає заздалегідь підготовлений локальний
+asf-runtime-windows-x86_64.zip; він не завантажує runtime сам і завершується
+помилкою без цього input, щоб не видати неповний portable/Setup пакет.
+
 Встановлення:
 Запустіть InSARMonitor-<version>-windows-x86_64-Setup.exe для поточного
 користувача. Python, пакети, числові модулі та runtime входять до комплекту;

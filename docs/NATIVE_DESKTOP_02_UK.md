@@ -130,7 +130,13 @@ PS-вхід: canonical HDF5/NPZ або `stack.json` із локальними me
 }
 ```
 
-Це шаблон структури, не набір справжніх шляхів або рекомендований reference. Додайте конфігурацію для **кожного** фактично обробленого burst. Дати і burst IDs беруться з ваших SAFE. `orbit` можна опустити лише коли потрібні орбітальні вектори вже присутні у SAFE і покривають обробку.
+Це шаблон структури, не набір справжніх шляхів або рекомендований reference. Додайте конфігурацію для **кожного** фактично обробленого burst. Дати і burst IDs беруться з ваших SAFE. `orbit` можна опустити, якщо потрібні вектори вже присутні у SAFE і покривають обробку, або якщо auto-POEORB прапорець явно просить підготувати їх у worker. Для SAFE без окремого EOF можна задати `auto_fetch_precise_orbits: true`; Desktop checkbox створює це поле, а CLI вимагає окреме підтвердження:
+
+```powershell
+insar-monitor run-native-job work\safe-job.json --output-dir work\native-result --confirm-auxiliary-downloads
+```
+
+Worker отримує POEORB з офіційного ESA STEP, перевіряє платформу та часовий coverage, зберігає ZIP/EOF і hash-bound manifest поза native output, а потім повторює повний геометричний preflight. Resume перевіряє та використовує той самий manifest і EOF. Sentinel SAFE не завантажуються. Поки EOF не отриманий і не зафіксований, такий job не можна preregister-ити; для frozen protocol спершу задайте явні orbit paths.
 
 SAFE має бути розпакованою директорією. Для однієї підсмуги/поляризації перевіряються спільна платформа, напрямок і relative orbit, різні acquisition dates та геометричне покриття. Слайси однієї дати не стають новими епохами. Формування повної сцени з довільних same-date slices або всіх IW1/IW2/IW3 тут не виконується.
 

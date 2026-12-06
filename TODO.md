@@ -1,5 +1,17 @@
 # Наступні задачі InSAR Monitor
 
+## Продовження аудиту 2026-12-06 — SAFE auxiliary workflow і відкриті release gates
+
+- [x] `scripts/check_project.py` пройшов у підтримуваному Python 3.12.16 venv: залежності збігаються з pins, скомпільовано 322 Python-файли. Report: `work/project-check-auto-poeorb-20261206.json`. Старий Python 3.11 venv не є визначеним dev environment.
+- [x] Додано явний bounded POEORB шлях для локальних `safe_sbas`/`safe_ps`: Desktop checkbox і CLI `run-native-job --confirm-auxiliary-downloads`, перевірка ESA ZIP/EOF, manifest із SHA-256, повторне використання того самого EOF при resume та повний worker preflight після орбітальної підготовки. Трафік Sentinel SAFE не запускається автоматично.
+- [x] Auto-POEORB preflight відділяє локальну metadata перевірку від точного geometry/ESD/resource preflight у worker. Unresolved auto-orbit input не можна включити до preregistered validation protocol; спершу потрібно зафіксувати EOF.
+- [x] Mock-only focused route: **14 passed**; ширший native SAFE/Desktop regression: **109 passed** на Python 3.12.16 із коротким `basetemp`, який потрібен для Windows path length. ESA/Sentinel мережевих запитів не було.
+- [x] `scripts/check_native_release_inputs.py`: **27/27**. Report: `work/native-release-inputs-auto-poeorb-20261206.json`; preflight описує тільки declared source inputs для HEAD, не поточний dirty diff чи приватні build inputs.
+- [ ] Portable/Setup для поточного worktree не зібрані й не прийняті. Приватний build input bundle для обов’язкового `--inputs` не наданий разом із цим checkout/audit snapshot; pinned Python/wheelhouse та приватний ASF runtime відсутні у проєкті. Windows команди `zig`/`makensis` відсутні, WSL зараз повертає `E_ACCESSDENIED`. Builder також вимагає чистий committed source snapshot. Раніше прийнятий пакет прив'язаний до старішого SHA і не є доказом для цих змін.
+- [ ] Numerical pilot залишається `BLOCKED_INPUTS_NOT_SUPPLIED`: потрібні реальний prepared candidate stack і geometry/time assets, candidate completion receipt, повний незалежний MintPy 1.6.2 export із reference receipt, а також заморожені owner policy та observation support. Метадані MintPy writer fixture не є reference product.
+- Залишати `scientific_readiness=NOT_VALIDATED`, `scientific_acceptance=false`. Native SBAS рушій формує candidate; MintPy потрібен лише як незалежний SBAS reference для порівняння. Жодної кампанії, MintPy run або Sentinel SAFE download не виконувалося.
+- Детальний стан і точні межі: [SUPPORT_EVIDENCE_MATRIX_2026-12-06_UK.md](docs/SUPPORT_EVIDENCE_MATRIX_2026-12-06_UK.md).
+
 ## Release audit 2026-12-05 — package acceptance passed; numerical pilot open
 
 - Implementation commit: `dec57bb2bdae214c724a6a3c7fcac15fbabb2521` on `main`, based on audited `4b92e0ef71da29e9def1189a59152abb5a17d741`.
@@ -2055,3 +2067,48 @@ uncertainty-scope and held-out evidence checks. Gate PASS never changes scientif
 which remains NOT_VALIDATED. This does not complete P2.2, geodetic quality metrics, or integration
 with the historical closeout ledger. See `docs/REVIEW_PROGRESS.md` and
 `work/review-20261126/g02-ledger-core.json`.
+
+### ASF multi-date stack integration — 2026-12-06
+
+- [x] Add metadata-only full-stack selection validation, GeoJSON/BBOX/control-point
+  inputs, exact selected TIFF/XML
+  acquisition through the existing bounded transport/cache, checkpointed SAFE
+  assembly through pinned offline `burst2safe 2.0.3 burst2stack`, explicit download
+  confirmation, CLI/Native Desktop queue entry points, and Desktop GeoJSON/BBOX/
+  control-point plus date/direction metadata search that produces the same plan.
+- [x] Run upstream `burst2stack` once for each batch of missing planned epochs in
+  an isolated worker. Bind its search/grouping/download adapters to exact verified
+  plan assets; keep upstream `Safe.check_group_validity` and SAFE construction.
+  Verify scene identities, asset inventory/hashes, output paths and per-epoch
+  completion evidence; no worker-side ASF search/network access.
+- [x] Add a hash-bound SAFE-path handoff from completed ASF stack reports into the
+  existing `safe_ps`/`safe_sbas` form without copying the products. Master, precise
+  orbit, DEM and ESD/support remain explicit user inputs and preflight gates.
+- [x] Keep SAFE status structural only (`NOT_VALIDATED`); record ASF upstream commit,
+  license discrepancy, asset hashes, quotas, and per-epoch runtime manifest identity
+  across checkpointed SAFE reuse.
+- [x] Make the pinned private ASF/GDAL/PROJ runtime mandatory for portable/Setup;
+  fail the builder and payload acceptance instead of emitting a package with ASF
+  stack support disabled. The Windows smoke gate checks both upstream entry points,
+  GDAL and PROJ.
+- [x] `check_project.py` passes in `.venv312` (Python 3.12.16; 318 Python files
+  compiled; declared dependency pins match). Report: `work/project-check-asf-burst2stack-final-20261206.json`.
+- [x] Release-source preflight passes 27/27 with no missing inputs or stale
+  references: `work/native-release-inputs-burst2stack-final-20261206.json`.
+- [x] Current ASF worker and resume suite: **11 passed**. JUnit:
+  `work/asf-burst2stack-targeted-final-20261206.xml`. Synthetic transport/runtime/
+  Safe doubles only; zero provider requests.
+- [x] Full repository suite: **2,000 passed, 21 skipped, 23 subtests passed** in
+  450.39 seconds. JUnit: `work/asf-integration-full-suite-final-20261206.xml`.
+- [ ] Portable/Setup remains blocked. Expected `work/native-desktop-inputs/`
+  (or `packaging/native_desktop/inputs/`) is absent, including the private
+  `asf-runtime-windows-x86_64.zip`, embedded CPython/wheelhouse and pinned Zig/NSIS
+  packages. WSL `Ubuntu-E` is registered, but `zig` and `makensis` are not installed;
+  Windows also lacks both tools. The builder requires a clean source revision, so
+  no package was built or accepted. No Sentinel assets were downloaded.
+- [ ] Numerical pilot remains blocked on campaign input, a complete independent
+  MintPy 1.6.2 export, candidate/provenance receipt, geometry/time assets, and
+  owner-frozen policy plus selected observation support. MintPy is the independent
+  reference route, not the candidate engine. The metadata-only fixture is not a
+  reference product; no comparison was run and scientific readiness remains
+  `NOT_VALIDATED`.

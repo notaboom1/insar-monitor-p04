@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 import pytest
-from insar_monitor.ingestion import select_burst,preflight_burst,download_burst
+from insar_monitor.ingestion import select_burst,preflight_burst,download_burst,burst_asset_sources,fetch_burst_assets
 from insar_monitor.download_config import DownloadSettings
 from insar_monitor.transfer import IntegrityError, DownloadError, AuthenticationRequired
 from insar_monitor.provenance import atomic_json
@@ -14,6 +14,30 @@ def test_select_real_documented_endpoint_not_full_slc():
     s,url=select_burst(plan(),0,0,0)
     assert url==URL and s.granule_id==scene().granule_id
     assert url.endswith('/2.zip') and '/IW2/VV/' in url
+
+
+def test_exact_asf_tiff_and_annotation_assets_are_bound_to_scene():
+    selected=burst_asset_sources(scene())
+    assert selected['tiff_url']==scene().url
+    assert selected['xml_url']==scene().additional_urls[0]
+    assert selected['tiff_filename']==scene().granule_id+'.tiff'
+    assert selected['xml_filename']==scene().parent_slc_id+'_VV.xml'
+    wrong=scene().model_copy(update={'additional_urls':[scene().additional_urls[0].replace('/2.xml','/3.xml')]})
+    with pytest.raises(DownloadError,match='does not match'):
+        burst_asset_sources(wrong)
+
+
+def test_fetch_burst_assets_uses_one_bounded_transport():
+    seen=[]
+    class Transport:
+        def fetch_asset(self,selected,kind,*,offline=False):
+            seen.append((selected.granule_id,kind,offline))
+            return {'path':'cache/'+selected.granule_id+'.'+kind,
+                    'sha256':'a'*64,'bytes':8,'cache_hit':False}
+    result=fetch_burst_assets(scene(),Transport())
+    assert result['granule_id']==scene().granule_id
+    assert [item[1] for item in seen]==['tiff','xml']
+    assert all(item[0]==scene().granule_id and not item[2] for item in seen)
 
 
 @pytest.mark.parametrize('change',[

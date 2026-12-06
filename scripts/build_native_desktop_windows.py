@@ -38,6 +38,13 @@ from native_release_contract import (
 PYTHON_VERSION = "3.14.10"
 PYTHON_ARCHIVE = "python-3.14.10-embed-amd64.zip"
 PYTHON_SHA256 = "90905e64a840557d8c1bc4f5b74db3d7ee85e3ffb217611cac1c7813acea4159"
+ASF_RUNTIME_ARCHIVE = "asf-runtime-windows-x86_64.zip"
+ASF_UPSTREAM_VERSION = "2.0.3"
+ASF_UPSTREAM_COMMIT = "b5436cea79885bf95bc49114060b906392741917"
+ASF_LICENSE_GIT_BLOBS = {
+    "licenses/burst2safe/LICENSE": "48c47bb0f19ff0269069b637d670470dc6c5df1b",
+    "licenses/burst2safe/CITATION.cff": "753c1039baf0677f69dd6873b7f3c84221360770",
+}
 SYSTEM_DLLS = frozenset(name + ".dll" for name in (
     "kernel32", "kernelbase", "ntdll", "user32", "gdi32", "advapi32", "ws2_32", "mswsock",
     "ole32", "oleaut32", "shell32", "shlwapi", "comdlg32", "comctl32", "crypt32", "bcrypt",
@@ -118,6 +125,91 @@ def extract_zip(archive, destination, *, wheel=False):
             target.parent.mkdir(parents=True, exist_ok=True)
             with stream.open(entry) as source, target.open("xb") as output:
                 shutil.copyfileobj(source, output, length=1024**2)
+
+
+def git_blob_sha1(path):
+    path = Path(path)
+    digest_value = hashlib.sha1()
+    digest_value.update(f"blob {path.stat().st_size}\0".encode("ascii"))
+    with path.open("rb") as stream:
+        shutil.copyfileobj(stream, _HashWriter(digest_value), length=1024**2)
+    return digest_value.hexdigest()
+
+
+class _HashWriter:
+    def __init__(self, digest_value):
+        self.digest = digest_value
+
+    def write(self, value):
+        self.digest.update(value)
+        return len(value)
+
+
+def verify_asf_runtime(root):
+    """Verify a separately provisioned private runtime before bundling it."""
+    root = Path(root)
+    manifest_path = root / "asf-runtime-manifest.json"
+    if manifest_path.is_symlink() or not manifest_path.is_file() or manifest_path.stat().st_size > 16 * 1024**2:
+        raise ValueError("Private ASF runtime has no bounded manifest")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if (not isinstance(manifest, dict)
+            or manifest.get("schema_version") != "insar-monitor-asf-runtime/1"
+            or manifest.get("upstream_version") != ASF_UPSTREAM_VERSION
+            or manifest.get("upstream_commit") != ASF_UPSTREAM_COMMIT
+            or manifest.get("platform") != "windows-x86_64"
+            or not re.fullmatch(r"3\.(1[0-3])\.\d+", str(manifest.get("python_version", "")))
+            or not re.fullmatch(r"[0-9a-f]{64}", str(manifest.get("upstream_source_sha256", "")))
+            or not isinstance(manifest.get("gdal_version"), str)
+            or not manifest["gdal_version"].strip()
+            or not isinstance(manifest.get("proj_version"), str)
+            or not manifest["proj_version"].strip()
+            or manifest.get("license_file_git_blobs") != {
+                "LICENSE": ASF_LICENSE_GIT_BLOBS["licenses/burst2safe/LICENSE"],
+                "CITATION.cff": ASF_LICENSE_GIT_BLOBS["licenses/burst2safe/CITATION.cff"]}):
+        raise ValueError("Private ASF runtime identity does not match the pinned component contract")
+    records = manifest.get("files")
+    if not isinstance(records, list) or not records or len(records) > 100_000:
+        raise ValueError("Private ASF runtime file inventory is absent or unbounded")
+    seen, total = set(), 0
+    for item in records:
+        if (not isinstance(item, dict) or set(item) != {"path", "bytes", "sha256"}
+                or not isinstance(item["path"], str) or type(item["bytes"]) is not int or item["bytes"] < 0
+                or not re.fullmatch(r"[0-9a-f]{64}", str(item["sha256"]))):
+            raise ValueError("Private ASF runtime inventory record is invalid")
+        member = safe_member(item["path"])
+        key = str(member).casefold()
+        if key in seen:
+            raise ValueError("Private ASF runtime inventory has a Windows path collision")
+        seen.add(key)
+        path = root.joinpath(*member.parts)
+        if (path.is_symlink() or not path.is_file() or not path.resolve().is_relative_to(root.resolve())
+                or path.stat().st_size != item["bytes"] or digest(path) != item["sha256"]):
+            raise ValueError(f"Private ASF runtime inventory mismatch: {item['path']}")
+        total += item["bytes"]
+        if total > 2 * 1024**3:
+            raise ValueError("Private ASF runtime exceeds its 2 GiB bundle budget")
+    for path in root.rglob("*"):
+        if path.is_symlink():
+            raise ValueError("Private ASF runtime contains a linked filesystem entry")
+    actual = {path.relative_to(root).as_posix() for path in root.rglob("*")
+              if path.is_file() and path != manifest_path}
+    if actual != {item["path"] for item in records}:
+        raise ValueError("Private ASF runtime contains unlisted or missing files")
+    required_runtime_files = {
+        "python.exe", "lib/site-packages/burst2safe/local2safe.py",
+    }
+    if not required_runtime_files <= seen:
+        raise ValueError("Private ASF runtime lacks Python or the pinned local2safe module")
+    for relative in ("Library/bin", "Library/share/gdal", "Library/share/proj"):
+        path = root / PurePosixPath(relative)
+        if path.is_symlink() or not path.is_dir():
+            raise ValueError(f"Private ASF runtime lacks {relative}")
+    for relative, expected_blob in ASF_LICENSE_GIT_BLOBS.items():
+        path = root.joinpath(*PurePosixPath(relative).parts)
+        if path.is_symlink() or not path.is_file() or git_blob_sha1(path) != expected_blob:
+            raise ValueError(f"Pinned ASF upstream license file differs: {relative}")
+        seen.add(relative.casefold())
+    return manifest
 
 
 def wheel_metadata(path):
@@ -341,6 +433,13 @@ def build(args):
     if not wheels:
         raise ValueError("No predownloaded Windows wheels")
     dependencies = validate_dependencies(wheels, project)
+    asf_archive = (args.asf_runtime.resolve(strict=True) if args.asf_runtime is not None
+                   else inputs / ASF_RUNTIME_ARCHIVE)
+    if asf_archive.exists() and (asf_archive.is_symlink() or not asf_archive.is_file()):
+        raise ValueError("Private ASF runtime input must be a regular local ZIP archive")
+    if not asf_archive.is_file():
+        raise FileNotFoundError(
+            "Pinned private ASF/GDAL/PROJ runtime ZIP is required; refusing to build a package with ASF stack support disabled")
     zig = inputs / "zig-x86_64-linux-0.15.2/zig"
     if not zig.is_file():
         raise ValueError("Pinned Zig 0.15.2 executable is absent")
@@ -358,6 +457,11 @@ def build(args):
     app = payload / "app"
     runtime.mkdir(parents=True)
     app.mkdir()
+    asf_runtime = payload / "asf_runtime"
+    asf_runtime.mkdir()
+    extract_zip(asf_archive, asf_runtime)
+    asf_runtime_info = verify_asf_runtime(asf_runtime)
+    asf_runtime_record = record(asf_archive)
     extract_zip(archive, runtime)
     for wheel in wheels:
         extract_zip(wheel, runtime, wheel=True)
@@ -435,6 +539,11 @@ def build(args):
     shutil.copyfile(repo / PS_KERNEL_SOURCE, licenses / "compiled-sources/pskernels.cpp")
     if digest(licenses / "psinsar/LICENSE") != digest(repo / PS_LICENSE) or digest(licenses / "psinsar/NOTICE.md") != digest(repo / PS_NOTICE):
         raise ValueError("The private release must include the original PS engine LICENSE and NOTICE")
+    asf_license_destination = licenses / "asf-burst2safe"
+    asf_license_destination.mkdir()
+    for relative in ASF_LICENSE_GIT_BLOBS:
+        shutil.copyfile(payload / "asf_runtime" / relative,
+                        asf_license_destination / Path(relative).name)
     for filename in ("LICENSE", "LICENSE.txt", "COPYING"):
         if (repo / filename).is_file():
             shutil.copyfile(repo / filename, licenses / f"PROJECT-{filename}")
@@ -450,6 +559,17 @@ def build(args):
         "source_revision": source_revision,
         "platform": "windows-x86_64", "minimum_windows": "Windows 10", "python_version": PYTHON_VERSION,
         "python_archive": record(archive), "dependencies": dependencies,
+        "asf_stack_runtime_included": True,
+        "asf_runtime": {
+            "archive": asf_runtime_record,
+            "manifest_sha256": digest(payload / "asf_runtime" / "asf-runtime-manifest.json"),
+            "upstream_version": asf_runtime_info["upstream_version"],
+            "upstream_commit": asf_runtime_info["upstream_commit"],
+            "upstream_source_sha256": asf_runtime_info["upstream_source_sha256"],
+            "license_file_git_blobs": asf_runtime_info["license_file_git_blobs"],
+            "python_version": asf_runtime_info["python_version"],
+            "gdal_version": asf_runtime_info["gdal_version"],
+            "proj_version": asf_runtime_info["proj_version"]},
         "wheels": [record(path) for path in wheels], "files": files,
         "binaries": binary_records, "static_non_system_imports_present": True,
         "python_path_mode": "private ._pth plus import site for bundled wheel DLL bootstrap",
@@ -502,6 +622,8 @@ def build(args):
         "created_utc": datetime.now(timezone.utc).isoformat(), "elapsed_seconds": time.perf_counter()-started,
         "build_host": sys.platform, "source_revision": source_revision,
         "product_version": version, "python_version": PYTHON_VERSION,
+        "asf_stack_runtime_included": True,
+        "asf_runtime_archive": asf_runtime_record,
         "zig_version": zig_version, "nsis_version": nsis_version,
         "python_archive": record(archive), "portable": record(portable),
         "installer": None if installer is None else record(installer),
@@ -536,6 +658,8 @@ def main(argv=None):
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--nsis", type=Path)
     parser.add_argument("--nsis-dir", type=Path)
+    parser.add_argument("--asf-runtime", type=Path,
+        help="Locally provisioned pinned ASF/GDAL/PROJ runtime ZIP; defaults to --inputs/asf-runtime-windows-x86_64.zip; never downloaded")
     args = parser.parse_args(argv)
     try:
         report = build(args)

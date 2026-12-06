@@ -670,7 +670,13 @@ def validate_native_job(spec: dict[str, Any], *, allow_missing_esd_prior: bool =
                 result["stable_control_ids"] = _ids(spec["stable_control_ids"], "stable_control_ids")
             _prepared_ps_temporal_preflight(result["input"], result["parameters"], result["ps_execution"])
         return _apply_validation_protocol(spec, result)
-    allowed_safe = common | {"acquisitions", "dem", "reference_date", "pair_config", "bursts", "pairs", "connections", "qualification_policy", "qualification_request"}
+    allowed_safe = common | {"acquisitions", "dem", "reference_date", "pair_config", "bursts", "pairs", "connections", "qualification_policy", "qualification_request", "auto_fetch_precise_orbits"}
+    auto_fetch_precise_orbits = spec.get("auto_fetch_precise_orbits", False)
+    if type(auto_fetch_precise_orbits) is not bool:
+        _fail("AUTO_ORBIT_CONFIG", "auto_fetch_precise_orbits must be boolean")
+    if auto_fetch_precise_orbits and spec.get("validation_protocol") is not None:
+        _fail("AUTO_ORBIT_PROTOCOL_CONFLICT",
+              "Fetch and freeze exact POEORB inputs before binding a validation protocol")
     if kind == "safe_ps":
         allowed_safe.add("ps_execution")
     _object(spec, allowed_safe,
@@ -696,6 +702,8 @@ def validate_native_job(spec: dict[str, Any], *, allow_missing_esd_prior: bool =
         _fail("ACQUISITION_EPOCH_DUPLICATE",
               "SAFE inputs contain duplicate YYYYMMDD acquisition epochs; slices of one date are not independent observations")
     result["dem"] = _input_path(spec["dem"])
+    if auto_fetch_precise_orbits:
+        result["auto_fetch_precise_orbits"] = True
     result["reference_date"] = _date(spec["reference_date"])
     try:
         from isce2_s1.pipeline import PairConfig
@@ -1093,6 +1101,93 @@ def _verify_preflight_protocol_inventory(plan):
     return plan
 
 
+def _preflight_auto_orbit_safe_job(normalized, plan):
+    """Validate local metadata before queueing an explicitly online POEORB job.
+
+    Exact orbit coverage, burst matching, ESD overlap and resource estimation
+    are deferred to the worker, which repeats full preflight after resolution.
+    """
+    from isce2_s1.geometry import RegularDEM
+    from isce2_s1.pipeline import PairConfig, processing_capabilities
+    from isce2_s1.safe import read_safe
+    from isce2_s1.stack import _network
+    from isce2_s1.acceptance import prepare_qualification
+
+    try:
+        pair = PairConfig(**normalized["pair_config"])
+        acquisitions = []
+        for item in normalized["acquisitions"]:
+            has_orbit = "orbit" in item
+            swath = read_safe(item["safe"], pair.swath, pair.polarization,
+                item.get("orbit"), require_orbit_coverage=has_orbit)
+            acquisitions.append((item, swath, has_orbit))
+        dates = [swath.acquisition_id[:8] for _, swath, _ in acquisitions]
+        if len(set(dates)) != len(dates):
+            _fail("ACQUISITION_EPOCH_DUPLICATE", "SAFE inputs must represent distinct YYYYMMDD epochs")
+        reference_date = normalized["reference_date"]
+        by_date = {swath.acquisition_id[:8]: (item, swath, has_orbit)
+                   for item, swath, has_orbit in acquisitions}
+        if reference_date not in by_date:
+            _fail("REFERENCE_DATE", "Reference date is absent from the SAFE inventory")
+        reference = by_date[reference_date][1]
+        selected = normalized["pair_config"]["selected_bursts"]
+        selected_configs = set(normalized["bursts"])
+        reference_bursts = {burst.index: burst for burst in reference.bursts}
+        absent = sorted(int(value) for value in selected_configs - {str(index) for index in reference_bursts})
+        if absent or not selected or any(index not in reference_bursts for index in selected):
+            _fail("BURSTS_INVALID", "Per-burst settings must select existing reference SAFE bursts")
+        for _, swath, _ in acquisitions:
+            if (swath.platform != reference.platform or swath.relative_orbit != reference.relative_orbit
+                    or swath.direction != reference.direction or swath.swath != reference.swath
+                    or swath.polarization != reference.polarization):
+                _fail("MIXED_STACK", "Acquisitions differ in platform, relative orbit, direction or polarization")
+        RegularDEM.load(normalized["dem"])
+        if pair.coregistration == "esd":
+            if pair.esd_prior is None:
+                _fail("ESD_PRIOR_MISSING", "Supply an acquisition-bound ESD prior or explicitly select geometry coregistration")
+            from isce2_s1.esd_prior import validate_esd_prior_scope
+            validate_esd_prior_scope(pair.esd_prior, [(reference.acquisition_id, swath.acquisition_id)
+                for _, swath, _ in acquisitions if swath.acquisition_id != reference.acquisition_id])
+        edges = _network(sorted(dates), normalized.get("pairs"), normalized.get("connections", 2))
+        capabilities = processing_capabilities(pair, None, cycle_count=max(0, len(edges) - len(dates) + 1))
+        if normalized.get("qualification_policy"):
+            prepared = prepare_qualification(normalized["qualification_policy"], capabilities)
+            frozen = normalized.get("qualification_request")
+            identity = ("schema_version", "policy_id", "policy_sha256", "required_capabilities", "scope")
+            if frozen is not None and any(frozen.get(key) != prepared.get(key) for key in identity):
+                _fail("QUALIFICATION_POLICY_CHANGED", "The policy or required capabilities changed after preflight")
+            normalized["qualification_request"] = frozen or prepared
+            plan["qualification_request"] = normalized["qualification_request"]
+        else:
+            plan["warnings"].append({"code": "QUALIFICATION_POLICY_MISSING",
+                "message": "Processing can run, but no frozen numerical qualification policy is bound"})
+        pending = [swath.acquisition_id for _, swath, has_orbit in acquisitions if not has_orbit]
+        plan["inventory"] = {"acquisitions": [{"acquisition_id": swath.acquisition_id,
+            "date": swath.acquisition_id[:8], "platform": swath.platform,
+            "absolute_orbit": swath.absolute_orbit, "relative_orbit": swath.relative_orbit,
+            "direction": swath.direction, "swath": swath.swath, "polarization": swath.polarization,
+            "orbit_source": swath.orbit_source if hasattr(swath, "orbit_source") else swath.orbit_source,
+            "precise_orbit_status": "EXPLICIT" if has_orbit else "PENDING_ESA_POEORB",
+            "burst_grids": [{"index": burst.index, "lines": burst.lines, "samples": burst.samples,
+                "azimuth_interval_seconds": burst.azimuth_interval,
+                "range_pixel_spacing_m": burst.range_pixel_spacing,
+                "sensing_start_utc_seconds": burst.sensing_start} for burst in swath.bursts]}
+            for _, swath, has_orbit in acquisitions], "reference_date": reference_date,
+            "selected_reference_bursts": selected,
+            "network_pairs": [] if normalized["kind"] == "safe_ps" else [list(edge) for edge in edges],
+            "geometry_preflight": "DEFERRED_UNTIL_PRECISE_ORBIT",
+            "pending_precise_orbit_acquisitions": pending}
+        plan["resource_estimate"] = {"method": "deferred_until_precise_orbit_geometry",
+            "estimated_stack_bytes": None, "awaiting_worker_preflight": bool(pending)}
+        plan["warnings"].append({"code": "PRECISE_ORBIT_PREFLIGHT_DEFERRED",
+            "message": "Worker will resolve confirmed ESA POEORB inputs and repeat full geometry, ESD and resource preflight before processing"})
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        plan["ready"] = False
+        plan["blocking_issues"].append({"code": getattr(exc, "code", "AUTO_ORBIT_PREFLIGHT_FAILED"),
+            "message": str(exc)})
+    return plan
+
+
 def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
     """Inventory a local job before queueing; SAFE mode reads metadata, never SLC pixels."""
     normalized = validate_native_job(spec, allow_missing_esd_prior=True)
@@ -1101,6 +1196,9 @@ def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
             "normalized_specification": normalized}
     if normalized["kind"] in ("scene_sbas", "scene_ps"):
         return _verify_preflight_protocol_inventory(_preflight_scene_job(normalized, plan))
+    if (normalized["kind"].startswith("safe_") and normalized.get("auto_fetch_precise_orbits")
+            and any("orbit" not in item for item in normalized["acquisitions"])):
+        return _preflight_auto_orbit_safe_job(normalized, plan)
     if not normalized["kind"].startswith("safe_"):
         plan["inventory"] = {"input": normalized["input"], "mode": "prepared_product_header"}
         if normalized["kind"] == "ps":

@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from .aoi import parse_aoi, parse_footprint
+from .aoi import buffered_control_points, parse_aoi, parse_footprint
 from .config import StackPolicy
 
 Direction = Literal["ASCENDING", "DESCENDING"]
@@ -15,7 +15,9 @@ Polarization = Literal["VV", "VH", "HH", "HV"]
 
 class SearchRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    aoi: dict[str, Any]
+    aoi: dict[str, Any] | None = None
+    control_points: list[list[float]] | None = None
+    control_point_buffer_m: float | None = Field(default=None, gt=0, le=30000)
     start: datetime
     end: datetime
     polarization: Polarization = "VV"
@@ -30,6 +32,25 @@ class SearchRequest(BaseModel):
         if not isinstance(value, dict):
             return value
         value = dict(value)
+        points = value.get("control_points")
+        if points is not None:
+            point_buffer = value.get("control_point_buffer_m")
+            if point_buffer is None:
+                if value.get("aoi") is not None:
+                    raise ValueError("Control-point AOI with aoi requires control_point_buffer_m provenance")
+                point_buffer = value.pop("reference_buffer_m", 5000)
+                value["reference_buffer_m"] = 0
+            else:
+                value.setdefault("reference_buffer_m", 0)
+            expected_aoi = buffered_control_points(points, point_buffer)
+            supplied_aoi = value.get("aoi")
+            if supplied_aoi is None:
+                value["aoi"] = expected_aoi
+            elif not parse_aoi(supplied_aoi).equals(parse_aoi(expected_aoi)):
+                raise ValueError("aoi does not match the supplied control points and metric buffer")
+            value["control_point_buffer_m"] = point_buffer
+        elif value.get("control_point_buffer_m") is not None:
+            raise ValueError("control_point_buffer_m requires control_points")
         if "orbit_direction" in value:
             direction = value.pop("orbit_direction")
             if "directions" in value:
@@ -50,7 +71,9 @@ class SearchRequest(BaseModel):
 
     @field_validator("aoi")
     @classmethod
-    def valid_aoi(cls, value: dict[str, Any]) -> dict[str, Any]:
+    def valid_aoi(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
+        if value is None:
+            return value
         parse_aoi(value)
         return value
 
@@ -63,6 +86,10 @@ class SearchRequest(BaseModel):
 
     @model_validator(mode="after")
     def check_period(self) -> "SearchRequest":
+        if self.aoi is None:
+            raise ValueError("Supply a polygon/BBOX AOI or buffered control points")
+        if self.control_points is not None and self.control_point_buffer_m is None:
+            raise ValueError("Control-point searches require a metric control_point_buffer_m")
         if self.end <= self.start:
             raise ValueError("end must be after start; the interval is [start, end)")
         if len(set(self.directions)) != len(self.directions):

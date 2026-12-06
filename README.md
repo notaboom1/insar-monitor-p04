@@ -4,6 +4,8 @@
 
 **Поточний bundled desktop quickstart:** [START_WINDOWS_UK.md](START_WINDOWS_UK.md). Прийнятий Portable/Setup містить R7 comparison workflow. Windows acceptance підтвердила приватний runtime, встановлення, browser flow, uninstall і збереження даних користувача; всі шість PS/SBAS маршрутів окремо ще не прийняті.
 
+Це package evidence стосується source `c3e254e7d5b6a9f55e8b695a0a43453b4733d3ac`. ASF multi-date зміни поточного worktree ще не входять до того Portable/Setup і чекають private Windows ASF runtime та повторного exact-artifact acceptance; див. [поточну support matrix](docs/SUPPORT_EVIDENCE_MATRIX_2026-12-06_UK.md).
+
 ## Історичні записи
 
 Release follow-up 2026-12-03, P04 audit 2026-12-01 і M0.2 validation нижче описують попередні SHA/артефакти; вони не замінюють наведені вище точні package acceptance докази.
@@ -34,7 +36,7 @@ Docker/P0.4 та Windows installer/portable пройшли на commit
 
 **Попередня опублікована база:** P04 / application version 0.3.0. У ній погоджена архітектура та попередні API, workers, ISCE2, PS і geodetic modules; додані окремий Native SBAS рушій і локальний desktop profile. Точний статус змін цього аудиту наведено у верхньому release banner.
 
-Native SBAS 0.1.0 обробляє підготовлені розгорнуті IFG у власному перевіреному HDF5-контракті або сумісному ifgramStack.h5; це не повна реалізація MintPy. safe_sbas та safe_ps використовують чинний P04 ISCE2 для локальних SAFE/DEM/orbit inputs і явної конфігурації кожного burst. Native Desktop надає локальну чергу, карту, pixel/time-series перегляд і експорт. Server /v1/processing/runs запускає PS jobs через локальний SQLite worker; це не production PG/Celery.
+Native SBAS 0.1.0 обробляє підготовлені розгорнуті IFG у власному перевіреному HDF5-контракті або сумісному ifgramStack.h5; це не повна реалізація MintPy. SAFE candidate маршрути використовують ISCE2 та Native SBAS рушій InSAR Monitor. MintPy не запускається для цього candidate: його повний незалежний export може бути окремим SBAS reference для numerical comparison. safe_sbas/safe_ps приймають локальні SAFE, DEM та orbit inputs і явну конфігурацію burst. Native Desktop надає локальну чергу, карту, pixel/time-series перегляд і експорт. Server /v1/processing/runs запускає PS jobs через локальний SQLite worker; це не production PG/Celery.
 
 Наявність рушіїв, синтетичні/інтеграційні тести й збіг із upstream чисельним kernel не є незалежною фізичною валідацією. До проходження геодезичного holdout gate scientific_readiness=NOT_VALIDATED.
 
@@ -147,33 +149,56 @@ insar-monitor prepare-subset work/slc.json --output work/subset.json
 insar-monitor preflight-burst work/subset.json --output work/downloads
 insar-monitor prepare-multiburst work/subset.json --stack 0 --epoch 0 --output-dir work/multi-safe --output work/multiburst-request.json
 insar-monitor prepare-multiburst-pair work/subset.json --stack 0 --reference-epoch 0 --secondary-epoch 1 --output-dir work/pair --output work/multiburst-pair.json
+insar-monitor prepare-multiburst-stack work/subset.json --stack 0 --output-dir work/asf-stack --output work/asf-stack-preflight.json
 ```
 
 Ці приклади звертаються до реального ASF; tests/fixtures не використовується як fallback.
 `prepare-multiburst` лише перевіряє один повний epoch і записує точний argv для
 `burst2safe`; він не запускає завантаження та не приймає облікові дані.
+`prepare-multiburst-stack` перевіряє кожен epoch hash-bound plan, chronology,
+спільний full-burst layout і catalogue size hint; це також metadata-only команда.
 `prepare-multiburst-pair` окремо перевіряє reference/secondary epochs того самого
 напрямку та relative orbit, з однаковими впорядкованими burst IDs та VV/HH
 поляризацією, і формує окремі команди для кожного SAFE. ASCENDING і DESCENDING
 залишаються окремими часовими рядами, а не однією парою для інтерферограми.
 Команда лише створює JSON плану; вона не завантажує та не складає SAFE.
 
-Щоб програма сама отримала й зібрала явну пару через ASF `burst2safe`, викличте
-окрему команду в локальному CLI:
+Для багатодатного стеку InSAR Monitor зберігає затверджений plan і отримує лише
+вибрані burst TIFF/XML через bounded transport. Ізольований worker запускає
+pinned `burst2safe 2.0.3 burst2stack` з plan-bound адаптерами для catalogue,
+групування та локальних asset paths: upstream `Safe.check_group_validity` і
+SAFE assembly залишаються, але worker не виконує новий ASF search чи мережеве
+завантаження. SAFE є підготовчим продуктом для подальшого `safe_ps`/`safe_sbas`;
+тут не запускаються MintPy або SBAS numerical engine і не заявляється наукова
+валідація. Запуск вимагає окремого підтвердження:
 
 ```powershell
-insar-monitor assemble-multiburst-pair work\subset.json --stack 0 --reference-epoch 0 --secondary-epoch 1 --output-dir work\assembled-pair --output work\assembled-pair-report.json
+insar-monitor assemble-multiburst-stack work\subset.json --stack 0 --output-dir work\asf-stack --output work\asf-stack-report.json --confirm-download
 ```
 
-Це явний мережевий запуск: потрібен доступний `burst2safe` у окремому SAR-середовищі
-та локально налаштована Earthdata авторизація. Команда відмовляється перезаписувати
-наявні шляхи, запускає епохи послідовно без shell, обмежує час і розмір виходу
-налаштуваннями `[download]`, зберігає лише безпечний звіт і перевіряє обидві SAFE
-структурно. API/UI не запускають це автоматично; фаза, spatial continuity й AOI
-valid-sample coverage лишаються окремими незакритими науковими gate.
-Додайте `--keep-files`, щоб зберегти саме вибрані проміжні burst TIFF/XML для
-офлайн-порівняння пікселів після складання; вони враховуються в ліміті розміру.
-Це не завантажує повні сцени й не доводить самостійно parent-SLC походження.
+Перед запуском перегляньте записаний preflight. Потрібні локальна Earthdata
+авторизація та окремий pinned Windows runtime із GDAL/PROJ; `burst2safe` у системному
+`PATH`, system Python, conda та WSL не використовуються. Команда не перезаписує
+вихід, зберігає checkpoint для resume, обмежує bytes/time/disk і перевіряє кожний
+SAFE структурно. `--resume --offline` використовує лише перевірені завершені SAFE
+та локальний asset cache; `--resume --retry-partial` зберігає стару спробу й
+продовжує у свіжій директорії epoch. `--keep-files` копіює відібрані TIFF/XML у
+вихід epoch для аудиту. Це не завантажує повні SLC сцени.
+
+Та сама операція доступна у Native Desktop: форма приймає GeoJSON, BBOX або
+контрольні точки `longitude,latitude` з метричним радіусом навколо кожної точки,
+період, напрямок орбіти та поляризацію, виконує окремий metadata-only ASF
+burst search і створює plan. Перегляньте його epochs, bursts, catalogue-footprint
+coverage та квоти; потім виконайте preflight, поставте явне підтвердження й
+додайте задачу до локальної черги. Пошук не отримує Sentinel payload. Runtime
+відсутній — задача не ставиться в чергу. Windows release builder вимагає
+`asf-runtime-windows-x86_64.zip` і відмовляється видавати portable/Setup без ASF
+runtime. Pair-only команда
+`assemble-multiburst-pair` делегує той самий контрольований executor для двох
+зазначених epochs.
+
+Структурна перевірка SAFE не доводить фазову continuity, AOI valid-sample coverage,
+parent-SLC I/Q equality, TOPS processing або InSAR/scientific readiness.
 Окремий явно викликаний replay читає тільки збережені перевірені metadata responses:
 
 ```bash
@@ -298,7 +323,7 @@ Live pytest opt-in: `INSAR_LIVE_TEST=1`; запускати тільки для 
 Для вже отриманої пари у каталозі з підкаталогами `reference` і `secondary`
 (по одному SAFE безпосередньо в кожному) доступна явна offline-реєстрація.
 Вона перевіряє підготовлений план, структуру SAFE та SHA-256 усіх файлів;
-публікує лише новий `completed-epochs.json`, не змінює radar payload.
+публікує новий `completed-stack.json`, не змінює radar payload.
 
 ```powershell
 $env:PYTHONPATH = 'src'
@@ -306,19 +331,16 @@ python -m insar_monitor.cli checkpoint-multiburst-pair PLAN.json --reference-epo
 python -m insar_monitor.cli assemble-multiburst-pair PLAN.json --reference-epoch 0 --secondary-epoch 1 --output-dir PAIR_DIR --resume --offline --output NEW_REPORT.json
 ```
 
-Використовуйте Python із залежностями проєкту та поточний checkout. `--offline`
-забороняє виклик burst2safe; неповний checkpoint завершується помилкою. Без
-`--offline` відсутня епоха може потребувати окремо дозволеного завантаження.
-Опція `--keep-files` при реєстрації та reuse має збігатися. Partial-епохи
-зберігаються, але не використовуються автоматично. Це reuse завершених SAFE,
-не докачування окремих TIFF/XML і не наукова валідація.
+Використовуйте Python із залежностями проєкту та поточний checkout. Offline reuse
+перевіряє відповідність plan/epochs, структуру й SHA-256 кожної SAFE та не робить
+ASF requests. Неповний або змінений checkpoint завершується помилкою.
 
 Для окремо дозволеного повторного отримання перерваної епохи доступне
 `--resume --retry-partial` (несумісне з `--offline`). Перервана спроба залишається
-у своєму каталозі, а нова отримує порожній `<epoch>-attempt-<uuid>`; завершені
-епохи повторно перевіряються та використовуються з cache. Файли всіх спроб
-враховуються в ліміті вихідного розміру; автоматичного очищення немає.
-Це restart епохи з початку, не byte-range resume. Потрібен новий шлях звіту.
+у своєму каталозі, а нова отримує свіжий `<epoch>-attempt-<uuid>`; завершені
+епохи повторно перевіряються. Перервані burst transfers можуть продовжитися за
+ETag/range checkpoints у контрольованому cache. Файли всіх спроб враховуються в
+ліміті; автоматичного очищення немає. Потрібен новий шлях звіту.
 
 Контрольоване отримання inputs доступне окремою командою:
 
@@ -339,7 +361,13 @@ strong-ETag range-resume та спільні deadline/request/body budgets. `--o
 Облік transfer означає прочитані raw response-body bytes, без headers/TLS та
 непрочитаного socket-prefetch; блок, який перетнув ліміт, враховується й відхиляється.
 
-Повний автоматизований цикл від AOI/catalogue до завантаження ASF/CDSE, точних orbit/DEM inputs і запуску обробки ще не поєднаний одним job contract. safe_sbas/safe_ps приймають локальні SAFE та працюють лише в заявленій per-burst геометрії; довільний cross-swath/multi-burst merge, real-data ESD acceptance і StaMPS parity не підтверджені.
+Для локального safe_sbas/safe_ps можна явно увімкнути bounded POEORB retrieval для acquisitions без окремого EOF. Desktop має checkbox; CLI читає job JSON із auto_fetch_precise_orbits: true і потребує додатковий прапорець підтвердження:
+
+```powershell
+insar-monitor run-native-job work\safe-job.json --output-dir work\native-result --confirm-auxiliary-downloads
+```
+
+Цей крок звертається лише до офіційного ESA STEP за перевіреними POEORB ZIP/EOF, записує hash-bound manifest і повторно запускає повний preflight із точними орбітами. Він не завантажує Sentinel SAFE. Automatic orbit retrieval не можна прив'язати до validation protocol до отримання та фіксації EOF; для confirmatory job передайте заморожені orbit paths явно. DEM залишається локальним входом із WGS84 ellipsoidal height. Повний цикл від AOI/catalogue до точного DEM, вибору master і ESD prior в одному job contract ще не завершений. Довільний cross-swath merge, real-data ESD acceptance і StaMPS parity не підтверджені.
 Також відкриті незалежна science acceptance з controls/holdout, phase-centre tie, production PostgreSQL/PostGIS/object storage, ширший production map/export profile та AUTO/forecasting. Відсутність даних або зовнішнього контролю має лишати результат NOT_VALIDATED, а не формувати штучне підтвердження.
 
 ## Збірка й історичні докази

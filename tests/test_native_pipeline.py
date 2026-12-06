@@ -113,6 +113,31 @@ def _safe_input(tmp_path, epochs=3, bursts=2, *, method="sbas"):
                         "unwrap": method == "sbas", "backend": "python"}, "bursts": settings}
 
 
+def test_auto_precise_orbit_preflight_defers_geometry_until_worker(tmp_path):
+    specification = _safe_input(tmp_path, epochs=2, bursts=1, method="sbas")
+    specification["auto_fetch_precise_orbits"] = True
+
+    preflight = preflight_native_job(specification)
+
+    assert preflight["ready"] is True
+    assert preflight["inventory"]["geometry_preflight"] == "DEFERRED_UNTIL_PRECISE_ORBIT"
+    assert preflight["inventory"]["pending_precise_orbit_acquisitions"] == [
+        "20240101T000000", "20240113T000000"]
+    assert preflight["resource_estimate"]["awaiting_worker_preflight"] is True
+    assert any(item["code"] == "PRECISE_ORBIT_PREFLIGHT_DEFERRED" for item in preflight["warnings"])
+
+
+def test_auto_precise_orbit_cannot_be_bound_to_unresolved_validation_protocol(tmp_path):
+    specification = _safe_input(tmp_path, epochs=2, bursts=1, method="sbas")
+    specification["auto_fetch_precise_orbits"] = True
+    specification["validation_protocol"] = {"schema_version": "insar-validation-protocol/2"}
+
+    with pytest.raises(NativePipelineError) as caught:
+        validate_native_job(specification)
+
+    assert caught.value.code == "AUTO_ORBIT_PROTOCOL_CONFLICT"
+
+
 def _scene_job_spec(tmp_path, kind, **network):
     tmp_path.mkdir(parents=True, exist_ok=True)
     manifest = tmp_path / "synthetic-preparation.json"

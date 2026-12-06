@@ -67,6 +67,7 @@ def probe_private_runtime(bundle):
         raise ValueError("Private runtime must be isolated Windows x86-64")
     if Path(sys.executable).resolve() != (bundle/"python/python.exe").resolve():
         raise ValueError("Unexpected executable identity")
+    asf_runtime = probe_asf_runtime(bundle)
     from isce2_s1._native import backend_info
     from psinsar.native import native_status
     s1, ps = backend_info(), native_status()
@@ -86,6 +87,7 @@ def probe_private_runtime(bundle):
     return {"status":"PRIVATE_RUNTIME_OBSERVED", "python":platform.python_version(),
         "executable":str(Path(sys.executable).resolve()), "module_paths":modules,
         "sentinel1_native":s1, "ps_native":ps, "optional_tides":tide,
+        "asf_stack_runtime":asf_runtime,
         "isolated":True, "scientific_acceptance":False}
 
 
@@ -277,6 +279,26 @@ def verify_payload(bundle):
             raise ValueError(f"Payload inventory mismatch: {name}")
     if not {"python/python.exe","insarmonitor.exe"} <= seen:
         raise ValueError("Private Python or native launcher is absent from the inventory")
+    asf_included = manifest.get("asf_stack_runtime_included") is True
+    has_asf_runtime = {"asf_runtime/python.exe", "asf_runtime/asf-runtime-manifest.json"} <= seen
+    if not asf_included:
+        raise ValueError("Windows release payload lacks the required private ASF stack runtime")
+    if asf_included != has_asf_runtime:
+        raise ValueError("ASF runtime flag and payload inventory disagree")
+    if asf_included:
+        asf_manifest_path = bundle / "asf_runtime" / "asf-runtime-manifest.json"
+        asf_manifest = read_json(asf_manifest_path, limit=16*1024**2)
+        descriptor = manifest.get("asf_runtime")
+        if (not isinstance(descriptor, dict)
+                or digest(asf_manifest_path) != descriptor.get("manifest_sha256")
+                or asf_manifest.get("schema_version") != "insar-monitor-asf-runtime/1"
+                or asf_manifest.get("upstream_version") != "2.0.3"
+                or asf_manifest.get("upstream_commit") != "b5436cea79885bf95bc49114060b906392741917"
+                or asf_manifest.get("upstream_source_sha256") != descriptor.get("upstream_source_sha256")
+                or asf_manifest.get("license_file_git_blobs") != descriptor.get("license_file_git_blobs")):
+            raise ValueError("Bundled ASF runtime identity or manifest hash is invalid")
+    elif any(path.startswith("asf_runtime/") for path in seen):
+        raise ValueError("Unclaimed ASF runtime files exist in the payload")
     return manifest
 
 
@@ -289,6 +311,51 @@ def restricted_environment():
     environment.update(PATH=str(system/"System32"), OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1",
         MKL_NUM_THREADS="1", PSINSAR_NATIVE="require")
     return environment
+
+
+def probe_asf_runtime(bundle):
+    """Smoke-test the separate pinned ASF/GDAL/PROJ interpreter if packaged."""
+    bundle = Path(bundle).resolve(strict=True)
+    manifest = read_json(bundle/"payload-manifest.json", limit=32*1024**2)
+    if manifest.get("asf_stack_runtime_included") is not True:
+        return {"available":False,"status":"ASF_PRIVATE_RUNTIME_NOT_BUNDLED",
+                "scientific_acceptance":False}
+    runtime = bundle/"asf_runtime"
+    descriptor = manifest["asf_runtime"]
+    environment = restricted_environment()
+    library_bin = runtime/"Library"/"bin"
+    if not library_bin.is_dir() or not library_bin.resolve().is_relative_to(bundle):
+        raise ValueError("Bundled ASF native library directory is missing or escapes the package")
+    environment["PATH"] = str(library_bin)+os.pathsep+environment["PATH"]
+    environment["GDAL_DATA"] = str(runtime/"Library"/"share"/"gdal")
+    environment["PROJ_DATA"] = str(runtime/"Library"/"share"/"proj")
+    script = ("import importlib.metadata,json,platform; from osgeo import gdal,osr; "
+        "from burst2safe.local2safe import local2safe; from burst2safe.burst2stack import burst2stack; "
+        "print(json.dumps({'python_version':platform.python_version(),'burst2safe_version':"
+        "importlib.metadata.version('burst2safe'),'gdal_version':gdal.VersionInfo('RELEASE_NAME'),"
+        "'proj_version':'.'.join(map(str,(osr.GetPROJVersionMajor(),osr.GetPROJVersionMinor(),"
+        "osr.GetPROJVersionMicro()))),'local2safe_callable':callable(local2safe),"
+        "'burst2stack_callable':callable(burst2stack)}))")
+    completed = subprocess.run([runtime/"python.exe","-I","-B","-c",script],
+        env=environment,cwd=bundle,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,text=True,encoding="utf-8",errors="replace",timeout=90,shell=False)
+    if completed.returncode:
+        raise RuntimeError("Bundled ASF runtime import/GDAL/PROJ smoke test failed")
+    try:
+        observed = json.loads(completed.stdout.splitlines()[-1])
+    except (IndexError,json.JSONDecodeError):
+        raise ValueError("Bundled ASF runtime returned no smoke-test record") from None
+    expected = {"python_version":descriptor["python_version"],
+        "burst2safe_version":descriptor["upstream_version"],
+        "gdal_version":descriptor["gdal_version"],"proj_version":descriptor["proj_version"]}
+    if (any(observed.get(key)!=value for key,value in expected.items())
+            or observed.get("local2safe_callable") is not True
+            or observed.get("burst2stack_callable") is not True):
+        raise ValueError("Bundled ASF runtime versions differ from its pinned manifest")
+    return {"available":True,"status":"ASF_PRIVATE_RUNTIME_IMPORTS_PASSED",
+        "upstream_version":observed["burst2safe_version"],"python_version":observed["python_version"],
+        "gdal_version":observed["gdal_version"],"proj_version":observed["proj_version"],
+        "network_started":False,"scientific_acceptance":False}
 
 
 def run_command(command, output, label, environment, timeout):

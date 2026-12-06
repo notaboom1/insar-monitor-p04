@@ -18,18 +18,30 @@ from .transfer import (BurstDownloader, DownloadError, IntegrityError, check_dis
 from .provenance import atomic_json
 
 
+def burst_asset_sources(scene):
+    """Return the exact ASF data/metadata URLs and local2safe file names."""
+    if (not scene.parent_slc_id or not scene.subswath or scene.burst_index is None
+            or scene.product_type != "BURST"):
+        raise DownloadError("Selected ASF burst has an incomplete parent/burst identity")
+    base = (f"https://sentinel1-burst.asf.alaska.edu/{scene.parent_slc_id}/"
+            f"{scene.subswath}/{scene.polarization}/{scene.burst_index}")
+    validate_source(base + ".zip")
+    tiff_url, xml_url = base + ".tiff", base + ".xml"
+    if scene.url != tiff_url or xml_url not in scene.additional_urls:
+        raise IntegrityError("Asset URL does not match selected parent/burst identity")
+    return {"tiff_url": tiff_url, "xml_url": xml_url,
+            "tiff_filename": scene.granule_id + ".tiff",
+            "xml_filename": scene.parent_slc_id + "_" + scene.polarization + ".xml"}
+
+
 class BurstAssetDownloader(BurstDownloader):
     completion_status = "BURST_ASSET_COMPLETE_UNVALIDATED"
 
     def _spec(self, scene, kind):
         if kind not in {"tiff", "xml"}:
             raise DownloadError("Unsupported burst asset kind")
-        expected = f"https://sentinel1-burst.asf.alaska.edu/{scene.parent_slc_id}/{scene.subswath}/{scene.polarization}/{scene.burst_index}.{kind}"
-        validate_source(expected.rsplit(".", 1)[0] + ".zip")
-        url = scene.url if kind == "tiff" else expected if expected in scene.additional_urls else None
-        if url != expected:
-            raise IntegrityError("Asset URL does not match selected parent/burst identity")
-        filename = scene.granule_id + ".tiff" if kind == "tiff" else scene.parent_slc_id + "_" + scene.polarization + ".xml"
+        sources = burst_asset_sources(scene)
+        url, filename = sources[kind + "_url"], sources[kind + "_filename"]
         key = hashlib.sha256((url + "\0" + filename).encode()).hexdigest()
         return url, filename, self.settings.cache_dir.resolve() / key
 

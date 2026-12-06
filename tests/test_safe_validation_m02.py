@@ -166,39 +166,29 @@ def test_cli_validates_both_safes_against_prepared_pair_plan(tmp_path, monkeypat
     assert report['secondary']['annotation']['identity']['absoluteOrbitNumber']=='30001'
 
 
-def test_assemble_pair_runs_explicit_granules_and_validates_without_retaining_logs(tmp_path, monkeypatch):
-    import shutil
+def test_assemble_pair_runs_exact_stack_worker_and_validates_structural_outputs(tmp_path, monkeypatch):
     from insar_monitor import multiburst_runner
     from test_multiburst import two_epoch_two_burst_plan
+    from asf_stack_runner_fakes import install_stack_fakes
 
     plan=two_epoch_two_burst_plan()
-    ref_fixture,_=multi_fixture(tmp_path/'source-ref')
-    sec_fixture,_=multi_fixture(tmp_path/'source-sec',day='2020-01-13',absolute_orbit=30001)
-    calls=[]
-
-    def fake_run(argv, output_root, settings, deadline):
-        calls.append(argv)
-        epoch_dir=Path(argv[argv.index('--output-dir')+1])
-        source=ref_fixture if epoch_dir.name=='reference' else sec_fixture
-        shutil.copytree(source,epoch_dir/source.name)
-        return {'exit_code':0,'elapsed_seconds':0.01}
-
-    monkeypatch.setattr(multiburst_runner.shutil,'which',lambda name:'C:/sar-env/Scripts/burst2safe.exe')
-    monkeypatch.setattr(multiburst_runner,'_run_burst2safe',fake_run)
+    state=install_stack_fakes(monkeypatch,tmp_path)
     out=tmp_path/'assembled-pair'
     report_path=tmp_path/'assembled-report.json'
+    settings=cfg().model_copy(update={'cache_dir':tmp_path/'burst-cache'})
     report=multiburst_runner.assemble_multiburst_pair(
-        plan,0,0,1,out,report_path,keep_files=True,settings=cfg())
+        plan,0,0,1,out,report_path,keep_files=True,confirm_download=True,settings=settings)
 
     assert report['acquisition_status']=='MULTIBURST_PAIR_RECEIVED_AND_STRUCTURALLY_VALIDATED'
     assert report['scientific_readiness']=='NOT_VALIDATED'
-    assert len(calls)==2
-    assert all(call[0].endswith('burst2safe.exe') and '--output-dir' in call for call in calls)
-    assert all('--keep-files' in call for call in calls)
-    assert report['intermediate_burst_files_retained'] is True
-    assert calls[0][calls[0].index('--output-dir')+1].endswith('reference')
-    assert calls[1][calls[1].index('--output-dir')+1].endswith('secondary')
-    assert report_path.is_file() and (out/'reference'/ref_fixture.name).is_dir()
+    assert len(state['stack_plan_calls'])==1
+    worker_plan=state['stack_plan_calls'][0]
+    assert [epoch['epoch_index'] for epoch in worker_plan['epochs']]==[0,1]
+    assert state['worker_calls']==['epoch-0000','epoch-0001']
+    assert report['keep_files_in_output'] is True
+    stack_manifest=json.loads((out/'stack-manifest.json').read_text(encoding='utf-8'))
+    assert stack_manifest['upstream']['assembly_api']=='burst2safe.burst2stack.burst2stack'
+    assert report_path.is_file()
 
 
 def test_assemble_pair_refuses_existing_output_before_execution(tmp_path, monkeypatch):
@@ -209,7 +199,8 @@ def test_assemble_pair_refuses_existing_output_before_execution(tmp_path, monkey
     monkeypatch.setattr(multiburst_runner.shutil,'which',lambda name:pytest.fail('must not start'))
     with pytest.raises(multiburst_runner.MultiBurstExecutionError,match='already exists'):
         multiburst_runner.assemble_multiburst_pair(
-            two_epoch_two_burst_plan(),0,0,1,out,tmp_path/'report.json',settings=cfg())
+            two_epoch_two_burst_plan(),0,0,1,out,tmp_path/'report.json',
+            confirm_download=True,settings=cfg())
     assert not (tmp_path/'report.json').exists()
 
 

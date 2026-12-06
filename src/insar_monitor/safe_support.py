@@ -15,7 +15,8 @@ from shapely.ops import transform, unary_union
 from .aoi import parse_aoi
 from .download_config import DownloadSettings
 from .safe_validation import (
-    _finite, _integer, _text, _utc, _values, _xml, validate_multiburst_pair,
+    _finite, _integer, _text, _utc, _values, _xml, inspect_complex_tiff,
+    validate_multiburst_pair, validate_multiburst_safe,
 )
 from .transfer import IntegrityError, file_sha256
 
@@ -120,15 +121,16 @@ def _locate(samples, triangles):
     return coordinates, located
 
 
-def _annotation_support(root, samples, projector):
+def _annotation_support(root, samples, projector, *, collect_raster_locations=False):
     bursts = root.findall('swathTiming/burstList/burst')
     origin = _utc(_text(bursts[0], 'azimuthTime'))
     step = _finite(root, 'imageAnnotation/imageInformation/azimuthTimeInterval')
     lines = _integer(root, 'swathTiming/linesPerBurst')
     coordinates, located = _locate(samples, _grid_triangles(root, projector, origin))
     counts = np.zeros(len(samples), dtype=np.uint32)
+    raster_locations = [None] * len(samples) if collect_raster_locations else None
     per_burst = []
-    for burst in bursts:
+    for burst_index, burst in enumerate(bursts):
         first = np.asarray(_values(burst, 'firstValidSample', lines))
         last = np.asarray(_values(burst, 'lastValidSample', lines))
         offset = (_utc(_text(burst, 'azimuthTime')) - origin).total_seconds()
@@ -139,10 +141,15 @@ def _annotation_support(root, samples, projector):
         in_bounds = (rows >= 0) & (rows < lines)
         selected, rows, pixels = selected[in_bounds], rows[in_bounds], pixels[in_bounds]
         valid = (first[rows] >= 0) & (pixels >= first[rows]) & (pixels <= last[rows])
-        counts[selected[valid]] += 1
+        valid_samples = selected[valid]
+        counts[valid_samples] += 1
+        if raster_locations is not None:
+            for sample_index, row, pixel in zip(valid_samples, rows[valid], pixels[valid]):
+                if raster_locations[sample_index] is None:
+                    raster_locations[sample_index] = (burst_index * lines + int(row), int(pixel))
         per_burst.append(int(valid.sum()))
     supported = counts > 0
-    return {
+    report = {
         'sampled_centres': len(samples), 'located_centres': int(located.sum()),
         'unlocated_centres': int((~located).sum()),
         'valid_support_centres': int(supported.sum()),
@@ -150,22 +157,169 @@ def _annotation_support(root, samples, projector):
         'valid_support_sample_fraction': float(supported.mean()),
         'per_burst_valid_support_centres': per_burst,
         'multiple_burst_support_centres': int((counts > 1).sum()),
-    }, supported
+    }
+    if raster_locations is not None:
+        return report, supported, raster_locations
+    return report, supported
+
+
+MAX_AOI_COMPLEX_SAMPLE_READS = 50000
+
+
+def _bounded_aoi_sample_grid(aoi, spacing_m):
+    if (isinstance(spacing_m, bool) or not isinstance(spacing_m, (int, float))
+            or not math.isfinite(spacing_m) or not 0 < spacing_m <= 1000):
+        raise ValueError('AOI sampling spacing must be finite, positive and <=1000 metres')
+    requested = float(spacing_m)
+    effective = requested
+    for _ in range(16):
+        try:
+            samples, projector, sampling = _sample_aoi(aoi, effective)
+        except ValueError as exc:
+            message = str(exc)
+            if 'bounding-box cells' in message and effective < 1000:
+                effective = min(1000.0, effective * 2)
+                continue
+            if 'no sampling centres' in message and effective > 1:
+                effective = max(1.0, effective / 2)
+                continue
+            raise
+        if len(samples) <= MAX_AOI_COMPLEX_SAMPLE_READS:
+            sampling['requested_spacing_m'] = requested
+            sampling['spacing_adapted_for_sample_read_cap'] = not math.isclose(
+                effective, requested, rel_tol=0, abs_tol=1e-12)
+            return samples, projector, sampling
+        effective = min(1000.0, max(effective + 1, effective *
+            math.sqrt(len(samples) / MAX_AOI_COMPLEX_SAMPLE_READS) * 1.02))
+    raise ValueError('Cannot produce an AOI sample grid within the bounded complex-pixel read limit')
+
+
+def _inspect_multiburst_safe_aoi_samples(safe_root, samples, projector, sampling,
+                                         structural, settings):
+    root = Path(safe_root)
+    measurements = sorted(path for path in (root / 'measurement').glob('*')
+                          if path.suffix.lower() in {'.tif', '.tiff'})
+    if len(measurements) != 1 or measurements[0].is_symlink():
+        raise IntegrityError('AOI sample inspection requires exactly one local SAFE measurement TIFF')
+    measurement = measurements[0]
+    annotation_path = root / 'annotation' / f'{measurement.stem}.xml'
+    if annotation_path.is_symlink() or not annotation_path.is_file():
+        raise IntegrityError('AOI sample inspection requires the matching local SAFE annotation')
+    annotation = _xml(annotation_path, settings.max_xml_bytes)
+    report, supported, raster_locations = _annotation_support(
+        annotation, samples, projector, collect_raster_locations=True)
+    indices = np.flatnonzero(supported)
+    locations = [raster_locations[int(index)] for index in indices]
+    if any(location is None for location in locations):
+        raise IntegrityError('SAFE valid-sample mask has no corresponding measurement pixel')
+    raster = inspect_complex_tiff(
+        measurement, structural['annotation']['width'], structural['annotation']['height'], locations)
+    if raster.get('complex_samples_spot_read') != len(locations):
+        raise IntegrityError('SAFE measurement TIFF did not verify every sampled AOI pixel')
+    expected_hashes = {str(item['path']).replace('\\', '/'): item['sha256']
+                       for item in structural['files']}
+    for path in (measurement, annotation_path):
+        if path.is_symlink() or path.is_junction() or path.stat().st_size > settings.max_unpacked_bytes:
+            raise IntegrityError('SAFE measurement or annotation changed to an unsafe file during AOI inspection')
+        relative_path = path.relative_to(root).as_posix()
+        if file_sha256(path) != expected_hashes.get(relative_path):
+            raise IntegrityError('SAFE measurement or annotation changed during AOI sample inspection')
+    report.update({
+        'finite_complex_samples_read': len(locations),
+        'nonzero_complex_samples_read': raster.get('nonzero_spot_samples', 0),
+        'zero_complex_samples_read': len(locations) - raster.get('nonzero_spot_samples', 0),
+        'measurement_file': measurement.name,
+        'measurement_sha256': expected_hashes[measurement.relative_to(root).as_posix()],
+        'annotation_sha256': expected_hashes[annotation_path.relative_to(root).as_posix()],
+        'scope': 'SAMPLED_ACTUAL_COMPLEX_IQ_PIXELS_WITHIN_ANNOTATED_VALID_SUPPORT',
+    })
+    result = {
+        'status': 'MULTIBURST_SAFE_AOI_SAMPLE_SUPPORT_CHECKED_NOT_INSAR_READY',
+        'scientific_readiness': 'NOT_VALIDATED',
+        'structural_validation': structural,
+        'implementation': {'module': 'insar_monitor.safe_support',
+                           'sha256': file_sha256(Path(__file__))},
+        'environment': {'python': platform.python_version(),
+                        **{name: version(name) for name in ('numpy', 'pyproj', 'shapely')}},
+        'aoi_support': {
+            'scope': 'SAMPLED_ANNOTATION_MASK_AND_COMPLEX_PIXEL_CHECK',
+            'sampling': sampling, **report,
+            'valid_complex_sample_fraction': float(supported.mean()),
+            'method': 'Regular WGS84 AOI centres are located by piecewise-affine SAFE geolocation '
+                      'triangles, filtered by burst first/lastValidSample masks, then mapped to and '
+                      'read from the assembled complex measurement TIFF.',
+            'limitations': [
+                'This sampled estimate is not exact geographic-area coverage; small holes may be missed.',
+                'Sparse geolocation tie-point interpolation and terrain effects are not independently validated.',
+                'Finite/zero I/Q reads establish local sample presence only, not phase continuity or correctness.',
+                'No parent-SLC sample equality, TOPS debursting, ESD or interferogram was checked.',
+            ],
+        },
+    }
+    return result, supported.tolist()
+
+
+def inspect_multiburst_safe_aoi_support(safe_root, expected_bursts, aoi, *,
+                                        spacing_m=20, settings=None):
+    """Check sampled AOI support against SAFE masks and actual complex TIFF pixels.
+
+    Ground sample centres are mapped through the SAFE geolocation grid and
+    first/last-valid-sample masks. One corresponding complex I/Q sample is
+    then read directly from the assembled measurement TIFF for each supported
+    centre. This is a bounded coverage estimate, not a full image comparison.
+    """
+    settings = settings or DownloadSettings()
+    samples, projector, sampling = _bounded_aoi_sample_grid(aoi, spacing_m)
+    structural = validate_multiburst_safe(safe_root, expected_bursts, settings=settings)
+    return _inspect_multiburst_safe_aoi_samples(
+        safe_root, samples, projector, sampling, structural, settings)
+
+
+def inspect_multiburst_stack_aoi_support(safe_roots, expected_bursts_by_epoch, aoi, *,
+                                         spacing_m=20, settings=None):
+    """Verify actual sampled complex-pixel support in every SAFE epoch of a stack."""
+    if (not isinstance(safe_roots, (list, tuple)) or len(safe_roots) < 2
+            or not isinstance(expected_bursts_by_epoch, (list, tuple))
+            or len(expected_bursts_by_epoch) != len(safe_roots)):
+        raise ValueError('Stack AOI support requires at least two SAFE epochs with matching burst lists')
+    epochs, masks = [], []
+    for index, (safe_root, expected) in enumerate(zip(safe_roots, expected_bursts_by_epoch)):
+        report, support = inspect_multiburst_safe_aoi_support(
+            safe_root, expected, aoi, spacing_m=spacing_m, settings=settings)
+        epochs.append({'epoch_index': index, 'safe_path': str(Path(safe_root).resolve()),
+                       'aoi_support': report['aoi_support']})
+        masks.append(support)
+    if len({len(mask) for mask in masks}) != 1:
+        raise IntegrityError('AOI sampling grid changed while checking the SAFE stack')
+    common = [all(mask[index] for mask in masks) for index in range(len(masks[0]))]
+    return {
+        'status': 'MULTIBURST_STACK_AOI_SAMPLE_SUPPORT_CHECKED_NOT_INSAR_READY',
+        'scientific_readiness': 'NOT_VALIDATED',
+        'sampling': epochs[0]['aoi_support']['sampling'],
+        'epoch_count': len(epochs), 'epochs': epochs,
+        'common_valid_support_centres': sum(common),
+        'common_valid_support_sample_fraction': sum(common) / len(common),
+        'method': 'Intersection of actual finite complex-I/Q samples at identical sampled AOI centres across every epoch.',
+        'limitations': [
+            'Sampled support is an estimate, not exact AOI area coverage or scientific acceptance.',
+            'No parent-SLC equality, phase continuity, ESD, coregistration or interferogram was checked.',
+        ],
+    }
 
 
 def inspect_multiburst_pair_aoi_support(reference_root, secondary_root, reference_bursts,
                                        secondary_bursts, aoi, *, spacing_m=20, settings=None):
     """Require structural validation, then estimate sampled AOI support offline."""
     settings = settings or DownloadSettings()
-    samples, projector, sampling = _sample_aoi(aoi, spacing_m)
+    samples, projector, sampling = _bounded_aoi_sample_grid(aoi, spacing_m)
     structural = validate_multiburst_pair(reference_root, secondary_root,
                                         reference_bursts, secondary_bursts, settings=settings)
     reports, supported = {}, {}
-    for side, directory in [('reference', reference_root), ('secondary', secondary_root)]:
-        measurement = next((Path(directory) / 'measurement').glob('*.tif*'))
-        annotation = Path(directory) / 'annotation' / (measurement.stem + '.xml')
-        reports[side], supported[side] = _annotation_support(
-            _xml(annotation, settings.max_xml_bytes), samples, projector)
+    for side, directory, expected in (
+            ('reference', reference_root, reference_bursts),
+            ('secondary', secondary_root, secondary_bursts)):
+        reports[side], supported[side] = _inspect_multiburst_safe_aoi_samples(
+            directory, samples, projector, sampling, structural[side], settings)
     common = supported['reference'] & supported['secondary']
     return {
         'status': 'MULTIBURST_PAIR_AOI_SUPPORT_ESTIMATED_NOT_INSAR_READY',
@@ -175,16 +329,16 @@ def inspect_multiburst_pair_aoi_support(reference_root, secondary_root, referenc
         'environment': {'python': platform.python_version(),
                         **{name: version(name) for name in ('numpy', 'pyproj', 'shapely')}},
         'aoi_support': {
-            'scope': 'SAMPLED_ANNOTATION_GEOLOCATION_ESTIMATE', 'sampling': sampling,
+            'scope': 'SAMPLED_ANNOTATION_MASK_AND_COMPLEX_PIXEL_CHECK', 'sampling': sampling,
             **reports, 'pair_common_valid_support_centres': int(common.sum()),
             'pair_common_valid_support_sample_fraction': float(common.mean()),
-            'method': 'Piecewise affine ground-to-time/range interpolation on fixed grid-cell '
-                      'triangles; nearest annotated row/sample cells; no extrapolation.',
+            'method': 'Piecewise-affine SAFE geolocation interpolation, per-burst valid-range '
+                      'masking, and direct finite complex-I/Q reads at supported AOI centres.',
             'limitations': [
                 'Sampling is not an exact geographic-area coverage or a processor acceptance gate.',
                 'Sparse tie-point interpolation accuracy and terrain effects are not independently validated.',
                 'Small holes or gaps between sampling centres may be missed; repeat at finer spacing.',
-                'No radar samples, parent-SLC equality, phase continuity or ESD were compared.',
+                'Finite/zero I/Q reads establish local sample presence only, not parent-SLC equality, phase continuity or ESD.',
             ],
         },
     }

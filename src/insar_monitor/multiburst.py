@@ -130,6 +130,42 @@ class MultiBurstPairRequest:
         }
 
 
+@dataclass(frozen=True)
+class MultiBurstStackRequest:
+    """Exact, chronologically ordered acquisitions in one prepared ASF stack."""
+
+    stack_key: str
+    direction: str
+    relative_orbit: int
+    subswath: str
+    polarization: str
+    epochs: tuple[MultiBurstRequest, ...]
+    catalogued_burst_bytes: int
+    unknown_size_count: int
+    scientific_readiness: str = "NOT_VALIDATED"
+
+    def model_dump(self) -> dict[str, Any]:
+        return {
+            "status": "MULTIBURST_STACK_PREPARED_NOT_EXECUTED",
+            "provider": "ASF",
+            "stack_key": self.stack_key,
+            "direction": self.direction,
+            "relative_orbit": self.relative_orbit,
+            "subswath": self.subswath,
+            "polarization": self.polarization,
+            "epoch_count": len(self.epochs),
+            "epochs": [epoch.model_dump() for epoch in self.epochs],
+            "catalogued_burst_bytes": self.catalogued_burst_bytes,
+            "unknown_size_count": self.unknown_size_count,
+            "scientific_readiness": self.scientific_readiness,
+            "limitations": [
+                "This is a metadata-bound stack selection; no asset download or SAFE assembly was performed.",
+                "Catalogue size hints are not transfer-byte limits; execution must enforce DownloadSettings independently.",
+                "Burst footprint coverage does not prove valid-sample AOI support, phase continuity or InSAR readiness.",
+            ],
+        }
+
+
 def prepare_multiburst_request(
     plan: dict[str, Any],
     stack_index: int,
@@ -362,4 +398,59 @@ def prepare_multiburst_pair_request(
         full_burst_ids=ref_bursts,
         reference=reference,
         secondary=secondary,
+    )
+
+
+def prepare_multiburst_stack_request(
+    plan: dict[str, Any],
+    stack_index: int,
+    output_dir: Path | str,
+    *,
+    executable: str = "burst2safe",
+) -> MultiBurstStackRequest:
+    """Validate every complete epoch in one stack without starting downloads."""
+    if any(type(index) is not int or index < 0 for index in (stack_index,)):
+        raise MultiBurstPlanError("Stack index must be a non-negative integer")
+    try:
+        stack = plan["stacks"][stack_index]
+        epoch_count = len(stack["epochs"])
+    except (KeyError, IndexError, TypeError):
+        raise MultiBurstPlanError("Selected stack does not exist") from None
+    if epoch_count < 2:
+        raise MultiBurstPlanError("A multi-date stack needs at least two complete acquisitions")
+    base = Path(output_dir)
+    epochs = tuple(
+        prepare_multiburst_request(
+            plan, stack_index, epoch_index, base / f"epoch-{epoch_index:04d}", executable=executable,
+        )
+        for epoch_index in range(epoch_count)
+    )
+    first = epochs[0]
+    product_by_id = {item.get("granule_id"): Scene.model_validate(item) for item in plan["burst_products"]}
+    ordered_times = []
+    expected_bursts = None
+    unknown_size_count = 0
+    for epoch in epochs:
+        if (epoch.stack_key, epoch.direction, epoch.relative_orbit, epoch.subswath, epoch.polarization) != (
+                first.stack_key, first.direction, first.relative_orbit, first.subswath, first.polarization):
+            raise MultiBurstPlanError("Stack epochs do not share one direction/orbit/swath/polarization")
+        scenes = [product_by_id[granule_id] for granule_id in epoch.granule_ids]
+        burst_layout = tuple(sorted(scene.full_burst_id for scene in scenes if scene.full_burst_id))
+        if expected_bursts is None:
+            expected_bursts = burst_layout
+        elif burst_layout != expected_bursts:
+            raise MultiBurstPlanError("Stack epochs do not share the same full-burst layout")
+        ordered_times.append(min(scene.acquired_at for scene in scenes))
+        unknown_size_count += sum(scene.size_bytes is None for scene in scenes)
+    if any(right <= left for left, right in zip(ordered_times, ordered_times[1:])):
+        raise MultiBurstPlanError("Stack acquisitions must be strictly chronological")
+    return MultiBurstStackRequest(
+        stack_key=first.stack_key,
+        direction=first.direction,
+        relative_orbit=first.relative_orbit,
+        subswath=first.subswath,
+        polarization=first.polarization,
+        epochs=epochs,
+        catalogued_burst_bytes=sum(epoch.catalogued_burst_bytes for epoch in epochs),
+        unknown_size_count=unknown_size_count,
     )
