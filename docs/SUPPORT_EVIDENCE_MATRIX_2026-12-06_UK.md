@@ -2,7 +2,7 @@
 
 ## Scope
 
-This is a continuation of the 2026-12-05 validation-workflow audit. The latest hosted source reviewed here is `1bfd6e1` (`fix(ci): allow setuptools launcher templates`), following the ASF runtime provisioning, release-tag resolution, bounded subprocess diagnostics, setuptools compatibility pin, and canonical Git blob extraction fixes. Runs #42–#44 exposed packaging validator assumptions about non-x64 launcher templates bundled by pip and setuptools. Run #45 passed those known-template checks and exposed a PE parser error without file context. Prior Portable/Setup acceptance on SHA `c3e254e7d5b6a9f55e8b695a0a43453b4733d3ac` does not cover this source state.
+This is a continuation of the 2026-12-05 validation-workflow audit. The latest hosted source reviewed here is `8b1bb63` (`fix(ci): report failing PE payload path`), following the ASF runtime provisioning, release-tag resolution, bounded subprocess diagnostics, setuptools compatibility pin, canonical Git blob extraction, and pinned launcher-template checks. Run #46 pinpointed a PE parser failure in the bundled GDAL DLL. Prior Portable/Setup acceptance on SHA `c3e254e7d5b6a9f55e8b695a0a43453b4733d3ac` does not cover this source state.
 
 ## Completed in this continuation
 
@@ -26,6 +26,8 @@ This is a continuation of the 2026-12-05 validation-workflow audit. The latest h
 - The same commit passed Native SBAS on Windows and Ubuntu, Native Desktop on Windows, and P0.4 on Ubuntu and macOS. P0.4 on Windows was still in progress when this note was written.
 - In [run #45](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47636619664), pinned ASF runtime construction passed and Linux packaging passed the known pip/setuptools template checks. It then failed with `Unterminated PE name`; the existing parser message omitted the offending file path. The builder now wraps malformed-PE errors with their payload-relative path before the next rerun.
 - The same commit passed Native Desktop on Windows, Native SBAS on Windows and Ubuntu, and P0.4 on Ubuntu and macOS. P0.4 on Windows was still installing Chromium when this status was captured.
+- In [run #46](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47637450970), runtime construction and all other workflows passed. The package builder identified `asf_runtime/Library/bin/gdal.dll` as the file rejected with `Unterminated PE name`. The PE reader previously imposed an arbitrary 1 KiB string scan limit; it now searches within the containing section up to 64 KiB and includes the RVA in any remaining unterminated-name error.
+- On this commit, Native Desktop on Windows, Native SBAS on Windows and Ubuntu, and P0.4 on Windows, Ubuntu and macOS all passed. Only Portable/Setup package creation and its dependent Windows acceptance remain open.
 - Commit `114ecbf` adds the ASF/POEORB tests and their source paths to the Windows source workflow. The Windows source workflow passed on that commit in [run 47629062988](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47629062988). The remaining distribution failure is isolated to the separate package/runtime workflow described above.
 
 ## Checks
@@ -41,7 +43,7 @@ This is a continuation of the 2026-12-05 validation-workflow audit. The latest h
 | GitHub runtime workflow for `114ecbf` | **Failed** in the runtime build step on the `0.1.dev1+gb5436cea7` versus `2.0.3` version mismatch. | No package or Windows acceptance artifact exists for this commit. Local follow-up fetches upstream tags/history and verifies exact `v2.0.3` before building. |
 | GitHub runtime workflow for `ad1b26e` and `20c97e2` | **Failed** at conda-pack startup because `pkg_resources` was absent from setuptools `84.2.1`. | Pin `<82` is prepared locally; its hosted result is pending. No artifacts exist yet. |
 | GitHub runtime workflow for `9fd7665` | **Windows runtime build passed**; Linux package build failed on the ASF `LICENSE` Git blob hash check. | Canonical Git blob extraction is prepared. Portable/Setup and Windows acceptance did not run. |
-| GitHub runtime workflow for `1bfd6e1` | **Windows runtime and canonical LICENSE checks passed**; Linux package build cleared known templates but failed with an unscoped PE parser error. | Path-bound parser diagnostics are added to identify the exact file on the next hosted run. |
+| GitHub runtime workflow for `8b1bb63` | **Windows runtime and canonical LICENSE checks passed**; Linux package build identified `asf_runtime/Library/bin/gdal.dll` as the PE name parsing failure. | The reader now scans bounded PE section strings up to 64 KiB; the next hosted build will verify the parser change. |
 | Other CI workflows for `114ecbf` | **Native SBAS, Native Desktop and P0.4 passed.** | Only the Portable/Setup runtime provisioning gate remains on this source. |
 | Latest local ASF-suite retry | **Not completed**; pytest hit `WinError 5` enumerating its temp root before completing the suite. | This is a host ACL failure, not a recorded test assertion failure. Earlier focused and broader passes above remain the available test evidence. |
 
@@ -51,7 +53,7 @@ No ESA catalogue call, MintPy processing run, campaign comparison or Sentinel SA
 
 ## Open distribution gate
 
-Portable ZIP and Setup remain **unbuilt and unaccepted**. Run #41 built the runtime but failed the ASF license hash check; runs #42 and #43 exposed pip distlib templates; run #44 exposed a setuptools launcher template; run #45 passed those templates and stopped on an unscoped PE parser error. The next hosted run must identify and resolve that binary, then produce exact package hashes and pass Windows acceptance. The previous accepted artifacts are from the older `c3e254e...` source and do not certify ASF/POEORB behavior.
+Portable ZIP and Setup remain **unbuilt and unaccepted**. Runs #41–#44 resolved license and launcher-template checks; run #45 exposed an unscoped PE parser error, and run #46 located it in the bundled GDAL DLL. The next hosted build must verify section-bounded PE name parsing, then produce exact package hashes and pass Windows acceptance. The previous accepted artifacts are from the older `c3e254e...` source and do not certify ASF/POEORB behavior.
 
 The source-only 27/27 preflight checks the declared file contract, but it is not evidence that this source can be frozen, installed, upgraded, or run from an exact package. The new local provisioning workflow still needs a committed source revision, hosted run, package hashes, and Windows acceptance report.
 
@@ -67,4 +69,4 @@ The pinned MintPy 1.6.2 writer fixture checks metadata serialization only; it is
 
 ## Status and next gate
 
-Keep `scientific_readiness=NOT_VALIDATED` and `scientific_acceptance=false`. To close distribution acceptance, rerun the hosted build with path-bound PE diagnostics, resolve any remaining package payload issue, then accept Portable/Setup against the resulting artifact hashes. To run the pilot, provide the candidate/reference inputs and freeze the policy/support first. DEM remains a user-supplied WGS84 ellipsoidal-height input; automatic DEM conversion, master selection and ESD prior creation remain outside this increment.
+Keep `scientific_readiness=NOT_VALIDATED` and `scientific_acceptance=false`. To close distribution acceptance, rerun the hosted build with section-bounded PE name parsing, resolve any remaining package payload issue, then accept Portable/Setup against the resulting artifact hashes. To run the pilot, provide the candidate/reference inputs and freeze the policy/support first. DEM remains a user-supplied WGS84 ellipsoidal-height input; automatic DEM conversion, master selection and ESD prior creation remain outside this increment.
