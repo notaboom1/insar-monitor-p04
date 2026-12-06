@@ -84,6 +84,17 @@ def _git(source: Path, *args: str) -> str:
     return _run(["git", "-C", source, *args], cwd=source)
 
 
+def _git_blob_bytes(source: Path, path: str) -> bytes:
+    result = subprocess.run(["git", "-C", str(source), "cat-file", "blob", f"HEAD:{path}"],
+        cwd=source, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        check=False, shell=False)
+    if result.returncode:
+        detail = result.stderr.decode("utf-8", errors="replace").strip()[-1000:]
+        suffix = f": {detail}" if detail else ""
+        raise RuntimeError(f"Could not read pinned ASF Git blob {path}{suffix}")
+    return result.stdout
+
+
 def _source_archive_sha256(source: Path) -> str:
     commit = _git(source, "rev-parse", "HEAD")
     if commit != ASF_UPSTREAM_COMMIT:
@@ -293,9 +304,15 @@ def build(args) -> dict:
     upstream_tag = _git(source, "describe", "--exact-match", "--tags", "HEAD")
     if upstream_tag != f"v{ASF_UPSTREAM_VERSION}":
         raise ValueError("ASF source commit is not the exact pinned release tag")
+    upstream_license_bytes = {}
     for filename, expected in LICENSE_GIT_BLOBS.items():
         if _git(source, "rev-parse", f"HEAD:{filename}") != expected:
             raise ValueError(f"Pinned ASF license identity differs: {filename}")
+        content = _git_blob_bytes(source, filename)
+        git_blob = hashlib.sha1(f"blob {len(content)}\0".encode("ascii") + content).hexdigest()
+        if git_blob != expected:
+            raise ValueError(f"Pinned ASF license Git blob bytes differ: {filename}")
+        upstream_license_bytes[filename] = content
     upstream_version = importlib.metadata.version("burst2safe")
     if upstream_version != ASF_UPSTREAM_VERSION:
         raise ValueError("Installed ASF package version differs from the pinned source")
@@ -310,9 +327,10 @@ def build(args) -> dict:
     if conda_pack_version != "0.8.1":
         raise ValueError("conda-pack version differs from the pinned build tool")
 
-    license_entries = {}
-    for filename in LICENSE_GIT_BLOBS:
-        license_entries[f"licenses/burst2safe/{filename}"] = (source / filename).read_bytes()
+    license_entries = {
+        f"licenses/burst2safe/{filename}": content
+        for filename, content in upstream_license_bytes.items()
+    }
     license_entries.update(license_files)
     license_report = {"schema_version": "asf-runtime-license-inventory/1",
         "source_commit": ASF_UPSTREAM_COMMIT, "conda_packages": license_inventory,
