@@ -4,7 +4,8 @@ channels:
 dependencies:
   - python=3.12
   - pip
-  - setuptools
+  # conda-pack 0.8.1 imports pkg_resources, removed in setuptools 82.0.0.
+  - setuptools<82
   - setuptools-scm
   - conda-pack=0.8.1
   - gdal
