@@ -161,6 +161,21 @@ def test_token_exchange_classifies_rejected_credentials_without_body(tmp_path):
     assert "secret" not in repr(caught.value)
 
 
+@pytest.mark.parametrize("payload", [{}, {"access_token": ""}, {"access_token": 7}])
+def test_token_exchange_classifies_missing_empty_and_wrong_type_tokens(tmp_path, payload):
+    def handler(request):
+        assert request.url == httpx.URL(CDSE_TOKEN_URL)
+        return httpx.Response(200, json=payload, request=request)
+
+    credentials = CdseCredentials(username="user", password="test-only-password")
+    with client_for(handler, tmp_path, credentials) as client:
+        with pytest.raises(CdseProtocolError) as caught:
+            client.access_token()
+    assert caught.value.safe_details() == {
+        "reason_code": "CDSE_TOKEN_MISSING", "http_status": 200,
+        "auth_host": "identity.dataspace.copernicus.eu", "auth_stage": "CDSE_TOKEN",
+    }
+
 def test_invalid_json_and_non_zip_are_rejected(tmp_path):
     def bad_json(request):
         return httpx.Response(200, content=b"not-json", headers={"Content-Type": "application/json"}, request=request)

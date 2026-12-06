@@ -1,0 +1,5 @@
+Checker: Pyflakes 4.1.0, installed in the local .venv312 only for this requested check.
+Scope: 293 active Python files in src/insar_monitor, non-vendored src/isce2_s1, src/psinsar, tests, and changed Windows acceptance/integration scripts.
+Result: 0 undefined-name findings.
+Excluded: src/isce2_s1/_vendor descriptor strings and unrelated legacy diagnostic scripts; these are not active application-name findings.
+Pyflakes also reports non-F821 findings (unused imports/locals), outside this undefined-name check.

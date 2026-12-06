@@ -406,6 +406,7 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         from .multiburst import prepare_multiburst_stack_request
         from .download_config import load_download_settings
         from .models import Scene
+        from .multiburst_runner import asf_runtime_status
         request = prepare_multiburst_stack_request(body["plan"], body["stack_index"], "asf-stack-preview")
         limits = load_download_settings()
         if request.catalogued_burst_bytes > limits.max_transfer_bytes:

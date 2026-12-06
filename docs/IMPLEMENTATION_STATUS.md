@@ -1,3 +1,9 @@
+## A01–A06 local fix follow-up — 2026-12-06
+
+База — `90e5efcbe91707114bf23953b2774ad2760509b8`; зміни в цьому follow-up локальні й не закомічені. A01–A05 виправлено з regression tests. Для A06 додано реальний offline harness `scripts/asf_burst2stack_runtime_integration.py`, opt-in test і підключення до package Windows runtime probe. Локальний ASF environment виконав upstream `burst2stack` і створив дві перевірені SAFE; його Python/GDAL/PROJ версії відрізняються від bundled manifest. Точний package acceptance чекає чистого source SHA та нового Portable/Setup.
+
+Повний suite на Windows / Python 3.12.16: **2029 passed, 22 skipped, 23 subtests**; check_project **PASSED**; scoped active-code undefined-name check — **0 findings**. `pip check` виявив 15 відсутніх залежностей встановленого MintPy 1.6.2. Детальний evidence і A01–A11 статуси: [closeout report](../reports/a01-a06-fix-closeout-2026-12-06/A01_A11_fix_closeout_UK.md). `scientific_readiness=NOT_VALIDATED`, `scientific_acceptance=false`.
+
 ## Актуалізація аудиту F01–F09 — 2026-12-02
 
 Для поточних меж підтримки та актуальних результатів використовуйте

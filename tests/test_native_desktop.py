@@ -139,6 +139,44 @@ def client_for(tmp_path):
     return TestClient(app,base_url=ORIGIN,client=("127.0.0.1",55000))
 
 
+@pytest.mark.parametrize("runtime_available", [True, False])
+def test_asf_stack_preflight_reports_runtime_without_network(monkeypatch, tmp_path, runtime_available):
+    from insar_monitor import multiburst_runner
+    from test_multiburst import two_epoch_two_burst_plan
+
+    monkeypatch.setattr(multiburst_runner, "asf_runtime_status", lambda: {
+        "available": runtime_available, "status": "TEST_ONLY"})
+    with client_for(tmp_path) as client:
+        response = client.post("/api/asf-stacks/preflight", headers=authenticate(client), json={
+            "plan": two_epoch_two_burst_plan(), "stack_index": 0})
+    assert response.status_code == 200, response.text
+    assert response.json()["private_runtime"]["available"] is runtime_available
+    assert response.json()["network_started"] is False
+
+
+def test_asf_stack_preflight_rejects_invalid_plan_before_runtime_probe(monkeypatch, tmp_path):
+    from insar_monitor import multiburst_runner
+
+    monkeypatch.setattr(multiburst_runner, "asf_runtime_status", lambda: pytest.fail("runtime must not be probed"))
+    with client_for(tmp_path) as client:
+        response = client.post("/api/asf-stacks/preflight", headers=authenticate(client),
+                               json={"plan": {}, "stack_index": 0})
+    assert response.status_code >= 400
+
+
+def test_asf_stack_preflight_enforces_configured_transfer_limit(monkeypatch, tmp_path):
+    from insar_monitor import download_config, multiburst_runner
+    from test_multiburst import two_epoch_two_burst_plan
+
+    settings = download_config.load_download_settings().model_copy(update={"max_transfer_bytes": 1})
+    monkeypatch.setattr(download_config, "load_download_settings", lambda: settings)
+    monkeypatch.setattr(multiburst_runner, "asf_runtime_status", lambda: pytest.fail("limit must reject first"))
+    with client_for(tmp_path) as client:
+        response = client.post("/api/asf-stacks/preflight", headers=authenticate(client), json={
+            "plan": two_epoch_two_burst_plan(), "stack_index": 0})
+    assert response.status_code >= 400
+    assert "transfer limit" in response.text.lower()
+
 def use_source_tree_for_worker(monkeypatch):
     source_root = str(Path(__file__).resolve().parents[1] / "src")
     existing_pythonpath = os.environ.get("PYTHONPATH", "")

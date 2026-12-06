@@ -1188,6 +1188,147 @@ def _preflight_auto_orbit_safe_job(normalized, plan):
     return plan
 
 
+def _prepared_sbas_preflight(normalized: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Validate a prepared SBAS stack with bounded header and reference-pixel reads."""
+    from contextlib import ExitStack
+    from .native_sbas_io import StackReader
+    from .native_sbas_workflow import (NativeSBASConfig, NativeSBASWorkflowError,
+        _check_policies, _connected, _hash_file, _tile_mask, _window_layout)
+
+    config = NativeSBASConfig(**normalized["parameters"])
+    source = Path(normalized["input"])
+    input_format = normalized["input_format"]
+    correction_paths = [Path(path).resolve(strict=True) for path in config.correction_files]
+    deadline = time.monotonic() + config.timeout_seconds
+
+    def checkpoint():
+        if time.monotonic() >= deadline:
+            raise NativeSBASWorkflowError("DEADLINE_EXCEEDED", "prepared SBAS preflight exceeded its deadline")
+
+    correction_records = []
+    with ExitStack() as contexts:
+        reader = contexts.enter_context(StackReader(source, input_format=input_format,
+            max_input_bytes=config.max_input_bytes, max_header_bytes=config.max_header_bytes,
+            max_tile_bytes=config.max_tile_bytes, max_covariance_bytes=config.max_covariance_bytes))
+        _check_policies(reader, config)
+        m, height, width = reader.shape
+        n = len(reader.dates)
+        ry, rx = config.reference_pixel
+        if ry >= height or rx >= width:
+            raise NativeSBASWorkflowError("REFERENCE_PIXEL_OUTSIDE", "reference pixel is outside the raster")
+        if (config.uncertainty_mode == "provided"
+                and reader.uncertainty_reference_pixel != config.reference_pixel):
+            raise NativeSBASWorkflowError("UNCERTAINTY_REFERENCE_MISMATCH",
+                "supplied covariance belongs to another spatial reference")
+        try:
+            if type(config.reference_epoch) is int:
+                reference_index = config.reference_epoch
+            else:
+                try:
+                    reference_index = reader.dates.index(config.reference_epoch)
+                except ValueError:
+                    requested = datetime.fromisoformat(config.reference_epoch.replace("Z", "+00:00"))
+                    if requested.tzinfo is None or requested.utcoffset() is None:
+                        raise ValueError("UTC offset required")
+                    canonical = requested.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+                    reference_index = reader.dates.index(canonical)
+            if reference_index >= n:
+                raise ValueError("index")
+        except (ValueError, IndexError) as exc:
+            raise NativeSBASWorkflowError("REFERENCE_EPOCH_UNKNOWN", "reference epoch is absent from the input") from exc
+        if not _connected(reader.pairs, reader.keep, n):
+            raise NativeSBASWorkflowError("GLOBAL_NETWORK_DISCONNECTED",
+                "retained IFGs do not connect every input epoch")
+
+        corrections = []
+        input_hash = None
+        if correction_paths:
+            from .native_sbas_corrections import (CorrectionReader, correction_grid_id,
+                validate_correction_effects)
+            input_hash = _hash_file(source, checkpoint)
+            grid_id = correction_grid_id(input_hash, reader.shape)
+            for path in correction_paths:
+                checkpoint()
+                correction = contexts.enter_context(CorrectionReader(path,
+                    dates=reader.dates, pairs=reader.pairs, shape=reader.shape,
+                    target_stack_sha256=input_hash, grid_id=grid_id,
+                    max_input_bytes=config.max_input_bytes, max_tile_bytes=config.max_tile_bytes,
+                    max_covariance_bytes=config.max_covariance_bytes))
+                corrections.append(correction)
+            validate_correction_effects(corrections)
+        effects = [item.effect_id for item in corrections]
+        if len(effects) != len(set(effects)):
+            raise NativeSBASWorkflowError("CORRECTION_DUPLICATE_EFFECT",
+                "the same physical effect cannot be subtracted twice")
+        prior_corrections = reader.metadata.get("corrections_applied_by_engine", {})
+        if not isinstance(prior_corrections, dict):
+            raise NativeSBASWorkflowError("CORRECTION_LEDGER_INVALID",
+                "input corrections must map hashes to physical effects")
+        if any(item.correction_id in prior_corrections or item.effect_id in prior_corrections.values()
+               for item in corrections):
+            raise NativeSBASWorkflowError("CORRECTION_ALREADY_APPLIED",
+                "input already contains a requested correction")
+        correction_records = [dict(sha256=item.correction_id, kind=item.kind,
+            effect_id=item.effect_id, uncertainty=item.uncertainty) for item in corrections]
+
+        rows, columns, tile_estimate = _window_layout(reader, config, corrections)
+        output_estimate = (height * width * (n * 16 + 192
+            + (m * 8 if config.store_residuals else 0)
+            + (n * n * 8 if config.store_covariance else 0)) + 1024**2)
+        if output_estimate > config.max_output_bytes:
+            raise NativeSBASWorkflowError("OUTPUT_SIZE_LIMIT",
+                "estimated output exceeds the declared disk budget")
+        dense_estimate = m * (n - 1) * 32 + n * n * 32 + m * 64
+        if (reader.covariance_m2 is not None
+                or any(item.uncertainty == "independent_external_variance" for item in corrections)):
+            dense_estimate += m * m * 32
+        use_sparse = (config.solver_backend == "sparse" or (config.solver_backend == "auto"
+            and (n > 256 or m > 512 or dense_estimate > config.max_solver_bytes)))
+        if config.solver_backend == "dense" and dense_estimate > config.max_solver_bytes:
+            raise NativeSBASWorkflowError("SOLVER_MEMORY_LIMIT",
+                "dense solver estimate exceeds its declared allocation budget")
+
+        ref_tile = reader.read_window(ry, ry + 1, rx, rx + 1)
+        reference_valid = _tile_mask(ref_tile, reader, config)[:, 0, 0]
+        if not np.all(reference_valid[reader.keep]):
+            raise NativeSBASWorkflowError("REFERENCE_INVALID",
+                "reference must be valid in every retained IFG")
+        for correction in corrections:
+            anchor = correction.read_window(ry, ry + 1, rx, rx + 1, (ry, rx))
+            if not np.all(anchor["valid"][:, 0, 0][reader.keep]):
+                raise NativeSBASWorkflowError("CORRECTION_REFERENCE_INVALID",
+                    "correction reference is missing at a retained observation")
+
+        inventory = {
+            "input": normalized["input"], "mode": "prepared_product_validated",
+            "input_format": input_format, "input_file_bytes": source.stat().st_size,
+            "logical_input_bytes": int(reader.logical_input_bytes), "shape": list(reader.shape),
+            "dates": list(reader.dates), "time_basis": reader.time_basis,
+            "pair_count": len(reader.pairs), "retained_pair_count": int(np.count_nonzero(reader.keep)),
+            "network_connected": True, "valid_mask_present": reader.has_valid_mask,
+            "components_present": reader.has_components, "coherence_present": reader.has_coherence,
+            "mask_policy": config.mask_policy, "component_policy": config.component_policy,
+            "uncertainty_type": reader.uncertainty_type,
+            "reference": {"pixel_row_column": [ry, rx], "epoch_index": int(reference_index),
+                "epoch": reader.dates[reference_index], "valid_for_all_retained_pairs": True},
+            "corrections": correction_records,
+            "reference_pixel_read_only": True,
+            "scientific_readiness": "NOT_VALIDATED",
+            "geometry_time_contract_present": isinstance(reader.metadata.get("geometry_time_contract"), dict),
+        }
+        resources = {
+            "method": "bounded_native_sbas_preflight", "estimated_output_bytes": int(output_estimate),
+            "max_output_bytes": config.max_output_bytes,
+            "tile_shape": [rows, columns], "tile_buffer_estimate_bytes": int(tile_estimate),
+            "max_tile_bytes": config.max_tile_bytes,
+            "estimated_dense_solver_bytes": int(dense_estimate),
+            "selected_solver_backend": "sparse" if use_sparse else "dense",
+            "max_solver_bytes": config.max_solver_bytes,
+            "max_input_bytes": config.max_input_bytes,
+            "awaiting_worker_disk_check": True,
+        }
+    return inventory, resources
+
 def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
     """Inventory a local job before queueing; SAFE mode reads metadata, never SLC pixels."""
     normalized = validate_native_job(spec, allow_missing_esd_prior=True)
@@ -1201,6 +1342,17 @@ def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
         return _preflight_auto_orbit_safe_job(normalized, plan)
     if not normalized["kind"].startswith("safe_"):
         plan["inventory"] = {"input": normalized["input"], "mode": "prepared_product_header"}
+        if normalized["kind"] == "sbas":
+            try:
+                _verify_current_prepared_input_content(normalized)
+                inventory, resources = _prepared_sbas_preflight(normalized)
+                plan["inventory"] = inventory
+                plan["resource_estimate"] = resources
+            except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+                plan["ready"] = False
+                plan["blocking_issues"].append({"code": getattr(exc, "code", "SBAS_PREFLIGHT_FAILED"),
+                    "message": str(exc)})
+            return _verify_preflight_protocol_inventory(plan)
         if normalized["kind"] == "ps":
             summary = _prepared_ps_temporal_preflight(normalized["input"], normalized["parameters"],
                                                        normalized["ps_execution"])

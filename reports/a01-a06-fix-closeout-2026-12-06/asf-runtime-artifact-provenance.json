@@ -1,0 +1,9 @@
+{
+  "downloaded_file": "work/a06-runtime-input-20261206/asf-runtime-windows-x86_64.zip",
+  "artifact_id": 15988610284,
+  "bytes": 363172010,
+  "source_sha": "90e5efcbe91707114bf23953b2774ad2760509b8",
+  "workflow_run_id": 47650436053,
+  "github_artifact_sha256": "a2102d30a6d89ed1870e431651aeca6206a68c7fce287cab3644fa7c701aea95",
+  "downloaded_sha256": "a2102d30a6d89ed1870e431651aeca6206a68c7fce287cab3644fa7c701aea95"
+}

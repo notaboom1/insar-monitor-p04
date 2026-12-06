@@ -298,6 +298,34 @@ def _load_stack_plan(plan_path: Path, work_dir: Path) -> dict[str, Any]:
     return plan
 
 
+def _burst_byte_offsets_from_gdal_tiff(self) -> list[int]:
+    """Locate each burst row in GDAL's uncompressed, multi-row-strip TIFF output."""
+    from tifffile import TiffFile
+
+    with TiffFile(self.path) as tif:
+        if len(tif.pages) != 1:
+            raise ValueError("Burst byte offsets require a single-page measurement TIFF")
+        page = tif.pages[0]
+        if page.compression._name_ != "NONE":
+            raise ValueError("Burst byte offsets require uncompressed measurement strips")
+        if page.samplesperpixel != 1 or not isinstance(page.bitspersample, int) or page.bitspersample % 8:
+            raise ValueError("Burst byte offsets require a byte-addressable single-sample TIFF")
+        rows_per_strip = int(page.rowsperstrip)
+        if rows_per_strip < 1 or page.imagewidth < 1 or page.imagelength < 1:
+            raise ValueError("Measurement TIFF has invalid strip dimensions")
+        row_bytes = int(page.imagewidth) * (int(page.bitspersample) // 8)
+        offsets = page.dataoffsets
+        result = []
+        for burst_index, _burst in enumerate(self.burst_infos):
+            row = int(self.burst_length) * burst_index
+            if row < 0 or row >= page.imagelength:
+                raise ValueError("Burst row falls outside the measurement TIFF")
+            strip_index, row_in_strip = divmod(row, rows_per_strip)
+            if strip_index >= len(offsets):
+                raise ValueError("Burst strip offset is absent from the measurement TIFF")
+            result.append(int(offsets[strip_index]) + row_in_strip * row_bytes)
+        return result
+
 def run_stack(plan_path: Path, work_dir: Path) -> dict[str, Any]:
     """Run the pinned upstream burst2stack API against an exact, metered local plan.
 
@@ -317,6 +345,14 @@ def run_stack(plan_path: Path, work_dir: Path) -> dict[str, Any]:
     module = importlib.import_module("burst2safe.burst2stack")
     utils = module.utils
     upstream_safe = module.Safe
+    try:
+        measurement_module = importlib.import_module("burst2safe.measurement")
+    except ModuleNotFoundError:
+        measurement_module = None
+    original_byte_offsets = (measurement_module.Measurement.get_burst_byte_offsets
+        if measurement_module is not None else None)
+    if measurement_module is not None:
+        measurement_module.Measurement.get_burst_byte_offsets = _burst_byte_offsets_from_gdal_tiff
     epochs = {record["absolute_orbit"]: record for record in plan["epochs"]}
     expected_dates = [datetime.fromisoformat(scene["acquired_at"].replace("Z", "+00:00")).date()
                       for record in plan["epochs"] for scene in record["scenes"]]
@@ -441,6 +477,8 @@ def run_stack(plan_path: Path, work_dir: Path) -> dict[str, Any]:
             all_anns=True, keep_files=True, work_dir=work_dir.resolve())
     finally:
         module.find_group, utils.get_burst_infos, module.download_bursts, module.Safe = originals
+        if measurement_module is not None:
+            measurement_module.Measurement.get_burst_byte_offsets = original_byte_offsets
     outputs = []
     for epoch in plan["epochs"]:
         marker = Path(epoch["output_dir"]) / "burst2stack-complete.json"
@@ -481,7 +519,7 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:
         print(json.dumps({"status": "FAILED", "error_type": type(exc).__name__}), flush=True)
         return 2
-    print(json.dumps(result, ensure_ascii=False), flush=True)
+    print(json.dumps(result, ensure_ascii=True), flush=True)
     return 0
 
 

@@ -474,7 +474,7 @@ class CdseClient:
         if not isinstance(token, str) or not token:
             raise CdseProtocolError("CDSE token response has no access token",
                                     reason_code="CDSE_TOKEN_MISSING", http_status=200,
-                                    host=response.request.url.host, stage="CDSE_TOKEN")
+                                    host=urlsplit(CDSE_TOKEN_URL).hostname, stage="CDSE_TOKEN")
         return token
 
     def download_burst(self, burst_id: str, output: Path, *, validate_catalogue: bool = True) -> dict[str, Any]:

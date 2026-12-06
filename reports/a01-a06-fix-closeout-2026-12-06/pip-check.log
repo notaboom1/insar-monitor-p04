@@ -1,0 +1,16 @@
+mintpy 1.6.2 requires argcomplete, which is not installed.
+mintpy 1.6.2 requires cartopy, which is not installed.
+mintpy 1.6.2 requires cvxopt, which is not installed.
+mintpy 1.6.2 requires dask, which is not installed.
+mintpy 1.6.2 requires dask-jobqueue, which is not installed.
+mintpy 1.6.2 requires joblib, which is not installed.
+mintpy 1.6.2 requires lxml, which is not installed.
+mintpy 1.6.2 requires matplotlib, which is not installed.
+mintpy 1.6.2 requires pyaps3, which is not installed.
+mintpy 1.6.2 requires pykml, which is not installed.
+mintpy 1.6.2 requires pyresample, which is not installed.
+mintpy 1.6.2 requires pysolid, which is not installed.
+mintpy 1.6.2 requires rich, which is not installed.
+mintpy 1.6.2 requires scikit-image, which is not installed.
+mintpy 1.6.2 requires utm, which is not installed.
+pip_check_exit_code=1

@@ -19,6 +19,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import platform
+import runpy
 import shutil
 import struct
 import subprocess
@@ -52,7 +53,7 @@ def write_json(path, value):
     Path(path).write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False)+"\n", encoding="utf-8")
 
 
-def probe_private_runtime(bundle):
+def probe_private_runtime(bundle, *, include_asf_integration=True):
     """Called only in the child bundled interpreter, never in the driver."""
     bundle = Path(bundle).resolve(strict=True)
     modules = {}
@@ -68,6 +69,14 @@ def probe_private_runtime(bundle):
     if Path(sys.executable).resolve() != (bundle/"python/python.exe").resolve():
         raise ValueError("Unexpected executable identity")
     asf_runtime = probe_asf_runtime(bundle)
+    if asf_runtime.get("available") and include_asf_integration:
+        worker_spec = importlib.util.find_spec("insar_monitor.asf_local_worker")
+        if worker_spec is None or worker_spec.origin is None:
+            raise ValueError("Bundled ASF worker module is missing")
+        integration_script = Path(__file__).with_name("asf_burst2stack_runtime_integration.py").resolve(strict=True)
+        run_integration = runpy.run_path(str(integration_script))["run"]
+        asf_runtime["burst2stack_real_integration"] = run_integration(
+            bundle / "asf_runtime" / "python.exe", Path(worker_spec.origin), timeout=180.0)
     from isce2_s1._native import backend_info
     from psinsar.native import native_status
     s1, ps = backend_info(), native_status()
@@ -662,14 +671,14 @@ def main(argv=None):
         elif args.internal_contract_input:
             if args.source_input is None or args.output_file is None:
                 raise SystemExit("Contracted input verification arguments are incomplete")
-            runtime=probe_private_runtime(args.bundle_dir)
+            runtime=probe_private_runtime(args.bundle_dir, include_asf_integration=False)
             prepared=prepare_synthetic_exact_time_input(args.source_input,args.output_file)
             value={**prepared,"private_runtime_status":runtime["status"]}
         else:
             if (args.queue_root is None or not args.job_id or args.reference_row is None
                     or args.reference_column is None or not args.reference_date or args.output_dir is None):
                 raise SystemExit("MintPy fixture verification arguments are incomplete")
-            runtime=probe_private_runtime(args.bundle_dir)
+            runtime=probe_private_runtime(args.bundle_dir, include_asf_integration=False)
             reference=prepare_synthetic_mintpy_reference(args.queue_root,args.job_id,args.output_dir,
                 (args.reference_row,args.reference_column),args.reference_date)
             descriptor_path=args.output_dir/"reference.json"

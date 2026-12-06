@@ -1,0 +1,2 @@
+Windows distribution build failed: Build from a clean committed checkout so release evidence binds to one exact SHA
+builder_exit_code=1

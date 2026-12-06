@@ -34,6 +34,64 @@ def _sbas_input(tmp_path):
             "parameters": {"reference_pixel": [0, 0], "reference_epoch": 0, "uncertainty_mode": "none"}}
 
 
+def test_prepared_sbas_preflight_validates_header_network_reference_and_resources(tmp_path):
+    plan = preflight_native_job(_sbas_input(tmp_path))
+
+    assert plan["ready"] is True
+    inventory = plan["inventory"]
+    assert inventory["mode"] == "prepared_product_validated"
+    assert inventory["shape"] == [3, 2, 3]
+    assert inventory["pair_count"] == inventory["retained_pair_count"] == 3
+    assert inventory["network_connected"] is True
+    assert inventory["reference"] == {
+        "pixel_row_column": [0, 0], "epoch_index": 0, "epoch": "2024-01-01",
+        "valid_for_all_retained_pairs": True,
+    }
+    assert inventory["reference_pixel_read_only"] is True
+    assert inventory["scientific_readiness"] == "NOT_VALIDATED"
+    resources = plan["resource_estimate"]
+    assert resources["estimated_output_bytes"] > 0
+    assert resources["tile_shape"] == [2, 3]
+    assert resources["tile_buffer_estimate_bytes"] > 0
+    assert resources["awaiting_worker_disk_check"] is True
+
+
+@pytest.mark.parametrize(("case", "code"), [
+    ("reference_outside", "REFERENCE_PIXEL_OUTSIDE"),
+    ("reference_mask", "REFERENCE_INVALID"),
+    ("disconnected", "GLOBAL_NETWORK_DISCONNECTED"),
+    ("output_limit", "OUTPUT_SIZE_LIMIT"),
+    ("solver_limit", "SOLVER_MEMORY_LIMIT"),
+])
+def test_prepared_sbas_preflight_blocks_invalid_support_and_resource_limits(tmp_path, case, code):
+    spec = _sbas_input(tmp_path)
+    if case == "reference_outside":
+        spec["parameters"]["reference_pixel"] = [2, 0]
+    elif case == "output_limit":
+        spec["parameters"]["max_output_bytes"] = 1
+    elif case == "solver_limit":
+        spec["parameters"].update(solver_backend="dense", max_solver_bytes=1)
+    else:
+        with h5py.File(spec["input"], "r+") as handle:
+            if case == "reference_mask":
+                handle["valid"][1, 0, 0] = False
+            else:
+                handle["keep"][...] = [True, False, False]
+
+    plan = preflight_native_job(spec)
+    assert plan["ready"] is False
+    assert any(issue["code"] == code for issue in plan["blocking_issues"])
+
+
+def test_prepared_sbas_preflight_rejects_invalid_hdf5_header(tmp_path):
+    spec = _sbas_input(tmp_path)
+    Path(spec["input"]).write_bytes(b"not an HDF5 stack")
+
+    plan = preflight_native_job(spec)
+
+    assert plan["ready"] is False
+    assert plan["blocking_issues"][0]["code"] in {"INPUT_INVALID", "INPUT_NOT_REGULAR"}
+
 def _ps_config(reference=0, observations=8):
     return {"reference_point_id": reference, "selection": {"min_observations": observations,
         "dem_error_max_m": 0, "null_samples": 256},
@@ -278,9 +336,21 @@ def test_validation_protocol_rejects_prepared_ps_bytes_changed_before_admission(
 
 
 def test_validation_protocol_rejects_prepared_sbas_correction_mutation_before_admission(tmp_path):
+    from insar_monitor.processing.native_sbas_corrections import create_correction_stack, correction_grid_id
+
     spec = _sbas_input(tmp_path)
-    correction = tmp_path / "correction-input.csv"
-    correction.write_text("placeholder bytes bound before engine validation\n", encoding="utf-8")
+    source = Path(spec["input"])
+    correction = tmp_path / "correction-input.h5"
+    with h5py.File(source, "r") as handle:
+        dates = [value.decode("ascii") for value in handle["dates"][...]]
+        pairs = handle["pairs"][...]
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    shape = (len(pairs), 2, 3)
+    create_correction_stack(correction, np.zeros(shape), np.ones(shape, dtype=bool),
+        dates=dates, domain="ifgram", pairs=pairs, target_stack_sha256=digest,
+        kind="troposphere", effect_id="troposphere:total", source_sha256="b" * 64,
+        model="explicit_protocol_test", grid_id=correction_grid_id(digest, shape),
+        uncertainty="unknown", time_basis="UTC_DATE", spatial_reference_pixel=(0, 0))
     spec["parameters"]["correction_files"] = [str(correction)]
     policy = {"schema_version": "insar-numerical-policy/1", "velocity_tolerance_mm_year": .5,
         "displacement_tolerance_mm": 1., "min_common_points": 2,

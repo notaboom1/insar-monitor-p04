@@ -1,0 +1,4 @@
+Command: .venv312\Scripts\python.exe -m pytest -q --basetemp <fresh %TEMP%\a6py-*\p>
+Environment: Windows; Python 3.12.16; pytest 9.0.2.
+Result: 2029 passed, 22 skipped, 23 subtests passed in 481.99 seconds.
+Boundary: offline regression suite only; skipped tests are not counted as passes; no Sentinel download or scientific acceptance.

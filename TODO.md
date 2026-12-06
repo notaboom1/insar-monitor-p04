@@ -1,5 +1,17 @@
 # Наступні задачі InSAR Monitor
 
+## Audit fix follow-up A01–A06 — 2026-12-06
+
+- [x] A01–A05: виправлено route scope, ASF swath/polarization handoff, ESD tolerance, bounded prepared-SBAS preflight і CDSE missing-token error; додано regression tests.
+- [x] A06: додано offline actual-upstream SAFE integration fixture, completion/inventory checks та hook у exact Windows bundle runtime probe; local installed-runtime synthetic integration пройшла на `burst2safe 2.0.3`.
+- [ ] A06: повторити acceptance у новому bundled runtime після Portable/Setup build. Поточний локальний Python/GDAL/PROJ stack не збігається з package manifest.
+- [ ] Зібрати новий Windows Portable/Setup із чистого committed source SHA та пройти installed-runtime acceptance. Local builder відхиляє dirty worktree; build inputs Zig/NSIS/embedded Python/wheels ще не всі підготовлені.
+- [ ] Залагодити `pip check` в окремому відповідному dev environment або задокументувати неповне dependency closure MintPy; поточний `.venv312` не має 15 залежностей встановленого MintPy 1.6.2.
+- [ ] A07/A08/A09/A11 залишаються open: DEM/master/ESD automation boundary; stale wheel у `dist/`; pinned ASF conda lock; installer upgrade/repair acceptance.
+- [x] A10: README, Windows quickstart, support matrix та implementation ledger розділяють поточне локальне дерево й попередній accepted artifact.
+- Наукові статуси не змінювати: `scientific_readiness=NOT_VALIDATED`, `scientific_acceptance=false`. [Детальний closeout](reports/a01-a06-fix-closeout-2026-12-06/A01_A11_fix_closeout_UK.md).
+
+
 ## Продовження аудиту 2026-12-06 — SAFE auxiliary workflow і відкриті release gates
 
 - [x] `scripts/check_project.py` пройшов у підтримуваному Python 3.12.16 venv на HEAD `a50c2aa`: залежності збігаються з pins, скомпільовано 322 Python-файли. Report: `work/project-check-github-a50c2-20261206.json`. Старий Python 3.11 venv не є визначеним dev environment.

@@ -1,5 +1,13 @@
 # Support evidence matrix — 2026-12-06
 
+## Актуальний локальний fix overlay — 2026-12-06
+
+Поточний source `HEAD` — `90e5efcbe91707114bf23953b2774ad2760509b8`; A01–A06 changes перебувають у незакоміченому worktree. Новий README/quickstart відокремлює їх від старого прийнятого пакета. A01–A05 мають regression coverage; реальний offline `burst2safe 2.0.3` A06 fixture зібрав дві SAFE та пройшов inventory/receipt перевірки через локальне Python 3.14.8 / GDAL 3.13.3 / PROJ 9.9.0. Це не замінює перевірку у bundled Python 3.12.10 / GDAL 3.10.0 / PROJ 9.5.1.
+
+`check_project.py` **PASSED** (Python 3.12.16, 326 compiled); повний suite **2029 passed / 22 skipped / 23 subtests**; active-code Pyflakes знайшов **0 undefined names**. `pip check` не пройшов: локальний `.venv312` має неповне dependency closure встановленого MintPy 1.6.2 (бракує 15 залежностей). Детальні команди, runtime provenance і A01–A11 classification: [fix closeout](../reports/a01-a06-fix-closeout-2026-12-06/A01_A11_fix_closeout_UK.md).
+
+Офіційний builder вимагає чистий committed tree. На цьому SHA його не запускали, оскільки зміни ще локальні; нових Portable/Setup artifacts і installed-runtime acceptance немає. Попередній Setup SHA `6347ad70ea2c5e3e57d43f79383f3246e5584c8e3648bfbedca98ab9b474ace9` у run `47650436053` зібраний із базового `90e5efc…` і не містить локальних правок. Науковий статус лишається `NOT_VALIDATED` / `scientific_acceptance=false`.
+
 ## Scope
 
 This is a continuation of the 2026-12-05 validation-workflow audit. The latest hosted source reviewed here is `0e20a10` (`fix(ci): close Windows runtime dependency audit`), following the ASF runtime provisioning, release-tag resolution, bounded subprocess diagnostics, setuptools compatibility pin, canonical Git blob extraction, and pinned launcher-template checks. Run #48 exposed eight Windows system imports and optional MPI BLACS dependencies; run #49 validated the corrected runtime closure and package build. Prior Portable/Setup acceptance on SHA `c3e254e7d5b6a9f55e8b695a0a43453b4733d3ac` does not cover this source state.
