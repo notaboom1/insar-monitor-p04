@@ -540,7 +540,9 @@ def build(args):
         raise ValueError("A mandatory launcher/native kernel is absent")
     if unresolved:
         write_json(output / "unresolved-dlls.json", unresolved)
-        raise ValueError("Static PE import audit found unbundled non-system DLLs")
+        preview = json.dumps(unresolved[:20], sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        suffix = f"; first {min(20, len(unresolved))}: {preview}"
+        raise ValueError(f"Static PE import audit found {len(unresolved)} unbundled non-system DLL import(s){suffix}")
     licenses = payload / "licenses"
     licenses.mkdir()
     shutil.copyfile(runtime / "LICENSE.txt", licenses / "PYTHON-LICENSE.txt")
