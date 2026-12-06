@@ -2,7 +2,7 @@
 
 ## Scope
 
-This is a continuation of the 2026-12-05 validation-workflow audit. The latest hosted source reviewed here is `9fd7665` (`fix(ci): pin setuptools for conda-pack compatibility`), on top of `20c97e2`. These commits add the ASF runtime provisioning path, release-tag resolution, bounded subprocess diagnostics, and a setuptools compatibility pin. The latest run exposed a second source-byte identity mismatch during Linux packaging. Prior Portable/Setup acceptance on SHA `c3e254e7d5b6a9f55e8b695a0a43453b4733d3ac` does not cover this source state.
+This is a continuation of the 2026-12-05 validation-workflow audit. The latest hosted source reviewed here is `51518d2` (`fix(ci): preserve pinned ASF license bytes`), on top of `9fd7665`. These commits add the ASF runtime provisioning path, release-tag resolution, bounded subprocess diagnostics, a setuptools compatibility pin, and canonical Git blob extraction for upstream licenses. Run #42 exposed a packaging validator assumption about inert 32-bit pip launcher templates. Prior Portable/Setup acceptance on SHA `c3e254e7d5b6a9f55e8b695a0a43453b4733d3ac` does not cover this source state.
 
 ## Completed in this continuation
 
@@ -20,6 +20,7 @@ This is a continuation of the 2026-12-05 validation-workflow audit. The latest h
 - The new runtime workflow [run 47629063114](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47629063114) reached environment creation and source installation, then failed its build step: the shallow upstream checkout had no release tags, so `setuptools-scm` built version `0.1.dev1+gb5436cea7` instead of the pinned `2.0.3`. The pinned commit is the upstream `v2.0.3` release tag. Package and Windows acceptance jobs were skipped and no artifacts were produced. The `libmamba` notice did not terminate its successful environment transaction; the separate `nodefaults` deprecation warning is being removed from the local follow-up.
 - Run [#39](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47630925778) reached `conda-pack.exe` and failed, but the builder suppressed subprocess stderr. The follow-up [run #40](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47631965296) exposed the traceback: `ModuleNotFoundError: No module named 'pkg_resources'` while importing `conda_pack.core`. Its environment resolved setuptools `84.2.1`; setuptools removed `pkg_resources` in `82.0.0`. This follow-up constrains setuptools below `82` for compatibility with conda-pack `0.8.1`.
 - In [run #41](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47632807572), the Windows runtime built and uploaded successfully. The Linux package builder then rejected the ASF `LICENSE` because the extracted file bytes did not match its pinned Git blob SHA-1. The runtime builder copied the Windows checkout file directly; the follow-up now reads the canonical blob from Git and verifies its Git blob hash before archiving it.
+- In [run #42](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47633837877), runtime construction and canonical LICENSE verification passed. Linux package validation then rejected `asf_runtime/Lib/site-packages/pip/_vendor/distlib/t32.exe` as non-x86-64. These `t32.exe` and `w32.exe` files are inert 32-bit console/GUI launcher templates carried by pip's vendored distlib; the builder now allows only these exact paths after verifying each is an I386 PE32 executable. All other packaged EXE/DLL/PYD architecture checks remain enforced.
 - Commit `114ecbf` adds the ASF/POEORB tests and their source paths to the Windows source workflow. The Windows source workflow passed on that commit in [run 47629062988](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47629062988). The remaining distribution failure is isolated to the separate package/runtime workflow described above.
 
 ## Checks
@@ -35,6 +36,7 @@ This is a continuation of the 2026-12-05 validation-workflow audit. The latest h
 | GitHub runtime workflow for `114ecbf` | **Failed** in the runtime build step on the `0.1.dev1+gb5436cea7` versus `2.0.3` version mismatch. | No package or Windows acceptance artifact exists for this commit. Local follow-up fetches upstream tags/history and verifies exact `v2.0.3` before building. |
 | GitHub runtime workflow for `ad1b26e` and `20c97e2` | **Failed** at conda-pack startup because `pkg_resources` was absent from setuptools `84.2.1`. | Pin `<82` is prepared locally; its hosted result is pending. No artifacts exist yet. |
 | GitHub runtime workflow for `9fd7665` | **Windows runtime build passed**; Linux package build failed on the ASF `LICENSE` Git blob hash check. | Canonical Git blob extraction is prepared. Portable/Setup and Windows acceptance did not run. |
+| GitHub runtime workflow for `51518d2` | **Windows runtime and canonical LICENSE checks passed**; Linux package build failed on pip's `distlib/t32.exe` template. | Narrow allowlist for the two inert 32-bit pip launcher templates is prepared; the next hosted build is pending. |
 | Other CI workflows for `114ecbf` | **Native SBAS, Native Desktop and P0.4 passed.** | Only the Portable/Setup runtime provisioning gate remains on this source. |
 | Latest local ASF-suite retry | **Not completed**; pytest hit `WinError 5` enumerating its temp root before completing the suite. | This is a host ACL failure, not a recorded test assertion failure. Earlier focused and broader passes above remain the available test evidence. |
 
@@ -44,7 +46,7 @@ No ESA catalogue call, MintPy processing run, campaign comparison or Sentinel SA
 
 ## Open distribution gate
 
-Portable ZIP and Setup remain **unbuilt and unaccepted**. Runs #39 and #40 failed before the runtime archive was created; run #41 built the runtime but failed its ASF license blob check during package assembly. The next hosted run must verify canonical Git blob extraction, then produce exact package hashes and pass Windows acceptance. The previous accepted artifacts are from the older `c3e254e...` source and do not certify ASF/POEORB behavior.
+Portable ZIP and Setup remain **unbuilt and unaccepted**. Run #41 built the runtime but failed the ASF license hash check; run #42 passed that check and failed on pip's inert 32-bit launcher templates. The next hosted run must verify the narrowed PE rule, then produce exact package hashes and pass Windows acceptance. The previous accepted artifacts are from the older `c3e254e...` source and do not certify ASF/POEORB behavior.
 
 The source-only 27/27 preflight checks the declared file contract, but it is not evidence that this source can be frozen, installed, upgraded, or run from an exact package. The new local provisioning workflow still needs a committed source revision, hosted run, package hashes, and Windows acceptance report.
 
@@ -60,4 +62,4 @@ The pinned MintPy 1.6.2 writer fixture checks metadata serialization only; it is
 
 ## Status and next gate
 
-Keep `scientific_readiness=NOT_VALIDATED` and `scientific_acceptance=false`. To close distribution acceptance, rerun the hosted build with canonical upstream license bytes, then accept Portable/Setup against the resulting artifact hashes. To run the pilot, provide the candidate/reference inputs and freeze the policy/support first. DEM remains a user-supplied WGS84 ellipsoidal-height input; automatic DEM conversion, master selection and ESD prior creation remain outside this increment.
+Keep `scientific_readiness=NOT_VALIDATED` and `scientific_acceptance=false`. To close distribution acceptance, rerun the hosted build with the narrowed pip launcher template rule, then accept Portable/Setup against the resulting artifact hashes. To run the pilot, provide the candidate/reference inputs and freeze the policy/support first. DEM remains a user-supplied WGS84 ellipsoidal-height input; automatic DEM conversion, master selection and ESD prior creation remain outside this increment.
