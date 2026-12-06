@@ -68,7 +68,15 @@ def _run(command: list[str | Path], *, cwd: Path | None = None, env=None) -> str
         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         text=True, encoding="utf-8", errors="replace", check=False, shell=False)
     if result.returncode:
-        raise RuntimeError(f"ASF runtime build command failed: {Path(command[0]).name}")
+        detail = (result.stderr or result.stdout).strip()
+        detail = "\n".join(detail.splitlines()[-40:])
+        if len(detail) > 4000:
+            detail = detail[-4000:]
+        suffix = f"\n{detail}" if detail else ""
+        raise RuntimeError(
+            f"ASF runtime build command failed: {Path(command[0]).name} "
+            f"(exit {result.returncode}){suffix}"
+        )
     return result.stdout.strip()
 
 
@@ -371,3 +379,4 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
