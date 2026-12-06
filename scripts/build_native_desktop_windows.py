@@ -506,8 +506,11 @@ def build(args):
     for path in sorted(payload.rglob("*")):
         if not path.is_file() or path.suffix.lower() not in (".pyd", ".dll", ".exe"):
             continue
-        info = pe_info(path)
         relative = path.relative_to(payload).as_posix()
+        try:
+            info = pe_info(path)
+        except (ValueError, struct.error) as exc:
+            raise ValueError(f"Unable to inspect PE payload binary {relative}: {exc}") from exc
         if relative in NON_RUNTIME_PE_TEMPLATES:
             expected_machine, expected_format = NON_RUNTIME_PE_TEMPLATES[relative]
             if (info["machine"] != expected_machine or info["format"] != expected_format
