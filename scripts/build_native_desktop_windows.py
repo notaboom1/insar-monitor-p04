@@ -50,6 +50,12 @@ NON_RUNTIME_PE_TEMPLATES = {
     "asf_runtime/Lib/site-packages/pip/_vendor/distlib/w32.exe": ("I386", "PE32"),
     "asf_runtime/Lib/site-packages/pip/_vendor/distlib/t64-arm.exe": ("0xaa64", "PE32+"),
     "asf_runtime/Lib/site-packages/pip/_vendor/distlib/w64-arm.exe": ("0xaa64", "PE32+"),
+    "asf_runtime/Lib/site-packages/setuptools/cli-32.exe": ("I386", "PE32"),
+    "asf_runtime/Lib/site-packages/setuptools/cli.exe": ("I386", "PE32"),
+    "asf_runtime/Lib/site-packages/setuptools/cli-arm64.exe": ("0xaa64", "PE32+"),
+    "asf_runtime/Lib/site-packages/setuptools/gui-32.exe": ("I386", "PE32"),
+    "asf_runtime/Lib/site-packages/setuptools/gui.exe": ("I386", "PE32"),
+    "asf_runtime/Lib/site-packages/setuptools/gui-arm64.exe": ("0xaa64", "PE32+"),
 }
 SYSTEM_DLLS = frozenset(name + ".dll" for name in (
     "kernel32", "kernelbase", "ntdll", "user32", "gdi32", "advapi32", "ws2_32", "mswsock",
