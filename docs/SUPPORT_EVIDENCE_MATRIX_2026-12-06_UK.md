@@ -2,7 +2,7 @@
 
 ## Scope
 
-This is a continuation of the 2026-12-05 validation-workflow audit. The latest hosted source reviewed here is `8b1bb63` (`fix(ci): report failing PE payload path`), following the ASF runtime provisioning, release-tag resolution, bounded subprocess diagnostics, setuptools compatibility pin, canonical Git blob extraction, and pinned launcher-template checks. Run #46 pinpointed a PE parser failure in the bundled GDAL DLL. Prior Portable/Setup acceptance on SHA `c3e254e7d5b6a9f55e8b695a0a43453b4733d3ac` does not cover this source state.
+This is a continuation of the 2026-12-05 validation-workflow audit. The latest hosted source reviewed here is `0e20a10` (`fix(ci): close Windows runtime dependency audit`), following the ASF runtime provisioning, release-tag resolution, bounded subprocess diagnostics, setuptools compatibility pin, canonical Git blob extraction, and pinned launcher-template checks. Run #48 exposed eight Windows system imports and optional MPI BLACS dependencies; run #49 is validating the narrowly scoped runtime closure and package build. Prior Portable/Setup acceptance on SHA `c3e254e7d5b6a9f55e8b695a0a43453b4733d3ac` does not cover this source state.
 
 ## Completed in this continuation
 
@@ -28,6 +28,11 @@ This is a continuation of the 2026-12-05 validation-workflow audit. The latest h
 - The same commit passed Native Desktop on Windows, Native SBAS on Windows and Ubuntu, and P0.4 on Ubuntu and macOS. P0.4 on Windows was still installing Chromium when this status was captured.
 - In [run #46](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47637450970), runtime construction and all other workflows passed. The package builder identified `asf_runtime/Library/bin/gdal.dll` as the file rejected with `Unterminated PE name`. The PE reader previously imposed an arbitrary 1 KiB string scan limit; it now searches within the containing section up to 64 KiB and includes the RVA in any remaining unterminated-name error.
 - On this commit, Native Desktop on Windows, Native SBAS on Windows and Ubuntu, and P0.4 on Windows, Ubuntu and macOS all passed. Only Portable/Setup package creation and its dependent Windows acceptance remain open.
+- In [run #47](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47638614385), pinned runtime construction and PE inspection passed. The static import audit then found unbundled non-system DLL dependencies but emitted only a generic failure message. The builder now includes the count and a bounded preview of binary/dependency pairs in that error.
+- On that commit, Native Desktop on Windows, Native SBAS on Windows and Ubuntu, and P0.4 on all three operating systems passed.
+- In [run #48](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47639756420), the diagnostic reported 16 imports: eight Windows System32 DLLs and four optional oneMKL MPI BLACS DLLs requiring `impi.dll` or `msmpi.dll`. The package step failed as expected while these were not yet classified or excluded.
+- Commit `0e20a10` adds those exact eight Windows system DLL names to the allowlist. It omits the four optional cluster BLACS backends from the single-node desktop payload and records each omitted file's path and SHA-256 in `payload-manifest.json`.
+- In [run #49](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47640606415), Windows ASF runtime and package build passed; exact Portable ZIP and Setup hashes were accepted by the Windows runtime, install, browser and uninstall checks. Portable SHA-256: `c10755c1870de7d9ce990d3daef3960d3283c6f22a832e71307c2c476b645ae4`; Setup: `c4492553354d7395a6c8bc9c58ebc186ba6b1974b215a6405f24df27aaf271a0`; payload manifest: `1f6e6699e25e4f84b5e108c209479acb7efbd408bc986d5a4e9ea1ed78ae3cc9`. Acceptance artifact SHA-256: `85a6a2355e2eea6aeebf97ac2c6b3bfb6131e7c89be824dedbe1c34afa22bc64`. Native Desktop Windows, Native SBAS and P0.4 also passed. The synthetic acceptance explicitly kept `scientific_acceptance=false`.
 - Commit `114ecbf` adds the ASF/POEORB tests and their source paths to the Windows source workflow. The Windows source workflow passed on that commit in [run 47629062988](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47629062988). The remaining distribution failure is isolated to the separate package/runtime workflow described above.
 
 ## Checks
@@ -43,7 +48,8 @@ This is a continuation of the 2026-12-05 validation-workflow audit. The latest h
 | GitHub runtime workflow for `114ecbf` | **Failed** in the runtime build step on the `0.1.dev1+gb5436cea7` versus `2.0.3` version mismatch. | No package or Windows acceptance artifact exists for this commit. Local follow-up fetches upstream tags/history and verifies exact `v2.0.3` before building. |
 | GitHub runtime workflow for `ad1b26e` and `20c97e2` | **Failed** at conda-pack startup because `pkg_resources` was absent from setuptools `84.2.1`. | Pin `<82` is prepared locally; its hosted result is pending. No artifacts exist yet. |
 | GitHub runtime workflow for `9fd7665` | **Windows runtime build passed**; Linux package build failed on the ASF `LICENSE` Git blob hash check. | Canonical Git blob extraction is prepared. Portable/Setup and Windows acceptance did not run. |
-| GitHub runtime workflow for `8b1bb63` | **Windows runtime and canonical LICENSE checks passed**; Linux package build identified `asf_runtime/Library/bin/gdal.dll` as the PE name parsing failure. | The reader now scans bounded PE section strings up to 64 KiB; the next hosted build will verify the parser change. |
+| GitHub runtime workflow for `93ff39c` / run #47 | **Windows runtime and canonical LICENSE checks passed**; Linux package PE inspection passed, then static import audit found unbundled non-system DLLs without naming them. | Diagnostic build `50569e5` identified the exact imports. |
+| GitHub runtime workflow for `0e20a10` / run #49 | **All four workflow groups passed.** Windows runtime and package build succeeded; exact Portable/Setup artifacts passed Windows acceptance. | Distribution acceptance is closed for this source SHA; scientific acceptance remains `false`. |
 | Other CI workflows for `114ecbf` | **Native SBAS, Native Desktop and P0.4 passed.** | Only the Portable/Setup runtime provisioning gate remains on this source. |
 | Latest local ASF-suite retry | **Not completed**; pytest hit `WinError 5` enumerating its temp root before completing the suite. | This is a host ACL failure, not a recorded test assertion failure. Earlier focused and broader passes above remain the available test evidence. |
 
@@ -51,9 +57,9 @@ Commit `114ecbf` added the Windows runtime job, explicit package lock, license/p
 
 No ESA catalogue call, MintPy processing run, campaign comparison or Sentinel SAFE download was performed.
 
-## Open distribution gate
+## Distribution acceptance
 
-Portable ZIP and Setup remain **unbuilt and unaccepted**. Runs #41–#44 resolved license and launcher-template checks; run #45 exposed an unscoped PE parser error, and run #46 located it in the bundled GDAL DLL. The next hosted build must verify section-bounded PE name parsing, then produce exact package hashes and pass Windows acceptance. The previous accepted artifacts are from the older `c3e254e...` source and do not certify ASF/POEORB behavior.
+Portable ZIP and Setup are built and accepted for source `0e20a10401957f01dddfcc1cf88d88f9eca6c1c7`; see the exact SHA-256 values above and the retained `native-desktop-windows-acceptance-0e20a10401957f01dddfcc1cf88d88f9eca6c1c7` artifact from run #49. The package manifest records the hashes of the four optional MPI BLACS runtime DLLs excluded from the single-node desktop payload. The previous accepted artifacts from `c3e254e...` remain superseded.
 
 The source-only 27/27 preflight checks the declared file contract, but it is not evidence that this source can be frozen, installed, upgraded, or run from an exact package. The new local provisioning workflow still needs a committed source revision, hosted run, package hashes, and Windows acceptance report.
 
@@ -69,4 +75,4 @@ The pinned MintPy 1.6.2 writer fixture checks metadata serialization only; it is
 
 ## Status and next gate
 
-Keep `scientific_readiness=NOT_VALIDATED` and `scientific_acceptance=false`. To close distribution acceptance, rerun the hosted build with section-bounded PE name parsing, resolve any remaining package payload issue, then accept Portable/Setup against the resulting artifact hashes. To run the pilot, provide the candidate/reference inputs and freeze the policy/support first. DEM remains a user-supplied WGS84 ellipsoidal-height input; automatic DEM conversion, master selection and ESD prior creation remain outside this increment.
+Keep `scientific_readiness=NOT_VALIDATED` and `scientific_acceptance=false`. Distribution acceptance is closed for exact source SHA `0e20a10401957f01dddfcc1cf88d88f9eca6c1c7`. The numerical pilot still needs campaign candidate inputs, a complete independent MintPy 1.6.2 reference export, and frozen policy/support. DEM remains a user-supplied WGS84 ellipsoidal-height input; automatic DEM conversion, master selection and ESD prior creation remain outside this increment.

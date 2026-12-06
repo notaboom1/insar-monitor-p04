@@ -18,7 +18,9 @@
 - [x] Runtime run [#44](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47635737162): pinned ASF runtime passed; packaging passed pip distlib templates and next rejected `setuptools/cli-32.exe`. The exact pip 26.3 and setuptools 81.0.0 source trees list the Windows launcher templates; the builder now checks all known non-x64 templates at their exact paths and with expected PE signatures.
 - [x] Runtime run [#45](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47636619664): pinned runtime and all known pip/setuptools launcher-template checks passed; PE inspection then failed with `Unterminated PE name` without reporting the file. The next build adds payload-path context to PE parser failures.
 - [x] Runtime run [#46](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47637450970): runtime and all other workflows passed; package PE inspection identified `asf_runtime/Library/bin/gdal.dll` as the parser failure. The PE name reader now searches within the containing section (up to 64 KiB) instead of the previous fixed 1 KiB and includes the RVA if a name is still unterminated.
-- [ ] Portable/Setup remain unbuilt and unaccepted. Rerun with section-bounded PE name parsing, then verify exact artifact hashes and Windows acceptance.
+- [x] Runtime run [#47](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47638614385): PE inspection passed after the section-bounded parser change, then static import audit found unbundled non-system DLLs but did not print the missing names. The next build reports a bounded list of missing binary/dependency pairs.
+- [x] Runtime run [#48](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47639756420): detailed audit found 16 imports: eight Windows System32 DLLs and four optional MKL MPI BLACS backends requiring `impi.dll`/`msmpi.dll`. The next builder allows only those exact system DLLs and excludes the unused cluster backends while recording their hashes.
+- [x] Package run [#49](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47640606415) passed runtime build, Portable ZIP, Setup, browser checks, install and uninstall on exact source `0e20a10401957f01dddfcc1cf88d88f9eca6c1c7`. Portable SHA-256: `c10755c1870de7d9ce990d3daef3960d3283c6f22a832e71307c2c476b645ae4`; Setup: `c4492553354d7395a6c8bc9c58ebc186ba6b1974b215a6405f24df27aaf271a0`; acceptance artifact: `85a6a2355e2eea6aeebf97ac2c6b3bfb6131e7c89be824dedbe1c34afa22bc64`.
 - [ ] Після попередніх **14 focused** і **109 native SAFE/Desktop** проходжень локальний повтор ASF suite зупинився на Windows `WinError 5` під час доступу pytest до тимчасового кореня; assertion failure не зафіксований, але цього повтору не зараховую як нову перевірку.
 - [ ] Numerical pilot залишається `BLOCKED_INPUTS_NOT_SUPPLIED`: потрібні реальний prepared candidate stack і geometry/time assets, candidate completion receipt, повний незалежний MintPy 1.6.2 export із reference receipt, а також заморожені owner policy та observation support. Метадані MintPy writer fixture не є reference product.
 - Залишати `scientific_readiness=NOT_VALIDATED`, `scientific_acceptance=false`. Native SBAS рушій формує candidate; MintPy потрібен лише як незалежний SBAS reference для порівняння. Жодної кампанії, MintPy run або Sentinel SAFE download не виконувалося.
@@ -2112,12 +2114,7 @@ with the historical closeout ledger. See `docs/REVIEW_PROGRESS.md` and
   Safe doubles only; zero provider requests.
 - [x] Full repository suite: **2,000 passed, 21 skipped, 23 subtests passed** in
   450.39 seconds. JUnit: `work/asf-integration-full-suite-final-20261206.xml`.
-- [ ] Portable/Setup remains blocked. Expected `work/native-desktop-inputs/`
-  (or `packaging/native_desktop/inputs/`) is absent, including the private
-  `asf-runtime-windows-x86_64.zip`, embedded CPython/wheelhouse and pinned Zig/NSIS
-  packages. WSL `Ubuntu-E` is registered, but `zig` and `makensis` are not installed;
-  Windows also lacks both tools. The builder requires a clean source revision, so
-  no package was built or accepted. No Sentinel assets were downloaded.
+- [x] Portable/Setup was built and Windows-accepted in [run #49](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47640606415) on source `0e20a10401957f01dddfcc1cf88d88f9eca6c1c7`. Portable SHA-256: `c10755c1870de7d9ce990d3daef3960d3283c6f22a832e71307c2c476b645ae4`; Setup: `c4492553354d7395a6c8bc9c58ebc186ba6b1974b215a6405f24df27aaf271a0`; acceptance artifact: `85a6a2355e2eea6aeebf97ac2c6b3bfb6131e7c89be824dedbe1c34afa22bc64`. No Sentinel assets were downloaded.
 - [ ] Numerical pilot remains blocked on campaign input, a complete independent
   MintPy 1.6.2 export, candidate/provenance receipt, geometry/time assets, and
   owner-frozen policy plus selected observation support. MintPy is the independent

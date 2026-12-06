@@ -57,12 +57,19 @@ NON_RUNTIME_PE_TEMPLATES = {
     "asf_runtime/Lib/site-packages/setuptools/gui.exe": ("I386", "PE32"),
     "asf_runtime/Lib/site-packages/setuptools/gui-arm64.exe": ("0xaa64", "PE32+"),
 }
+OPTIONAL_MPI_BLACS_RUNTIME_DLLS = frozenset({
+    "Library/bin/mkl_blacs_intelmpi_ilp64.2.dll",
+    "Library/bin/mkl_blacs_intelmpi_lp64.2.dll",
+    "Library/bin/mkl_blacs_msmpi_ilp64.2.dll",
+    "Library/bin/mkl_blacs_msmpi_lp64.2.dll",
+})
 SYSTEM_DLLS = frozenset(name + ".dll" for name in (
     "kernel32", "kernelbase", "ntdll", "user32", "gdi32", "advapi32", "ws2_32", "mswsock",
     "ole32", "oleaut32", "shell32", "shlwapi", "comdlg32", "comctl32", "crypt32", "bcrypt",
     "bcryptprimitives", "ncrypt", "secur32", "rpcrt4", "userenv", "version", "winmm", "psapi",
     "iphlpapi", "normaliz", "msvcrt", "ucrtbase", "netapi32", "setupapi", "cfgmgr32", "imm32",
     "dbghelp", "powrprof", "wintrust", "winhttp", "dnsapi", "dhcpcsvc", "shcore", "dwmapi", "propsys",
+    "cabinet", "msi", "odbc32", "wsock32", "wldap32", "d3dcompiler_47", "d3d11", "dxgi",
 ))
 
 
@@ -479,6 +486,14 @@ def build(args):
     asf_runtime.mkdir()
     extract_zip(asf_archive, asf_runtime)
     asf_runtime_info = verify_asf_runtime(asf_runtime)
+    # oneMKL's MPI BLACS libraries are optional cluster backends. The desktop
+    # processing path is single-node and does not ship an MPI runtime.
+    excluded_mpi_blacs = []
+    for relative in sorted(OPTIONAL_MPI_BLACS_RUNTIME_DLLS):
+        path = asf_runtime / relative
+        if path.is_file():
+            excluded_mpi_blacs.append(record(path, payload))
+            path.unlink()
     asf_runtime_record = record(asf_archive)
     extract_zip(archive, runtime)
     for wheel in wheels:
@@ -540,7 +555,9 @@ def build(args):
         raise ValueError("A mandatory launcher/native kernel is absent")
     if unresolved:
         write_json(output / "unresolved-dlls.json", unresolved)
-        raise ValueError("Static PE import audit found unbundled non-system DLLs")
+        preview = json.dumps(unresolved[:20], sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        suffix = f"; first {min(20, len(unresolved))}: {preview}"
+        raise ValueError(f"Static PE import audit found {len(unresolved)} unbundled non-system DLL import(s){suffix}")
     licenses = payload / "licenses"
     licenses.mkdir()
     shutil.copyfile(runtime / "LICENSE.txt", licenses / "PYTHON-LICENSE.txt")
@@ -596,7 +613,8 @@ def build(args):
             "license_file_git_blobs": asf_runtime_info["license_file_git_blobs"],
             "python_version": asf_runtime_info["python_version"],
             "gdal_version": asf_runtime_info["gdal_version"],
-            "proj_version": asf_runtime_info["proj_version"]},
+            "proj_version": asf_runtime_info["proj_version"],
+            "excluded_optional_mpi_blacs_files": excluded_mpi_blacs},
         "wheels": [record(path) for path in wheels], "files": files,
         "binaries": binary_records, "static_non_system_imports_present": True,
         "python_path_mode": "private ._pth plus import site for bundled wheel DLL bootstrap",
