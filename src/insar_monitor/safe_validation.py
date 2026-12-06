@@ -7,6 +7,7 @@ coherence estimate. No XML schema, image, orbit or DEM is downloaded implicitly.
 from __future__ import annotations
 import hashlib
 import math
+import os
 import re
 import shutil
 import stat
@@ -43,6 +44,26 @@ def safe_member(name: str) -> PurePosixPath:
     if any(len(p) > 255 or p.split('.')[0].upper() in reserved for p in raw_parts):
         raise IntegrityError('Unsupported or unsafe path component')
     return path
+
+
+def _windows_max_path_chars():
+    """Return MAX_PATH for ordinary Windows paths, including the NUL terminator."""
+    return 260 if os.name == 'nt' else None
+
+
+def _check_extraction_path_lengths(staging: Path, paths):
+    limit = _windows_max_path_chars()
+    if limit is None:
+        return
+    # The SAFE root and all archive members are extracted below this staging
+    # directory. Check the longest destination before writing any archive data.
+    absolute_staging = Path(os.path.abspath(staging))
+    longest = max((len(str(absolute_staging / str(rel))) + 1 for rel in paths), default=0)
+    if longest > limit:
+        raise IntegrityError(
+            'SAFE extraction path exceeds the standard Windows MAX_PATH limit; '
+            'choose a shorter output folder'
+        )
 
 
 def _xml(path: Path, limit: int):
@@ -562,6 +583,7 @@ def extract_and_validate(archive: Path, output: Path, expected: Scene, settings:
                 if entry.file_size < 0 or entry.compress_size < 0:
                     raise IntegrityError('Invalid ZIP sizes')
                 paths.append(rel)
+            _check_extraction_path_lengths(staging, paths)
             if len(roots) != 1 or not next(iter(roots)).endswith('.SAFE'):
                 raise IntegrityError('ZIP must contain exactly one .SAFE root')
             safe_name = next(iter(roots))

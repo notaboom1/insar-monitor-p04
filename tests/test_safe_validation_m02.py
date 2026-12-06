@@ -272,6 +272,16 @@ def test_extract_verified_safe(tmp_path,monkeypatch):
     with pytest.raises(IntegrityError,match='already exists'):extract_and_validate(archive,tmp_path/'out',scene(),cfg())
 
 
+def test_extract_rejects_windows_path_overflow_before_publishing(tmp_path,monkeypatch):
+    import insar_monitor.safe_validation as validation
+    archive=tmp_path/'a.zip';archive.write_bytes(safe_zip())
+    monkeypatch.setattr(validation,'_windows_max_path_chars',lambda:1)
+    with pytest.raises(IntegrityError,match='shorter output folder'):
+        extract_and_validate(archive,tmp_path/'out',scene(),cfg())
+    assert not (tmp_path/'out').exists()
+    assert not list(tmp_path.glob('b-*'))
+
+
 @pytest.mark.parametrize('path',['../evil','/absolute','a/../../evil','C:/x','a\\evil','a//evil','a/./evil','a/COM1','a/file.','a/file '])
 def test_path_traversal_windows_names_and_ambiguities(path):
     with pytest.raises(IntegrityError):safe_member(path)
