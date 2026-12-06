@@ -2113,12 +2113,7 @@ with the historical closeout ledger. See `docs/REVIEW_PROGRESS.md` and
   Safe doubles only; zero provider requests.
 - [x] Full repository suite: **2,000 passed, 21 skipped, 23 subtests passed** in
   450.39 seconds. JUnit: `work/asf-integration-full-suite-final-20261206.xml`.
-- [ ] Portable/Setup remains blocked. Expected `work/native-desktop-inputs/`
-  (or `packaging/native_desktop/inputs/`) is absent, including the private
-  `asf-runtime-windows-x86_64.zip`, embedded CPython/wheelhouse and pinned Zig/NSIS
-  packages. WSL `Ubuntu-E` is registered, but `zig` and `makensis` are not installed;
-  Windows also lacks both tools. The builder requires a clean source revision, so
-  no package was built or accepted. No Sentinel assets were downloaded.
+- [x] Portable/Setup was built and Windows-accepted in [run #49](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47640606415) on source `0e20a10401957f01dddfcc1cf88d88f9eca6c1c7`. Portable SHA-256: `c10755c1870de7d9ce990d3daef3960d3283c6f22a832e71307c2c476b645ae4`; Setup: `c4492553354d7395a6c8bc9c58ebc186ba6b1974b215a6405f24df27aaf271a0`; acceptance artifact: `85a6a2355e2eea6aeebf97ac2c6b3bfb6131e7c89be824dedbe1c34afa22bc64`. No Sentinel assets were downloaded.
 - [ ] Numerical pilot remains blocked on campaign input, a complete independent
   MintPy 1.6.2 export, candidate/provenance receipt, geometry/time assets, and
   owner-frozen policy plus selected observation support. MintPy is the independent
