@@ -2,7 +2,7 @@
 
 ## Scope
 
-This is a continuation of the 2026-12-05 validation-workflow audit. Current committed source `HEAD` and GitHub `main` are `114ecbf646cfb045f1d4289b448c8bc1382580fe`. Commit `a50c2aa` contains the ASF multi-date integration and POEORB additions. Commit `114ecbf` adds Windows source-CI coverage and the ASF runtime provisioning workflow. Local uncommitted follow-up changes address the first runtime-job failure described below. Prior Portable/Setup acceptance on SHA `c3e254e7d5b6a9f55e8b695a0a43453b4733d3ac` does not cover this source state.
+This is a continuation of the 2026-12-05 validation-workflow audit. The latest hosted source reviewed here is `20c97e2` (`fix(ci): expose ASF runtime packaging errors`), on top of `ad1b26e`. These commits add the ASF runtime provisioning path, release-tag resolution, and bounded subprocess diagnostics. This follow-up pins a compatible setuptools version after the diagnostics exposed the package failure. Prior Portable/Setup acceptance on SHA `c3e254e7d5b6a9f55e8b695a0a43453b4733d3ac` does not cover this source state.
 
 ## Completed in this continuation
 
@@ -18,6 +18,7 @@ This is a continuation of the 2026-12-05 validation-workflow audit. Current comm
 - On `114ecbf`, Native SBAS, Native Desktop on Windows, and P0.4 also passed: [run 47629063006](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47629063006), [run 47629062988](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47629062988), [run 47629063042](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47629063042). Only the new package/runtime workflow failed.
 - Portable/Setup job [run 47615438803](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47615438803) failed before producing artifacts. The builder reported: `Pinned private ASF/GDAL/PROJ runtime ZIP is required; refusing to build a package with ASF stack support disabled`. The workflow prepared Python, Zig, NSIS, and Windows wheels but did not create or provide `asf-runtime-windows-x86_64.zip`; Windows acceptance was consequently skipped.
 - The new runtime workflow [run 47629063114](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47629063114) reached environment creation and source installation, then failed its build step: the shallow upstream checkout had no release tags, so `setuptools-scm` built version `0.1.dev1+gb5436cea7` instead of the pinned `2.0.3`. The pinned commit is the upstream `v2.0.3` release tag. Package and Windows acceptance jobs were skipped and no artifacts were produced. The `libmamba` notice did not terminate its successful environment transaction; the separate `nodefaults` deprecation warning is being removed from the local follow-up.
+- Run [#39](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47630925778) reached `conda-pack.exe` and failed, but the builder suppressed subprocess stderr. The follow-up [run #40](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47631965296) exposed the traceback: `ModuleNotFoundError: No module named 'pkg_resources'` while importing `conda_pack.core`. Its environment resolved setuptools `84.2.1`; setuptools removed `pkg_resources` in `82.0.0`. This follow-up constrains setuptools below `82` for compatibility with conda-pack `0.8.1`.
 - Commit `114ecbf` adds the ASF/POEORB tests and their source paths to the Windows source workflow. The Windows source workflow passed on that commit in [run 47629062988](https://github.com/notaboom1/insar-monitor-p04/actions/runs/47629062988). The remaining distribution failure is isolated to the separate package/runtime workflow described above.
 
 ## Checks
@@ -31,16 +32,17 @@ This is a continuation of the 2026-12-05 validation-workflow audit. Current comm
 | Python compilation, `node --check`, and `git diff --check` | Passed after source and documentation edits. | The regression set is synthetic/mock-only. |
 | GitHub source CI for `a50c2aa` | **3 workflow groups passed; Portable/Setup failed** as detailed above. | Windows source CI did not include the ASF/POEORB tests before commit `114ecbf`; no package artifact was produced. |
 | GitHub runtime workflow for `114ecbf` | **Failed** in the runtime build step on the `0.1.dev1+gb5436cea7` versus `2.0.3` version mismatch. | No package or Windows acceptance artifact exists for this commit. Local follow-up fetches upstream tags/history and verifies exact `v2.0.3` before building. |
+| GitHub runtime workflow for `ad1b26e` and `20c97e2` | **Failed** at conda-pack startup because `pkg_resources` was absent from setuptools `84.2.1`. | Pin `<82` is prepared locally; its hosted result is pending. No artifacts exist yet. |
 | Other CI workflows for `114ecbf` | **Native SBAS, Native Desktop and P0.4 passed.** | Only the Portable/Setup runtime provisioning gate remains on this source. |
 | Latest local ASF-suite retry | **Not completed**; pytest hit `WinError 5` enumerating its temp root before completing the suite. | This is a host ACL failure, not a recorded test assertion failure. Earlier focused and broader passes above remain the available test evidence. |
 
-Commit `114ecbf` added the Windows runtime job, explicit package lock, license/provenance inventory and same-SHA artifact handoff to the Linux package job. Its first hosted run exposed missing tag metadata in the shallow checkout. Local follow-up now fetches upstream history/tags and verifies the exact `v2.0.3` tag before building. This follow-up has not yet run on GitHub.
+Commit `114ecbf` added the Windows runtime job, explicit package lock, license/provenance inventory and same-SHA artifact handoff to the Linux package job. Run #39 confirmed the pinned release version but failed during conda-pack startup; run #40 exposed the setuptools compatibility issue. The `<82` pin and clearer subprocess errors are prepared for the next hosted run.
 
 No ESA catalogue call, MintPy processing run, campaign comparison or Sentinel SAFE download was performed.
 
 ## Open distribution gate
 
-Portable ZIP and Setup were **not built or accepted for `114ecbf`**. The first workflow run failed while deriving the upstream package version, before the runtime archive or package was created; later jobs were skipped. The local follow-up requires a hosted rerun, then exact package hashes and Windows acceptance. The previous accepted artifacts are from the older `c3e254e...` source and do not certify ASF/POEORB behavior.
+Portable ZIP and Setup remain **unbuilt and unaccepted**. Runs #39 and #40 failed before a runtime archive was created, so package and Windows acceptance jobs were skipped. The next hosted run must verify the setuptools compatibility pin, then produce exact package hashes and pass Windows acceptance. The previous accepted artifacts are from the older `c3e254e...` source and do not certify ASF/POEORB behavior.
 
 The source-only 27/27 preflight checks the declared file contract, but it is not evidence that this source can be frozen, installed, upgraded, or run from an exact package. The new local provisioning workflow still needs a committed source revision, hosted run, package hashes, and Windows acceptance report.
 
@@ -56,4 +58,4 @@ The pinned MintPy 1.6.2 writer fixture checks metadata serialization only; it is
 
 ## Status and next gate
 
-Keep `scientific_readiness=NOT_VALIDATED` and `scientific_acceptance=false`. To close distribution acceptance, commit the tag-resolution follow-up, rerun the hosted build, and accept Portable/Setup against those artifact hashes. To run the pilot, provide the candidate/reference inputs and freeze the policy/support first. DEM remains a user-supplied WGS84 ellipsoidal-height input; automatic DEM conversion, master selection and ESD prior creation remain outside this increment.
+Keep `scientific_readiness=NOT_VALIDATED` and `scientific_acceptance=false`. To close distribution acceptance, run the hosted build with the setuptools compatibility pin, then accept Portable/Setup against the resulting artifact hashes. To run the pilot, provide the candidate/reference inputs and freeze the policy/support first. DEM remains a user-supplied WGS84 ellipsoidal-height input; automatic DEM conversion, master selection and ESD prior creation remain outside this increment.
