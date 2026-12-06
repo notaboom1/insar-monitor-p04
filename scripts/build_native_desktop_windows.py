@@ -313,21 +313,27 @@ def pe_info(path):
         virtual_size, rva, raw_size, raw = struct.unpack_from("<IIII", data, start + 8)
         mappings.append((rva, max(virtual_size, raw_size), raw, raw_size))
 
-    def location(rva, length=1):
+    def mapped_location(rva, length=1):
         for start, size, raw, raw_size in mappings:
             delta = rva - start
             if 0 <= delta and delta + length <= min(size, raw_size):
                 position = raw + delta
                 if position + length <= len(data):
-                    return position
+                    return position, min(len(data), raw + raw_size)
         raise ValueError(f"PE RVA outside file sections: {rva}")
 
+    def location(rva, length=1):
+        return mapped_location(rva, length)[0]
+
     def string(rva):
-        position = location(rva)
-        end = data.find(b"\0", position, min(len(data), position + 1024))
+        position, section_end = mapped_location(rva)
+        end = data.find(b"\0", position, min(section_end, position + 65536))
         if end == -1:
-            raise ValueError("Unterminated PE name")
-        return data[position:end].decode("ascii")
+            raise ValueError(f"Unterminated PE name at RVA 0x{rva:x}")
+        try:
+            return data[position:end].decode("ascii")
+        except UnicodeDecodeError as exc:
+            raise ValueError(f"Non-ASCII PE name at RVA 0x{rva:x}") from exc
 
     imports = []
     import_rva, import_size = struct.unpack_from("<II", data, directory + 8)
