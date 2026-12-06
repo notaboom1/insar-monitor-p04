@@ -26,11 +26,23 @@ on:
       - 'tests/test_native_sbas*'
       - 'src/insar_monitor/desktop_examples/fernandina/**'
       - 'src/insar_monitor/asf_*.py'
+      - 'src/insar_monitor/aoi.py'
+      - 'src/insar_monitor/automatic_inputs.py'
       - 'src/insar_monitor/burst_assets.py'
       - 'src/insar_monitor/ingestion.py'
       - 'src/insar_monitor/multiburst*.py'
+      - 'src/insar_monitor/orbits.py'
+      - 'src/insar_monitor/safe_support.py'
+      - 'src/insar_monitor/cli.py'
+      - 'src/insar_monitor/desktop_jobs.py'
+      - 'src/insar_monitor/desktop_worker.py'
+      - 'tests/test_aoi.py'
+      - 'tests/test_asf_burst2stack_worker.py'
+      - 'tests/test_automatic_inputs.py'
       - 'tests/test_ingestion_m02.py'
       - 'tests/test_multiburst*.py'
+      - 'tests/test_orbits.py'
+      - 'tests/test_safe_support.py'
       - 'tests/test_safe_validation_m02.py'
       - 'scripts/*native_desktop*'
       - 'scripts/check_native_release_inputs.py'
@@ -88,6 +100,16 @@ jobs:
           tests/test_native_sbas_v02_integration.py
           tests/test_native_sbas_sparse.py
           tests/test_native_sbas_acceptance.py
+          tests/test_aoi.py
+          tests/test_asf_burst2stack_worker.py
+          tests/test_automatic_inputs.py
+          tests/test_ingestion_m02.py
+          tests/test_multiburst.py
+          tests/test_multiburst_epoch_resume.py
+          tests/test_multiburst_partial_restart.py
+          tests/test_orbits.py
+          tests/test_safe_support.py
+          tests/test_safe_validation_m02.py
           third_party/psinsar-engine-0.2.0/tests
       - name: Install browser used by the actual local UI test
         run: python -m playwright install chromium

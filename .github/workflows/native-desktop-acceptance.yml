@@ -16,9 +16,9 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build pinned Windows portable and NSIS packages
-    runs-on: ubuntu-24.04
+  asf-runtime:
+    name: Build pinned ASF runtime on Windows
+    runs-on: windows-latest
     timeout-minutes: 90
     outputs:
       source_revision: ${{ steps.source.outputs.sha }}
@@ -26,11 +26,75 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.event.inputs.candidate_sha || github.sha }}
+      - name: Bind ASF build to checked out application commit
+        id: source
+        shell: pwsh
+        env:
+          REQUESTED_CANDIDATE_SHA: ${{ github.event.inputs.candidate_sha }}
+        run: |
+          $sha = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0) { throw 'Could not resolve application source revision.' }
+          if ($env:REQUESTED_CANDIDATE_SHA -and $sha -ne $env:REQUESTED_CANDIDATE_SHA) {
+            throw 'Requested candidate SHA was not checked out.'
+          }
+          "sha=$sha" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: ASFHyP3/burst2safe
+          ref: b5436cea79885bf95bc49114060b906392741917
+          path: work/asf-upstream
+          persist-credentials: false
+      - uses: conda-incubator/setup-miniconda@v4
+        with:
+          miniforge-version: '26.9.4-2'
+          environment-file: packaging/native_desktop/asf-runtime-environment.yml
+          activate-environment: insar-asf-runtime
+          auto-activate: true
+      - name: Install the pinned burst2safe source without dependency resolution
+        working-directory: work/asf-upstream
+        shell: pwsh
+        run: python -m pip install --disable-pip-version-check --no-deps --no-build-isolation .
+      - name: Build and smoke-test hash-bound ASF/GDAL/PROJ runtime
+        shell: pwsh
+        run: |
+          if (-not $env:CONDA_PREFIX) { throw 'The pinned conda environment is not active.' }
+          $output = Join-Path $env:RUNNER_TEMP 'asf-runtime'
+          New-Item -ItemType Directory -Path $output -Force | Out-Null
+          $report = Join-Path $output 'runtime-build-report.json'
+          python scripts/build_asf_runtime_archive.py `
+            --environment-prefix $env:CONDA_PREFIX `
+            --upstream-source work/asf-upstream `
+            --output (Join-Path $output 'asf-runtime-windows-x86_64.zip') |
+            Tee-Object -FilePath $report
+          if ($LASTEXITCODE -ne 0) { throw "ASF runtime build failed with code $LASTEXITCODE." }
+      - name: Retain pinned ASF runtime and provenance report
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: asf-runtime-${{ steps.source.outputs.sha }}
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+          path: |
+            ${{ runner.temp }}/asf-runtime/asf-runtime-windows-x86_64.zip
+            ${{ runner.temp }}/asf-runtime/runtime-build-report.json
+
+  build:
+    name: Build pinned Windows portable and NSIS packages
+    needs: asf-runtime
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    outputs:
+      source_revision: ${{ steps.source.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.asf-runtime.outputs.source_revision }}
       - name: Bind acceptance to checked out commit
         id: source
         shell: bash
         env:
           REQUESTED_CANDIDATE_SHA: ${{ github.event.inputs.candidate_sha }}
+          ASF_RUNTIME_SOURCE_SHA: ${{ needs.asf-runtime.outputs.source_revision }}
         run: |
           set -euo pipefail
           sha="$(git rev-parse HEAD)"
@@ -39,10 +103,19 @@ jobs:
             echo "Requested candidate SHA was not checked out" >&2
             exit 1
           fi
+          if [ "$sha" != "$ASF_RUNTIME_SOURCE_SHA" ]; then
+            echo "Application source differs from the source used for the ASF runtime" >&2
+            exit 1
+          fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v7.0.0
         with:
           python-version: '3.14.10'
+      - name: Download the matching pinned ASF runtime
+        uses: actions/download-artifact@v7.0.0
+        with:
+          name: asf-runtime-${{ needs.asf-runtime.outputs.source_revision }}
+          path: ${{ runner.temp }}/native-desktop-inputs
       - name: Prepare pinned cross-build tools and Windows wheels
         shell: bash
         run: |
