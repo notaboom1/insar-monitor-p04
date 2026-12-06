@@ -45,10 +45,12 @@ ASF_LICENSE_GIT_BLOBS = {
     "licenses/burst2safe/LICENSE": "48c47bb0f19ff0269069b637d670470dc6c5df1b",
     "licenses/burst2safe/CITATION.cff": "753c1039baf0677f69dd6873b7f3c84221360770",
 }
-NON_RUNTIME_PE_TEMPLATES = frozenset({
-    "asf_runtime/Lib/site-packages/pip/_vendor/distlib/t32.exe",
-    "asf_runtime/Lib/site-packages/pip/_vendor/distlib/w32.exe",
-})
+NON_RUNTIME_PE_TEMPLATES = {
+    "asf_runtime/Lib/site-packages/pip/_vendor/distlib/t32.exe": ("I386", "PE32"),
+    "asf_runtime/Lib/site-packages/pip/_vendor/distlib/w32.exe": ("I386", "PE32"),
+    "asf_runtime/Lib/site-packages/pip/_vendor/distlib/t64-arm.exe": ("0xaa64", "PE32+"),
+    "asf_runtime/Lib/site-packages/pip/_vendor/distlib/w64-arm.exe": ("0xaa64", "PE32+"),
+}
 SYSTEM_DLLS = frozenset(name + ".dll" for name in (
     "kernel32", "kernelbase", "ntdll", "user32", "gdi32", "advapi32", "ws2_32", "mswsock",
     "ole32", "oleaut32", "shell32", "shlwapi", "comdlg32", "comctl32", "crypt32", "bcrypt",
@@ -501,7 +503,9 @@ def build(args):
         info = pe_info(path)
         relative = path.relative_to(payload).as_posix()
         if relative in NON_RUNTIME_PE_TEMPLATES:
-            if info["machine"] != "I386" or info["format"] != "PE32" or info["is_dll"]:
+            expected_machine, expected_format = NON_RUNTIME_PE_TEMPLATES[relative]
+            if (info["machine"] != expected_machine or info["format"] != expected_format
+                    or info["is_dll"]):
                 raise ValueError(f"Unexpected pip distlib launcher template: {relative}")
             continue
         if info["machine"] != "AMD64":
