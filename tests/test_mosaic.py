@@ -9,6 +9,7 @@ import pytest
 from fixtures import make_safe
 from isce2_s1.errors import ProcessingError
 from isce2_s1.geometry import RegularDEM, ecef_to_llh, rdr2geo
+import isce2_s1.mosaic as mosaic_module
 from isce2_s1.mosaic import (GeoGrid, MosaicConfig, RadarLayer, _bilinear,
     measure_overlaps, mosaic_pair, solve_phase_offsets, solve_stack_phase_offsets)
 from isce2_s1.safe import read_safe
@@ -130,15 +131,26 @@ def test_calibration_budget_checked_before_allocating_dense_system():
         solve_stack_phase_offsets(measurements, dates, MosaicConfig(max_calibration_unknowns=2))
 
 
-def test_actual_orbit_dem_geocode_overlap_calibration_and_mosaic(tmp_path):
+def test_actual_orbit_dem_geocode_overlap_calibration_and_mosaic(tmp_path, monkeypatch):
     layers, dem, grid = radar_layers(tmp_path)
     cfg = MosaicConfig(tile_rows=11, minimum_overlap_samples=32)
     measurement = measure_overlaps(layers, dem, grid, cfg)
     tie = measurement["observations"][0]
     assert tie["accepted"] and tie["samples"] > 500
     assert abs(circular(tie["phase_difference_rad"] + .7)) < 2e-5
+    scene_bounds = (min(layer.burst.sensing_start for layer in layers),
+                    max(layer.burst.sensing_stop for layer in layers))
+    common_bounds = []
+    original_common_geometry = mosaic_module.common_geometry
+
+    def capture_common_geometry(*args, **kwargs):
+        common_bounds.append(kwargs.get("time_bounds"))
+        return original_common_geometry(*args, **kwargs)
+
+    monkeypatch.setattr(mosaic_module, "common_geometry", capture_common_geometry)
     result = mosaic_pair(layers, dem, grid, tmp_path / "combined", config=cfg)
     assert result["status"] == "COMPLETED" and result["scientific_acceptance"] is False
+    assert common_bounds and all(bounds == scene_bounds for bounds in common_bounds)
     valid = np.load(result["paths"]["valid"]).astype(bool)
     assert valid.mean() > .5
     assert np.count_nonzero(np.load(result["paths"]["source_count"]) == 2) > 500

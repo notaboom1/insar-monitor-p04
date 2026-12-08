@@ -301,9 +301,9 @@ def sample_layer(layer, arrays, latitudes, longitudes, heights):
             "visibility_coverage": diagnostic_coverage, **excluded, **extras}
 
 
-def common_geometry(orbit, latitudes, longitudes, heights):
+def common_geometry(orbit, latitudes, longitudes, heights, *, time_bounds):
     xyz = llh_to_ecef(latitudes, longitudes, heights)
-    times, slant_range, valid = geo2rdr(orbit, xyz)
+    times, slant_range, valid = geo2rdr(orbit, xyz, time_bounds=time_bounds)
     positions = np.full(xyz.shape, np.nan)
     positions[valid], velocities = orbit.interpolate(times[valid])
     side = np.zeros(valid.shape, bool)
@@ -612,6 +612,8 @@ def mosaic_pair(layers, dem, grid, output_directory, *, config=None, calibration
             output[name] = np.lib.format.open_memmap(root / (name + ".npy"), mode="w+", dtype=dtype,
                                                     shape=(*grid.shape, 3) if name == "ecef" else grid.shape)
         tile = _row_count(config, grid, len(layers))
+        scene_time_bounds = (min(layer.burst.sensing_start for layer in layers),
+                             max(layer.burst.sensing_stop for layer in layers))
         total_valid = 0
         with _open_layers(layers) as opened:
             for start in range(0, grid.height, tile):
@@ -619,7 +621,8 @@ def mosaic_pair(layers, dem, grid, output_directory, *, config=None, calibration
                 stop = min(grid.height, start + tile)
                 lat, lon = grid.coordinates(start, stop)
                 height = dem.sample(lat, lon)
-                geometry, geo_valid = common_geometry(layers[0].orbit, lat, lon, height)
+                geometry, geo_valid = common_geometry(
+                    layers[0].orbit, lat, lon, height, time_bounds=scene_time_bounds)
                 shape = lat.shape
                 total = np.zeros(shape, np.complex128)
                 phasors = np.zeros(shape, np.complex128)

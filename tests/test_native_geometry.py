@@ -168,6 +168,28 @@ def test_range_doppler_analytic_roundtrip(origin):
     assert np.all((incidence > 15) & (incidence < 65))
 
 
+def test_geo2rdr_time_bounds_select_one_pass_from_a_long_precise_orbit():
+    period = 6000.0
+    times = np.linspace(0.1, 2 * period + 0.1, 1201)
+    omega = 2 * np.pi / period
+    radius = A + 700_000.0
+    angle = omega * times
+    positions = np.column_stack((radius * np.cos(angle), radius * np.sin(angle), np.zeros_like(angle)))
+    velocities = np.column_stack((-radius * omega * np.sin(angle), radius * omega * np.cos(angle), np.zeros_like(angle)))
+    orbit = Orbit(times, positions, velocities, backend='python')
+    point = np.array([A, 0.0, 0.0])
+
+    # The two ends span two complete revolutions and have the same Doppler sign.
+    _, _, unbounded = geo2rdr(orbit, point)
+    assert not unbounded
+
+    solved_time, solved_range, bounded = geo2rdr(
+        orbit, point, initial_time=period, time_bounds=(period - 15.0, period + 15.0))
+    assert bounded
+    assert abs(float(solved_time) - period) < 0.002
+    assert float(solved_range) > 0
+
+
 def test_terrain_surface_newton_and_out_of_dem():
     orbit = linear_orbit()
     latitudes, longitudes = np.linspace(-8, -1, 30), np.linspace(-1, 1, 21)
