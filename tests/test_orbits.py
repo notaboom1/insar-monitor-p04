@@ -26,8 +26,10 @@ def _eof(*, mission="Sentinel-1A", file_type="AUX_POEORB", stop="2021-01-06T00:0
 <Earth_Explorer_File>
   <Earth_Explorer_Header><Fixed_Header>
     <Mission>{mission}</Mission><File_Type>{file_type}</File_Type>
-    <Validity_Start>UTC=2021-01-04T00:00:00</Validity_Start>
-    <Validity_Stop>UTC={stop}</Validity_Stop>
+    <Validity_Period>
+      <Validity_Start>UTC=2021-01-04T00:00:00</Validity_Start>
+      <Validity_Stop>UTC={stop}</Validity_Stop>
+    </Validity_Period>
   </Fixed_Header></Earth_Explorer_Header>
   <Data_Block><List_of_OSVs count="3">
     <OSV><UTC>UTC=2021-01-04T00:00:00</UTC><X unit="m">7000000</X><Y unit="m">0</Y><Z unit="m">0</Z><VX unit="m/s">0</VX><VY unit="m/s">7000</VY><VZ unit="m/s">0</VZ></OSV>

@@ -212,8 +212,17 @@ def _read_archive(data: bytes, candidate: OrbitCandidate, platform: str,
     mission = (fixed.findtext("Mission") or "").casefold()
     if mission not in {platform.casefold(), ("sentinel-1" + platform[-1]).casefold()}:
         raise OrbitAcquisitionError("ORBIT_PLATFORM_MISMATCH", "POEORB mission does not match the selected acquisition platform")
-    valid_from = _parse_time(fixed.findtext("Validity_Start"), "Validity_Start")
-    valid_to = _parse_time(fixed.findtext("Validity_Stop"), "Validity_Stop")
+    # Earth_Explorer AUX_POEORB products place the validity bounds inside
+    # Fixed_Header/Validity_Period. Keep the direct-child fallback for older
+    # locally cached variants, but always prefer the standard nested fields.
+    valid_from = _parse_time(
+        fixed.findtext("Validity_Period/Validity_Start") or fixed.findtext("Validity_Start"),
+        "Validity_Start",
+    )
+    valid_to = _parse_time(
+        fixed.findtext("Validity_Period/Validity_Stop") or fixed.findtext("Validity_Stop"),
+        "Validity_Stop",
+    )
     if valid_to <= valid_from or valid_from > start or valid_to < stop:
         raise OrbitAcquisitionError("ORBIT_COVERAGE_MISMATCH", "POEORB validity interval does not cover the complete acquisition")
     vectors = root.findall("Data_Block/List_of_OSVs/OSV")
