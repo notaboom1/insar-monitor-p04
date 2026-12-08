@@ -282,6 +282,17 @@ def test_extract_rejects_windows_path_overflow_before_publishing(tmp_path,monkey
     assert not list(tmp_path.glob('b-*'))
 
 
+def test_path_guard_checks_published_safe_paths_too(tmp_path,monkeypatch):
+    import insar_monitor.safe_validation as validation
+    rel=safe_member('SYNTHETIC_TEST_ONLY.SAFE/measurement/sample.tiff')
+    staging=tmp_path/'b-1234567890abcdef'
+    output=tmp_path/('published-'+'x'*24)
+    staging_limit=len(str(staging/str(rel)))+1
+    monkeypatch.setattr(validation,'_windows_max_path_chars',lambda:staging_limit)
+    with pytest.raises(IntegrityError,match='shorter output folder'):
+        validation._check_extraction_path_lengths(staging,[rel],output)
+
+
 @pytest.mark.parametrize('path',['../evil','/absolute','a/../../evil','C:/x','a\\evil','a//evil','a/./evil','a/COM1','a/file.','a/file '])
 def test_path_traversal_windows_names_and_ambiguities(path):
     with pytest.raises(IntegrityError):safe_member(path)

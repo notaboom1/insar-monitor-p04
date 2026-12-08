@@ -51,14 +51,14 @@ def _windows_max_path_chars():
     return 260 if os.name == 'nt' else None
 
 
-def _check_extraction_path_lengths(staging: Path, paths):
+def _check_extraction_path_lengths(staging: Path, paths, output: Path):
     limit = _windows_max_path_chars()
     if limit is None:
         return
-    # The SAFE root and all archive members are extracted below this staging
-    # directory. Check the longest destination before writing any archive data.
-    absolute_staging = Path(os.path.abspath(staging))
-    longest = max((len(str(absolute_staging / str(rel))) + 1 for rel in paths), default=0)
+    # Check both the temporary extraction and published SAFE paths. The final
+    # directory name can be longer than the short staging name on Windows.
+    roots = (Path(os.path.abspath(staging)), Path(os.path.abspath(output)))
+    longest = max((len(str(root / str(rel))) + 1 for root in roots for rel in paths), default=0)
     if longest > limit:
         raise IntegrityError(
             'SAFE extraction path exceeds the standard Windows MAX_PATH limit; '
@@ -583,7 +583,7 @@ def extract_and_validate(archive: Path, output: Path, expected: Scene, settings:
                 if entry.file_size < 0 or entry.compress_size < 0:
                     raise IntegrityError('Invalid ZIP sizes')
                 paths.append(rel)
-            _check_extraction_path_lengths(staging, paths)
+            _check_extraction_path_lengths(staging, paths, output)
             if len(roots) != 1 or not next(iter(roots)).endswith('.SAFE'):
                 raise IntegrityError('ZIP must contain exactly one .SAFE root')
             safe_name = next(iter(roots))
