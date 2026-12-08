@@ -42,6 +42,38 @@ def two_burst_plan():
     return rehash(value)
 
 
+def two_swath_plan_with_acquisition_wide_coverage():
+    value = two_burst_plan()
+    target = {"type": "Polygon", "coordinates": [[[10, 45], [10.2, 45], [10.2, 45.1],
+                                                       [10, 45.1], [10, 45]]]}
+    iw2_footprint = {"type": "Polygon", "coordinates": [[[10, 45], [10.1, 45], [10.1, 45.1],
+                                                            [10, 45.1], [10, 45]]]}
+    iw1_footprint = {"type": "Polygon", "coordinates": [[[10.1, 45], [10.2, 45], [10.2, 45.1],
+                                                            [10.1, 45.1], [10.1, 45]]]}
+    value["query"]["aoi"] = target
+    value["processing_aoi"] = target
+    for product in value["burst_products"]:
+        product["footprint"] = iw2_footprint
+
+    source = scene()
+    parent_url = source.url.rsplit("/IW2/", 1)[0]
+    iw1 = source.model_copy(update={
+        "granule_id": "S1_123458_IW1_20200101T010110_VV_ABCD-BURST",
+        "full_burst_id": "045_123458_IW1",
+        "subswath": "IW1",
+        "footprint": iw1_footprint,
+        "url": f"{parent_url}/IW1/VV/4.tiff",
+        "additional_urls": [f"{parent_url}/IW1/VV/4.xml"],
+    })
+    other_swath = deepcopy(value["stacks"][0])
+    other_swath["subswath"] = "IW1"
+    other_swath["required_full_burst_ids"] = [iw1.full_burst_id]
+    other_swath["epochs"][0]["granule_ids"] = [iw1.granule_id]
+    value["stacks"].append(other_swath)
+    value["burst_products"].append(iw1.model_dump(mode="json"))
+    return rehash(value)
+
+
 def two_epoch_two_burst_plan():
     value = two_burst_plan()
     stack = value["stacks"][0]
@@ -90,6 +122,22 @@ def test_prepare_explicit_complete_epoch_without_running_download():
     assert evidence["catalogue_footprint_coverage"] == {"target": 1.0, "processing": 1.0}
     assert evidence["scientific_readiness"] == "NOT_VALIDATED"
     assert request.scientific_readiness == "NOT_VALIDATED"
+
+
+def test_swath_safe_uses_acquisition_wide_coverage_report():
+    request = prepare_multiburst_request(
+        two_swath_plan_with_acquisition_wide_coverage(), 0, 0, "work/iw2-safe",
+    )
+    assert request.subswath == "IW2"
+    assert request.catalogue_footprint_coverage == {"target": 1.0, "processing": 1.0}
+
+
+def test_acquisition_wide_coverage_must_match_report():
+    value = two_swath_plan_with_acquisition_wide_coverage()
+    value["epoch_coverage_checks"][0]["target_coverage_fraction"] = 0.5
+    rehash(value)
+    with pytest.raises(MultiBurstPlanError, match="fail declared AOI coverage policy or report"):
+        prepare_multiburst_request(value, 0, 0, "work/iw2-safe")
 
 
 @pytest.mark.parametrize("mutate, message", [

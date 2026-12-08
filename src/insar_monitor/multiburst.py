@@ -253,12 +253,24 @@ def prepare_multiburst_request(
     threshold = policy.get("min_coverage_fraction")
     if type(threshold) not in (int, float) or not math.isfinite(threshold) or not 0 < threshold <= 1:
         raise MultiBurstPlanError("Missing or invalid AOI coverage policy")
+    # The plan's coverage report is acquisition-wide: IW1/IW2 products jointly
+    # cover the requested AOI, while this SAFE request contains only one
+    # subswath. Recompute against all catalogue bursts for this acquisition so
+    # a valid per-swath SAFE is not judged against AOI regions handled by
+    # another subswath.
+    acquisition_products = [
+        scene for scene in product_by_id.values()
+        if scene.stack_key == stack.get("stack_key")
+        and scene.acquisition_id == epoch.get("acquisition_id")
+    ]
+    if not acquisition_products:
+        raise MultiBurstPlanError("Selected acquisition has no burst metadata for AOI coverage")
     try:
         target = parse_aoi(plan["query"]["aoi"])
         processing = parse_aoi(plan["processing_aoi"])
-        selected_union = unary_union([shape(scene.footprint) for scene in scenes])
-        actual = {"target": coverage_fraction(selected_union, target),
-                  "processing": coverage_fraction(selected_union, processing)}
+        acquisition_union = unary_union([shape(scene.footprint) for scene in acquisition_products])
+        actual = {"target": coverage_fraction(acquisition_union, target),
+                  "processing": coverage_fraction(acquisition_union, processing)}
     except (KeyError, TypeError, ValueError) as exc:
         raise MultiBurstPlanError("Selected burst AOI geometry is incomplete") from exc
     if any(actual[key] + 1e-10 < threshold or abs(actual[key] - coverage[key]) > 1e-8
