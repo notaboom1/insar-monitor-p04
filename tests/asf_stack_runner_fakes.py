@@ -48,7 +48,7 @@ def install_stack_fakes(monkeypatch, tmp_path: Path, *, fail_epoch: str | None =
         filename = sources[f"{kind}_filename"]
         cache_root = settings.cache_dir.expanduser().resolve()
         cache_root.mkdir(parents=True, exist_ok=True)
-        name = hashlib.sha256(source_url.encode("utf-8")).hexdigest()[:16] + "-" + filename
+        name = hashlib.sha256((source_url + "\0" + filename).encode("utf-8")).hexdigest()
         path = cache_root / name
         cache_hit = path.is_file()
         if not cache_hit:
@@ -105,7 +105,11 @@ def install_stack_fakes(monkeypatch, tmp_path: Path, *, fail_epoch: str | None =
         runtime = tmp_path / "private-asf-runtime-test-double"
         return runtime, runtime / "python.exe", dict(runtime_manifest)
 
-    def inspect_support(_safe_path, _scenes, _plan, _settings):
+    def inspect_support(_safe_path, _scenes, _plan, _settings, *, stack_index=0,
+                        selected_epoch_indices=None):
+        state.setdefault("support_stack_indices", []).append(stack_index)
+        state.setdefault("support_epoch_selections", []).append(
+            None if selected_epoch_indices is None else list(selected_epoch_indices))
         validation = {
             "status": "MULTIBURST_SAFE_AOI_SAMPLE_SUPPORT_CHECKED_NOT_INSAR_READY",
             "scientific_readiness": "NOT_VALIDATED",

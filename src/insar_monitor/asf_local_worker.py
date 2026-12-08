@@ -9,12 +9,29 @@ import argparse
 import hashlib
 import importlib
 import importlib.metadata
+import importlib.util
 import json
 import os
 from pathlib import Path
 import sys
 from datetime import datetime
 from typing import Any
+
+if __package__:
+    from .asf_burst2safe_compat import patch_duplicate_parent_metadata
+else:  # The frozen worker is also launched as a standalone file in private Python.
+    _compat_path = Path(__file__).with_name("asf_burst2safe_compat.py")
+    _is_junction = getattr(_compat_path, "is_junction", None)
+    if (_compat_path.is_symlink() or (callable(_is_junction) and _is_junction())
+            or not _compat_path.is_file()):
+        raise RuntimeError("Pinned burst2safe compatibility adapter is missing or linked")
+    _compat_spec = importlib.util.spec_from_file_location(
+        "_insar_monitor_asf_burst2safe_compat", _compat_path)
+    if _compat_spec is None or _compat_spec.loader is None:
+        raise RuntimeError("Pinned burst2safe compatibility adapter cannot be loaded")
+    _compat_module = importlib.util.module_from_spec(_compat_spec)
+    _compat_spec.loader.exec_module(_compat_module)
+    patch_duplicate_parent_metadata = _compat_module.patch_duplicate_parent_metadata
 
 
 EXPECTED_UPSTREAM_VERSION = "2.0.3"
@@ -90,6 +107,7 @@ def run(tree_path: Path, work_dir: Path) -> dict[str, Any]:
         raise RuntimeError("Bundled burst2safe package is missing") from None
     if version != EXPECTED_UPSTREAM_VERSION:
         raise RuntimeError("Bundled burst2safe version does not match the pinned API")
+    patch_duplicate_parent_metadata(version)
     sys.addaudithook(_deny_network)
     try:
         from burst2safe.local2safe import local2safe
@@ -341,6 +359,7 @@ def run_stack(plan_path: Path, work_dir: Path) -> dict[str, Any]:
         raise RuntimeError("Bundled burst2safe package is missing") from None
     if version != EXPECTED_UPSTREAM_VERSION:
         raise RuntimeError("Bundled burst2safe version does not match the pinned API")
+    patch_duplicate_parent_metadata(version)
 
     module = importlib.import_module("burst2safe.burst2stack")
     utils = module.utils

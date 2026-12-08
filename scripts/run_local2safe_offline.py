@@ -3,6 +3,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from importlib.metadata import PackageNotFoundError, version
 
 
 def refuse_network(event, args):
@@ -11,6 +12,19 @@ def refuse_network(event, args):
 
 
 sys.addaudithook(refuse_network)
+source_root = Path(__file__).resolve().parents[1] / "src"
+if source_root.is_dir() and str(source_root) not in sys.path:
+    sys.path.insert(0, str(source_root))
+from insar_monitor.asf_burst2safe_compat import (
+    EXPECTED_BURST2SAFE_VERSION, patch_duplicate_parent_metadata,
+)
+try:
+    upstream_version = version("burst2safe")
+except PackageNotFoundError:
+    raise RuntimeError("Pinned burst2safe package is missing") from None
+if upstream_version != EXPECTED_BURST2SAFE_VERSION:
+    raise RuntimeError("Pinned burst2safe version does not match the offline adapter")
+patch_duplicate_parent_metadata(upstream_version)
 from burst2safe.local2safe import local2safe
 from safe_manifest_paths import normalize_generated_manifest
 from burst2safe import safe as safe_module

@@ -96,6 +96,54 @@ def test_missing_safe_cannot_return_a_successful_annotation_coverage_estimate():
         )
 
 
+def test_pair_aoi_support_intersects_python_list_masks(monkeypatch):
+    from insar_monitor import safe_support
+
+    monkeypatch.setattr(
+        safe_support, '_bounded_aoi_sample_grid',
+        lambda aoi, spacing: (np.zeros((2, 2)), object(), {'sampled_aoi_centres': 2}),
+    )
+    monkeypatch.setattr(
+        safe_support, 'validate_multiburst_pair',
+        lambda *args, **kwargs: {'reference': {}, 'secondary': {}},
+    )
+
+    def inspect_samples(directory, samples, projector, sampling, structural, settings):
+        support = {'reference': [True, False], 'secondary': [True, True]}[str(directory)]
+        return {'aoi_support': {'sampling': sampling}}, support
+
+    monkeypatch.setattr(safe_support, '_inspect_multiburst_safe_aoi_samples', inspect_samples)
+    result = inspect_multiburst_pair_aoi_support(
+        'reference', 'secondary', [], [], rectangle(), spacing_m=20,
+    )
+
+    assert result['aoi_support']['pair_common_valid_support_centres'] == 1
+    assert result['aoi_support']['pair_common_valid_support_sample_fraction'] == .5
+
+
+def test_pair_aoi_support_rejects_changed_sampling_grid(monkeypatch):
+    from insar_monitor import safe_support
+
+    monkeypatch.setattr(
+        safe_support, '_bounded_aoi_sample_grid',
+        lambda aoi, spacing: (np.zeros((2, 2)), object(), {'sampled_aoi_centres': 2}),
+    )
+    monkeypatch.setattr(
+        safe_support, 'validate_multiburst_pair',
+        lambda *args, **kwargs: {'reference': {}, 'secondary': {}},
+    )
+    monkeypatch.setattr(
+        safe_support, '_inspect_multiburst_safe_aoi_samples',
+        lambda directory, *args: ({'aoi_support': {'sampling': {}}},
+                                  [True, False] if str(directory) == 'reference' else [True]),
+    )
+
+    with pytest.raises(IntegrityError, match='sampling grid changed'):
+        inspect_multiburst_pair_aoi_support(
+            'reference', 'secondary', [], [], rectangle(), spacing_m=20,
+        )
+
+
 @pytest.mark.parametrize('spacing', [0, -1, float('nan'), float('inf'), True, 1001])
 def test_invalid_sampling_spacing_is_rejected(spacing):
     with pytest.raises(ValueError, match='spacing'):
@@ -186,7 +234,11 @@ def test_multidate_runner_requires_sampled_iq_support_to_meet_prepared_aoi_thres
     root, expected = geolocated_safe(tmp_path)
     plan = two_epoch_two_burst_plan()
     plan['query']['aoi'] = rectangle(30.001, 50.0002, 30.006, 50.0011)
+    for product in plan['burst_products']:
+        product['footprint'] = plan['query']['aoi']
     plan['query']['stack_policy']['min_coverage_fraction'] = .1
+    from m02_helpers import rehash
+    rehash(plan)
     report, support = _inspect_stack_epoch_aoi_support(
         root, expected, plan, DownloadSettings(reserve_free_bytes=0, max_unpacked_bytes=1024**2))
     assert sum(support) > 0

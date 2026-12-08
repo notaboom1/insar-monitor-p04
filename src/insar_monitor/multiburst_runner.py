@@ -17,10 +17,14 @@ import time
 from datetime import datetime
 import re
 import uuid
+import math
 from pathlib import Path
 from typing import Any
+from shapely.geometry import mapping, shape
+from shapely.ops import unary_union
 
 from .burst_assets import BurstAssetDownloader
+from .aoi import area_m2, coverage_fraction, parse_aoi
 from .download_config import DownloadSettings
 from .ingestion import burst_asset_sources
 from .multiburst import (MultiBurstPlanError, MultiBurstStackRequest,
@@ -61,21 +65,104 @@ def _safe_inventory(root: Path, deadline: float) -> dict[str, str]:
     return inventory
 
 
-def _stack_aoi_sample_policy(plan: dict[str, Any]) -> tuple[Any, float]:
+def _polygonal_parts(geometry):
+    if geometry.is_empty:
+        return []
+    if geometry.geom_type == "Polygon":
+        return [geometry]
+    if geometry.geom_type in {"MultiPolygon", "GeometryCollection"}:
+        return [part for item in geometry.geoms for part in _polygonal_parts(item)]
+    return []
+
+
+def _stack_aoi_sample_policy(plan: dict[str, Any], stack_index: int,
+                             selected_epoch_indices: list[int] | tuple[int, ...] | None = None
+                             ) -> tuple[dict[str, Any], float, dict[str, Any]]:
     query = plan.get("query") if isinstance(plan, dict) else None
     policy = query.get("stack_policy") if isinstance(query, dict) else None
-    aoi = query.get("aoi") if isinstance(query, dict) else None
+    query_aoi = query.get("aoi") if isinstance(query, dict) else None
     threshold = policy.get("min_coverage_fraction") if isinstance(policy, dict) else None
-    if (aoi is None or isinstance(threshold, bool) or type(threshold) not in (int, float)
-            or not 0 < threshold <= 1):
+    if (query_aoi is None or isinstance(threshold, bool) or type(threshold) not in (int, float)
+            or not math.isfinite(threshold) or not 0 < threshold <= 1):
         raise MultiBurstExecutionError(
             "Prepared stack needs an AOI and its finite (0, 1] coverage threshold for post-assembly pixel checks")
-    return aoi, float(threshold)
+    try:
+        stacks = plan["stacks"]
+        if isinstance(stack_index, bool) or type(stack_index) is not int or stack_index < 0:
+            raise ValueError("invalid stack index")
+        stack = stacks[stack_index]
+        target = parse_aoi(query_aoi)
+        products = [Scene.model_validate(item) for item in plan["burst_products"]]
+        product_by_id = {scene.granule_id: scene for scene in products}
+        if len(product_by_id) != len(products):
+            raise ValueError("duplicate burst product identity")
+        required_list = stack["required_full_burst_ids"]
+        if not isinstance(required_list, list) or any(not isinstance(item, str) for item in required_list):
+            raise ValueError("invalid required burst layout")
+        required_ids = set(required_list)
+        all_epochs = stack["epochs"]
+        if not isinstance(all_epochs, list) or not all_epochs:
+            raise ValueError("stack has no planned epochs")
+        if selected_epoch_indices is None:
+            common_epoch_indices = list(range(len(all_epochs)))
+        else:
+            if (not isinstance(selected_epoch_indices, (list, tuple)) or not selected_epoch_indices
+                    or any(type(index) is not int or index < 0 or index >= len(all_epochs)
+                           for index in selected_epoch_indices)
+                    or len(selected_epoch_indices) != len(set(selected_epoch_indices))):
+                raise ValueError("invalid selected epoch indices")
+            common_epoch_indices = list(selected_epoch_indices)
+        epochs = [all_epochs[index] for index in common_epoch_indices]
+        if (not required_ids or len(required_ids) != len(required_list)
+                or not epochs):
+            raise ValueError("empty or duplicate stack burst layout")
+        common = target
+        for epoch in epochs:
+            if epoch.get("complete_burst_set") is not True or epoch.get("missing_full_burst_ids"):
+                raise ValueError("stack contains an incomplete acquisition epoch")
+            granule_ids = epoch["granule_ids"]
+            scenes = [product_by_id[granule_id] for granule_id in granule_ids]
+            if (not scenes or len(set(granule_ids)) != len(granule_ids)
+                    or {scene.full_burst_id for scene in scenes} != required_ids
+                    or any(scene.stack_key != stack["stack_key"]
+                           or scene.subswath != stack["subswath"]
+                           or scene.acquisition_id != epoch["acquisition_id"]
+                           for scene in scenes)):
+                raise ValueError("epoch scenes do not match the selected stack")
+            epoch_footprint = unary_union([shape(scene.footprint) for scene in scenes])
+            common = common.intersection(epoch_footprint)
+            parts = _polygonal_parts(common)
+            if not parts:
+                raise ValueError("stack epochs have no common polygonal footprint within the query AOI")
+            common = unary_union(parts)
+            if not common.is_valid or area_m2(common) <= 0:
+                raise ValueError("stack common AOI is invalid or has no area")
+        aoi = mapping(common)
+        parse_aoi(aoi)
+    except (KeyError, IndexError, TypeError, ValueError) as exc:
+        detail = str(exc)
+        raise MultiBurstExecutionError(
+            f"Prepared stack cannot define a stable swath-specific sampled AOI: {detail or type(exc).__name__}") from None
+    details = {
+        "scope": "QUERY_AOI_INTERSECTED_WITH_COMMON_SELECTED_SWATH_FOOTPRINT",
+        "stack_index": stack_index,
+        "stack_key": stack["stack_key"],
+        "subswath": stack["subswath"],
+        "common_epoch_count": len(epochs),
+        "common_epoch_indices": common_epoch_indices,
+        "query_aoi_common_footprint_fraction": coverage_fraction(common, target),
+        "common_aoi_area_m2": area_m2(common),
+        "common_aoi_sha256": canonical_hash(aoi),
+    }
+    return aoi, float(threshold), details
 
 
 def _inspect_stack_epoch_aoi_support(safe_path: Path, scenes: list[Scene], plan: dict[str, Any],
-                                     settings: DownloadSettings) -> tuple[dict[str, Any], list[bool]]:
-    aoi, threshold = _stack_aoi_sample_policy(plan)
+                                     settings: DownloadSettings, *, stack_index: int = 0,
+                                     selected_epoch_indices: list[int] | tuple[int, ...] | None = None
+                                     ) -> tuple[dict[str, Any], list[bool]]:
+    aoi, threshold, stack_aoi = _stack_aoi_sample_policy(
+        plan, stack_index, selected_epoch_indices)
     try:
         report, support = inspect_multiburst_safe_aoi_support(
             safe_path, scenes, aoi, spacing_m=20, settings=settings)
@@ -86,7 +173,7 @@ def _inspect_stack_epoch_aoi_support(safe_path: Path, scenes: list[Scene], plan:
     if fraction + 1e-10 < threshold:
         raise MultiBurstExecutionError(
             f"SAFE epoch sampled complex-pixel support {fraction:.6g} is below the prepared AOI threshold {threshold:.6g}")
-    return report, support
+    return {**report, "stack_aoi": stack_aoi}, support
 
 
 def _tree_bytes(root: Path) -> int:
@@ -557,7 +644,8 @@ def _checkpoint_burst2stack_epoch(
     plan: dict[str, Any], stack_index: int, request, epoch_dir: Path,
     epoch_assets: dict[str, dict[str, Any]], runtime_manifest: dict[str, Any],
     settings: DownloadSettings, deadline: float, checkpoint: dict[str, Any],
-    checkpoint_path: Path, *, metrics: dict[str, Any] | None = None,
+    checkpoint_path: Path, *, selected_epoch_indices: tuple[int, ...],
+    metrics: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], dict[str, str], list[bool], Path, dict[str, Any]]:
     marker_path = epoch_dir / "burst2stack-complete.json"
     if marker_path.is_symlink() or marker_path.is_junction() or not marker_path.is_file():
@@ -589,7 +677,9 @@ def _checkpoint_burst2stack_epoch(
         raise MultiBurstExecutionError("Upstream burst2stack did not produce exactly one SAFE for the epoch")
     inventory = _safe_inventory(safe_path, deadline)
     structural = validate_multiburst_safe(safe_path, scenes, settings=settings)
-    validation, support_mask = _inspect_stack_epoch_aoi_support(safe_path, scenes, plan, settings)
+    validation, support_mask = _inspect_stack_epoch_aoi_support(
+        safe_path, scenes, plan, settings, stack_index=stack_index,
+        selected_epoch_indices=selected_epoch_indices)
     validation = {**validation, "safe_structure": structural}
     checkpoint["epochs"][str(request.epoch_index)] = {
         "safe_name": safe_path.name, "epoch_directory": epoch_dir.name,
@@ -672,7 +762,6 @@ def assemble_multiburst_stack(
                 or epoch_indices is not None):
             raise MultiBurstExecutionError("Prepared stack request does not match this plan/stack selection")
         full_stack = prepared_stack_request
-    _stack_aoi_sample_policy(plan)
     if epoch_indices is None:
         selected_epochs = full_stack.epochs
     else:
@@ -692,6 +781,8 @@ def assemble_multiburst_stack(
         unknown_size_count=sum(scene.size_bytes is None for epoch in selected_epochs
                                for scene in _scenes_for_request(plan, epoch)),
     )
+    selected_epoch_indices = tuple(request.epoch_index for request in stack.epochs)
+    _stack_aoi_sample_policy(plan, stack_index, selected_epoch_indices)
     if stack.catalogued_burst_bytes > settings.max_transfer_bytes:
         raise MultiBurstExecutionError("Catalogue size hints exceed max_transfer_bytes")
     resolved_output.parent.mkdir(parents=True, exist_ok=True)
@@ -707,7 +798,7 @@ def assemble_multiburst_stack(
     identity = canonical_hash({"plan": plan, "stack": stack_index,
                                "epochs": [request.epoch_index for request in stack.epochs],
                                "keep_files": keep_files,
-                               "aoi_sample_support_contract": "actual-complex-read/1",
+                               "aoi_sample_support_contract": "selected-epochs-common-swath-footprint-complex-read/1",
                                "aoi_sample_spacing_m": 20})
     checkpoint = {"schema_version": "asf-stack-checkpoint/3", "identity": identity, "epochs": {}}
     if resume:
@@ -768,7 +859,8 @@ def assemble_multiburst_stack(
                     raise MultiBurstExecutionError("Cached stack SAFE integrity mismatch; no download was started")
                 scenes = _scenes_for_request(plan, request)
                 validation, support_mask = _inspect_stack_epoch_aoi_support(
-                    safe_path, scenes, plan, settings)
+                    safe_path, scenes, plan, settings, stack_index=stack_index,
+                    selected_epoch_indices=selected_epoch_indices)
                 cache_origin = cached.get("origin", "CONTROLLED_STACK_RUN")
                 cached_assets = cached.get("assets")
                 if not isinstance(cached_assets, list):
@@ -846,7 +938,8 @@ def assemble_multiburst_stack(
                             raise MultiBurstExecutionError("Burst2stack recovery marker omits selected inputs")
                         _, inventory, support_mask, safe_path, validation = _checkpoint_burst2stack_epoch(
                             plan, stack_index, request, epoch_dir, recovered_assets, recovered_runtime,
-                            settings, deadline, checkpoint, checkpoint_path)
+                            settings, deadline, checkpoint, checkpoint_path,
+                            selected_epoch_indices=selected_epoch_indices)
                         verified[epoch_index] = (safe_path, inventory, "RECOVERED_BURST2STACK_COMPLETION_MARKER",
                                                  recovered_runtime, validation, support_mask)
                         epoch_directories[epoch_index] = epoch_dir
@@ -1008,7 +1101,8 @@ def assemble_multiburst_stack(
                     try:
                         item, inventory, support_mask, _safe_path, _validation = _checkpoint_burst2stack_epoch(
                             plan, stack_index, request, epoch_dir, epoch_assets, runtime_manifest,
-                            settings, deadline, checkpoint, checkpoint_path)
+                            settings, deadline, checkpoint, checkpoint_path,
+                            selected_epoch_indices=selected_epoch_indices)
                     except Exception:
                         continue
                     support_masks[request.epoch_index] = support_mask
@@ -1018,7 +1112,8 @@ def assemble_multiburst_stack(
                 item, inventory, support_mask, _safe_path, _validation = _checkpoint_burst2stack_epoch(
                     plan, stack_index, request, epoch_directories[request.epoch_index],
                     epoch_assets_by_index[request.epoch_index], runtime_manifest, settings,
-                    deadline, checkpoint, checkpoint_path, metrics=metrics)
+                    deadline, checkpoint, checkpoint_path,
+                    selected_epoch_indices=selected_epoch_indices, metrics=metrics)
                 support_masks[request.epoch_index] = support_mask
                 completed_by_index[request.epoch_index] = item
         completed = [completed_by_index[request.epoch_index] for request in stack.epochs]
@@ -1032,7 +1127,8 @@ def assemble_multiburst_stack(
         common_support = [all(mask[index] for mask in ordered_support_masks)
                           for index in range(len(ordered_support_masks[0]))]
         common_fraction = sum(common_support) / len(common_support)
-        _, support_threshold = _stack_aoi_sample_policy(plan)
+        _, support_threshold, stack_aoi = _stack_aoi_sample_policy(
+            plan, stack_index, selected_epoch_indices)
         if common_fraction + 1e-10 < support_threshold:
             raise MultiBurstExecutionError(
                 f"Stack common sampled complex-pixel support {common_fraction:.6g} is below the prepared AOI threshold {support_threshold:.6g}")
@@ -1040,6 +1136,7 @@ def assemble_multiburst_stack(
             "status": "SAMPLED_COMPLEX_PIXEL_SUPPORT_PASSED",
             "scope": "SAMPLED_ACTUAL_COMPLEX_IQ_PIXELS_WITHIN_ANNOTATED_VALID_SUPPORT",
             "threshold": support_threshold,
+            "stack_aoi": stack_aoi,
             "sampled_centres": len(common_support),
             "common_valid_support_centres": sum(common_support),
             "common_valid_support_sample_fraction": common_fraction,
@@ -1086,7 +1183,8 @@ def assemble_multiburst_stack(
                          "runtime_manifests": runtime_manifests},
             "assembly_policy": {"exact_plan_granules_only": True, "network_enabled_in_assembler": False,
                                 "all_annotations": True, "upstream_source_cleanup": False,
-                                "selected_inputs_copied_to_output": keep_files},
+                                "selected_inputs_copied_to_output": keep_files,
+                                "sampled_aoi_policy": "query AOI intersected with the selected-swath burst footprints for every selected stack epoch"},
             "scientific_readiness": "NOT_VALIDATED",
             "limitations": [
                 "SAFE structure, sampled AOI support and finite complex TIFF pixels were checked; parent-SLC I/Q equality was not established.",
@@ -1176,7 +1274,7 @@ def checkpoint_local_multiburst_pair(
         "identity": canonical_hash({"plan": plan, "stack": stack_index,
             "epochs": [pair.reference.epoch_index, pair.secondary.epoch_index],
             "keep_files": keep_files,
-            "aoi_sample_support_contract": "actual-complex-read/1",
+            "aoi_sample_support_contract": "selected-epochs-common-swath-footprint-complex-read/1",
             "aoi_sample_spacing_m": 20}),
         "epochs": pair_epochs, "origin": "EXPLICIT_OFFLINE_LOCAL_REGISTRATION"}
     atomic_json(target, checkpoint)

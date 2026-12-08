@@ -320,7 +320,13 @@ def inspect_multiburst_pair_aoi_support(reference_root, secondary_root, referenc
             ('secondary', secondary_root, secondary_bursts)):
         reports[side], supported[side] = _inspect_multiburst_safe_aoi_samples(
             directory, samples, projector, sampling, structural[side], settings)
-    common = supported['reference'] & supported['secondary']
+    # The per-SAFE inspector returns Python lists; normalize them before
+    # intersecting so this works for its actual return type as well as arrays.
+    reference_support = np.asarray(supported['reference'], dtype=bool)
+    secondary_support = np.asarray(supported['secondary'], dtype=bool)
+    if reference_support.shape != secondary_support.shape:
+        raise IntegrityError('AOI sampling grid changed while checking the SAFE pair')
+    common = reference_support & secondary_support
     return {
         'status': 'MULTIBURST_PAIR_AOI_SUPPORT_ESTIMATED_NOT_INSAR_READY',
         'scientific_readiness': 'NOT_VALIDATED', 'structural_validation': structural,

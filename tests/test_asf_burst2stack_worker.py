@@ -111,7 +111,13 @@ def test_run_stack_invokes_pinned_burst2stack_with_plan_bound_assets(monkeypatch
         def add_start_stop_utc(self): pass
 
     utils.BurstInfo = BurstInfo
+    utils.set_text = lambda element, text: setattr(element, "text", str(text))
     utils.get_burst_infos = lambda *_args: (_ for _ in ()).throw(AssertionError("unpatched grouping adapter"))
+    base = ModuleType("burst2safe.base")
+    class ListOfListElements:
+        def get_unique_elements(self):
+            raise AssertionError("upstream metadata merge should not run in this worker fixture")
+    base.ListOfListElements = ListOfListElements
     module = ModuleType("burst2safe.burst2stack")
     module.utils = utils
 
@@ -164,6 +170,7 @@ def test_run_stack_invokes_pinned_burst2stack_with_plan_bound_assets(monkeypatch
     package = ModuleType("burst2safe")
     package.__path__ = []
     monkeypatch.setitem(sys.modules, "burst2safe", package)
+    monkeypatch.setitem(sys.modules, "burst2safe.base", base)
     monkeypatch.setitem(sys.modules, "burst2safe.utils", utils)
     monkeypatch.setitem(sys.modules, "burst2safe.burst2stack", module)
     monkeypatch.setattr(asf_local_worker.importlib.metadata, "version", lambda _name: "2.0.3")

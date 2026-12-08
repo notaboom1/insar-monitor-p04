@@ -11,7 +11,6 @@ from insar_monitor.multiburst import (
     prepare_multiburst_request,
     prepare_multiburst_stack_request,
 )
-from insar_monitor.planning import canonical_hash
 from m02_helpers import plan, rehash, scene
 
 
@@ -130,6 +129,68 @@ def test_swath_safe_uses_acquisition_wide_coverage_report():
     )
     assert request.subswath == "IW2"
     assert request.catalogue_footprint_coverage == {"target": 1.0, "processing": 1.0}
+
+
+def test_stack_sample_aoi_is_clipped_to_each_swaths_common_footprint():
+    from shapely.geometry import shape
+    from insar_monitor.multiburst_runner import _stack_aoi_sample_policy
+
+    value = two_swath_plan_with_acquisition_wide_coverage()
+    iw2_aoi, threshold, iw2_details = _stack_aoi_sample_policy(value, 0)
+    iw1_aoi, _, iw1_details = _stack_aoi_sample_policy(value, 1)
+
+    assert threshold == .999
+    assert shape(iw2_aoi).bounds == pytest.approx((10, 45, 10.1, 45.1))
+    assert shape(iw1_aoi).bounds == pytest.approx((10.1, 45, 10.2, 45.1))
+    assert iw2_details["query_aoi_common_footprint_fraction"] == pytest.approx(.5)
+    assert iw1_details["query_aoi_common_footprint_fraction"] == pytest.approx(.5)
+    assert iw2_details["common_aoi_sha256"] != iw1_details["common_aoi_sha256"]
+
+
+def test_stack_sample_aoi_uses_the_footprint_common_to_all_epochs():
+    from shapely.geometry import shape
+    from insar_monitor.multiburst_runner import _stack_aoi_sample_policy
+
+    value = two_epoch_two_burst_plan()
+    target = {"type": "Polygon", "coordinates": [[[10, 45], [10.2, 45], [10.2, 45.1],
+                                                       [10, 45.1], [10, 45]]]}
+    common_epoch_footprint = {"type": "Polygon", "coordinates": [[[10, 45], [10.1, 45],
+                                                                         [10.1, 45.1], [10, 45.1],
+                                                                         [10, 45]]]}
+    value["query"]["aoi"] = target
+    for product in value["burst_products"][:2]:
+        product["footprint"] = target
+    for product in value["burst_products"][2:]:
+        product["footprint"] = common_epoch_footprint
+
+    aoi, _, details = _stack_aoi_sample_policy(value, 0)
+
+    assert shape(aoi).bounds == pytest.approx((10, 45, 10.1, 45.1))
+    assert details["common_epoch_count"] == 2
+
+
+def test_stack_sample_aoi_uses_only_selected_epoch_footprints():
+    from shapely.geometry import shape
+    from insar_monitor.multiburst_runner import _stack_aoi_sample_policy
+
+    value = two_epoch_two_burst_plan()
+    target = {"type": "Polygon", "coordinates": [[[10, 45], [10.2, 45], [10.2, 45.1],
+                                                       [10, 45.1], [10, 45]]]}
+    clipped = {"type": "Polygon", "coordinates": [[[10, 45], [10.1, 45], [10.1, 45.1],
+                                                        [10, 45.1], [10, 45]]]}
+    value["query"]["aoi"] = target
+    for product in value["burst_products"][:2]:
+        product["footprint"] = target
+    for product in value["burst_products"][2:]:
+        product["footprint"] = clipped
+
+    all_epoch_aoi, _, all_epoch_details = _stack_aoi_sample_policy(value, 0)
+    selected_aoi, _, selected_details = _stack_aoi_sample_policy(value, 0, [0])
+
+    assert shape(all_epoch_aoi).bounds == pytest.approx((10, 45, 10.1, 45.1))
+    assert shape(selected_aoi).bounds == pytest.approx((10, 45, 10.2, 45.1))
+    assert all_epoch_details["common_epoch_indices"] == [0, 1]
+    assert selected_details["common_epoch_indices"] == [0]
 
 
 def test_acquisition_wide_coverage_must_match_report():
