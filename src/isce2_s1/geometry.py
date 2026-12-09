@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 
 from .errors import ProcessingError
+from .runtime import check_cancelled
 
 A = 6378137.0
 F = 1.0/298.257223563
@@ -240,13 +241,15 @@ def _surface(dem, xyz, *, seed_outside=False):
 
 
 def geo2rdr(orbit, xyz, *, initial_time=None, time_bounds=None,
-            max_iterations=40, tolerance_m=0.002):
+            max_iterations=40, tolerance_m=0.002, cancelled=None):
     """Find zero-Doppler time and slant range; unbracketed roots are invalid.
 
     A safeguarded Newton iteration keeps the root within orbit/time coverage.
     Returns (UTC_seconds, slant_range_metres, valid_mask), with NaN for failures.
     ``time_bounds`` may be narrowed to an acquisition/burst's time coverage.
+    ``cancelled`` is checked before and between vectorized solver iterations.
     """
+    check_cancelled(cancelled)
     points = np.asarray(xyz, dtype=np.float64)
     if points.ndim < 1 or points.shape[-1] != 3:
         raise ProcessingError('ECEF_SHAPE', 'ECEF coordinates need last dimension 3')
@@ -275,6 +278,7 @@ def geo2rdr(orbit, xyz, *, initial_time=None, time_bounds=None,
     valid = np.isfinite(points).all(axis=-1) & (flo*fhi <= 0)
     done = np.zeros_like(valid)
     for _ in range(max_iterations):
+        check_cancelled(cancelled)
         active = valid & ~done
         if not np.any(active):
             break
@@ -305,6 +309,7 @@ def geo2rdr(orbit, xyz, *, initial_time=None, time_bounds=None,
             candidate = t-value/derivative
         in_bracket = np.isfinite(candidate) & (candidate > lower[index]) & (candidate < upper[index])
         times[index] = np.where(in_bracket, candidate, lower[index]+0.5*(upper[index]-lower[index]))
+    check_cancelled(cancelled)
     value, sat, vel = residual(times, points)
     speed = np.linalg.norm(vel, axis=-1)
     ranges = np.linalg.norm(points-sat, axis=-1)
@@ -315,14 +320,16 @@ def geo2rdr(orbit, xyz, *, initial_time=None, time_bounds=None,
 
 
 def rdr2geo(orbit, times, ranges, dem, *, look_side='right',
-            max_iterations=30, tolerance_m=0.002):
+            max_iterations=30, tolerance_m=0.002, cancelled=None):
     """Solve range, zero Doppler and DEM-height constraints on WGS84.
 
     Returns ECEF positions and validity. Terrain slopes enter the Newton
     Jacobian. DEM edge heights may initialize an out-of-grid spherical seed,
     but only strict in-grid DEM samples can pass final acceptance. Nonconvergence,
     wrong-looking geometry, missing DEM and impossible ranges are invalid.
+    ``cancelled`` is checked before and between vectorized solver iterations.
     """
+    check_cancelled(cancelled)
     if look_side not in {'right', 'left'}:
         raise ProcessingError('LOOK_SIDE', 'look_side must be right or left')
     if getattr(dem, 'height_reference', None) != 'ELLIPSOIDAL_H':
@@ -355,6 +362,7 @@ def rdr2geo(orbit, times, ranges, dem, *, look_side='right',
     xyz = surface_radius[:, None]*(cosine[:, None]*up+side*sine[:, None]*right)
     done = np.zeros_like(valid)
     for _ in range(max_iterations):
+        check_cancelled(cancelled)
         active = valid & ~done
         if not np.any(active):
             break
@@ -381,6 +389,7 @@ def rdr2geo(orbit, times, ranges, dem, *, look_side='right',
         step *= np.minimum(1, 100000/np.maximum(length, 1e-30))[:, None]
         xyz[index[moving]] -= step
     # Acceptance depends on final physical residuals, never iteration count alone.
+    check_cancelled(cancelled)
     delta = xyz-sat
     dist = np.linalg.norm(delta, axis=-1)
     herror, _ = _surface(dem, xyz)
@@ -391,8 +400,9 @@ def rdr2geo(orbit, times, ranges, dem, *, look_side='right',
     return np.where(valid[:, None], xyz, np.nan).reshape(shape+(3,)), valid.reshape(shape)
 
 
-def incidence_angle(orbit, times, xyz):
+def incidence_angle(orbit, times, xyz, *, cancelled=None):
     """Geodetic ellipsoid-normal incidence in degrees, not terrain-local incidence."""
+    check_cancelled(cancelled)
     point = np.asarray(xyz, dtype=float)
     times = np.broadcast_to(np.asarray(times, dtype=float), point.shape[:-1])
     finite = np.isfinite(point).all(axis=-1) & np.isfinite(times)

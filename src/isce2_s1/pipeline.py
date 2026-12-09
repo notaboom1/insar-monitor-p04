@@ -441,7 +441,7 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
         esd_prior = prior_for_pair(config.esd_prior, reference.acquisition_id, secondary.acquisition_id,
                                    config.esd_maximum_shift)
     atmosphere,atmosphere_paths=_atmospheric_inputs(atmospheric_files,dates,deadline)
-    matches = match_bursts(reference,secondary,terrain,selected=config.selected_bursts)
+    matches = match_bursts(reference,secondary,terrain,selected=config.selected_bursts,cancelled=deadline)
     inputs = [Path(reference_safe),Path(secondary_safe),
               *([dem_path] if dem_path else []),
               *[Path(p) for p in (reference_orbit,secondary_orbit) if p is not None],*atmosphere_paths]
@@ -569,14 +569,15 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
                 stop=min(rb.lines,start+tile)
                 rows=np.arange(start,stop,dtype=float)[:,None]
                 cols=np.arange(rb.samples,dtype=float)[None,:]
-                mapping=map_to_secondary(reference,secondary,rb,sb,terrain,rows,cols,azimuth_shift=shift)
+                mapping=map_to_secondary(reference,secondary,rb,sb,terrain,rows,cols,
+                                          azimuth_shift=shift,cancelled=deadline)
                 ref,rmask=read_burst(rb,start,stop)
                 sec,smask=sample_burst(secondary,sb,mapping.secondary_rows,mapping.secondary_columns,
                     half_width=config.half_width,backend=config.backend,max_source_pixels=source_pixels,
                     resampling_kernel=config.resampling_kernel,memory_limit_mb=config.memory_limit_mb,
                     cancelled=deadline)
                 good=mapping.valid & rmask & smask
-                geo=mapping_geometry(reference,secondary,mapping)
+                geo=mapping_geometry(reference,secondary,mapping,cancelled=deadline)
                 if config.terrain_visibility:
                     vis_ref=_visibility(reference.orbit,mapping.reference_times,mapping.xyz,terrain,config,deadline)
                     vis_sec=_visibility(secondary.orbit,mapping.secondary_times,mapping.xyz,terrain,config,deadline)
@@ -594,7 +595,8 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
                 atmospheric_phase=np.zeros(good.shape,float)
                 if atmosphere is not None:
                     from .atmosphere import pair_atmospheric_phase
-                    sec_inc=incidence_angle(secondary.orbit,mapping.secondary_times,mapping.xyz)
+                    sec_inc=incidence_angle(secondary.orbit,mapping.secondary_times,mapping.xyz,
+                                            cancelled=deadline)
                     correction=pair_atmospheric_phase(atmosphere[dates[0]],atmosphere[dates[1]],
                         geo['latitude'],geo['longitude'],reference_times=mapping.reference_times,
                         secondary_times=mapping.secondary_times,reference_incidence=geo['incidenceAngle'],

@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from isce2_s1 import _native
-from isce2_s1.errors import ProcessingError
+from isce2_s1.errors import CancelledError, ProcessingError
 from isce2_s1.geometry import (A, B, ConstantDEM, RegularDEM, ecef_to_llh,
     geo2rdr, incidence_angle, llh_to_ecef, rdr2geo)
 from isce2_s1.orbit import Orbit
@@ -188,6 +188,27 @@ def test_geo2rdr_time_bounds_select_one_pass_from_a_long_precise_orbit():
     assert bounded
     assert abs(float(solved_time) - period) < 0.002
     assert float(solved_range) > 0
+
+
+def test_inverse_geometry_solvers_check_cancellation_during_iterations():
+    orbit = linear_orbit()
+    point = llh_to_ecef(-5., 0., 100.)
+
+    class CancelAfterEntry:
+        calls = 0
+
+        def __call__(self):
+            self.calls += 1
+            return self.calls >= 3
+
+    for solve in (
+        lambda cancelled: geo2rdr(orbit, point, initial_time=40., cancelled=cancelled),
+        lambda cancelled: rdr2geo(orbit, 0., 900000., ConstantDEM(100), cancelled=cancelled),
+    ):
+        cancelled = CancelAfterEntry()
+        with pytest.raises(CancelledError):
+            solve(cancelled)
+        assert cancelled.calls == 3
 
 
 def test_terrain_surface_newton_and_out_of_dem():

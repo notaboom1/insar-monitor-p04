@@ -635,9 +635,11 @@ def focus_raw(path, orbit, dem, output_directory, *, platform, latitudes, longit
         slc[~valid]=0
         # Per-pixel reference radar geometry is retained for subsequent LOS and
         # baseline calculations, even though the focused image is geographic.
-        grid_time,grid_range,geometry_valid=geo2rdr(orbit,xyz,time_bounds=(float(times[0]),float(times[-1])))
+        grid_time,grid_range,geometry_valid=geo2rdr(
+            orbit,xyz,time_bounds=(float(times[0]),float(times[-1])),cancelled=deadline)
         incidence=np.full(height.shape,np.nan)
-        if np.any(geometry_valid):incidence[geometry_valid]=incidence_angle(orbit,grid_time[geometry_valid],xyz[geometry_valid])
+        if np.any(geometry_valid):incidence[geometry_valid]=incidence_angle(
+            orbit,grid_time[geometry_valid],xyz[geometry_valid],cancelled=deadline)
         outputs={'slc':slc,'valid':valid,'pulse_count':counts,'latitude':latitude,'longitude':longitude,'ecef':xyz,
                  'height':height,'incidenceAngle':incidence,'radar_time':grid_time,
                  'slant_range':grid_range,'geometry_valid':geometry_valid,

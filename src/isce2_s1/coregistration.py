@@ -10,6 +10,7 @@ from .filtering import coherence
 from .geometry import ecef_to_llh, geo2rdr, incidence_angle, rdr2geo
 from .models import Burst, Swath
 from .phase import geometric_phase, interferogram, resample_tops
+from .runtime import check_cancelled
 from .safe import read_burst
 
 
@@ -43,7 +44,7 @@ def validate_pair(reference: Swath, secondary: Swath):
         raise ProcessingError('SAME_ACQUISITION','Slices of one absolute orbit are not separate epochs')
 
 
-def match_bursts(reference: Swath, secondary: Swath, dem, *, selected=None):
+def match_bursts(reference: Swath, secondary: Swath, dem, *, selected=None, cancelled=None):
     """Match ground footprints through the orbit, never blindly by burst index.
 
     The centre ground point of each reference burst is mapped into the
@@ -66,12 +67,13 @@ def match_bursts(reference: Swath, secondary: Swath, dem, *, selected=None):
     time_bounds = (min(burst.sensing_start for burst in secondary.bursts),
                    max(burst.sensing_stop for burst in secondary.bursts))
     for rb in chosen:
+        check_cancelled(cancelled)
         range_mid = rb.starting_range + (rb.samples-1)*rb.range_pixel_spacing/2
-        xyz, valid = rdr2geo(reference.orbit, rb.sensing_mid, range_mid, dem)
+        xyz, valid = rdr2geo(reference.orbit, rb.sensing_mid, range_mid, dem, cancelled=cancelled)
         if not bool(valid):
             raise ProcessingError('BURST_GEOMETRY', f'Reference burst {rb.index} centre is outside valid DEM geometry')
         time, distance, valid = geo2rdr(secondary.orbit, xyz, initial_time=initial,
-                                        time_bounds=time_bounds)
+                                        time_bounds=time_bounds, cancelled=cancelled)
         if not bool(valid):
             raise ProcessingError('BURST_NO_MATCH', f'No secondary orbit intersection for burst {rb.index}')
         candidates = []
@@ -91,14 +93,15 @@ def match_bursts(reference: Swath, secondary: Swath, dem, *, selected=None):
     return pairs
 
 
-def map_to_secondary(reference, secondary, rb, sb, dem, rows, columns, *, azimuth_shift=0.):
+def map_to_secondary(reference, secondary, rb, sb, dem, rows, columns, *, azimuth_shift=0.,
+                     cancelled=None):
     rows, columns = np.broadcast_arrays(np.asarray(rows, float), np.asarray(columns, float))
     times = rb.sensing_start + rows*rb.azimuth_interval
     ranges = rb.starting_range + columns*rb.range_pixel_spacing
-    xyz, good = rdr2geo(reference.orbit, times, ranges, dem)
+    xyz, good = rdr2geo(reference.orbit, times, ranges, dem, cancelled=cancelled)
     stime, srange, secondary_good = geo2rdr(
         secondary.orbit, xyz, initial_time=sb.sensing_mid,
-        time_bounds=(sb.sensing_start, sb.sensing_stop))
+        time_bounds=(sb.sensing_start, sb.sensing_stop), cancelled=cancelled)
     srows = (stime-sb.sensing_start)/sb.azimuth_interval + azimuth_shift
     scols = (srange-sb.starting_range)/sb.range_pixel_spacing
     good &= secondary_good & np.isfinite(srows) & np.isfinite(scols)
@@ -132,12 +135,13 @@ def sample_burst(swath, burst, rows, columns, *, half_width=4, backend='auto', m
     return values, mask & in_bounds
 
 
-def mapping_geometry(reference, secondary, mapping):
+def mapping_geometry(reference, secondary, mapping, *, cancelled=None):
     """Return geographic lookup, LOS angles and signed perpendicular baseline.
 
     azimuthAngle is ground-to-satellite LOS, anti-clockwise from north, as used
     by MintPy. It is not satellite heading. No shadow/layover mask is invented.
     """
+    check_cancelled(cancelled)
     m = mapping
     lat, lon, height = ecef_to_llh(m.xyz)
     rt = np.where(m.valid, m.reference_times, reference.orbit.times[0])
@@ -157,7 +161,7 @@ def mapping_geometry(reference, secondary, mapping):
     east = np.stack((-np.sin(lam), np.cos(lam), np.zeros_like(lam)), axis=-1)
     north = np.stack((-np.sin(phi)*np.cos(lam), -np.sin(phi)*np.sin(lam), np.cos(phi)), axis=-1)
     azimuth = -np.rad2deg(np.arctan2(np.sum(toward*east, axis=-1), np.sum(toward*north, axis=-1)))
-    inc = incidence_angle(reference.orbit, rt, m.xyz)
+    inc = incidence_angle(reference.orbit, rt, m.xyz, cancelled=cancelled)
     return {name: np.where(m.valid, value, np.nan) for name, value in {
         'latitude': lat, 'longitude': lon, 'height': height,
         'incidenceAngle': inc, 'azimuthAngle': azimuth, 'bperp': bperp}.items()}
@@ -206,7 +210,8 @@ def refine_esd(reference, secondary, matches, dem, *, maximum_shift=.1,
                 continue
             if total+yy.size > max_samples:
                 raise ProcessingError('ESD_RESOURCE_LIMIT', 'Overlap samples exceed budget; increase ESD strides or max_samples')
-            m = map_to_secondary(reference, secondary, rtop, stop, dem, yy, xx,azimuth_shift=applied_shift)
+            m = map_to_secondary(reference, secondary, rtop, stop, dem, yy, xx,
+                                 azimuth_shift=applied_shift, cancelled=cancelled)
             rb_rows = (m.reference_times-rbot.sensing_start)/rbot.azimuth_interval
             rb_cols = (m.reference_ranges-rbot.starting_range)/rbot.range_pixel_spacing
             sb_rows = (m.secondary_times-sbot.sensing_start)/sbot.azimuth_interval+applied_shift

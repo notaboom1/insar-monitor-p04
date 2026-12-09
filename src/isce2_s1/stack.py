@@ -79,7 +79,7 @@ def _write_reference(reference, bursts, dem, directory, config, cancelled):
             rows,cols=np.broadcast_arrays(np.arange(start,stop)[:,None],np.arange(rb.samples)[None,:])
             times=rb.sensing_start+rows*rb.azimuth_interval
             ranges=rb.starting_range+cols*rb.range_pixel_spacing
-            xyz,valid=rdr2geo(reference.orbit,times,ranges,dem)
+            xyz,valid=rdr2geo(reference.orbit,times,ranges,dem,cancelled=cancelled)
             signal,support=read_burst(rb,start,stop)
             valid &= support
             if config.terrain_visibility:
@@ -97,7 +97,7 @@ def _write_reference(reference, bursts, dem, directory, config, cancelled):
             # Identity reference geometry gives exactly zero relative baseline
             # and zero flatten phase, not a substituted secondary measurement.
             mapping=Mapping(rows,cols,xyz,times,ranges,times,ranges,rows,cols,valid,np.zeros(rows.shape))
-            geo=mapping_geometry(reference,reference,mapping)
+            geo=mapping_geometry(reference,reference,mapping,cancelled=cancelled)
             out['slc'][start:stop]=np.where(valid,signal,0)
             out['valid'][start:stop]=valid
             out['ecef'][start:stop]=np.where(valid[...,None],xyz,np.nan)

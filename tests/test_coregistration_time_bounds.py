@@ -48,7 +48,7 @@ def test_match_bursts_brackets_zero_doppler_with_secondary_swath_time(monkeypatc
 
     monkeypatch.setattr(coregistration, "rdr2geo", lambda *args, **kwargs: (np.array([1.0, 2.0, 3.0]), True))
 
-    def geo2rdr(_orbit, _xyz, *, initial_time=None, time_bounds=None):
+    def geo2rdr(_orbit, _xyz, *, initial_time=None, time_bounds=None, cancelled=None):
         captured.append(time_bounds)
         return 25.0, 100.0, True
 
@@ -66,11 +66,15 @@ def test_map_to_secondary_uses_matched_burst_time_bounds(monkeypatch):
     secondary = SimpleNamespace(orbit=object())
     captured = []
 
-    def rdr2geo(_orbit, times, ranges, _dem):
+    cancellation = lambda: False
+
+    def rdr2geo(_orbit, times, ranges, _dem, *, cancelled=None):
+        assert cancelled is cancellation
         shape = np.broadcast_shapes(np.shape(times), np.shape(ranges))
         return np.broadcast_to(np.array([1.0, 2.0, 3.0]), shape + (3,)), np.ones(shape, bool)
 
-    def geo2rdr(_orbit, xyz, *, initial_time=None, time_bounds=None):
+    def geo2rdr(_orbit, xyz, *, initial_time=None, time_bounds=None, cancelled=None):
+        assert cancelled is cancellation
         captured.append(time_bounds)
         shape = np.shape(xyz)[:-1]
         return np.full(shape, 25.0), np.full(shape, 102.0), np.ones(shape, bool)
@@ -79,7 +83,7 @@ def test_map_to_secondary_uses_matched_burst_time_bounds(monkeypatch):
     monkeypatch.setattr(coregistration, "geo2rdr", geo2rdr)
     result = coregistration.map_to_secondary(
         reference, secondary, reference_burst, secondary_burst, object(),
-        rows=np.array([2.0]), columns=np.array([2.0]))
+        rows=np.array([2.0]), columns=np.array([2.0]), cancelled=cancellation)
 
     assert captured == [(20.0, 30.0)]
     assert result.valid.tolist() == [True]

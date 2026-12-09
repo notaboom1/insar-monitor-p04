@@ -250,12 +250,13 @@ def _bilinear(values, rows, cols, support, *, angle=False, bitwise=False):
     return output, valid
 
 
-def sample_layer(layer, arrays, latitudes, longitudes, heights):
+def sample_layer(layer, arrays, latitudes, longitudes, heights, *, cancelled=None):
     """Map a geographic tile into one looked reference radar burst."""
+    check_cancelled(cancelled)
     xyz = llh_to_ecef(latitudes, longitudes, heights)
     b = layer.burst
     times, ranges, geometric = geo2rdr(layer.orbit, xyz, initial_time=b.sensing_mid,
-                                      time_bounds=(b.sensing_start, b.sensing_stop))
+                                      time_bounds=(b.sensing_start, b.sensing_stop), cancelled=cancelled)
     # Zero Doppler + range alone has two look-side solutions. Sentinel-1 is
     # right-looking; never mirror the radar scene across the satellite track.
     side = np.zeros(geometric.shape, bool)
@@ -301,9 +302,10 @@ def sample_layer(layer, arrays, latitudes, longitudes, heights):
             "visibility_coverage": diagnostic_coverage, **excluded, **extras}
 
 
-def common_geometry(orbit, latitudes, longitudes, heights, *, time_bounds):
+def common_geometry(orbit, latitudes, longitudes, heights, *, time_bounds, cancelled=None):
+    check_cancelled(cancelled)
     xyz = llh_to_ecef(latitudes, longitudes, heights)
-    times, slant_range, valid = geo2rdr(orbit, xyz, time_bounds=time_bounds)
+    times, slant_range, valid = geo2rdr(orbit, xyz, time_bounds=time_bounds, cancelled=cancelled)
     positions = np.full(xyz.shape, np.nan)
     positions[valid], velocities = orbit.interpolate(times[valid])
     side = np.zeros(valid.shape, bool)
@@ -344,7 +346,8 @@ def measure_overlaps(layers, dem, grid, config=None, *, cancelled=None, progress
             stop = min(grid.height, start + tile)
             lat, lon = grid.coordinates(start, stop)
             heights = dem.sample(lat, lon)
-            samples = [sample_layer(layer, arrays, lat, lon, heights) for layer, arrays in zip(layers, opened)]
+            samples = [sample_layer(layer, arrays, lat, lon, heights, cancelled=cancelled)
+                       for layer, arrays in zip(layers, opened)]
             for layer, sample in zip(layers, samples):
                 coverage[layer.layer_id] += int(np.count_nonzero(sample["valid"]))
             for i in range(len(layers)):
@@ -622,7 +625,8 @@ def mosaic_pair(layers, dem, grid, output_directory, *, config=None, calibration
                 lat, lon = grid.coordinates(start, stop)
                 height = dem.sample(lat, lon)
                 geometry, geo_valid = common_geometry(
-                    layers[0].orbit, lat, lon, height, time_bounds=scene_time_bounds)
+                    layers[0].orbit, lat, lon, height, time_bounds=scene_time_bounds,
+                    cancelled=deadline)
                 shape = lat.shape
                 total = np.zeros(shape, np.complex128)
                 phasors = np.zeros(shape, np.complex128)
@@ -637,7 +641,7 @@ def mosaic_pair(layers, dem, grid, output_directory, *, config=None, calibration
                 extras = {key: np.zeros(shape) for key in extra_names if key != "visibilityReason"}
                 extra_weights = {key: np.zeros(shape) for key in extras}
                 for layer, arrays in zip(layers, opened):
-                    sample = sample_layer(layer, arrays, lat, lon, height)
+                    sample = sample_layer(layer, arrays, lat, lon, height, cancelled=deadline)
                     good = sample["valid"] & geo_valid
                     for key in excluded:
                         if key in sample:
