@@ -1,6 +1,5 @@
 """Run upstream local2safe in its SAR Python with network access refused."""
 import json
-import subprocess
 import sys
 from pathlib import Path
 from importlib.metadata import PackageNotFoundError, version
@@ -18,6 +17,7 @@ if source_root.is_dir() and str(source_root) not in sys.path:
 from insar_monitor.asf_burst2safe_compat import (
     EXPECTED_BURST2SAFE_VERSION, patch_duplicate_parent_metadata,
 )
+from insar_monitor.asf_local_worker import to_local2safe_asset_path
 try:
     upstream_version = version("burst2safe")
 except PackageNotFoundError:
@@ -46,18 +46,16 @@ safe_module.shutil.copystat = lambda *args, **kwargs: None
 
 tree = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
 # The bounded downloader may run on Windows while local2safe runs in WSL.
-# Translate only local asset paths before handing the manifest to Linux code.
+# Translate Windows paths only in that Linux/WSL runtime; the Windows runtime
+# consumes its native drive paths directly.
 for parent in tree.values():
     for swath in parent.values():
         for polarization in swath.values():
             for burst in polarization.values():
                 for key in ("DATA", "METADATA"):
                     value = burst.get(key)
-                    if isinstance(value, str) and len(value) >= 3 and value[1:3] in (":\\", ":/"):
-                        burst[key] = subprocess.run(
-                            ["wslpath", "-a", value], check=True, capture_output=True,
-                            text=True, encoding="utf-8",
-                        ).stdout.strip()
+                    if isinstance(value, str):
+                        burst[key] = to_local2safe_asset_path(value)
 try:
     safe = local2safe(tree, keep_files=True, work_dir=Path(sys.argv[2]))
 except Exception as exc:

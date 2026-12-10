@@ -13,6 +13,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 from datetime import datetime
 from typing import Any
@@ -36,6 +37,23 @@ else:  # The frozen worker is also launched as a standalone file in private Pyth
 
 EXPECTED_UPSTREAM_VERSION = "2.0.3"
 _DLL_DIRECTORIES = []
+
+
+def to_local2safe_asset_path(value: str, *, runtime_os: str | None = None) -> str:
+    """Translate Windows asset paths only when local2safe runs under Linux/WSL."""
+    if not isinstance(value, str) or not value:
+        raise ValueError("Local2safe asset path must be a non-empty string")
+    runtime_os = os.name if runtime_os is None else runtime_os
+    is_windows_drive_path = len(value) >= 3 and value[1:3] in (":\\", ":/")
+    if not is_windows_drive_path or runtime_os == "nt":
+        return value
+    translated = subprocess.run(
+        ["wslpath", "-a", value], check=True, capture_output=True,
+        text=True, encoding="utf-8",
+    ).stdout.strip()
+    if not translated:
+        raise RuntimeError("wslpath returned an empty local2safe asset path")
+    return translated
 
 
 def _deny_network(event: str, args: tuple[Any, ...]) -> None:

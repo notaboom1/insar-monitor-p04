@@ -6,12 +6,37 @@ import json
 from pathlib import Path
 import sys
 from types import ModuleType
+from types import SimpleNamespace
 
 import pytest
 
 from insar_monitor import asf_local_worker
 from insar_monitor.burst_assets import burst_asset_sources
 from m02_helpers import scene
+
+
+def test_local2safe_asset_path_preserves_native_windows_paths(monkeypatch):
+    def unexpected_wslpath(*_args, **_kwargs):
+        raise AssertionError("Windows asset paths must not invoke wslpath")
+
+    monkeypatch.setattr(asf_local_worker.subprocess, "run", unexpected_wslpath)
+    path = r"E:\validation\burst.tiff"
+    assert asf_local_worker.to_local2safe_asset_path(path, runtime_os="nt") == path
+
+
+def test_local2safe_asset_path_maps_windows_paths_in_wsl(monkeypatch):
+    calls = []
+
+    def fake_wslpath(args, **kwargs):
+        calls.append((args, kwargs))
+        return SimpleNamespace(stdout="/mnt/e/validation/burst.tiff\n")
+
+    monkeypatch.setattr(asf_local_worker.subprocess, "run", fake_wslpath)
+    assert asf_local_worker.to_local2safe_asset_path(
+        r"E:\validation\burst.tiff", runtime_os="posix") == "/mnt/e/validation/burst.tiff"
+    assert calls == [([
+        "wslpath", "-a", r"E:\validation\burst.tiff",
+    ], {"check": True, "capture_output": True, "text": True, "encoding": "utf-8"})]
 
 
 def _fixture_plan(tmp_path: Path) -> tuple[Path, Path, dict]:
