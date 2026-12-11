@@ -1,0 +1,30 @@
+{
+  "mode": "dense_array_replay",
+  "live_operator_capture": false,
+  "scientific_acceptance": false,
+  "input_npz": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\diagnostics\\dense_block4_20261212_snap_source\\dense_overlap0_block4_arrays_20261212.npz",
+  "input_npz_sha256": "93e5cdfb3e772d64e850a1e6edc183bd8a198cf1fcfca34c23d17aa4185bfca6",
+  "config_json": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\diagnostics\\p0820_controlled_esd_2x2_config_20261211.json",
+  "config_sha256": "df0e3ef802dfb7376b32fdfe1b9a4b4c84aff0d437d2c9b3f8363d789c8c128b",
+  "source_esd_py": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\src\\isce2_s1\\esd.py",
+  "source_esd_py_sha256": "2b6f6d51882e1efb285541cf5dc83e1215db1c46e2201cf870864f0fc9538a31",
+  "N_full": 303125,
+  "common_valid_count": 303125,
+  "nonzero_raw_linear_weight_count": 156843,
+  "zero_raw_weight_count": 146282,
+  "sum_fixed_raw_linear_weights": 69965.75186302833,
+  "native_weight_mapping": "coherence=sqrt(raw SNAP Linear w); estimate_esd internal w=coherence**2; minimum_coherence=0; zero weights are omitted by the API and have zero contribution in SNAP Average",
+  "phase_input_mapping": "top_ifg=exp(i*saved SNAP DD phase), bottom_ifg=1; phase is preserved exactly after normalization, while original I/Q amplitudes are not passed to this estimator-only call",
+  "sensitivity_mapping": "signed SNAP reference k=-2*pi*spectralSeparationHz*azimuthTimeInterval; SNAP-derived/reference-assisted, not native finite-difference geometry sensitivity",
+  "sensitivity_rad_per_pixel_minmax": [
+    -52.1020835420338,
+    -51.85999205404623
+  ],
+  "minimum_coherence": 0.0,
+  "max_abs_shift_preregistered_pixels": 0.03818315983488079,
+  "weighted_resultant_at_zero": 0.04566486333482808,
+  "engine_estimator": "isce2_s1.esd.estimate_esd",
+  "status": "rejected",
+  "error_code": "ESD_INCOHERENT",
+  "error": "ESD_INCOHERENT: Residual resultant is only 0.0457"
+}

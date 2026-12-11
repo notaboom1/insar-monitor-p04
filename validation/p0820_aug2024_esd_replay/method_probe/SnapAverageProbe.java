@@ -99,9 +99,10 @@ class SnapAverageProbe {
         Map<String,String> options = new LinkedHashMap<>();
         for (int i = 0; i + 1 < args.length; i += 2) options.put(args[i], args[i+1]);
         Path output = options.containsKey("--output") ? Path.of(options.get("--output")) : null;
-        report.put("mode", "method_only_sparse_replay");
+        report.put("mode", options.getOrDefault("--mode", "method_only_sparse_replay"));
         report.put("scientific_acceptance", false);
         report.put("dense_block_capture", false);
+        report.put("live_operator_capture", false);
         report.put("java_version", System.getProperty("java.version"));
         report.put("java_home", System.getProperty("java.home"));
         report.put("pid", ProcessHandle.current().pid());

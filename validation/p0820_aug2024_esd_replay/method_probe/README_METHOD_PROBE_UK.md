@@ -36,7 +36,7 @@ Java створює URLClassLoader для JAR установленого SNAP, �
 | Перший набір плюс одна нульова вага | 17 | 0.006764085081405552 |
 | Збережені SNAP DD / raw Linear weights / spectral separation | 2330 | -0.005952568489871962 |
 
-Це **очікувані значення за pinned source-формулою**. Реальні Java returns мають бути отримані локальним запуском. Їхня відмінність, якщо виникне, є результатом перевірки; змінювати очікування без пояснення не потрібно.
+Це **очікувані значення за pinned source-формулою**. Фактичні returns окремого sparse method-only запуску збережені в `probe_result.json`; цей запис не є dense block 4 replay.
 
 Для sparse набору normalized resultant близько 0.06958576. Збіг Java/Python Average тут встановить поведінку методу на збережених числах; він не зробить слабкий ESD сигнал якісним.
 
@@ -63,4 +63,12 @@ Java створює URLClassLoader для JAR установленого SNAP, �
 - Реальний NPZ дає 2330 семплів та відомий fingerprint.
 - Відсутній JAR спричиняє швидку відмову до Java invocation.
 
-**Установлений SNAP JAR тут недоступний, тому його метод під час підготовки не виконувався.** Файл `local_validation/probe_local_validation.json` явно містить `actual_snap_jar_executed=false`. Він не є результатом майбутнього локального Java/SNAP запуску.
+Sparse method-only прогін у цьому каталозі виконав встановлений SNAP JAR із SHA-256 `b8d705e941840d96ef9a9bda798909acbabbc51ac6e51f8229ba888a6684ee2b`; усі чотири окремі набори збіглися з Python у межах `1e-10 px`. Він не захоплював dense overlap block і не є науковою валідацією.
+
+## Окремий dense array replay
+
+Для нового повного block input передавайте `--dense-input <npz> --dense-only`. У цьому режимі runner не відкриває попередній sparse fixture і не повторює чотири завершені method-only перевірки. NPZ має містити `dd_phase_rad`, `raw_linear_weights`, `spectral_separation_hz` і scalar `azimuth_time_interval_s`; значення не проріджуються, raw weights не нормуються, нульові ваги лишаються у повному N. Runner зберігає hash NPZ та окремі canonical float64 fingerprints.
+
+За наявності historical SNAP log додайте `--historical-block-log <path>`. Порівняння з block 4 буде числовим: воно не доводить, що історичний оператор бачив ті самі I/Q arrays, rectangles чи spectral indexing.
+
+Якщо SNAP runtime не містить `jdk.compiler`, JAR helper можна скомпілювати окремим сумісним Java-компілятором і передати каталог класів через `--compiled-class-dir`; інакше лишається звичайний Java source-file launcher.

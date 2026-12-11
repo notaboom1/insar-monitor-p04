@@ -1,0 +1,92 @@
+{
+  "mode": "dense_array_replay",
+  "dense_block_capture": false,
+  "live_operator_capture": false,
+  "scientific_acceptance": false,
+  "actual_installed_method_completed": true,
+  "runtime": {
+    "python": "3.11.0",
+    "numpy": "2.4.6"
+  },
+  "numeric_comparison_absolute_tolerance_pixels": 1e-10,
+  "timeout_seconds": 90,
+  "dense_input": {
+    "npz_path": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\diagnostics\\dense_block4_20261212_snap_source\\dense_overlap0_block4_arrays_20261212.npz",
+    "npz_sha256": "93e5cdfb3e772d64e850a1e6edc183bd8a198cf1fcfca34c23d17aa4185bfca6",
+    "n_full": 303125,
+    "zero_weight_count": 146282,
+    "sum_raw_weights": 69965.75186302833,
+    "weights_normalized": false,
+    "array_sha256_little_endian_float64": {
+      "phase_rad": "76d2e381de22ca33dfc2c4d6746f6923f1aa52871e4886d164884b56d6df944c",
+      "raw_linear_weights": "51c683959c343a83790b4798e9c9d109b69ef3d89a489560450391f9082b54ba",
+      "spectral_separation_hz": "a46157c313a4378c90caafd8be14f6df86d17f58f98e92a588a138c6c0520874"
+    }
+  },
+  "python_references": [
+    {
+      "name": "dense_overlap0_block4",
+      "n": 303125,
+      "dt_seconds": 0.002055556299999998,
+      "sum_raw_weights": 69965.75186302785,
+      "nonzero_weight_count": 156843,
+      "python_source_formula_block_offset_pixels": -0.023487732664687434,
+      "normalized_resultant": 0.04566486333482781,
+      "accumulation": "scalar row-major Java-compatible double sums; zero weights retained in full N"
+    }
+  ],
+  "historical_block4": {
+    "path": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\validation_data\\snap-positive-control-20240808-20240820\\esd_logs_matched\\IW2_VV_mst_08Aug2024_IW2_VV_slv1_20Aug2024_azimuth_shift.txt",
+    "sha256": "37c3d183629b0c751c5e899087ce9366f2615f7372e126a06f88631273ed3a63",
+    "block4_shift_pixels": -0.023338,
+    "overall_applied_shift_pixels": 0.007326719367568332,
+    "historical_input_identity_proven": false,
+    "python_scalar_shift_pixels": -0.023487732664687434,
+    "java_installed_average_shift_pixels": -0.023487732664687438,
+    "python_minus_historical_pixels": -0.0001497326646874332,
+    "java_minus_historical_pixels": -0.00014973266468743668,
+    "comparison_scope": "numeric comparison only; historical input identity is not established"
+  },
+  "binary_input_sha256": "a2bd909a32d119cdaa272622210939e2badbe9d4664d2f1c45d442cda8330d6c",
+  "java_executable": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\tools\\jdk21_20261212\\jdk-21.0.13.1+2\\bin\\java.exe",
+  "operator_jar": "C:\\Program Files\\esa-snap\\microwavetbx\\modules\\eu-esa-microwavetbx-sar-op-sentinel1.jar",
+  "operator_jar_sha256": "b8d705e941840d96ef9a9bda798909acbabbc51ac6e51f8229ba888a6684ee2b",
+  "java_source_sha256": "441212a2e12f55125178b2c0f99bc58e4cc80d081a0700bfeb48c0cf92565748",
+  "java_helper_sha256": "441212a2e12f55125178b2c0f99bc58e4cc80d081a0700bfeb48c0cf92565748",
+  "java_launch_mode": "java_source_file",
+  "classpath_jar_count": 1092,
+  "java_exit_code": 0,
+  "java_result": {
+    "mode": "dense_array_replay",
+    "scientific_acceptance": false,
+    "dense_block_capture": false,
+    "live_operator_capture": false,
+    "java_version": "21.0.13.1",
+    "java_home": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\tools\\jdk21_20261212\\jdk-21.0.13.1+2",
+    "pid": 24020,
+    "cases": [
+      {
+        "name": "dense_overlap0_block4",
+        "n": 303125,
+        "dt_seconds": 0.002055556299999998,
+        "java_block_offset_pixels": -0.023487732664687438
+      }
+    ],
+    "binary_input_sha256": "a2bd909a32d119cdaa272622210939e2badbe9d4664d2f1c45d442cda8330d6c",
+    "dependency_jar_count": 1092,
+    "dependency_list_sha256": "0e1d7a8c4a9b5002f728c0f7e4d3fa1e54d4715b080f89186a30827bdda4bb20",
+    "actual_class_code_source": "file:/C:/Program%20Files/esa-snap/microwavetbx/modules/eu-esa-microwavetbx-sar-op-sentinel1.jar",
+    "actual_class_jar_sha256": "b8d705e941840d96ef9a9bda798909acbabbc51ac6e51f8229ba888a6684ee2b",
+    "status": "method_calls_completed",
+    "actual_installed_method_calls": 1
+  },
+  "comparisons": [
+    {
+      "name": "dense_overlap0_block4",
+      "absolute_difference_pixels": 3.469446951953614e-18,
+      "within_numerical_tolerance": true
+    }
+  ],
+  "all_numerical_comparisons_match": true,
+  "status": "completed"
+}
