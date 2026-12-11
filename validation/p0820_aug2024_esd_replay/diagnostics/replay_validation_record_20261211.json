@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-11",
+  "purpose": "Portable deterministic replay comparison for the preregistered P0820 August ESD diagnostic",
+  "git": {
+    "branch": "codex/fix-asf-extraction-path-errors",
+    "base_head_before_validation_commit": "3a88342dc41b9cb3e5051a0a5238082b9416dfbb"
+  },
+  "runtime": {
+    "python": "3.11.0",
+    "numpy": "2.4.6",
+    "platform": "Windows-10-10.0.19045-SP0"
+  },
+  "commands": [
+    "python -m unittest discover -s tests -p test_portable_replay_comparison.py -v",
+    "python -m unittest discover -s tests -p test_controlled_esd_diagnostic_weights.py -v",
+    "python validation/p0820_aug2024_esd_replay/replay_p0820_controlled_esd_2x2_from_npz.py --bundle-dir validation/p0820_aug2024_esd_replay"
+  ],
+  "tests": {
+    "portable_replay_comparison": 6,
+    "original_diagnostic_weights": 2,
+    "passed": 8,
+    "failed": 0
+  },
+  "comparison": {
+    "status": "exact",
+    "numeric_comparison_tolerances": {
+      "correction_pixels": 1e-08,
+      "resultant_at_fit": 1e-09
+    },
+    "maximum_absolute_differences": {
+      "correction_pixels": 0.0,
+      "resultant_at_fit": 0.0
+    },
+    "common_support_samples": 2330,
+    "all_four_fit_statuses_match": true,
+    "comparison_scope": "Saved NPZ estimator fits only; this is not scientific acceptance or a SNAP JAR execution."
+  },
+  "input_sha256": {
+    "runner": "664a28ee725496d5539ccd94dc6a4a0c049708b64052b218ecf772dfd7b43447",
+    "portable_wrapper": "2f53549cadac784fbe6a2b0c6bd26dbea901ad6bbcdcede2361cfa12cc707048",
+    "npz": "968aabf5b43218c07c84b4d78e69e42481a4504d060f22a95c93a6df5b2b3703",
+    "config": "df0e3ef802dfb7376b32fdfe1b9a4b4c84aff0d437d2c9b3f8363d789c8c128b",
+    "results": "fa76c15de80fe466937122fb1beea63e9af62316fec36a9dc2b8ead10ef267e1",
+    "original_snap_block_log": "37c3d183629b0c751c5e899087ce9366f2615f7372e126a06f88631273ed3a63",
+    "replay_output": "fc0be343592eafd33f0159c1e82602f56db83c68d76c56ecce9f06d683de769d"
+  },
+  "original_inputs_unchanged": true,
+  "snap_provenance": {
+    "installed_snap_version": "13.0.0",
+    "operator_jar_name": "eu-esa-microwavetbx-sar-op-sentinel1.jar",
+    "operator_jar_sha256": "b8d705e941840d96ef9a9bda798909acbabbc51ac6e51f8229ba888a6684ee2b",
+    "pre_esd_product_name": "snap_esd_overlap_iq_pre_esd_20261211.dim",
+    "pre_esd_product_sha256": "041c66233fabf602a12572e39559f5094dd2f324fb30ef161b242f80ee1b355a",
+    "note": "Presence/hash only; no claim of SNAP estimator execution is made by this replay record."
+  },
+  "scientific_acceptance": false
+}

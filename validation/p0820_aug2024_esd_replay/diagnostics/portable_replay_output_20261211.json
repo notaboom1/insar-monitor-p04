@@ -1,0 +1,210 @@
+{
+  "pair": [
+    "S1A 2024-08-08 05:14:42",
+    "S1A 2024-08-20 05:14:43"
+  ],
+  "roi": {
+    "x": 7994,
+    "y": 1230,
+    "width": 6006,
+    "height": 648,
+    "range_half_open": [
+      7994,
+      14000
+    ]
+  },
+  "common_support_samples": 2330,
+  "sum_weights": 1065.7972251994975,
+  "effective_sample_size": 2172.9959728053213,
+  "search_interval_pixels": [
+    -0.03818315983488079,
+    0.03818315983488079
+  ],
+  "fits": {
+    "SNAP_overlap_double_difference__SNAP_source_k": {
+      "periodogram_MAX_REAL": {
+        "status": "fit",
+        "correction_pixels": -0.0026923469160519964,
+        "candidate_total_correction_pixels": -0.0026923469160519964,
+        "max_real_score": 74.1486065201433,
+        "resultant_at_fit": 0.06957110505325635,
+        "resultant_at_zero": 0.06958576493666704,
+        "search_interval_pixels": [
+          -0.03818315983488079,
+          0.03818315983488079
+        ],
+        "search_grid_points": 1001
+      },
+      "native_Huber": {
+        "status": "ESD_INCOHERENT",
+        "rejection_reason": "Residual resultant is only 0.0696",
+        "correction_pixels": -0.002687922685800272,
+        "candidate_total_correction_pixels": -0.002687922685800272,
+        "resultant_at_fit": 0.06957112915388061,
+        "resultant_at_zero": 0.06958576493666704,
+        "retained_samples": 1194,
+        "samples": 2330,
+        "effective_samples_by_fixed_weights": 2172.9959728053213,
+        "robust_huber_cost_at_fit": 0.6228968801527269,
+        "robust_scale_rad": 2.171956513981212,
+        "nominal_standard_error_pixels": null,
+        "search_interval_pixels": [
+          -0.03818315983488079,
+          0.03818315983488079
+        ]
+      }
+    },
+    "SNAP_overlap_double_difference__native_finite_difference_k": {
+      "periodogram_MAX_REAL": {
+        "status": "fit",
+        "correction_pixels": -0.002299557852757984,
+        "candidate_total_correction_pixels": -0.002299557852757984,
+        "max_real_score": 73.96094342256164,
+        "resultant_at_fit": 0.06941013475978262,
+        "resultant_at_zero": 0.06958576493666704,
+        "search_interval_pixels": [
+          -0.03818315983488079,
+          0.03818315983488079
+        ],
+        "search_grid_points": 1001
+      },
+      "native_Huber": {
+        "status": "ESD_INCOHERENT",
+        "rejection_reason": "Residual resultant is only 0.0694",
+        "correction_pixels": -0.002521709845705359,
+        "candidate_total_correction_pixels": -0.002521709845705359,
+        "resultant_at_fit": 0.0693932388873604,
+        "resultant_at_zero": 0.06958576493666704,
+        "retained_samples": 1191,
+        "samples": 2330,
+        "effective_samples_by_fixed_weights": 2172.9959728053213,
+        "robust_huber_cost_at_fit": 0.6230162819092611,
+        "robust_scale_rad": 2.1703308379018496,
+        "nominal_standard_error_pixels": null,
+        "search_interval_pixels": [
+          -0.03818315983488079,
+          0.03818315983488079
+        ]
+      }
+    },
+    "native_overlap_double_difference__SNAP_source_k": {
+      "periodogram_MAX_REAL": {
+        "status": "fit",
+        "correction_pixels": -0.002345309119936679,
+        "candidate_total_correction_pixels": -0.002345309119936679,
+        "max_real_score": 82.42292560696069,
+        "resultant_at_fit": 0.07733458717684633,
+        "resultant_at_zero": 0.077346214440412,
+        "search_interval_pixels": [
+          -0.03818315983488079,
+          0.03818315983488079
+        ],
+        "search_grid_points": 1001
+      },
+      "native_Huber": {
+        "status": "ESD_INCOHERENT",
+        "rejection_reason": "Residual resultant is only 0.0773",
+        "correction_pixels": -0.0011990464904752002,
+        "candidate_total_correction_pixels": -0.0011990464904752002,
+        "resultant_at_fit": 0.07734027133379734,
+        "resultant_at_zero": 0.077346214440412,
+        "retained_samples": 1209,
+        "samples": 2330,
+        "effective_samples_by_fixed_weights": 2172.9959728053213,
+        "robust_huber_cost_at_fit": 0.6184781604545974,
+        "robust_scale_rad": 2.148517301480894,
+        "nominal_standard_error_pixels": null,
+        "search_interval_pixels": [
+          -0.03818315983488079,
+          0.03818315983488079
+        ]
+      }
+    },
+    "native_overlap_double_difference__native_finite_difference_k": {
+      "periodogram_MAX_REAL": {
+        "status": "fit",
+        "correction_pixels": -0.002042132679842353,
+        "candidate_total_correction_pixels": -0.002042132679842353,
+        "max_real_score": 82.27196473104115,
+        "resultant_at_fit": 0.07720419299127672,
+        "resultant_at_zero": 0.077346214440412,
+        "search_interval_pixels": [
+          -0.03818315983488079,
+          0.03818315983488079
+        ],
+        "search_grid_points": 1001
+      },
+      "native_Huber": {
+        "status": "ESD_INCOHERENT",
+        "rejection_reason": "Residual resultant is only 0.0773",
+        "correction_pixels": -0.001095826172934658,
+        "candidate_total_correction_pixels": -0.001095826172934658,
+        "resultant_at_fit": 0.07726950238917737,
+        "resultant_at_zero": 0.077346214440412,
+        "retained_samples": 1209,
+        "samples": 2330,
+        "effective_samples_by_fixed_weights": 2172.9959728053213,
+        "robust_huber_cost_at_fit": 0.6185243449649418,
+        "robust_scale_rad": 2.1508914140752964,
+        "nominal_standard_error_pixels": null,
+        "search_interval_pixels": [
+          -0.03818315983488079,
+          0.03818315983488079
+        ]
+      }
+    }
+  },
+  "matches_saved_results": true,
+  "match_mode": "exact_status_and_explicit_numeric_tolerances",
+  "numeric_comparison_tolerances": {
+    "correction_pixels": 1e-08,
+    "resultant_at_fit": 1e-09
+  },
+  "maximum_absolute_differences": {
+    "correction_pixels": 0.0,
+    "resultant_at_fit": 0.0
+  },
+  "absolute_differences": {
+    "SNAP_overlap_double_difference__SNAP_source_k": {
+      "periodogram_MAX_REAL": {
+        "correction_pixels": 0.0,
+        "resultant_at_fit": 0.0
+      },
+      "native_Huber": {
+        "correction_pixels": 0.0,
+        "resultant_at_fit": 0.0
+      }
+    },
+    "SNAP_overlap_double_difference__native_finite_difference_k": {
+      "periodogram_MAX_REAL": {
+        "correction_pixels": 0.0,
+        "resultant_at_fit": 0.0
+      },
+      "native_Huber": {
+        "correction_pixels": 0.0,
+        "resultant_at_fit": 0.0
+      }
+    },
+    "native_overlap_double_difference__SNAP_source_k": {
+      "periodogram_MAX_REAL": {
+        "correction_pixels": 0.0,
+        "resultant_at_fit": 0.0
+      },
+      "native_Huber": {
+        "correction_pixels": 0.0,
+        "resultant_at_fit": 0.0
+      }
+    },
+    "native_overlap_double_difference__native_finite_difference_k": {
+      "periodogram_MAX_REAL": {
+        "correction_pixels": 0.0,
+        "resultant_at_fit": 0.0
+      },
+      "native_Huber": {
+        "correction_pixels": 0.0,
+        "resultant_at_fit": 0.0
+      }
+    }
+  },
+  "comparison_scope": "Saved NPZ estimator fits only; this is not scientific acceptance or a SNAP JAR execution."
+}

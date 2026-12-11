@@ -1,0 +1,7 @@
+test_complex_comparison_uses_fixed_effective_weights (test_controlled_esd_diagnostic_weights.ControlledEsdDiagnosticWeightTests.test_complex_comparison_uses_fixed_effective_weights) ... ok
+test_weight_summary_reports_actual_sum_and_effective_sample_size (test_controlled_esd_diagnostic_weights.ControlledEsdDiagnosticWeightTests.test_weight_summary_reports_actual_sum_and_effective_sample_size) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.020s
+
+OK

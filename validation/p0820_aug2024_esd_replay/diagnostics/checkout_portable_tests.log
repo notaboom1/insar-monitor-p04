@@ -1,0 +1,11 @@
+test_accepts_observed_float64_optimizer_variation (test_portable_replay_comparison.PortableReplayComparisonTests.test_accepts_observed_float64_optimizer_variation) ... ok
+test_real_fixture_preserves_all_statuses_and_support (test_portable_replay_comparison.PortableReplayComparisonTests.test_real_fixture_preserves_all_statuses_and_support) ... ok
+test_rejects_changed_resultant (test_portable_replay_comparison.PortableReplayComparisonTests.test_rejects_changed_resultant) ... ok
+test_rejects_changed_status (test_portable_replay_comparison.PortableReplayComparisonTests.test_rejects_changed_status) ... ok
+test_rejects_material_shift_change (test_portable_replay_comparison.PortableReplayComparisonTests.test_rejects_material_shift_change) ... ok
+test_rejects_nonfinite_values (test_portable_replay_comparison.PortableReplayComparisonTests.test_rejects_nonfinite_values) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.394s
+
+OK

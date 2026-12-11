@@ -1,0 +1,1510 @@
+{
+  "config": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\diagnostics\\p0820_controlled_esd_2x2_config_20261211.json",
+  "samples": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\diagnostics\\p0820_controlled_esd_2x2_samples_20261211.npz",
+  "roi": {
+    "x": 7994,
+    "y": 1230,
+    "width": 6006,
+    "height": 648,
+    "range_half_open": [
+      7994,
+      14000
+    ]
+  },
+  "data": {
+    "source_grid_shape": [
+      72996
+    ],
+    "source_points": 72996,
+    "ROI_candidate_samples": 16500,
+    "ROI_native_eligible_samples_before_SNAP_intersection": 4214,
+    "common_support_samples_after_SNAP_validity_and_coherence": 2330,
+    "support_is_sparse_stratified_native_capture_not_full_dense_ROI": true
+  },
+  "common_weights": {
+    "n": 2330,
+    "mean_weight": 0.4574237018023594,
+    "median_weight": 0.4330872803009036,
+    "p05_weight": 0.311860307978002,
+    "p95_weight": 0.6862050462416003,
+    "minimum_weight": 0.3001035722625982,
+    "maximum_weight": 0.9898504050813396,
+    "sum_weights": 1065.7972251994975,
+    "effective_sample_size": 2172.9959728053213
+  },
+  "snap_coherence_common_support": {
+    "min": 0.3001035722625982,
+    "p05": 0.311860307978002,
+    "p50": 0.4330872803009036,
+    "p95": 0.6862050462416003,
+    "max": 0.9898504050813396
+  },
+  "native_k_common_support_rad_per_pixel": {
+    "min": -74.04922485351562,
+    "p05": -54.90822849273682,
+    "p50": -51.91510200500488,
+    "p95": -48.78183422088623,
+    "max": -14.762964248657227
+  },
+  "snap_k_common_support_rad_per_pixel": {
+    "min": -52.2407114200252,
+    "p05": -52.206856253413434,
+    "p50": -51.93268534394069,
+    "p95": -51.66281197103576,
+    "max": -51.64386482073465
+  },
+  "native_alias_half_limit_on_common_support_pixels": 0.04242573314986754,
+  "common_search_interval_pixels": [
+    -0.03818315983488079,
+    0.03818315983488079
+  ],
+  "native_k_roi_mask_quantiles_rad_per_pixel": {
+    "min": -86.34519958496094,
+    "p05": -55.012227821350095,
+    "p50": -51.934051513671875,
+    "p95": -48.62194557189942,
+    "max": 22.665212631225586
+  },
+  "snap_k_roi_native_mask_quantiles_rad_per_pixel": {
+    "min": -52.2407114200252,
+    "p05": -52.21007882145584,
+    "p50": -51.93587640540204,
+    "p95": -51.66755088739313,
+    "max": -51.64386482073465
+  },
+  "phase_sign": {
+    "definition": "phi=arg((Mtop*conj(Stop))*conj(Mbottom*conj(Sbottom))); correction is added to the secondary azimuth sampling row; phase model phi+k*correction",
+    "snap_k_signed_median": -51.93268534394069,
+    "native_k_signed_median": -51.91510200500488
+  },
+  "fits_2x2_with_snap_reference_k_then_native_k": {
+    "SNAP_overlap_double_difference__SNAP_source_k": {
+      "periodogram_MAX_REAL": {
+        "status": "fit",
+        "correction_pixels": -0.0026923469160519964,
+        "candidate_total_correction_pixels": -0.0026923469160519964,
+        "max_real_score": 74.1486065201433,
+        "resultant_at_fit": 0.06957110505325635,
+        "resultant_at_zero": 0.06958576493666704,
+        "search_interval_pixels": [
+          -0.03818315983488079,
+          0.03818315983488079
+        ],
+        "search_grid_points": 1001
+      },
+      "native_Huber": {
+        "status": "ESD_INCOHERENT",
+        "rejection_reason": "Residual resultant is only 0.0696",
+        "correction_pixels": -0.002687922685800272,
+        "candidate_total_correction_pixels": -0.002687922685800272,
+        "resultant_at_fit": 0.06957112915388061,
+        "resultant_at_zero": 0.06958576493666704,
+        "retained_samples": 1194,
+        "samples": 2330,
+        "effective_samples_by_fixed_weights": 2172.9959728053213,
+        "robust_huber_cost_at_fit": 0.6228968801527269,
+        "robust_scale_rad": 2.171956513981212,
+        "nominal_standard_error_pixels": null,
+        "search_interval_pixels": [
+          -0.03818315983488079,
+          0.03818315983488079
+        ]
+      },
+      "weighted_resultant_at_zero": 0.06958576493666704
+    },
+    "native_overlap_double_difference__SNAP_source_k": {
+      "periodogram_MAX_REAL": {
+        "status": "fit",
+        "correction_pixels": -0.002345309119936679,
+        "candidate_total_correction_pixels": -0.002345309119936679,
+        "max_real_score": 82.42292560696069,
+        "resultant_at_fit": 0.07733458717684633,
+        "resultant_at_zero": 0.077346214440412,
+        "search_interval_pixels": [
+          -0.03818315983488079,
+          0.03818315983488079
+        ],
+        "search_grid_points": 1001
+      },
+      "native_Huber": {
+        "status": "ESD_INCOHERENT",
+        "rejection_reason": "Residual resultant is only 0.0773",
+        "correction_pixels": -0.0011990464904752002,
+        "candidate_total_correction_pixels": -0.0011990464904752002,
+        "resultant_at_fit": 0.07734027133379734,
+        "resultant_at_zero": 0.077346214440412,
+        "retained_samples": 1209,
+        "samples": 2330,
+        "effective_samples_by_fixed_weights": 2172.9959728053213,
+        "robust_huber_cost_at_fit": 0.6184781604545974,
+        "robust_scale_rad": 2.148517301480894,
+        "nominal_standard_error_pixels": null,
+        "search_interval_pixels": [
+          -0.03818315983488079,
+          0.03818315983488079
+        ]
+      },
+      "weighted_resultant_at_zero": 0.077346214440412
+    },
+    "SNAP_overlap_double_difference__native_finite_difference_k": {
+      "periodogram_MAX_REAL": {
+        "status": "fit",
+        "correction_pixels": -0.002299557852757984,
+        "candidate_total_correction_pixels": -0.002299557852757984,
+        "max_real_score": 73.96094342256164,
+        "resultant_at_fit": 0.06941013475978262,
+        "resultant_at_zero": 0.06958576493666704,
+        "search_interval_pixels": [
+          -0.03818315983488079,
+          0.03818315983488079
+        ],
+        "search_grid_points": 1001
+      },
+      "native_Huber": {
+        "status": "ESD_INCOHERENT",
+        "rejection_reason": "Residual resultant is only 0.0694",
+        "correction_pixels": -0.002521709845705359,
+        "candidate_total_correction_pixels": -0.002521709845705359,
+        "resultant_at_fit": 0.0693932388873604,
+        "resultant_at_zero": 0.06958576493666704,
+        "retained_samples": 1191,
+        "samples": 2330,
+        "effective_samples_by_fixed_weights": 2172.9959728053213,
+        "robust_huber_cost_at_fit": 0.6230162819092611,
+        "robust_scale_rad": 2.1703308379018496,
+        "nominal_standard_error_pixels": null,
+        "search_interval_pixels": [
+          -0.03818315983488079,
+          0.03818315983488079
+        ]
+      },
+      "weighted_resultant_at_zero": 0.06958576493666704
+    },
+    "native_overlap_double_difference__native_finite_difference_k": {
+      "periodogram_MAX_REAL": {
+        "status": "fit",
+        "correction_pixels": -0.002042132679842353,
+        "candidate_total_correction_pixels": -0.002042132679842353,
+        "max_real_score": 82.27196473104115,
+        "resultant_at_fit": 0.07720419299127672,
+        "resultant_at_zero": 0.077346214440412,
+        "search_interval_pixels": [
+          -0.03818315983488079,
+          0.03818315983488079
+        ],
+        "search_grid_points": 1001
+      },
+      "native_Huber": {
+        "status": "ESD_INCOHERENT",
+        "rejection_reason": "Residual resultant is only 0.0773",
+        "correction_pixels": -0.001095826172934658,
+        "candidate_total_correction_pixels": -0.001095826172934658,
+        "resultant_at_fit": 0.07726950238917737,
+        "resultant_at_zero": 0.077346214440412,
+        "retained_samples": 1209,
+        "samples": 2330,
+        "effective_samples_by_fixed_weights": 2172.9959728053213,
+        "robust_huber_cost_at_fit": 0.6185243449649418,
+        "robust_scale_rad": 2.1508914140752964,
+        "nominal_standard_error_pixels": null,
+        "search_interval_pixels": [
+          -0.03818315983488079,
+          0.03818315983488079
+        ]
+      },
+      "weighted_resultant_at_zero": 0.077346214440412
+    }
+  },
+  "production_huber_adapter_cross_checks": {
+    "snap_overlap": {
+      "production_estimator": {
+        "status": "ESD_INCOHERENT",
+        "message": "ESD_INCOHERENT: Residual resultant is only 0.0696"
+      },
+      "faithful_diagnostic_replay": {
+        "status": "ESD_INCOHERENT",
+        "rejection_reason": "Residual resultant is only 0.0696",
+        "correction_pixels": -0.002687922685800272,
+        "candidate_total_correction_pixels": -0.002687922685800272,
+        "resultant_at_fit": 0.06957112915388061,
+        "resultant_at_zero": 0.06958576493666704,
+        "retained_samples": 1194,
+        "samples": 2330,
+        "effective_samples_by_fixed_weights": 2172.9959728053213,
+        "robust_huber_cost_at_fit": 0.6228968801527269,
+        "robust_scale_rad": 2.171956513981212,
+        "nominal_standard_error_pixels": null,
+        "search_interval_pixels": [
+          -0.03818315983488079,
+          0.03818315983488079
+        ]
+      }
+    },
+    "native_overlap": {
+      "production_estimator": {
+        "status": "ESD_INCOHERENT",
+        "message": "ESD_INCOHERENT: Residual resultant is only 0.0773"
+      },
+      "faithful_diagnostic_replay": {
+        "status": "ESD_INCOHERENT",
+        "rejection_reason": "Residual resultant is only 0.0773",
+        "correction_pixels": -0.0011990464904752002,
+        "candidate_total_correction_pixels": -0.0011990464904752002,
+        "resultant_at_fit": 0.07734027133379734,
+        "resultant_at_zero": 0.077346214440412,
+        "retained_samples": 1209,
+        "samples": 2330,
+        "effective_samples_by_fixed_weights": 2172.9959728053213,
+        "robust_huber_cost_at_fit": 0.6184781604545974,
+        "robust_scale_rad": 2.148517301480894,
+        "nominal_standard_error_pixels": null,
+        "search_interval_pixels": [
+          -0.03818315983488079,
+          0.03818315983488079
+        ]
+      }
+    },
+    "snap_overlap_native_k": {
+      "production_estimator": {
+        "status": "ESD_INCOHERENT",
+        "message": "ESD_INCOHERENT: Residual resultant is only 0.0694"
+      },
+      "faithful_diagnostic_replay": {
+        "status": "ESD_INCOHERENT",
+        "rejection_reason": "Residual resultant is only 0.0694",
+        "correction_pixels": -0.002521709845705359,
+        "candidate_total_correction_pixels": -0.002521709845705359,
+        "resultant_at_fit": 0.0693932388873604,
+        "resultant_at_zero": 0.06958576493666704,
+        "retained_samples": 1191,
+        "samples": 2330,
+        "effective_samples_by_fixed_weights": 2172.9959728053213,
+        "robust_huber_cost_at_fit": 0.6230162819092611,
+        "robust_scale_rad": 2.1703308379018496,
+        "nominal_standard_error_pixels": null,
+        "search_interval_pixels": [
+          -0.03818315983488079,
+          0.03818315983488079
+        ]
+      }
+    },
+    "native_overlap_native_k": {
+      "production_estimator": {
+        "status": "ESD_INCOHERENT",
+        "message": "ESD_INCOHERENT: Residual resultant is only 0.0773"
+      },
+      "faithful_diagnostic_replay": {
+        "status": "ESD_INCOHERENT",
+        "rejection_reason": "Residual resultant is only 0.0773",
+        "correction_pixels": -0.001095826172934658,
+        "candidate_total_correction_pixels": -0.001095826172934658,
+        "resultant_at_fit": 0.07726950238917737,
+        "resultant_at_zero": 0.077346214440412,
+        "retained_samples": 1209,
+        "samples": 2330,
+        "effective_samples_by_fixed_weights": 2172.9959728053213,
+        "robust_huber_cost_at_fit": 0.6185243449649418,
+        "robust_scale_rad": 2.1508914140752964,
+        "nominal_standard_error_pixels": null,
+        "search_interval_pixels": [
+          -0.03818315983488079,
+          0.03818315983488079
+        ]
+      }
+    }
+  },
+  "complex_input_comparisons_first_divergence": {
+    "reference_master_complex_samples": {
+      "n": 2330,
+      "complex_correlation": 0.9999999999999999,
+      "amplitude_correlation": 1.0,
+      "weighted_phase_bias_rad": 3.821706207875479e-10,
+      "weighted_phase_resultant": 1.0,
+      "weighted_median_abs_phase_difference_rad": 0.0,
+      "weighted_p90_abs_phase_difference_rad": 2.7912161915111255e-08,
+      "fitted_complex_scale": [
+        0.9999999996834917,
+        -4.068833425035958e-10
+      ],
+      "weighted_relative_rmse_after_complex_scale": 1.7484189865604893e-08,
+      "weighted_median_amplitude_ratio_comparison_over_reference": 1.0,
+      "reference_power_sum": 13746012.929947436,
+      "comparison_power_sum": 13746012.921245988,
+      "weight_sum": 1065.7972251994975,
+      "weight_effective_sample_size": 2172.9959728053213
+    },
+    "secondary_master_complex_samples": {
+      "n": 2330,
+      "complex_correlation": 0.9999996997402711,
+      "amplitude_correlation": 0.9999999822335159,
+      "weighted_phase_bias_rad": -0.0034826263445059216,
+      "weighted_phase_resultant": 0.9999994039880544,
+      "weighted_median_abs_phase_difference_rad": 0.0036307438514242563,
+      "weighted_p90_abs_phase_difference_rad": 0.004385204545260368,
+      "fitted_complex_scale": [
+        0.9998884561287205,
+        -0.0034632546429820533
+      ],
+      "weighted_relative_rmse_after_complex_scale": 0.0007749318468577911,
+      "weighted_median_amplitude_ratio_comparison_over_reference": 0.9999113819322785,
+      "reference_power_sum": 13059687.201985275,
+      "comparison_power_sum": 13056938.388903935,
+      "weight_sum": 1065.7972251994975,
+      "weight_effective_sample_size": 2172.9959728053213
+    },
+    "top_secondary_complex_samples": {
+      "n": 2330,
+      "complex_correlation": 0.9933691753072308,
+      "amplitude_correlation": 0.9895443801873492,
+      "weighted_phase_bias_rad": -0.003935495777127615,
+      "weighted_phase_resultant": 0.9779992364115606,
+      "weighted_median_abs_phase_difference_rad": 0.06345744409830534,
+      "weighted_p90_abs_phase_difference_rad": 0.2342553551545663,
+      "fitted_complex_scale": [
+        0.9537117911658006,
+        -0.00032940765157638403
+      ],
+      "weighted_relative_rmse_after_complex_scale": 0.11496817624643949,
+      "weighted_median_amplitude_ratio_comparison_over_reference": 0.9511812487613936,
+      "reference_power_sum": 12581741.401898121,
+      "comparison_power_sum": 11597216.147464916,
+      "weight_sum": 1065.7972251994975,
+      "weight_effective_sample_size": 2172.9959728053213
+    },
+    "bottom_secondary_complex_samples": {
+      "n": 2330,
+      "complex_correlation": 0.9931084174879415,
+      "amplitude_correlation": 0.9900811893501704,
+      "weighted_phase_bias_rad": -0.008191798787771229,
+      "weighted_phase_resultant": 0.9813948895476757,
+      "weighted_median_abs_phase_difference_rad": 0.06399150951730803,
+      "weighted_p90_abs_phase_difference_rad": 0.23454315720023056,
+      "fitted_complex_scale": [
+        0.9461360767542892,
+        -0.003571260681742472
+      ],
+      "weighted_relative_rmse_after_complex_scale": 0.11719927949691546,
+      "weighted_median_amplitude_ratio_comparison_over_reference": 0.94443950715079,
+      "reference_power_sum": 11756044.721446296,
+      "comparison_power_sum": 10670414.656028857,
+      "weight_sum": 1065.7972251994975,
+      "weight_effective_sample_size": 2172.9959728053213
+    },
+    "top_interferogram_cross_products": {
+      "n": 2330,
+      "complex_correlation": 0.06951330890370055,
+      "amplitude_correlation": 0.9953391937339677,
+      "weighted_phase_bias_rad": -1.1378806624347781,
+      "weighted_phase_resultant": 0.05517526696962455,
+      "weighted_median_abs_phase_difference_rad": 1.5106416554174409,
+      "weighted_p90_abs_phase_difference_rad": 2.831170052851225,
+      "fitted_complex_scale": [
+        0.03728727139596928,
+        0.05742887175694757
+      ],
+      "weighted_relative_rmse_after_complex_scale": 0.997581024220719,
+      "weighted_median_amplitude_ratio_comparison_over_reference": 0.9511812143551891,
+      "reference_power_sum": 638059237673.4579,
+      "comparison_power_sum": 619086321974.8147,
+      "weight_sum": 1065.7972251994975,
+      "weight_effective_sample_size": 2172.9959728053213
+    },
+    "bottom_interferogram_cross_products": {
+      "n": 2330,
+      "complex_correlation": 0.6188859660889195,
+      "amplitude_correlation": 0.9975534706113368,
+      "weighted_phase_bias_rad": -1.1137889125136757,
+      "weighted_phase_resultant": 0.05852895176254491,
+      "weighted_median_abs_phase_difference_rad": 1.497622550446705,
+      "weighted_p90_abs_phase_difference_rad": 2.824543426076659,
+      "fitted_complex_scale": [
+        -0.18133544118151654,
+        -0.591312313656487
+      ],
+      "weighted_relative_rmse_after_complex_scale": 0.7854808469836707,
+      "weighted_median_amplitude_ratio_comparison_over_reference": 0.9443511695788804,
+      "reference_power_sum": 849590677955.3689,
+      "comparison_power_sum": 848510346247.7369,
+      "weight_sum": 1065.7972251994975,
+      "weight_effective_sample_size": 2172.9959728053213
+    },
+    "double_difference_complex_samples": {
+      "n": 2330,
+      "complex_correlation": 0.9988972607292357,
+      "amplitude_correlation": 0.9991443660535654,
+      "weighted_phase_bias_rad": -0.0016226371295472307,
+      "weighted_phase_resultant": 0.961889589879984,
+      "weighted_median_abs_phase_difference_rad": 0.10194928001830394,
+      "weighted_p90_abs_phase_difference_rad": 0.3818150593064069,
+      "fitted_complex_scale": [
+        1.0258902912574581,
+        0.011226733702036291
+      ],
+      "weighted_relative_rmse_after_complex_scale": 0.04694957409422754,
+      "weighted_median_amplitude_ratio_comparison_over_reference": 0.8962056591712824,
+      "reference_power_sum": 3.5122304937499963e+22,
+      "comparison_power_sum": 3.7050597121272528e+22,
+      "weight_sum": 1065.7972251994975,
+      "weight_effective_sample_size": 2172.9959728053213
+    }
+  },
+  "native_geometric_phase_cancellation_check": {
+    "source_formula": "coregistration.refine_esd forms both native IFGs with interferogram(..., flatten_phase=m.flatten_phase); phase.interferogram multiplies by exp(-1j*flatten_phase)",
+    "top_vs_bottom_inferred_geometric_phase_factor": {
+      "n": 2330,
+      "complex_correlation": 0.9999999999999979,
+      "amplitude_correlation": -0.058146310186796175,
+      "weighted_phase_bias_rad": 1.04918462908036e-09,
+      "weighted_phase_resultant": 0.9999999999999998,
+      "weighted_median_abs_phase_difference_rad": 2.38929747098382e-08,
+      "weighted_p90_abs_phase_difference_rad": 5.592565477385847e-08,
+      "fitted_complex_scale": [
+        1.000000000795731,
+        1.0491846370588453e-09
+      ],
+      "weighted_relative_rmse_after_complex_scale": 6.492425453548047e-08,
+      "weighted_median_amplitude_ratio_comparison_over_reference": 0.9999999994743595,
+      "reference_power_sum": 1065.7972236840096,
+      "comparison_power_sum": 1065.79722538019,
+      "weight_sum": 1065.7972251994975,
+      "weight_effective_sample_size": 2172.9959728053213
+    },
+    "interpretation": "The shared unit-magnitude geometric phase factor explains the native-vs-unflattened-SNAP IFG phase difference and cancels in the top/bottom double difference."
+  },
+  "double_difference_phase_divergence": {
+    "n": 2330,
+    "weighted_circular_bias_snap_minus_native_rad": -0.0016226371295472244,
+    "weighted_resultant_of_phase_difference": 0.961889589879984,
+    "median_abs_difference_rad": 0.10474982909600206,
+    "p90_abs_difference_rad": 0.38116372553840233,
+    "p99_abs_difference_rad": 1.2414893432514509
+  },
+  "SNAP_roi_block_control": [
+    {
+      "block_index_zero_based": 3,
+      "x_interval_half_open": [
+        7962,
+        10616
+      ],
+      "samples_on_fixed_common_support": 958,
+      "effective_weight_sum": 429.7104883880281,
+      "effective_samples": 905.978569933938,
+      "SNAP_Average_recalculation_on_selected_support": {
+        "phase_mean_rad": 0.1910455429035304,
+        "weighted_mean_k_rad_per_pixel": -52.106209174314,
+        "SNAP_source_effective_k_denominator_rad_per_pixel": -23.37221773731025,
+        "correction_pixels": 0.008174044288426885,
+        "fully_normalized_weighted_mean_shift_pixels_for_comparison": 0.0036664640535337043,
+        "resultant": 0.0965516889741433
+      },
+      "SNAP_Periodogram_MAX_REAL_on_selected_support": {
+        "status": "fit",
+        "correction_pixels": 0.0036720580326231366,
+        "candidate_total_correction_pixels": 0.0036720580326231366,
+        "max_real_score": 41.49106695182697,
+        "resultant_at_fit": 0.09655586524415075,
+        "resultant_at_zero": 0.09655168897414333,
+        "search_interval_pixels": [
+          -0.03818315983488079,
+          0.03818315983488079
+        ],
+        "search_grid_points": 1001
+      },
+      "original_full_scene_SNAP_logged_block_shift_pixels": -0.024963,
+      "ROI_average_minus_original_log_pixels": 0.033137044288426884,
+      "ROI_periodogram_minus_original_log_pixels": 0.028635058032623135
+    },
+    {
+      "block_index_zero_based": 4,
+      "x_interval_half_open": [
+        10616,
+        13270
+      ],
+      "samples_on_fixed_common_support": 1058,
+      "effective_weight_sum": 478.26044220222946,
+      "effective_samples": 988.7474291370839,
+      "SNAP_Average_recalculation_on_selected_support": {
+        "phase_mean_rad": -0.28007526865140636,
+        "weighted_mean_k_rad_per_pixel": -51.85460620614971,
+        "SNAP_source_effective_k_denominator_rad_per_pixel": -23.440460202623473,
+        "correction_pixels": -0.011948369026477565,
+        "fully_normalized_weighted_mean_shift_pixels_for_comparison": -0.005401164701510948,
+        "resultant": 0.06037843826449347
+      },
+      "SNAP_Periodogram_MAX_REAL_on_selected_support": {
+        "status": "fit",
+        "correction_pixels": -0.0053963613586070335,
+        "candidate_total_correction_pixels": -0.0053963613586070335,
+        "max_real_score": 28.87427838360086,
+        "resultant_at_fit": 0.06037354765011303,
+        "resultant_at_zero": 0.06037843826449345,
+        "search_interval_pixels": [
+          -0.03818315983488079,
+          0.03818315983488079
+        ],
+        "search_grid_points": 1001
+      },
+      "original_full_scene_SNAP_logged_block_shift_pixels": -0.023338,
+      "ROI_average_minus_original_log_pixels": 0.011389630973522436,
+      "ROI_periodogram_minus_original_log_pixels": 0.01794163864139297
+    },
+    {
+      "block_index_zero_based": 5,
+      "x_interval_half_open": [
+        13270,
+        15924
+      ],
+      "samples_on_fixed_common_support": 314,
+      "effective_weight_sum": 157.82629460923982,
+      "effective_samples": 284.3662545435338,
+      "SNAP_Average_recalculation_on_selected_support": {
+        "phase_mean_rad": -1.1255101657558084,
+        "weighted_mean_k_rad_per_pixel": -51.6701551503968,
+        "SNAP_source_effective_k_denominator_rad_per_pixel": -25.971048182393808,
+        "correction_pixels": -0.04333710976358705,
+        "fully_normalized_weighted_mean_shift_pixels_for_comparison": -0.021782596984270233,
+        "resultant": 0.07264573032006899
+      },
+      "SNAP_Periodogram_MAX_REAL_on_selected_support": {
+        "status": "fit",
+        "correction_pixels": -0.021785297990747722,
+        "candidate_total_correction_pixels": -0.021785297990747722,
+        "max_real_score": 11.467223966487309,
+        "resultant_at_fit": 0.07265724705996056,
+        "resultant_at_zero": 0.072645730320069,
+        "search_interval_pixels": [
+          -0.03818315983488079,
+          0.03818315983488079
+        ],
+        "search_grid_points": 1001
+      },
+      "original_full_scene_SNAP_logged_block_shift_pixels": -0.013301,
+      "ROI_average_minus_original_log_pixels": -0.030036109763587053,
+      "ROI_periodogram_minus_original_log_pixels": -0.008484297990747722
+    }
+  ],
+  "SNAP_dense_full_scene_average_audit": {
+    "pair": [
+      "S1A 2024-08-08",
+      "S1A 2024-08-20"
+    ],
+    "method": "SNAP SpectralDiversityOp Average reproduced from saved pre-ESD I/Q with pinned formula, Linear coherence weights, full block rectangles and range-dependent spectral separation.",
+    "snap_source_commit": "6387edc05608223129712f67e1eb2bd18ba8c34c",
+    "installed_snap_jar_sha256": "b8d705e941840d96ef9a9bda798909acbabbc51ac6e51f8229ba888a6684ee2b",
+    "source_to_installed_jar_cryptographic_link": false,
+    "average_formula": "phase=arg(sum(w*exp(i*phi))); df_bar=sum(w*df)/N_pixels; shift=phase/(2*pi*df_bar*azimuthTimeInterval). SNAP divides weighted Doppler sum by N_pixels, not sum(w).",
+    "timing": {
+      "azimuth_time_interval_s": 0.002055556299999998,
+      "burst_start_delta_lines_from_metadata": 1342.000216681004,
+      "lines_per_burst": 1519,
+      "source_overlap_interval_count": 176,
+      "t_cycle_lines": 1343,
+      "overlap_rectangle_height": 176,
+      "physical_candidate_pairs": [
+        {
+          "top_global_start": 1342,
+          "bottom_local_start": 0
+        },
+        {
+          "top_global_start": 1343,
+          "bottom_local_start": 1
+        }
+      ],
+      "range_block_width": 2654,
+      "trailing_unassigned_columns": 7
+    },
+    "sensitivity": {
+      "signed_k_quantiles_rad_per_pixel": [
+        -53.05897169508542,
+        -52.92177066300314,
+        -51.714591162817605,
+        -50.55995603077545,
+        -50.435079088940235
+      ],
+      "spectral_separation_hz_quantiles": [
+        3905.0217900796642,
+        3914.6905997207696,
+        4004.090188888953,
+        4097.558115140222,
+        4108.181138432362
+      ],
+      "derivation": {
+        "formula": "k_snap = -2*pi*(doppler_rate*T_cycle)*azimuth_time_interval; doppler_rate = FM_rate*krot/(FM_rate-krot); krot=2*|v|*steering_rate_rad/(c/radar_frequency)",
+        "signed_phase_model": "wrapped(phi_esd + k_snap * residual_secondary_azimuth_shift_pixels)",
+        "selected_overlap_index": 0,
+        "selected_first_burst_fm_rate_annotation_index": 8,
+        "selected_first_burst_fm_rate_time": "2024-08-08T05:14:44.434829",
+        "selected_first_burst_midpoint_used_for_orbit_velocity": "2024-08-08T05:14:44.434829",
+        "orbit_velocity_m_per_s": [
+          6754.225839996188,
+          656.6866258675198,
+          -3391.2473379248217
+        ],
+        "orbit_speed_m_per_s": 7586.261432962067,
+        "fm_rate_coefficients": [
+          -2182.356794084824,
+          402063.7242982691,
+          -65651478.43051143
+        ],
+        "fm_rate_t0_s": 0.005650030054652221,
+        "steering_rate_rad_per_s": 0.017101841240789267,
+        "wavelength_m": 0.05546576,
+        "azimuth_time_interval_s": 0.002055556299999998,
+        "overlap_lines_from_burst_timing": 176,
+        "lines_per_burst": 1519,
+        "t_cycle_s": 2.7606121108999973,
+        "doppler_rate_abs_rad_per_s2_range_quantiles": [
+          1414.5492496613635,
+          1450.4356381974883,
+          1488.141387995664
+        ],
+        "spectral_separation_hz_quantiles": [
+          3905.0217900796642,
+          4004.090188888953,
+          4108.181138432362
+        ],
+        "source_annotation_records": [
+          {
+            "azimuth_time": "2024-08-08T05:14:22.368613",
+            "t0_s": 0.005650030054652221,
+            "coefficients": [
+              -2181.930759974889,
+              402111.7256215645,
+              -65675779.72832027
+            ]
+          },
+          {
+            "azimuth_time": "2024-08-08T05:14:25.126890",
+            "t0_s": 0.005650030054652221,
+            "coefficients": [
+              -2181.981073065125,
+              402105.1487858637,
+              -65671652.11954771
+            ]
+          },
+          {
+            "azimuth_time": "2024-08-08T05:14:27.885167",
+            "t0_s": 0.005650030054652221,
+            "coefficients": [
+              -2182.035721663592,
+              402100.1540798528,
+              -65671445.73888806
+            ]
+          },
+          {
+            "azimuth_time": "2024-08-08T05:14:30.643444",
+            "t0_s": 0.005650030054652221,
+            "coefficients": [
+              -2182.086302369511,
+              402093.713818124,
+              -65666956.96428101
+            ]
+          },
+          {
+            "azimuth_time": "2024-08-08T05:14:33.401721",
+            "t0_s": 0.005650030054652221,
+            "coefficients": [
+              -2182.136114099526,
+              402086.2457039742,
+              -65659914.23132279
+            ]
+          },
+          {
+            "azimuth_time": "2024-08-08T05:14:36.159998",
+            "t0_s": 0.005650030054652221,
+            "coefficients": [
+              -2182.185946286383,
+              402080.7809706855,
+              -65659449.87533296
+            ]
+          },
+          {
+            "azimuth_time": "2024-08-08T05:14:38.918275",
+            "t0_s": 0.005650030054652221,
+            "coefficients": [
+              -2182.23910522461,
+              402074.8018677834,
+              -65657231.28542285
+            ]
+          },
+          {
+            "azimuth_time": "2024-08-08T05:14:41.676552",
+            "t0_s": 0.005650030054652221,
+            "coefficients": [
+              -2182.297999455384,
+              402069.9845307371,
+              -65655786.62243389
+            ]
+          },
+          {
+            "azimuth_time": "2024-08-08T05:14:44.434829",
+            "t0_s": 0.005650030054652221,
+            "coefficients": [
+              -2182.356794084824,
+              402063.7242982691,
+              -65651478.43051143
+            ]
+          },
+          {
+            "azimuth_time": "2024-08-08T05:14:47.193106",
+            "t0_s": 0.005650030054652221,
+            "coefficients": [
+              -2182.416363055889,
+              402055.9484492184,
+              -65644048.73420897
+            ]
+          }
+        ]
+      }
+    },
+    "overlap_sets": [
+      {
+        "top_global_start": 1342,
+        "bottom_local_start": 0,
+        "physical_time_pairing": true,
+        "blocks": [
+          {
+            "block_zero_based": 0,
+            "rectangle": {
+              "top_global_rows_half_open": [
+                1342,
+                1518
+              ],
+              "bottom_local_rows_half_open": [
+                0,
+                176
+              ],
+              "bottom_global_rows_half_open": [
+                1519,
+                1695
+              ],
+              "range_columns_half_open": [
+                0,
+                2654
+              ]
+            },
+            "samples": 467104,
+            "eligible_weight_samples_gt_0_3": 82768,
+            "sum_weights": 34112.84865958068,
+            "mean_linear_weight_over_all_pixels": 0.07303052138192069,
+            "effective_samples_by_weights": 79346.3263846983,
+            "weighted_phase_mean_rad": -0.008224851110451459,
+            "weighted_phase_resultant": 0.07482464844585114,
+            "average_spectral_separation_hz_as_in_snap": 298.80404809235006,
+            "snap_average_denominator_rad_per_pixel": 3.8591860961999234,
+            "faithful_snap_average_shift_pixels": -0.002131239827628508,
+            "fully_normalized_weighted_mean_shift_pixels_for_comparison": -0.0001556455558016247,
+            "original_snap_logged_shift_pixels": 0.146916,
+            "faithful_minus_logged_pixels": -0.1490472398276285,
+            "phase_error_implied_by_logged_shift_rad": 0.5752010356197593
+          },
+          {
+            "block_zero_based": 1,
+            "rectangle": {
+              "top_global_rows_half_open": [
+                1342,
+                1518
+              ],
+              "bottom_local_rows_half_open": [
+                0,
+                176
+              ],
+              "bottom_global_rows_half_open": [
+                1519,
+                1695
+              ],
+              "range_columns_half_open": [
+                2654,
+                5308
+              ]
+            },
+            "samples": 467104,
+            "eligible_weight_samples_gt_0_3": 193014,
+            "sum_weights": 82175.19733350375,
+            "mean_linear_weight_over_all_pixels": 0.17592484186284799,
+            "effective_samples_by_weights": 180814.69283893515,
+            "weighted_phase_mean_rad": -0.07089626374172986,
+            "weighted_phase_resultant": 0.09304861084861761,
+            "average_spectral_separation_hz_as_in_snap": 717.0227088519557,
+            "snap_average_denominator_rad_per_pixel": 9.260664593827222,
+            "faithful_snap_average_shift_pixels": -0.007655634541497852,
+            "fully_normalized_weighted_mean_shift_pixels_for_comparison": -0.0013468162960727662,
+            "original_snap_logged_shift_pixels": -0.019878,
+            "faithful_minus_logged_pixels": 0.012222365458502148,
+            "phase_error_implied_by_logged_shift_rad": -0.11318722705436765
+          },
+          {
+            "block_zero_based": 2,
+            "rectangle": {
+              "top_global_rows_half_open": [
+                1342,
+                1518
+              ],
+              "bottom_local_rows_half_open": [
+                0,
+                176
+              ],
+              "bottom_global_rows_half_open": [
+                1519,
+                1695
+              ],
+              "range_columns_half_open": [
+                5308,
+                7962
+              ]
+            },
+            "samples": 467104,
+            "eligible_weight_samples_gt_0_3": 240590,
+            "sum_weights": 107322.71014713224,
+            "mean_linear_weight_over_all_pixels": 0.22976191629087364,
+            "effective_samples_by_weights": 226482.33059602624,
+            "weighted_phase_mean_rad": -0.10291755646561644,
+            "weighted_phase_resultant": 0.07048780196467644,
+            "average_spectral_separation_hz_as_in_snap": 931.9553785792533,
+            "snap_average_denominator_rad_per_pixel": 12.036614839234735,
+            "faithful_snap_average_shift_pixels": -0.008550373825217434,
+            "fully_normalized_weighted_mean_shift_pixels_for_comparison": -0.0019645502750852855,
+            "original_snap_logged_shift_pixels": -0.024084,
+            "faithful_minus_logged_pixels": 0.015533626174782567,
+            "phase_error_implied_by_logged_shift_rad": -0.18697227532251293
+          },
+          {
+            "block_zero_based": 3,
+            "rectangle": {
+              "top_global_rows_half_open": [
+                1342,
+                1518
+              ],
+              "bottom_local_rows_half_open": [
+                0,
+                176
+              ],
+              "bottom_global_rows_half_open": [
+                1519,
+                1695
+              ],
+              "range_columns_half_open": [
+                7962,
+                10616
+              ]
+            },
+            "samples": 467104,
+            "eligible_weight_samples_gt_0_3": 239172,
+            "sum_weights": 106141.29640147107,
+            "mean_linear_weight_over_all_pixels": 0.2272326856577359,
+            "effective_samples_by_weights": 225843.79914996817,
+            "weighted_phase_mean_rad": -0.11580881822965446,
+            "weighted_phase_resultant": 0.06908848608451583,
+            "average_spectral_separation_hz_as_in_snap": 916.8718688664787,
+            "snap_average_denominator_rad_per_pixel": 11.841804657320983,
+            "faithful_snap_average_shift_pixels": -0.00977965956886966,
+            "fully_normalized_weighted_mean_shift_pixels_for_comparison": -0.0022222583086526286,
+            "original_snap_logged_shift_pixels": -0.024963,
+            "faithful_minus_logged_pixels": 0.01518334043113034,
+            "phase_error_implied_by_logged_shift_rad": -0.17979815143104927
+          },
+          {
+            "block_zero_based": 4,
+            "rectangle": {
+              "top_global_rows_half_open": [
+                1342,
+                1518
+              ],
+              "bottom_local_rows_half_open": [
+                0,
+                176
+              ],
+              "bottom_global_rows_half_open": [
+                1519,
+                1695
+              ],
+              "range_columns_half_open": [
+                10616,
+                13270
+              ]
+            },
+            "samples": 467104,
+            "eligible_weight_samples_gt_0_3": 244873,
+            "sum_weights": 109770.06170678626,
+            "mean_linear_weight_over_all_pixels": 0.23500133098150788,
+            "effective_samples_by_weights": 230036.1386721059,
+            "weighted_phase_mean_rad": -0.15204568567749357,
+            "weighted_phase_resultant": 0.06399399431058254,
+            "average_spectral_separation_hz_as_in_snap": 943.3964633349697,
+            "snap_average_denominator_rad_per_pixel": 12.184381496000574,
+            "faithful_snap_average_shift_pixels": -0.012478736464990148,
+            "fully_normalized_weighted_mean_shift_pixels_for_comparison": -0.0029325196782401617,
+            "original_snap_logged_shift_pixels": -0.023338,
+            "faithful_minus_logged_pixels": 0.010859263535009853,
+            "phase_error_implied_by_logged_shift_rad": -0.1323134096761678
+          },
+          {
+            "block_zero_based": 5,
+            "rectangle": {
+              "top_global_rows_half_open": [
+                1342,
+                1518
+              ],
+              "bottom_local_rows_half_open": [
+                0,
+                176
+              ],
+              "bottom_global_rows_half_open": [
+                1519,
+                1695
+              ],
+              "range_columns_half_open": [
+                13270,
+                15924
+              ]
+            },
+            "samples": 467104,
+            "eligible_weight_samples_gt_0_3": 268202,
+            "sum_weights": 129662.87428740358,
+            "mean_linear_weight_over_all_pixels": 0.2775888758978805,
+            "effective_samples_by_weights": 245696.42683734,
+            "weighted_phase_mean_rad": -0.16606310125928012,
+            "weighted_phase_resultant": 0.11149442324421574,
+            "average_spectral_separation_hz_as_in_snap": 1108.6934920429326,
+            "snap_average_denominator_rad_per_pixel": 14.319265541265493,
+            "faithful_snap_average_shift_pixels": -0.011597180091445107,
+            "fully_normalized_weighted_mean_shift_pixels_for_comparison": -0.003219248185169526,
+            "original_snap_logged_shift_pixels": -0.013301,
+            "faithful_minus_logged_pixels": 0.0017038199085548933,
+            "phase_error_implied_by_logged_shift_rad": -0.024397449705092195
+          },
+          {
+            "block_zero_based": 6,
+            "rectangle": {
+              "top_global_rows_half_open": [
+                1342,
+                1518
+              ],
+              "bottom_local_rows_half_open": [
+                0,
+                176
+              ],
+              "bottom_global_rows_half_open": [
+                1519,
+                1695
+              ],
+              "range_columns_half_open": [
+                15924,
+                18578
+              ]
+            },
+            "samples": 467104,
+            "eligible_weight_samples_gt_0_3": 286434,
+            "sum_weights": 134161.08920896857,
+            "mean_linear_weight_over_all_pixels": 0.28721888318012384,
+            "effective_samples_by_weights": 270287.09887767956,
+            "weighted_phase_mean_rad": -0.1710515586574664,
+            "weighted_phase_resultant": 0.09417151318567395,
+            "average_spectral_separation_hz_as_in_snap": 1141.3087219347253,
+            "snap_average_denominator_rad_per_pixel": 14.740505623273583,
+            "faithful_snap_average_shift_pixels": -0.011604185299274636,
+            "fully_normalized_weighted_mean_shift_pixels_for_comparison": -0.0033329411418728714,
+            "original_snap_logged_shift_pixels": -0.013568,
+            "faithful_minus_logged_pixels": 0.0019638147007253644,
+            "phase_error_implied_by_logged_shift_rad": -0.028947621639109578
+          },
+          {
+            "block_zero_based": 7,
+            "rectangle": {
+              "top_global_rows_half_open": [
+                1342,
+                1518
+              ],
+              "bottom_local_rows_half_open": [
+                0,
+                176
+              ],
+              "bottom_global_rows_half_open": [
+                1519,
+                1695
+              ],
+              "range_columns_half_open": [
+                18578,
+                21232
+              ]
+            },
+            "samples": 467104,
+            "eligible_weight_samples_gt_0_3": 274722,
+            "sum_weights": 127452.2444523777,
+            "mean_linear_weight_over_all_pixels": 0.2728562471149416,
+            "effective_samples_by_weights": 258523.65230990967,
+            "weighted_phase_mean_rad": -0.15001961801321478,
+            "weighted_phase_resultant": 0.09805274871931546,
+            "average_spectral_separation_hz_as_in_snap": 1078.8394489813356,
+            "snap_average_denominator_rad_per_pixel": 13.933687405245527,
+            "faithful_snap_average_shift_pixels": -0.010766684629133983,
+            "fully_normalized_weighted_mean_shift_pixels_for_comparison": -0.0029377571617756255,
+            "original_snap_logged_shift_pixels": -0.016857,
+            "faithful_minus_logged_pixels": 0.006090315370866017,
+            "phase_error_implied_by_logged_shift_rad": -0.08486055057700906
+          },
+          {
+            "block_zero_based": 8,
+            "rectangle": {
+              "top_global_rows_half_open": [
+                1342,
+                1518
+              ],
+              "bottom_local_rows_half_open": [
+                0,
+                176
+              ],
+              "bottom_global_rows_half_open": [
+                1519,
+                1695
+              ],
+              "range_columns_half_open": [
+                21232,
+                23886
+              ]
+            },
+            "samples": 467104,
+            "eligible_weight_samples_gt_0_3": 258029,
+            "sum_weights": 119689.90346044349,
+            "mean_linear_weight_over_all_pixels": 0.2562382327285647,
+            "effective_samples_by_weights": 241615.3753287462,
+            "weighted_phase_mean_rad": -0.1911480098890058,
+            "weighted_phase_resultant": 0.10604087184297381,
+            "average_spectral_separation_hz_as_in_snap": 1008.3382196237993,
+            "snap_average_denominator_rad_per_pixel": 13.023132927022674,
+            "faithful_snap_average_shift_pixels": -0.014677574970641547,
+            "fully_normalized_weighted_mean_shift_pixels_for_comparison": -0.0037609558712182046,
+            "original_snap_logged_shift_pixels": -0.016145,
+            "faithful_minus_logged_pixels": 0.0014674250293584528,
+            "phase_error_implied_by_logged_shift_rad": -0.019110471217775288
+          },
+          {
+            "block_zero_based": 9,
+            "rectangle": {
+              "top_global_rows_half_open": [
+                1342,
+                1518
+              ],
+              "bottom_local_rows_half_open": [
+                0,
+                176
+              ],
+              "bottom_global_rows_half_open": [
+                1519,
+                1695
+              ],
+              "range_columns_half_open": [
+                23886,
+                26540
+              ]
+            },
+            "samples": 467104,
+            "eligible_weight_samples_gt_0_3": 172596,
+            "sum_weights": 85850.44557211842,
+            "mean_linear_weight_over_all_pixels": 0.18379300021433861,
+            "effective_samples_by_weights": 160733.18205295643,
+            "weighted_phase_mean_rad": -0.16997086914046253,
+            "weighted_phase_resultant": 0.151575085750958,
+            "average_spectral_separation_hz_as_in_snap": 720.1855748205644,
+            "snap_average_denominator_rad_per_pixel": 9.301514403085584,
+            "faithful_snap_average_shift_pixels": -0.018273461908963794,
+            "fully_normalized_weighted_mean_shift_pixels_for_comparison": -0.003358534388550891,
+            "original_snap_logged_shift_pixels": -0.016939,
+            "faithful_minus_logged_pixels": -0.0013344619089637952,
+            "phase_error_implied_by_logged_shift_rad": 0.012412516666595846
+          }
+        ],
+        "rmse_faithful_snap_average_vs_original_log_pixels": 0.0479604029669513
+      },
+      {
+        "top_global_start": 1343,
+        "bottom_local_start": 1,
+        "physical_time_pairing": true,
+        "blocks": [
+          {
+            "block_zero_based": 0,
+            "rectangle": {
+              "top_global_rows_half_open": [
+                1343,
+                1519
+              ],
+              "bottom_local_rows_half_open": [
+                1,
+                177
+              ],
+              "bottom_global_rows_half_open": [
+                1520,
+                1696
+              ],
+              "range_columns_half_open": [
+                0,
+                2654
+              ]
+            },
+            "samples": 467104,
+            "eligible_weight_samples_gt_0_3": 82771,
+            "sum_weights": 34134.3973413108,
+            "mean_linear_weight_over_all_pixels": 0.07307665389572944,
+            "effective_samples_by_weights": 79335.31757735337,
+            "weighted_phase_mean_rad": -0.0043107654980034295,
+            "weighted_phase_resultant": 0.07362781202455901,
+            "average_spectral_separation_hz_as_in_snap": 298.9926180211813,
+            "snap_average_denominator_rad_per_pixel": 3.8616215600169395,
+            "faithful_snap_average_shift_pixels": -0.0011163096722467335,
+            "fully_normalized_weighted_mean_shift_pixels_for_comparison": -8.15761755592297e-05,
+            "original_snap_logged_shift_pixels": 0.146916,
+            "faithful_minus_logged_pixels": -0.14803230967224673,
+            "phase_error_implied_by_logged_shift_rad": 0.5716447586094521
+          },
+          {
+            "block_zero_based": 1,
+            "rectangle": {
+              "top_global_rows_half_open": [
+                1343,
+                1519
+              ],
+              "bottom_local_rows_half_open": [
+                1,
+                177
+              ],
+              "bottom_global_rows_half_open": [
+                1520,
+                1696
+              ],
+              "range_columns_half_open": [
+                2654,
+                5308
+              ]
+            },
+            "samples": 467104,
+            "eligible_weight_samples_gt_0_3": 192990,
+            "sum_weights": 82166.08597788197,
+            "mean_linear_weight_over_all_pixels": 0.1759053358093315,
+            "effective_samples_by_weights": 180813.75028870403,
+            "weighted_phase_mean_rad": -0.06801229493977214,
+            "weighted_phase_resultant": 0.0919478665588289,
+            "average_spectral_separation_hz_as_in_snap": 716.9438688957598,
+            "snap_average_denominator_rad_per_pixel": 9.259646341013317,
+            "faithful_snap_average_shift_pixels": -0.007345020796153787,
+            "fully_normalized_weighted_mean_shift_pixels_for_comparison": -0.0012920283496739551,
+            "original_snap_logged_shift_pixels": -0.019878,
+            "faithful_minus_logged_pixels": 0.012532979203846214,
+            "phase_error_implied_by_logged_shift_rad": -0.11605095502689057
+          },
+          {
+            "block_zero_based": 2,
+            "rectangle": {
+              "top_global_rows_half_open": [
+                1343,
+                1519
+              ],
+              "bottom_local_rows_half_open": [
+                1,
+                177
+              ],
+              "bottom_global_rows_half_open": [
+                1520,
+                1696
+              ],
+              "range_columns_half_open": [
+                5308,
+                7962
+              ]
+            },
+            "samples": 467104,
+            "eligible_weight_samples_gt_0_3": 240607,
+            "sum_weights": 107358.67807463718,
+            "mean_linear_weight_over_all_pixels": 0.2298389182593966,
+            "effective_samples_by_weights": 226478.58827876832,
+            "weighted_phase_mean_rad": -0.10441626626869717,
+            "weighted_phase_resultant": 0.06925791759824258,
+            "average_spectral_separation_hz_as_in_snap": 932.2669038655074,
+            "snap_average_denominator_rad_per_pixel": 12.040638325733669,
+            "faithful_snap_average_shift_pixels": -0.00867198760098417,
+            "fully_normalized_weighted_mean_shift_pixels_for_comparison": -0.0019931602493691012,
+            "original_snap_logged_shift_pixels": -0.024084,
+            "faithful_minus_logged_pixels": 0.015412012399015832,
+            "phase_error_implied_by_logged_shift_rad": -0.18557046716827252
+          },
+          {
+            "block_zero_based": 3,
+            "rectangle": {
+              "top_global_rows_half_open": [
+                1343,
+                1519
+              ],
+              "bottom_local_rows_half_open": [
+                1,
+                177
+              ],
+              "bottom_global_rows_half_open": [
+                1520,
+                1696
+              ],
+              "range_columns_half_open": [
+                7962,
+                10616
+              ]
+            },
+            "samples": 467104,
+            "eligible_weight_samples_gt_0_3": 238955,
+            "sum_weights": 106033.41873475269,
+            "mean_linear_weight_over_all_pixels": 0.22700173566219234,
+            "effective_samples_by_weights": 225638.5538087293,
+            "weighted_phase_mean_rad": -0.1229353900501332,
+            "weighted_phase_resultant": 0.06590308908791166,
+            "average_spectral_separation_hz_as_in_snap": 915.9392759135918,
+            "snap_average_denominator_rad_per_pixel": 11.829759807928305,
+            "faithful_snap_average_shift_pixels": -0.010392044474794991,
+            "fully_normalized_weighted_mean_shift_pixels_for_comparison": -0.002359012132857159,
+            "original_snap_logged_shift_pixels": -0.024963,
+            "faithful_minus_logged_pixels": 0.014570955525205008,
+            "phase_error_implied_by_logged_shift_rad": -0.17237090403518107
+          },
+          {
+            "block_zero_based": 4,
+            "rectangle": {
+              "top_global_rows_half_open": [
+                1343,
+                1519
+              ],
+              "bottom_local_rows_half_open": [
+                1,
+                177
+              ],
+              "bottom_global_rows_half_open": [
+                1520,
+                1696
+              ],
+              "range_columns_half_open": [
+                10616,
+                13270
+              ]
+            },
+            "samples": 467104,
+            "eligible_weight_samples_gt_0_3": 245172,
+            "sum_weights": 109901.15594299961,
+            "mean_linear_weight_over_all_pixels": 0.23528198418981558,
+            "effective_samples_by_weights": 230330.63089306257,
+            "weighted_phase_mean_rad": -0.15388533266400636,
+            "weighted_phase_resultant": 0.06271201248862238,
+            "average_spectral_separation_hz_as_in_snap": 944.525222231878,
+            "snap_average_denominator_rad_per_pixel": 12.198959915097374,
+            "faithful_snap_average_shift_pixels": -0.0126146272907708,
+            "fully_normalized_weighted_mean_shift_pixels_for_comparison": -0.0029679945387875517,
+            "original_snap_logged_shift_pixels": -0.023338,
+            "faithful_minus_logged_pixels": 0.010723372709229202,
+            "phase_error_implied_by_logged_shift_rad": -0.13081399383453615
+          },
+          {
+            "block_zero_based": 5,
+            "rectangle": {
+              "top_global_rows_half_open": [
+                1343,
+                1519
+              ],
+              "bottom_local_rows_half_open": [
+                1,
+                177
+              ],
+              "bottom_global_rows_half_open": [
+                1520,
+                1696
+              ],
+              "range_columns_half_open": [
+                13270,
+                15924
+              ]
+            },
+            "samples": 467104,
+            "eligible_weight_samples_gt_0_3": 268500,
+            "sum_weights": 129822.08059950924,
+            "mean_linear_weight_over_all_pixels": 0.27792971286803203,
+            "effective_samples_by_weights": 245983.4713095421,
+            "weighted_phase_mean_rad": -0.1693014218358202,
+            "weighted_phase_resultant": 0.10993482432221384,
+            "average_spectral_separation_hz_as_in_snap": 1110.056319267116,
+            "snap_average_denominator_rad_per_pixel": 14.336867056066477,
+            "faithful_snap_average_shift_pixels": -0.0118088157736095,
+            "fully_normalized_weighted_mean_shift_pixels_for_comparison": -0.0032820207772707765,
+            "original_snap_logged_shift_pixels": -0.013301,
+            "faithful_minus_logged_pixels": 0.0014921842263905007,
+            "phase_error_implied_by_logged_shift_rad": -0.021393246876920013
+          },
+          {
+            "block_zero_based": 6,
+            "rectangle": {
+              "top_global_rows_half_open": [
+                1343,
+                1519
+              ],
+              "bottom_local_rows_half_open": [
+                1,
+                177
+              ],
+              "bottom_global_rows_half_open": [
+                1520,
+                1696
+              ],
+              "range_columns_half_open": [
+                15924,
+                18578
+              ]
+            },
+            "samples": 467104,
+            "eligible_weight_samples_gt_0_3": 286385,
+            "sum_weights": 134131.40977652807,
+            "mean_linear_weight_over_all_pixels": 0.28715534394166625,
+            "effective_samples_by_weights": 270241.65531595546,
+            "weighted_phase_mean_rad": -0.1760982563389996,
+            "weighted_phase_resultant": 0.09147224981519843,
+            "average_spectral_separation_hz_as_in_snap": 1141.0559007446207,
+            "snap_average_denominator_rad_per_pixel": 14.737240326073275,
+            "faithful_snap_average_shift_pixels": -0.011949201644452033,
+            "fully_normalized_weighted_mean_shift_pixels_for_comparison": -0.003431277108040947,
+            "original_snap_logged_shift_pixels": -0.013568,
+            "faithful_minus_logged_pixels": 0.0016187983555479672,
+            "phase_error_implied_by_logged_shift_rad": -0.02385662040516262
+          },
+          {
+            "block_zero_based": 7,
+            "rectangle": {
+              "top_global_rows_half_open": [
+                1343,
+                1519
+              ],
+              "bottom_local_rows_half_open": [
+                1,
+                177
+              ],
+              "bottom_global_rows_half_open": [
+                1520,
+                1696
+              ],
+              "range_columns_half_open": [
+                18578,
+                21232
+              ]
+            },
+            "samples": 467104,
+            "eligible_weight_samples_gt_0_3": 274916,
+            "sum_weights": 127574.86896594198,
+            "mean_linear_weight_over_all_pixels": 0.2731187679102341,
+            "effective_samples_by_weights": 258716.70983643224,
+            "weighted_phase_mean_rad": -0.15338321756214818,
+            "weighted_phase_resultant": 0.0960064670432855,
+            "average_spectral_separation_hz_as_in_snap": 1079.8777998046123,
+            "snap_average_denominator_rad_per_pixel": 13.947098164188555,
+            "faithful_snap_average_shift_pixels": -0.010997500394453704,
+            "fully_normalized_weighted_mean_shift_pixels_for_comparison": -0.003003623757825509,
+            "original_snap_logged_shift_pixels": -0.016857,
+            "faithful_minus_logged_pixels": 0.005859499605546296,
+            "phase_error_implied_by_logged_shift_rad": -0.08172301619157829
+          },
+          {
+            "block_zero_based": 8,
+            "rectangle": {
+              "top_global_rows_half_open": [
+                1343,
+                1519
+              ],
+              "bottom_local_rows_half_open": [
+                1,
+                177
+              ],
+              "bottom_global_rows_half_open": [
+                1520,
+                1696
+              ],
+              "range_columns_half_open": [
+                21232,
+                23886
+              ]
+            },
+            "samples": 467104,
+            "eligible_weight_samples_gt_0_3": 257952,
+            "sum_weights": 119614.68362972239,
+            "mean_linear_weight_over_all_pixels": 0.25607719828929404,
+            "effective_samples_by_weights": 241554.05116399057,
+            "weighted_phase_mean_rad": -0.19878319320167337,
+            "weighted_phase_resultant": 0.10297123802068697,
+            "average_spectral_separation_hz_as_in_snap": 1007.7026829713049,
+            "snap_average_denominator_rad_per_pixel": 13.014924690793647,
+            "faithful_snap_average_shift_pixels": -0.015273480094916447,
+            "fully_normalized_weighted_mean_shift_pixels_for_comparison": -0.0039111899908335045,
+            "original_snap_logged_shift_pixels": -0.016145,
+            "faithful_minus_logged_pixels": 0.0008715199050835527,
+            "phase_error_implied_by_logged_shift_rad": -0.011342765931190046
+          },
+          {
+            "block_zero_based": 9,
+            "rectangle": {
+              "top_global_rows_half_open": [
+                1343,
+                1519
+              ],
+              "bottom_local_rows_half_open": [
+                1,
+                177
+              ],
+              "bottom_global_rows_half_open": [
+                1520,
+                1696
+              ],
+              "range_columns_half_open": [
+                23886,
+                26540
+              ]
+            },
+            "samples": 467104,
+            "eligible_weight_samples_gt_0_3": 172669,
+            "sum_weights": 85874.53915932582,
+            "mean_linear_weight_over_all_pixels": 0.18384458099122641,
+            "effective_samples_by_weights": 160806.84342978473,
+            "weighted_phase_mean_rad": -0.17435137300783843,
+            "weighted_phase_resultant": 0.14891766465901957,
+            "average_spectral_separation_hz_as_in_snap": 720.3886851518488,
+            "snap_average_denominator_rad_per_pixel": 9.30413766261467,
+            "faithful_snap_average_shift_pixels": -0.018739122241108568,
+            "fully_normalized_weighted_mean_shift_pixels_for_comparison": -0.003445086076559977,
+            "original_snap_logged_shift_pixels": -0.016939,
+            "faithful_minus_logged_pixels": -0.0018001222411085684,
+            "phase_error_implied_by_logged_shift_rad": 0.016748585140808542
+          }
+        ],
+        "rmse_faithful_snap_average_vs_original_log_pixels": 0.047622111159131376
+      }
+    ],
+    "scientific_acceptance": false
+  },
+  "original_snap_all_10_block_shifts_pixels": [
+    0.146916,
+    -0.019878,
+    -0.024084,
+    -0.024963,
+    -0.023338,
+    -0.013301,
+    -0.013568,
+    -0.016857,
+    -0.016145,
+    -0.016939
+  ],
+  "original_snap_arithmetic_mean_block_shift_pixels_not_weighted": -0.0022157000000000036,
+  "original_snap_overall_applied_correction_pixels": 0.007326719367568332,
+  "source_implied_weighted_mean_block_offset_pixels": -0.007326719367568332,
+  "original_native_failure_trace": {
+    "eligible_samples": 17596,
+    "effective_samples_by_native_coherence_squared": 13418.832982350106,
+    "prior_center_pixels": 0.0,
+    "prior_half_width_pixels": 0.022,
+    "residual_fit_candidate_pixels": -0.002530758974418246,
+    "resultant": 0.11053793174444959,
+    "status": "ESD_INCOHERENT"
+  },
+  "interpretation": {
+    "positive_snap_control_reproduction": "not reproduced from saved dense pre-ESD I/Q using the pinned source Average formula; see all ten block residuals. The sparse preregistered ROI is an estimator-only support check, not a reproduction of the full-scene logs.",
+    "first_localized_divergence": "master I/Q agrees to numerical precision; first cross-processor difference is in top/bottom secondary I/Q. The native-vs-unflattened-SNAP IFG phase difference is explained by the shared geometric flatten phase, which cancels in the double difference. The saved evidence does not distinguish the cause of secondary I/Q differences.",
+    "scientific_acceptance": false
+  },
+  "provenance_limit": "Installed SNAP 13.0.0 operator JAR hash is recorded; the pinned source snapshot is not cryptographically proven to be the JAR's build source."
+}

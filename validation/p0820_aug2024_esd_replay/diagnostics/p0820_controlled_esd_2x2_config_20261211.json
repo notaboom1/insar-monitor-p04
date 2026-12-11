@@ -1,0 +1,265 @@
+{
+  "created_utc": "2026-12-11T18:50:34.939461+02:00",
+  "purpose": "Estimator-only controlled positive-control diagnosis; no geometry rerun and no historical manifest edits.",
+  "pair": [
+    "S1A 2024-08-08 05:14:42",
+    "S1A 2024-08-20 05:14:43"
+  ],
+  "swath_polarization": "IW2/VV",
+  "native_bursts_zero_based": [
+    0,
+    1
+  ],
+  "snap_split_bursts_one_based": [
+    1,
+    2
+  ],
+  "preregistered_roi": {
+    "x": 7994,
+    "y": 1230,
+    "width": 6006,
+    "height": 648,
+    "range_half_open": [
+      7994,
+      14000
+    ]
+  },
+  "snap_inputs": {
+    "pre_esd_iq_export": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\snap_data\\snap_esd_overlap_iq_pre_esd_20261211.dim",
+    "raster_size_width_height": [
+      26547,
+      648
+    ],
+    "subset_origin_y": 1230,
+    "second_burst_stack_origin": 1519,
+    "band_types": {
+      "master": "big-endian int16 I/Q",
+      "secondary": "big-endian float32 I/Q"
+    },
+    "mapping": "Bilinear on SNAP's already coregistered master-grid product at exact native physical reference coordinates; top y=reference_row-1230, bottom y=bottom_reference_row+1519-1230; native secondary geometry rows are retained for audit only."
+  },
+  "selected_native_capture_support": {
+    "source_grid_shape": [
+      72996
+    ],
+    "source_points": 72996,
+    "ROI_candidate_samples": 16500,
+    "ROI_native_eligible_samples_before_SNAP_intersection": 4214,
+    "common_support_samples_after_SNAP_validity_and_coherence": 2330,
+    "support_is_sparse_stratified_native_capture_not_full_dense_ROI": true
+  },
+  "block_layout": {
+    "block_width_floor_samples": 2654,
+    "block_count": 10,
+    "trailing_range_samples_unassigned": 7,
+    "sample_block_rule": "floor(range_column / 2654), capped at 9",
+    "ROI_intersecting_blocks_zero_based": [
+      3,
+      4,
+      5
+    ]
+  },
+  "coherence_and_weights": {
+    "window": [
+      5,
+      5
+    ],
+    "formula": "gamma=abs(sum(M*conj(S)))/sqrt(sum(|M|^2)*sum(|S|^2)); clipped windows at SNAP blockRectangle1 overlap bounds",
+    "weight_function": "SNAP Linear: w=gamma when gamma>0.3, else 0",
+    "common_fit_weights": "same SNAP Linear weights for every cell; production native estimate_esd receives sqrt(w), so its internal coherence**2 equals exactly w",
+    "native_original_failure_weights": "recorded separately as native coherence**2; not used in 2x2 matrix"
+  },
+  "phase_and_sensitivity": {
+    "double_difference": "(M_top*conj(S_top))*conj(M_bottom*conj(S_bottom))",
+    "phase_model": "wrap(phi + k*residual_shift_pixels)",
+    "snap_k": {
+      "formula": "k_snap = -2*pi*(doppler_rate*T_cycle)*azimuth_time_interval; doppler_rate = FM_rate*krot/(FM_rate-krot); krot=2*|v|*steering_rate_rad/(c/radar_frequency)",
+      "signed_phase_model": "wrapped(phi_esd + k_snap * residual_secondary_azimuth_shift_pixels)",
+      "selected_overlap_index": 0,
+      "selected_first_burst_fm_rate_annotation_index": 8,
+      "selected_first_burst_fm_rate_time": "2024-08-08T05:14:44.434829",
+      "selected_first_burst_midpoint_used_for_orbit_velocity": "2024-08-08T05:14:44.434829",
+      "orbit_velocity_m_per_s": [
+        6754.225839996188,
+        656.6866258675198,
+        -3391.2473379248217
+      ],
+      "orbit_speed_m_per_s": 7586.261432962067,
+      "fm_rate_coefficients": [
+        -2182.356794084824,
+        402063.7242982691,
+        -65651478.43051143
+      ],
+      "fm_rate_t0_s": 0.005650030054652221,
+      "steering_rate_rad_per_s": 0.017101841240789267,
+      "wavelength_m": 0.05546576,
+      "azimuth_time_interval_s": 0.002055556299999998,
+      "overlap_lines_from_burst_timing": 176,
+      "lines_per_burst": 1519,
+      "t_cycle_s": 2.7606121108999973,
+      "doppler_rate_abs_rad_per_s2_range_quantiles": [
+        1414.5834580732246,
+        1450.4467349746465,
+        1488.126860798488
+      ],
+      "spectral_separation_hz_quantiles": [
+        3905.1162262357425,
+        4004.1208227863676,
+        4108.141034475901
+      ],
+      "source_annotation_records": [
+        {
+          "azimuth_time": "2024-08-08T05:14:22.368613",
+          "t0_s": 0.005650030054652221,
+          "coefficients": [
+            -2181.930759974889,
+            402111.7256215645,
+            -65675779.72832027
+          ]
+        },
+        {
+          "azimuth_time": "2024-08-08T05:14:25.126890",
+          "t0_s": 0.005650030054652221,
+          "coefficients": [
+            -2181.981073065125,
+            402105.1487858637,
+            -65671652.11954771
+          ]
+        },
+        {
+          "azimuth_time": "2024-08-08T05:14:27.885167",
+          "t0_s": 0.005650030054652221,
+          "coefficients": [
+            -2182.035721663592,
+            402100.1540798528,
+            -65671445.73888806
+          ]
+        },
+        {
+          "azimuth_time": "2024-08-08T05:14:30.643444",
+          "t0_s": 0.005650030054652221,
+          "coefficients": [
+            -2182.086302369511,
+            402093.713818124,
+            -65666956.96428101
+          ]
+        },
+        {
+          "azimuth_time": "2024-08-08T05:14:33.401721",
+          "t0_s": 0.005650030054652221,
+          "coefficients": [
+            -2182.136114099526,
+            402086.2457039742,
+            -65659914.23132279
+          ]
+        },
+        {
+          "azimuth_time": "2024-08-08T05:14:36.159998",
+          "t0_s": 0.005650030054652221,
+          "coefficients": [
+            -2182.185946286383,
+            402080.7809706855,
+            -65659449.87533296
+          ]
+        },
+        {
+          "azimuth_time": "2024-08-08T05:14:38.918275",
+          "t0_s": 0.005650030054652221,
+          "coefficients": [
+            -2182.23910522461,
+            402074.8018677834,
+            -65657231.28542285
+          ]
+        },
+        {
+          "azimuth_time": "2024-08-08T05:14:41.676552",
+          "t0_s": 0.005650030054652221,
+          "coefficients": [
+            -2182.297999455384,
+            402069.9845307371,
+            -65655786.62243389
+          ]
+        },
+        {
+          "azimuth_time": "2024-08-08T05:14:44.434829",
+          "t0_s": 0.005650030054652221,
+          "coefficients": [
+            -2182.356794084824,
+            402063.7242982691,
+            -65651478.43051143
+          ]
+        },
+        {
+          "azimuth_time": "2024-08-08T05:14:47.193106",
+          "t0_s": 0.005650030054652221,
+          "coefficients": [
+            -2182.416363055889,
+            402055.9484492184,
+            -65644048.73420897
+          ]
+        }
+      ]
+    },
+    "native_k": "saved finite-difference derivative native_sensitivity (rad per added secondary azimuth sampling row pixel), epsilon=0.002 px in originating native run",
+    "common_search_interval": "computed once before fits as +/-min(0.05, 0.90*pi/max(abs(k_native),abs(k_snap))) on fixed common support; no phase estimates used to set it",
+    "common_search_interval_pixels": [
+      -0.03818315983488079,
+      0.03818315983488079
+    ]
+  },
+  "native_geometric_phase_handling": {
+    "definition": "native top/bottom IFGs are each direct reference*conj(secondary) products multiplied by exp(-1j*flatten_phase)",
+    "source_hashes": {
+      "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\src\\isce2_s1\\coregistration.py": "4c22f67fc4c0a08945450ab4eebb72c4ef32ff68a7c9f1d312f92452ad3ba283",
+      "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\src\\isce2_s1\\phase.py": "ddb34083454b4ad2eff54e050ba1c1e8917c5fbaae7bac697daef1e91af927b3",
+      "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\src\\isce2_s1\\esd.py": "2b6f6d51882e1efb285541cf5dc83e1215db1c46e2201cf870864f0fc9538a31"
+    },
+    "check": "inferred native top/bottom phase factors are compared on the common support; matched factor cancels in the double difference"
+  },
+  "prior_and_applied_shift": {
+    "preregistered_outer_half_width_pixels": 0.1,
+    "actual_native_failure_trace_prior_center_pixels": 0.0,
+    "actual_native_failure_trace_prior_half_width_pixels": 0.022,
+    "prior_source": "saved amplitude-domain external estimator; not informed by ESD phase fit; authenticity declared_not_independently_attested",
+    "actual_native_applied_shift_before_ESD_pixels": 0.0,
+    "actual_native_rejected_residual_fit_pixels": -0.002530758974418246,
+    "actual_native_total_correction_status": "not accepted or applied because ESD_INCOHERENT",
+    "matrix_search_interval_is_diagnostic_not_a_replacement_prior": true
+  },
+  "snap_run": {
+    "installed_version": "13.0.0",
+    "installed_operator_jar": "C:\\Program Files\\esa-snap\\microwavetbx\\modules\\eu-esa-microwavetbx-sar-op-sentinel1.jar",
+    "installed_operator_jar_sha256": "b8d705e941840d96ef9a9bda798909acbabbc51ac6e51f8229ba888a6684ee2b",
+    "operator_source_snapshot_commit": "6387edc05608223129712f67e1eb2bd18ba8c34c",
+    "source_to_installed_jar_cryptographic_link": false,
+    "full_scene_settings": {
+      "blocks": 10,
+      "estimator": "Average",
+      "coherence_threshold": 0.3,
+      "weight_function": "Linear",
+      "supplied_azimuth_shift": false
+    }
+  },
+  "input_remap": {
+    "required": false,
+    "reason": "Saved SNAP pre-ESD overlap I/Q and native ESD capture are complete for estimator-only ROI analysis; no raw SAFE/orbit/DEM read or geometry reprocessing is needed.",
+    "historical_manifests_modified": false
+  },
+  "sha256_inputs": {
+    "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\diagnostics\\p0820_esd_failure_arrays.npz": "4bc1d5763094eca6f4d1a8d556e58dc56058ede09cfff3cad2db9d963dac50b2",
+    "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\snap_data\\snap_esd_overlap_iq_pre_esd_20261211.dim": "041c66233fabf602a12572e39559f5094dd2f324fb30ef161b242f80ee1b355a",
+    "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\validation_data\\snap-positive-control-20240808-20240820\\snap_esd_coregistered_two_burst.dim": "c1282716c4ab72816f5350a3f23103ac3463fde0c26bdee8a76ddbcfcff45bc0",
+    "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\validation_data\\snap-positive-control-20240808-20240820\\snap_positive_control_graph.xml": "4b8d836b4b4340f0688d5f7b4ccb41eb7e1e64bb876516e5dcbed51677f6e204",
+    "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\validation_data\\snap-positive-control-20240808-20240820\\esd_logs_matched\\IW2_VV_mst_08Aug2024_IW2_VV_slv1_20Aug2024_azimuth_shift.txt": "37c3d183629b0c751c5e899087ce9366f2615f7372e126a06f88631273ed3a63",
+    "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\snap_data\\snap_esd_azimuth_shifts.json": "980694c52296a75a6c806857615f86d5bf0dc6ec8769d715e8c5e0881c3c25ed",
+    "C:\\Program Files\\esa-snap\\microwavetbx\\modules\\eu-esa-microwavetbx-sar-op-sentinel1.jar": "b8d705e941840d96ef9a9bda798909acbabbc51ac6e51f8229ba888a6684ee2b",
+    "C:\\Program Files\\esa-snap\\VERSION.txt": "ad232f72246c23539b7b1ea185e4cb9f0ea548673461158dd38169be38789eab",
+    "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\src\\isce2_s1\\coregistration.py": "4c22f67fc4c0a08945450ab4eebb72c4ef32ff68a7c9f1d312f92452ad3ba283",
+    "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\src\\isce2_s1\\phase.py": "ddb34083454b4ad2eff54e050ba1c1e8917c5fbaae7bac697daef1e91af927b3",
+    "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\src\\isce2_s1\\esd.py": "2b6f6d51882e1efb285541cf5dc83e1215db1c46e2201cf870864f0fc9538a31",
+    "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\snap_data\\snap_esd_overlap_iq_pre_esd_20261211.data\\i_IW2_VV_mst_08Aug2024.img": "8c5d0fdd8e02359e649993dc58949cff6f7dcb4eb20cc87332ef00f92f8700cf",
+    "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\snap_data\\snap_esd_overlap_iq_pre_esd_20261211.data\\q_IW2_VV_mst_08Aug2024.img": "7cb487496a2fb9ce8603c9e62294f2bb19efb2d53be7305af9ae0f5d2a9766cc",
+    "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\snap_data\\snap_esd_overlap_iq_pre_esd_20261211.data\\i_IW2_VV_slv1_20Aug2024.img": "21592281a92eb0865ceecd727b914496fe0b799373fbeeff04c41ab7c114f7eb",
+    "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\snap_data\\snap_esd_overlap_iq_pre_esd_20261211.data\\q_IW2_VV_slv1_20Aug2024.img": "60192b510492664fb14f535f29e60731ec4e2b57e46db4e934ee091023a71357"
+  }
+}
