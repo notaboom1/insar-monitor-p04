@@ -1,0 +1,124 @@
+{
+  "mode": "method_only_sparse_replay",
+  "dense_block_capture": false,
+  "scientific_acceptance": false,
+  "actual_installed_method_completed": true,
+  "runtime": {
+    "python": "3.11.0",
+    "numpy": "2.4.6"
+  },
+  "numeric_comparison_absolute_tolerance_pixels": 1e-10,
+  "timeout_seconds": 90,
+  "npz_sha256": "968aabf5b43218c07c84b4d78e69e42481a4504d060f22a95c93a6df5b2b3703",
+  "config_sha256": "df0e3ef802dfb7376b32fdfe1b9a4b4c84aff0d437d2c9b3f8363d789c8c128b",
+  "python_references": [
+    {
+      "name": "analytic_unit_weights",
+      "n": 16,
+      "dt_seconds": 0.002,
+      "sum_raw_weights": 16.0,
+      "nonzero_weight_count": 16,
+      "python_source_formula_block_offset_pixels": 0.006366197723675814,
+      "normalized_resultant": 1.0
+    },
+    {
+      "name": "analytic_half_weights",
+      "n": 16,
+      "dt_seconds": 0.002,
+      "sum_raw_weights": 8.0,
+      "nonzero_weight_count": 16,
+      "python_source_formula_block_offset_pixels": 0.012732395447351628,
+      "normalized_resultant": 1.0
+    },
+    {
+      "name": "analytic_zero_padding",
+      "n": 17,
+      "dt_seconds": 0.002,
+      "sum_raw_weights": 16.0,
+      "nonzero_weight_count": 16,
+      "python_source_formula_block_offset_pixels": 0.006764085081405552,
+      "normalized_resultant": 1.0
+    },
+    {
+      "name": "saved_sparse_snap_common_support",
+      "n": 2330,
+      "dt_seconds": 0.002055556299999998,
+      "sum_raw_weights": 1065.7972251994975,
+      "nonzero_weight_count": 2330,
+      "python_source_formula_block_offset_pixels": -0.005952568489871965,
+      "normalized_resultant": 0.06958576493666703
+    }
+  ],
+  "binary_input_sha256": "f16c8331b63bfd45753645659a89cf08322c767101e290daae98b476bb75803c",
+  "java_executable": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\toolchain_temp\\extracted\\jdk-21.0.13.1+2\\bin\\java.exe",
+  "operator_jar": "C:\\Program Files\\esa-snap\\microwavetbx\\modules\\eu-esa-microwavetbx-sar-op-sentinel1.jar",
+  "operator_jar_sha256": "b8d705e941840d96ef9a9bda798909acbabbc51ac6e51f8229ba888a6684ee2b",
+  "java_source_sha256": "ef51cff0a397cf4b196dfb68e3b8db7590e76faa52184941e1c861acaf8b57ad",
+  "classpath_jar_count": 1092,
+  "java_exit_code": 0,
+  "java_result": {
+    "mode": "method_only_sparse_replay",
+    "scientific_acceptance": false,
+    "dense_block_capture": false,
+    "java_version": "21.0.13.1",
+    "java_home": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\toolchain_temp\\extracted\\jdk-21.0.13.1+2",
+    "pid": 24556,
+    "cases": [
+      {
+        "name": "analytic_unit_weights",
+        "n": 16,
+        "dt_seconds": 0.002,
+        "java_block_offset_pixels": 0.006366197723675814
+      },
+      {
+        "name": "analytic_half_weights",
+        "n": 16,
+        "dt_seconds": 0.002,
+        "java_block_offset_pixels": 0.012732395447351628
+      },
+      {
+        "name": "analytic_zero_padding",
+        "n": 17,
+        "dt_seconds": 0.002,
+        "java_block_offset_pixels": 0.006764085081405552
+      },
+      {
+        "name": "saved_sparse_snap_common_support",
+        "n": 2330,
+        "dt_seconds": 0.002055556299999998,
+        "java_block_offset_pixels": -0.005952568489871967
+      }
+    ],
+    "binary_input_sha256": "f16c8331b63bfd45753645659a89cf08322c767101e290daae98b476bb75803c",
+    "dependency_jar_count": 1092,
+    "dependency_list_sha256": "0e1d7a8c4a9b5002f728c0f7e4d3fa1e54d4715b080f89186a30827bdda4bb20",
+    "actual_class_code_source": "file:/C:/Program%20Files/esa-snap/microwavetbx/modules/eu-esa-microwavetbx-sar-op-sentinel1.jar",
+    "actual_class_jar_sha256": "b8d705e941840d96ef9a9bda798909acbabbc51ac6e51f8229ba888a6684ee2b",
+    "status": "method_calls_completed",
+    "actual_installed_method_calls": 4
+  },
+  "comparisons": [
+    {
+      "name": "analytic_unit_weights",
+      "absolute_difference_pixels": 0.0,
+      "within_numerical_tolerance": true
+    },
+    {
+      "name": "analytic_half_weights",
+      "absolute_difference_pixels": 0.0,
+      "within_numerical_tolerance": true
+    },
+    {
+      "name": "analytic_zero_padding",
+      "absolute_difference_pixels": 0.0,
+      "within_numerical_tolerance": true
+    },
+    {
+      "name": "saved_sparse_snap_common_support",
+      "absolute_difference_pixels": 1.734723475976807e-18,
+      "within_numerical_tolerance": true
+    }
+  ],
+  "all_numerical_comparisons_match": true,
+  "status": "completed"
+}

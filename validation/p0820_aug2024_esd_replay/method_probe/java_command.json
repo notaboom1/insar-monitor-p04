@@ -1,0 +1,14 @@
+[
+  "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\toolchain_temp\\extracted\\jdk-21.0.13.1+2\\bin\\java.exe",
+  "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-repair-review-20261211\\p0820_snap_capture_repair_20261211\\method_probe\\SnapAverageProbe.java",
+  "--operator-jar",
+  "C:\\Program Files\\esa-snap\\microwavetbx\\modules\\eu-esa-microwavetbx-sar-op-sentinel1.jar",
+  "--expected-sha256",
+  "b8d705e941840d96ef9a9bda798909acbabbc51ac6e51f8229ba888a6684ee2b",
+  "--jar-list",
+  "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\java_capture\\method_probe_20261211\\classpath_jars.txt",
+  "--input",
+  "C:/Users/Юрченко Микола/Downloads/insar_monitor_codex_handoff/p0820-validation-20261211/java_capture/method_probe_20261211/average_method_inputs.bin",
+  "--output",
+  "C:/Users/Юрченко Микола/Downloads/insar_monitor_codex_handoff/p0820-validation-20261211/java_capture/method_probe_20261211/java_method_result.json"
+]

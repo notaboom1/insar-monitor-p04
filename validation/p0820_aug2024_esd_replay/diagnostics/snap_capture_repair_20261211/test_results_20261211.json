@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-11",
+  "checkout": {
+    "branch": "codex/fix-asf-extraction-path-errors",
+    "head_before_this_validation_commit": "73a97d9ca1bc52aefe8f199a02a7f5dc910aa7eb"
+  },
+  "runtime": {
+    "python": "3.11.0",
+    "numpy": "2.4.6",
+    "platform": "Windows-10-10.0.19045-SP0"
+  },
+  "commands": [
+    "set JDWP_CAPTURE_MODULE=validation/p0820_aug2024_esd_replay/capture_snap_average_jdwp.py; python -m unittest discover -s tests -p test_jdwp_capture_protocol.py -v",
+    "set P0820_REPLAY_BUNDLE_DIR=validation/p0820_aug2024_esd_replay; python -m unittest discover -s tests -p test_portable_replay_comparison.py -v",
+    "python -m unittest discover -s tests -p test_controlled_esd_diagnostic_weights.py -v"
+  ],
+  "tests": {
+    "jdwp_capture_protocol": {"passed": 18, "failed": 0, "skipped": 0},
+    "portable_replay_comparison": {"passed": 6, "failed": 0, "skipped": 0},
+    "controlled_esd_diagnostic_weights": {"passed": 2, "failed": 0, "skipped": 0},
+    "total": {"passed": 26, "failed": 0, "skipped": 0}
+  },
+  "actual_installed_method_probe": {
+    "status": "completed",
+    "operator_jar_sha256": "b8d705e941840d96ef9a9bda798909acbabbc51ac6e51f8229ba888a6684ee2b",
+    "loaded_code_source_sha256_matches": true,
+    "all_four_returns_within_1e-10_px": true,
+    "result_json_sha256": "806578c211dea04d6bec16f001f4dfd6bc5c549a334477e438d8d45ad5c5be6d",
+    "actual_sparse_sample_count": 2330,
+    "dense_block4_captured": false
+  },
+  "geometry_preflight": "failed_for_live_gpt_admission: only a 26547x648 cropped pre-ESD product with subset Y offset 1230 was available; the available 26547x3038 product already contains ESD measurements/shifts.",
+  "scientific_acceptance": false,
+  "scope_note": "Harness/protocol tests and a method-only installed-JAR call are software validation. No native engine source change, dense block capture, or scientific acceptance is claimed."
+}

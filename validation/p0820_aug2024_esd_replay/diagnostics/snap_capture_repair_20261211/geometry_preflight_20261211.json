@@ -1,0 +1,66 @@
+{
+  "date": "2026-12-11",
+  "purpose": "Preflight whether stored August inputs can supply SNAP overlap 0 / block 4 live Average arguments without rerunning geometry processing.",
+  "scientific_acceptance": false,
+  "live_gpt_capture_performed": false,
+  "available_pre_esd_crop": {
+    "path": "C:/Users/Юрченко Микола/Downloads/insar_monitor_codex_handoff/p0820-validation-20261211/snap_data/snap_esd_overlap_iq_pre_esd_20261211.dim",
+    "sha256": "041c66233fabf602a12572e39559f5094dd2f324fb30ef161b242f80ee1b355a",
+    "raster_dimensions_samples_lines": [26547, 648],
+    "bands": ["i_IW2_VV_mst_08Aug2024", "q_IW2_VV_mst_08Aug2024", "Intensity_IW2_VV_mst_08Aug2024", "i_IW2_VV_slv1_20Aug2024", "q_IW2_VV_slv1_20Aug2024", "Intensity_IW2_VV_slv1_20Aug2024"],
+    "subset_offset_y": 1230,
+    "local_row_extent_half_open": [0, 648],
+    "source_row_extent_if_subset_offset_applies_half_open": [1230, 1878]
+  },
+  "diagnostic_crop_with_copied_metadata": {
+    "path": "C:/Users/Юрченко Микола/Downloads/insar_monitor_codex_handoff/p0820-validation-20261211/snap_data/snap_esd_overlap_iq_pre_esd_with_source_metadata_20261211.dim",
+    "sha256": "c5498625787647d6f1f1fee8ba4e769666619a69dc6141f665e03ab6eb5d3054",
+    "raster_dimensions_samples_lines": [26547, 648],
+    "metadata_groups_copied": ["Original_Product_Metadata", "Slave_Metadata"],
+    "source_arrays_unchanged": true
+  },
+  "burst_metadata_from_diagnostic_descriptor": {
+    "burst_count": 2,
+    "burst_ids": [202603, 202604],
+    "lines_per_burst": 1519,
+    "samples_per_burst": 26547,
+    "azimuth_time_interval_s": 0.002055556299999998,
+    "valid_sample_arrays": "firstValidSample and lastValidSample are present with 1519 entries per burst in the restored source metadata",
+    "valid_line_arrays": "firstValidLine and lastValidLine fields are absent from this DIMAP descriptor",
+    "overlap_lines": 176,
+    "metadata_extent_matches_crop_extent": false
+  },
+  "conditional_source_coordinate_preflight": {
+    "note": "These are predicted coordinates from the pinned SNAP source and copied full-product burst metadata, not runtime rectangles captured in GPT.",
+    "overlap_0_minimum_y_top": 1343,
+    "overlap_0_minimum_y_bottom": 1519,
+    "crop_local_row_extent": [0, 648],
+    "top_and_bottom_overlap_rectangles_intersect_local_crop": false
+  },
+  "conditional_range_offset_preflight": {
+    "note": "SNAP doNotWriteTargetBands path estimates range offset before azimuth ESD. Using the pinned/default 512-row windows and two burst centres.",
+    "burst_window_centres_y": [759, 2278],
+    "range_window_rows_half_open": [[503, 1015], [2022, 2534]],
+    "crop_local_row_extent": [0, 648],
+    "both_windows_fully_supported": false,
+    "second_window_intersects_crop": false
+  },
+  "available_full_height_candidate": {
+    "path": "C:/Users/Юрченко Микола/Downloads/insar_monitor_codex_handoff/validation_data/snap-positive-control-20240808-20240820/snap_esd_coregistered_two_burst.dim",
+    "sha256": "c1282716c4ab72816f5350a3f23103ac3463fde0c26bdee8a76ddbcfcff45bc0",
+    "raster_dimensions_samples_lines": [26547, 3038],
+    "observed_metadata": ["ESD Measurement", "Range_Shift_Per_Burst", "Azimuth_Shift_Per_Burst"],
+    "eligible_as_pre_esd_capture_input": false,
+    "reason": "This is an already ESD-processed product; substituting it would not capture pre-ESD inputs."
+  },
+  "search_scope": {
+    "searched_paths": [
+      "C:/Users/Юрченко Микола/Downloads/insar_monitor_codex_handoff/validation_data",
+      "C:/Users/Юрченко Микола/Downloads/insar_monitor_codex_handoff/p0820-validation-20261211/snap_data",
+      "E:/project_insar/workspace/insar_monitor_codex_handoff"
+    ],
+    "full_height_pre_esd_product_for_pair_found": false,
+    "missing_artifact": "A matching, full-height, two-burst (3038-line expected) pre-ESD coregistered I/Q product for master 2024-08-08, secondary 2024-08-20, IW2/VV, with burst metadata and valid support expressed in the same raster coordinate system."
+  },
+  "decision": "Do not run live GPT capture on the 648-line metadata-mixed crop. The full-height candidate is post-ESD and cannot replace a pre-ESD product. No new SAFE/orbit/DEM or back-geocoding run was performed."
+}

@@ -1,0 +1,37 @@
+PROBE_STAGE 1797025631034 process_started
+
+PROBE_STAGE 1797025631114 input_read
+
+PROBE_STAGE 1797025631764 class_loading
+
+PROBE_STAGE 1797025637901 class_loaded
+
+PROBE_STAGE 1797025637908 constructing_instance
+
+PROBE_STAGE 1797025653601 instance_created
+
+PROBE_STAGE 1797025653605 dt_set:analytic_unit_weights
+
+PROBE_STAGE 1797025653606 method_call:analytic_unit_weights
+
+PROBE_STAGE 1797025653614 method_return:analytic_unit_weights
+
+PROBE_STAGE 1797025653614 dt_set:analytic_half_weights
+
+PROBE_STAGE 1797025653614 method_call:analytic_half_weights
+
+PROBE_STAGE 1797025653615 method_return:analytic_half_weights
+
+PROBE_STAGE 1797025653615 dt_set:analytic_zero_padding
+
+PROBE_STAGE 1797025653615 method_call:analytic_zero_padding
+
+PROBE_STAGE 1797025653615 method_return:analytic_zero_padding
+
+PROBE_STAGE 1797025653615 dt_set:saved_sparse_snap_common_support
+
+PROBE_STAGE 1797025653615 method_call:saved_sparse_snap_common_support
+
+PROBE_STAGE 1797025653619 method_return:saved_sparse_snap_common_support
+
+PROBE_STAGE 1797025653619 completed
