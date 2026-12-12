@@ -1,0 +1,698 @@
+{
+  "schema": "p0820-snap-external-candidate-screen/1",
+  "candidate_preregistration": {
+    "path": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820_known_shift_work_20261212\\real_candidate_preregistration.json",
+    "sha256": "315f1a0be7ee9ab58375ceadb6fd98703718d686f05c37241dd05bf6ce517c8c",
+    "criteria_were_loaded_before_screen": true
+  },
+  "mode": "read_only_saved_snap_pre_esd_iq_replay",
+  "installed_snap_or_java_run": false,
+  "native_fit_run": false,
+  "native_geometry_run": false,
+  "physical_coordinates": {
+    "top_burst_local_y_half_open": [
+      1370,
+      1495
+    ],
+    "bottom_burst_local_y_half_open": [
+      28,
+      153
+    ],
+    "bottom_row_float_from_utc": 27.99980179903264,
+    "bottom_row_chosen_by_nearest_integer_time_only": true,
+    "top_crop_y_half_open": [
+      140,
+      265
+    ],
+    "bottom_crop_y_half_open": [
+      317,
+      442
+    ],
+    "range_overlap_x_half_open": [
+      1542,
+      25796
+    ],
+    "block_width": 2425,
+    "unused_trailing_range_samples": 4
+  },
+  "independent_snap_product": {
+    "crop_dim": {
+      "path": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\snap_data\\snap_esd_overlap_iq_pre_esd_20261211.dim",
+      "sha256": "041c66233fabf602a12572e39559f5094dd2f324fb30ef161b242f80ee1b355a"
+    },
+    "metadata_dim": {
+      "path": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\snap_data\\snap_esd_overlap_iq_pre_esd_with_source_metadata_20261211.dim",
+      "sha256": "c5498625787647d6f1f1fee8ba4e769666619a69dc6141f665e03ab6eb5d3054"
+    },
+    "bands": {
+      "ri": {
+        "name": "i_IW2_VV_mst_08Aug2024",
+        "img": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\snap_data\\snap_esd_overlap_iq_pre_esd_20261211.data\\i_IW2_VV_mst_08Aug2024.img",
+        "img_bytes": 34404912,
+        "img_sha256": "8c5d0fdd8e02359e649993dc58949cff6f7dcb4eb20cc87332ef00f92f8700cf",
+        "header": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\snap_data\\snap_esd_overlap_iq_pre_esd_20261211.data\\i_IW2_VV_mst_08Aug2024.hdr",
+        "header_sha256": "1e73b0c2fdf6a269a91cc9b3e09e62216d9e40b4fe9cd41de1d6baf96abefdd3",
+        "dtype": "signed int16",
+        "byte_order": "big-endian",
+        "interleave": "BSQ"
+      },
+      "rq": {
+        "name": "q_IW2_VV_mst_08Aug2024",
+        "img": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\snap_data\\snap_esd_overlap_iq_pre_esd_20261211.data\\q_IW2_VV_mst_08Aug2024.img",
+        "img_bytes": 34404912,
+        "img_sha256": "7cb487496a2fb9ce8603c9e62294f2bb19efb2d53be7305af9ae0f5d2a9766cc",
+        "header": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\snap_data\\snap_esd_overlap_iq_pre_esd_20261211.data\\q_IW2_VV_mst_08Aug2024.hdr",
+        "header_sha256": "b20c8e4e95d495ddadfbc247f2af4f7a6d72d7831dc007a5eddab52d3f821ab2",
+        "dtype": "signed int16",
+        "byte_order": "big-endian",
+        "interleave": "BSQ"
+      },
+      "si": {
+        "name": "i_IW2_VV_slv1_20Aug2024",
+        "img": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\snap_data\\snap_esd_overlap_iq_pre_esd_20261211.data\\i_IW2_VV_slv1_20Aug2024.img",
+        "img_bytes": 68809824,
+        "img_sha256": "21592281a92eb0865ceecd727b914496fe0b799373fbeeff04c41ab7c114f7eb",
+        "header": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\snap_data\\snap_esd_overlap_iq_pre_esd_20261211.data\\i_IW2_VV_slv1_20Aug2024.hdr",
+        "header_sha256": "ccc1683eb964f316c747aa80f3b2b4fdce37d0ccc8f3196b710bddf09be9bd9c",
+        "dtype": "float32",
+        "byte_order": "big-endian",
+        "interleave": "BSQ"
+      },
+      "sq": {
+        "name": "q_IW2_VV_slv1_20Aug2024",
+        "img": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\snap_data\\snap_esd_overlap_iq_pre_esd_20261211.data\\q_IW2_VV_slv1_20Aug2024.img",
+        "img_bytes": 68809824,
+        "img_sha256": "60192b510492664fb14f535f29e60731ec4e2b57e46db4e934ee091023a71357",
+        "header": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\snap_data\\snap_esd_overlap_iq_pre_esd_20261211.data\\q_IW2_VV_slv1_20Aug2024.hdr",
+        "header_sha256": "99cd7e6db2083d26f226128ff9c9662f7980d98df76f7471ef2f8e5cf9d40358",
+        "dtype": "float32",
+        "byte_order": "big-endian",
+        "interleave": "BSQ"
+      }
+    },
+    "historical_block_log": {
+      "path": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\p0820_dense_block4_replay_20261212\\historical\\IW2_VV_mst_08Aug2024_IW2_VV_slv1_20Aug2024_azimuth_shift.txt",
+      "sha256": "37c3d183629b0c751c5e899087ce9366f2615f7372e126a06f88631273ed3a63",
+      "logged_shifts_px": [
+        0.146916,
+        -0.019878,
+        -0.024084,
+        -0.024963,
+        -0.023338,
+        -0.013301,
+        -0.013568,
+        -0.016857,
+        -0.016145,
+        -0.016939
+      ]
+    },
+    "snap_source_snapshot": {
+      "OverlapUtils.java": "f4e53edf1b0ad0db48bdce19f82db56a43cf89fb6e142c1b962acf1a5913e562",
+      "Sentinel1Utils.java": "f6ba366bdd514c9dfdfef7763cdb296da8d49b14ba5836a5ccad421ed47c63a2",
+      "SpectralDiversityOp.java": "bbfd56879dfabcff40a5abeea02611854ef2bd4734d4f9c0986704e6401cfa3c"
+    },
+    "snap_speed_probe": {
+      "path": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\p0820_dense_block4_replay_20261212\\results\\orbit_velocity_source_probe.json",
+      "sha256": "006392c0bebd2cfbf171f53967516c8166ea554b9f0ee35364aa7f0d19cbc4df",
+      "speed_mps": 7586.392504926209
+    },
+    "source_replay_exporter": {
+      "path": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820-validation-20261211\\audit_fix_package_20261212\\p0820_dense_block4_audit_fix_20261212\\replay\\prepare_dense_overlap_block4.py",
+      "sha256": "ff95171525e53cad1ff24b20a358ac706b1f6abf945d4d353b66380a5ef6f351"
+    },
+    "candidate_screen_script": {
+      "path": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\p0820_known_shift_work_20261212\\screen_snap_candidate_blocks.py",
+      "sha256": "069957860b4dbb54abeaf19f53dfe0c19e68a96e302fbebf20e5b6e475e8c70d"
+    },
+    "source_to_installed_jar_cryptographic_mapping": false
+  },
+  "processing": {
+    "coherence_window": [
+      5,
+      5
+    ],
+    "coherence_weights": "top IFG 5x5; strict gamma>0.3; raw Linear gamma, no normalization",
+    "support": "reference annotation masks AND all four finite nonzero I/Q values; this excludes source zeros but is not a separately exported SNAP secondary interpolation mask",
+    "sensitivity": "physical range-coordinate FM model; signed k=-2*pi*spectral_separation*dt; not the old block-relative spectral indexing",
+    "prior_half_width_px": 0.022,
+    "candidate_blocks_before_fit": [
+      1,
+      2,
+      3,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "max_candidates": 3
+  },
+  "saved_native_manifest_inputs": {
+    "manifest_path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\validation_data\\p0820-native-esd-unwrap-20261211-v2\\manifest.json",
+    "manifest_sha256": "372ccfdd0788b1639dc15a904777513c53de97274487fbf8d723a874331d6dbf",
+    "all_inputs_present_and_hash_match": true,
+    "inputs": [
+      {
+        "path": "E:\\project_insar\\SWEPOS_2024_10epochs_20261208\\B2S\\p0820\\reference\\STWK-REFERENCE.SAFE\\annotation\\s1a-iw2-slc-vv-20240808t051442-20240808t051448-055117-06b755-001.xml",
+        "exists": true,
+        "bytes": 402596,
+        "sha256": "bbb775b10c7edb74263ba0286064634253837a795e197e725dfb7e5d597003ec",
+        "matches_saved_manifest": true
+      },
+      {
+        "path": "E:\\project_insar\\SWEPOS_2024_10epochs_20261208\\B2S\\p0820\\reference\\STWK-REFERENCE.SAFE\\manifest.safe",
+        "exists": true,
+        "bytes": 19086,
+        "sha256": "df252429b41dff263b6c0860c8d4eb9722988df277644958144c3bcc6572c9f0",
+        "matches_saved_manifest": true
+      },
+      {
+        "path": "E:\\project_insar\\SWEPOS_2024_10epochs_20261208\\B2S\\p0820\\reference\\STWK-REFERENCE.SAFE\\measurement\\s1a-iw2-slc-vv-20240808t051442-20240808t051448-055117-06b755-001.tiff",
+        "exists": true,
+        "bytes": 322651320,
+        "sha256": "03bdd1a64d5a54444b6f9e54ae1c4b75e8dd5aacff57a593b6f43032933d8c74",
+        "matches_saved_manifest": true
+      },
+      {
+        "path": "E:\\project_insar\\SWEPOS_2024_10epochs_20261208\\B2S\\p0820\\secondary\\STWK-SECONDARY.SAFE\\annotation\\s1a-iw2-slc-vv-20240820t051443-20240820t051449-055292-06bdb8-001.xml",
+        "exists": true,
+        "bytes": 401711,
+        "sha256": "320ddf2f5dca4c9ea308b3fcf13ae89bd13577e0e5facae10a5924dcc21fd0f6",
+        "matches_saved_manifest": true
+      },
+      {
+        "path": "E:\\project_insar\\SWEPOS_2024_10epochs_20261208\\B2S\\p0820\\secondary\\STWK-SECONDARY.SAFE\\manifest.safe",
+        "exists": true,
+        "bytes": 19088,
+        "sha256": "bc41527256b1c782643247734b2bd51d946ad782546782e290869957962133d7",
+        "matches_saved_manifest": true
+      },
+      {
+        "path": "E:\\project_insar\\SWEPOS_2024_10epochs_20261208\\B2S\\p0820\\secondary\\STWK-SECONDARY.SAFE\\measurement\\s1a-iw2-slc-vv-20240820t051443-20240820t051449-055292-06bdb8-001.tiff",
+        "exists": true,
+        "bytes": 322517648,
+        "sha256": "b8ed017580f1e48cbd487a677dc898f1837b991de734707614b97cec9e7dbd8e",
+        "matches_saved_manifest": true
+      },
+      {
+        "path": "E:\\project_insar\\SWEPOS_2024_10epochs_20261208\\auxiliary\\DEM\\SWEPOS_AOI_COP-DEM_GLO90_EGM2008_to_WGS84_ellipsoidal_expanded_N63.npz",
+        "exists": true,
+        "bytes": 9966449,
+        "sha256": "157da6a3b7a1ffb8fee8ed35c37651c56d6fd96070b9f18354a7cc984180ea67",
+        "matches_saved_manifest": true
+      },
+      {
+        "path": "E:\\project_insar\\SWEPOS_2024_10epochs_20261208\\auxiliary\\POEORB\\S1A_OPER_AUX_POEORB_OPOD_20240828T070608_V20240807T225942_20240809T005942.EOF",
+        "exists": true,
+        "bytes": 4653205,
+        "sha256": "1e01f69ad81d3c289cf8267153977137235a73b296220b86054c1c3d0ec39ee2",
+        "matches_saved_manifest": true
+      },
+      {
+        "path": "E:\\project_insar\\SWEPOS_2024_10epochs_20261208\\auxiliary\\POEORB\\S1A_OPER_AUX_POEORB_OPOD_20240909T070622_V20240819T225942_20240821T005942.EOF",
+        "exists": true,
+        "bytes": 4653917,
+        "sha256": "4fba481881e51049e73c0c0382174dba05546876850b0a0fea8aea46d61b20ed",
+        "matches_saved_manifest": true
+      },
+      {
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\validation_data\\p0820_amplitude_prior_evidence_20261211.json",
+        "exists": true,
+        "bytes": 3001,
+        "sha256": "335e05bd4afaea991b3c6089479de68c10e36da5d9a2605f85916b17cdeb6864",
+        "matches_saved_manifest": true
+      }
+    ]
+  },
+  "all_blocks": [
+    {
+      "block_index_zero_based": 0,
+      "block_index_one_based": 1,
+      "range_x_half_open": [
+        1542,
+        3967
+      ],
+      "N_full": 303125,
+      "annotation_common_support": 303125,
+      "four_band_finite_nonzero_support": 300771,
+      "common_physical_support": 300771,
+      "SNAP_top_5x5_gamma_gt_0_3_positive_weight_count_full_N": 124311,
+      "eligible_weighted_physical_samples": 123269,
+      "sum_raw_linear_weights_on_physical_support": 50483.49301124125,
+      "raw_weights_normalized": false,
+      "source_replay_average_correction_px": -0.03972954556469961,
+      "maximum_resultant_correction_px_within_prior": -0.021999999998497766,
+      "maximum_resultant_within_prior": 0.0031840807043234318,
+      "resultant_at_source_replay_average": 0.0031847611041802685,
+      "ambiguity_limit_px": 0.059351252030979046,
+      "preregistered_prior_half_width_px": 0.022,
+      "historical_logged_shift_px_same_old_rectangle": 0.146916,
+      "tile_uncertainty": {
+        "tile_shape_lines_samples": [
+          25,
+          242
+        ],
+        "used_macrotiles": 50,
+        "median_tile_correction_px": -0.0068601785468309,
+        "median_absolute_tile_deviation_about_average_px": 0.03286936701786871,
+        "spatial_tile_bootstrap_95_interval_px": [
+          -0.01180988968236254,
+          0.00720990670098699
+        ],
+        "interpretation": "exploratory spatial repeatability; not calibrated independent-sample confidence interval"
+      },
+      "admission": {
+        "in_preregistered_pool": false,
+        "minimum_samples": true,
+        "resultant_at_average_ge_0_5": false,
+        "ambiguity_clearance_positive": true,
+        "minimum_macrotiles": true,
+        "tile_mad_le_0_01_px": false,
+        "admitted": false
+      }
+    },
+    {
+      "block_index_zero_based": 1,
+      "block_index_one_based": 2,
+      "range_x_half_open": [
+        3967,
+        6392
+      ],
+      "N_full": 303125,
+      "annotation_common_support": 303125,
+      "four_band_finite_nonzero_support": 301287,
+      "common_physical_support": 301287,
+      "SNAP_top_5x5_gamma_gt_0_3_positive_weight_count_full_N": 149922,
+      "eligible_weighted_physical_samples": 149106,
+      "sum_raw_linear_weights_on_physical_support": 67281.44363758866,
+      "raw_weights_normalized": false,
+      "source_replay_average_correction_px": -0.003109779960931741,
+      "maximum_resultant_correction_px_within_prior": 0.021999999998497766,
+      "maximum_resultant_within_prior": 0.07074166845577978,
+      "resultant_at_source_replay_average": 0.07074032377424057,
+      "ambiguity_limit_px": 0.05963197855930623,
+      "preregistered_prior_half_width_px": 0.022,
+      "historical_logged_shift_px_same_old_rectangle": -0.019878,
+      "tile_uncertainty": {
+        "tile_shape_lines_samples": [
+          25,
+          242
+        ],
+        "used_macrotiles": 50,
+        "median_tile_correction_px": -0.0035778442922031473,
+        "median_absolute_tile_deviation_about_average_px": 0.003953748356167121,
+        "spatial_tile_bootstrap_95_interval_px": [
+          -0.006338809809452986,
+          0.0023967536790077872
+        ],
+        "interpretation": "exploratory spatial repeatability; not calibrated independent-sample confidence interval"
+      },
+      "admission": {
+        "in_preregistered_pool": true,
+        "minimum_samples": true,
+        "resultant_at_average_ge_0_5": false,
+        "ambiguity_clearance_positive": true,
+        "minimum_macrotiles": true,
+        "tile_mad_le_0_01_px": true,
+        "admitted": false
+      }
+    },
+    {
+      "block_index_zero_based": 2,
+      "block_index_one_based": 3,
+      "range_x_half_open": [
+        6392,
+        8817
+      ],
+      "N_full": 303125,
+      "annotation_common_support": 303125,
+      "four_band_finite_nonzero_support": 302270,
+      "common_physical_support": 302270,
+      "SNAP_top_5x5_gamma_gt_0_3_positive_weight_count_full_N": 153858,
+      "eligible_weighted_physical_samples": 153492,
+      "sum_raw_linear_weights_on_physical_support": 67608.82231445063,
+      "raw_weights_normalized": false,
+      "source_replay_average_correction_px": -0.0030272732174576674,
+      "maximum_resultant_correction_px_within_prior": 0.021999999998497766,
+      "maximum_resultant_within_prior": 0.04111788175537328,
+      "resultant_at_source_replay_average": 0.041114479581019665,
+      "ambiguity_limit_px": 0.05991304264403809,
+      "preregistered_prior_half_width_px": 0.022,
+      "historical_logged_shift_px_same_old_rectangle": -0.024084,
+      "tile_uncertainty": {
+        "tile_shape_lines_samples": [
+          25,
+          242
+        ],
+        "used_macrotiles": 50,
+        "median_tile_correction_px": -0.002514734617287933,
+        "median_absolute_tile_deviation_about_average_px": 0.004604843836617735,
+        "spatial_tile_bootstrap_95_interval_px": [
+          -0.006773896984215833,
+          -0.00032699271271332273
+        ],
+        "interpretation": "exploratory spatial repeatability; not calibrated independent-sample confidence interval"
+      },
+      "admission": {
+        "in_preregistered_pool": true,
+        "minimum_samples": true,
+        "resultant_at_average_ge_0_5": false,
+        "ambiguity_clearance_positive": true,
+        "minimum_macrotiles": true,
+        "tile_mad_le_0_01_px": true,
+        "admitted": false
+      }
+    },
+    {
+      "block_index_zero_based": 3,
+      "block_index_one_based": 4,
+      "range_x_half_open": [
+        8817,
+        11242
+      ],
+      "N_full": 303125,
+      "annotation_common_support": 303125,
+      "four_band_finite_nonzero_support": 302533,
+      "common_physical_support": 302533,
+      "SNAP_top_5x5_gamma_gt_0_3_positive_weight_count_full_N": 160879,
+      "eligible_weighted_physical_samples": 160605,
+      "sum_raw_linear_weights_on_physical_support": 71554.69112297977,
+      "raw_weights_normalized": false,
+      "source_replay_average_correction_px": -0.0029727168808532612,
+      "maximum_resultant_correction_px_within_prior": 0.021999999998497766,
+      "maximum_resultant_within_prior": 0.050565074539499266,
+      "resultant_at_source_replay_average": 0.050562458098528544,
+      "ambiguity_limit_px": 0.060194377386052496,
+      "preregistered_prior_half_width_px": 0.022,
+      "historical_logged_shift_px_same_old_rectangle": -0.024963,
+      "tile_uncertainty": {
+        "tile_shape_lines_samples": [
+          25,
+          242
+        ],
+        "used_macrotiles": 50,
+        "median_tile_correction_px": -0.0032494675268559,
+        "median_absolute_tile_deviation_about_average_px": 0.004470947752180528,
+        "spatial_tile_bootstrap_95_interval_px": [
+          -0.0045187270299039736,
+          0.001201005440196169
+        ],
+        "interpretation": "exploratory spatial repeatability; not calibrated independent-sample confidence interval"
+      },
+      "admission": {
+        "in_preregistered_pool": true,
+        "minimum_samples": true,
+        "resultant_at_average_ge_0_5": false,
+        "ambiguity_clearance_positive": true,
+        "minimum_macrotiles": true,
+        "tile_mad_le_0_01_px": true,
+        "admitted": false
+      }
+    },
+    {
+      "block_index_zero_based": 4,
+      "block_index_one_based": 5,
+      "range_x_half_open": [
+        11242,
+        13667
+      ],
+      "N_full": 303125,
+      "annotation_common_support": 303125,
+      "four_band_finite_nonzero_support": 302416,
+      "common_physical_support": 302416,
+      "SNAP_top_5x5_gamma_gt_0_3_positive_weight_count_full_N": 156843,
+      "eligible_weighted_physical_samples": 156529,
+      "sum_raw_linear_weights_on_physical_support": 69829.8403502416,
+      "raw_weights_normalized": false,
+      "source_replay_average_correction_px": -0.004253862174609311,
+      "maximum_resultant_correction_px_within_prior": 0.021999999998497766,
+      "maximum_resultant_within_prior": 0.05193778047847295,
+      "resultant_at_source_replay_average": 0.05193601718765044,
+      "ambiguity_limit_px": 0.06047591388655445,
+      "preregistered_prior_half_width_px": 0.022,
+      "historical_logged_shift_px_same_old_rectangle": -0.023338,
+      "tile_uncertainty": {
+        "tile_shape_lines_samples": [
+          25,
+          242
+        ],
+        "used_macrotiles": 50,
+        "median_tile_correction_px": -0.004491223564475656,
+        "median_absolute_tile_deviation_about_average_px": 0.005067040471340287,
+        "spatial_tile_bootstrap_95_interval_px": [
+          -0.008445583290450186,
+          -0.0022572310130971533
+        ],
+        "interpretation": "exploratory spatial repeatability; not calibrated independent-sample confidence interval"
+      },
+      "admission": {
+        "in_preregistered_pool": false,
+        "minimum_samples": true,
+        "resultant_at_average_ge_0_5": false,
+        "ambiguity_clearance_positive": true,
+        "minimum_macrotiles": true,
+        "tile_mad_le_0_01_px": true,
+        "admitted": false
+      }
+    },
+    {
+      "block_index_zero_based": 5,
+      "block_index_one_based": 6,
+      "range_x_half_open": [
+        13667,
+        16092
+      ],
+      "N_full": 303125,
+      "annotation_common_support": 303125,
+      "four_band_finite_nonzero_support": 302777,
+      "common_physical_support": 302777,
+      "SNAP_top_5x5_gamma_gt_0_3_positive_weight_count_full_N": 186709,
+      "eligible_weighted_physical_samples": 186505,
+      "sum_raw_linear_weights_on_physical_support": 92406.94321976617,
+      "raw_weights_normalized": false,
+      "source_replay_average_correction_px": -0.0035774279484763996,
+      "maximum_resultant_correction_px_within_prior": -0.021999999998497766,
+      "maximum_resultant_within_prior": 0.11650773423956995,
+      "resultant_at_source_replay_average": 0.11650643771125627,
+      "ambiguity_limit_px": 0.06075758123891646,
+      "preregistered_prior_half_width_px": 0.022,
+      "historical_logged_shift_px_same_old_rectangle": -0.013301,
+      "tile_uncertainty": {
+        "tile_shape_lines_samples": [
+          25,
+          242
+        ],
+        "used_macrotiles": 51,
+        "median_tile_correction_px": -0.003886194175707189,
+        "median_absolute_tile_deviation_about_average_px": 0.002551906403773479,
+        "spatial_tile_bootstrap_95_interval_px": [
+          -0.006280422450740051,
+          -0.002655079607965887
+        ],
+        "interpretation": "exploratory spatial repeatability; not calibrated independent-sample confidence interval"
+      },
+      "admission": {
+        "in_preregistered_pool": true,
+        "minimum_samples": true,
+        "resultant_at_average_ge_0_5": false,
+        "ambiguity_clearance_positive": true,
+        "minimum_macrotiles": true,
+        "tile_mad_le_0_01_px": true,
+        "admitted": false
+      }
+    },
+    {
+      "block_index_zero_based": 6,
+      "block_index_one_based": 7,
+      "range_x_half_open": [
+        16092,
+        18517
+      ],
+      "N_full": 303125,
+      "annotation_common_support": 303125,
+      "four_band_finite_nonzero_support": 302820,
+      "common_physical_support": 302820,
+      "SNAP_top_5x5_gamma_gt_0_3_positive_weight_count_full_N": 195289,
+      "eligible_weighted_physical_samples": 195099,
+      "sum_raw_linear_weights_on_physical_support": 92264.06072573698,
+      "raw_weights_normalized": false,
+      "source_replay_average_correction_px": -0.004062416179069613,
+      "maximum_resultant_correction_px_within_prior": 0.021999999998497766,
+      "maximum_resultant_within_prior": 0.08758254585515995,
+      "resultant_at_source_replay_average": 0.08758176017418373,
+      "ambiguity_limit_px": 0.0610393065228732,
+      "preregistered_prior_half_width_px": 0.022,
+      "historical_logged_shift_px_same_old_rectangle": -0.013568,
+      "tile_uncertainty": {
+        "tile_shape_lines_samples": [
+          25,
+          242
+        ],
+        "used_macrotiles": 51,
+        "median_tile_correction_px": -0.004604495195679974,
+        "median_absolute_tile_deviation_about_average_px": 0.0018391871766557629,
+        "spatial_tile_bootstrap_95_interval_px": [
+          -0.007001621836099774,
+          -0.003772992827214585
+        ],
+        "interpretation": "exploratory spatial repeatability; not calibrated independent-sample confidence interval"
+      },
+      "admission": {
+        "in_preregistered_pool": true,
+        "minimum_samples": true,
+        "resultant_at_average_ge_0_5": false,
+        "ambiguity_clearance_positive": true,
+        "minimum_macrotiles": true,
+        "tile_mad_le_0_01_px": true,
+        "admitted": false
+      }
+    },
+    {
+      "block_index_zero_based": 7,
+      "block_index_one_based": 8,
+      "range_x_half_open": [
+        18517,
+        20942
+      ],
+      "N_full": 303125,
+      "annotation_common_support": 303125,
+      "four_band_finite_nonzero_support": 302855,
+      "common_physical_support": 302855,
+      "SNAP_top_5x5_gamma_gt_0_3_positive_weight_count_full_N": 185066,
+      "eligible_weighted_physical_samples": 184910,
+      "sum_raw_linear_weights_on_physical_support": 86188.40234706068,
+      "raw_weights_normalized": false,
+      "source_replay_average_correction_px": -0.004002523463997396,
+      "maximum_resultant_correction_px_within_prior": -0.021999999998497766,
+      "maximum_resultant_within_prior": 0.08738417593784534,
+      "resultant_at_source_replay_average": 0.08738311053159234,
+      "ambiguity_limit_px": 0.06132101480119612,
+      "preregistered_prior_half_width_px": 0.022,
+      "historical_logged_shift_px_same_old_rectangle": -0.016857,
+      "tile_uncertainty": {
+        "tile_shape_lines_samples": [
+          25,
+          242
+        ],
+        "used_macrotiles": 52,
+        "median_tile_correction_px": -0.0035798095926080162,
+        "median_absolute_tile_deviation_about_average_px": 0.002934653612030431,
+        "spatial_tile_bootstrap_95_interval_px": [
+          -0.004798504620044716,
+          -0.002381457322816093
+        ],
+        "interpretation": "exploratory spatial repeatability; not calibrated independent-sample confidence interval"
+      },
+      "admission": {
+        "in_preregistered_pool": true,
+        "minimum_samples": true,
+        "resultant_at_average_ge_0_5": false,
+        "ambiguity_clearance_positive": true,
+        "minimum_macrotiles": true,
+        "tile_mad_le_0_01_px": true,
+        "admitted": false
+      }
+    },
+    {
+      "block_index_zero_based": 8,
+      "block_index_one_based": 9,
+      "range_x_half_open": [
+        20942,
+        23367
+      ],
+      "N_full": 303125,
+      "annotation_common_support": 303125,
+      "four_band_finite_nonzero_support": 302432,
+      "common_physical_support": 302432,
+      "SNAP_top_5x5_gamma_gt_0_3_positive_weight_count_full_N": 176356,
+      "eligible_weighted_physical_samples": 176010,
+      "sum_raw_linear_weights_on_physical_support": 82787.22185299383,
+      "raw_weights_normalized": false,
+      "source_replay_average_correction_px": -0.004523778918701377,
+      "maximum_resultant_correction_px_within_prior": 0.021999999998497766,
+      "maximum_resultant_within_prior": 0.10253841425115585,
+      "resultant_at_source_replay_average": 0.1025321999716638,
+      "ambiguity_limit_px": 0.06160262911897385,
+      "preregistered_prior_half_width_px": 0.022,
+      "historical_logged_shift_px_same_old_rectangle": -0.016145,
+      "tile_uncertainty": {
+        "tile_shape_lines_samples": [
+          25,
+          242
+        ],
+        "used_macrotiles": 51,
+        "median_tile_correction_px": -0.0045851903285850865,
+        "median_absolute_tile_deviation_about_average_px": 0.0026451860013168302,
+        "spatial_tile_bootstrap_95_interval_px": [
+          -0.006558223174737039,
+          -0.001718768322962163
+        ],
+        "interpretation": "exploratory spatial repeatability; not calibrated independent-sample confidence interval"
+      },
+      "admission": {
+        "in_preregistered_pool": true,
+        "minimum_samples": true,
+        "resultant_at_average_ge_0_5": false,
+        "ambiguity_clearance_positive": true,
+        "minimum_macrotiles": true,
+        "tile_mad_le_0_01_px": true,
+        "admitted": false
+      }
+    },
+    {
+      "block_index_zero_based": 9,
+      "block_index_one_based": 10,
+      "range_x_half_open": [
+        23367,
+        25792
+      ],
+      "N_full": 303125,
+      "annotation_common_support": 303125,
+      "four_band_finite_nonzero_support": 249646,
+      "common_physical_support": 249646,
+      "SNAP_top_5x5_gamma_gt_0_3_positive_weight_count_full_N": 167364,
+      "eligible_weighted_physical_samples": 166926,
+      "sum_raw_linear_weights_on_physical_support": 83329.15863370092,
+      "raw_weights_normalized": false,
+      "source_replay_average_correction_px": -0.0036976728961968255,
+      "maximum_resultant_correction_px_within_prior": -0.021999999998497766,
+      "maximum_resultant_within_prior": 0.13266232139131579,
+      "resultant_at_source_replay_average": 0.13266047658038582,
+      "ambiguity_limit_px": 0.061884070505624854,
+      "preregistered_prior_half_width_px": 0.022,
+      "historical_logged_shift_px_same_old_rectangle": -0.016939,
+      "tile_uncertainty": {
+        "tile_shape_lines_samples": [
+          25,
+          242
+        ],
+        "used_macrotiles": 45,
+        "median_tile_correction_px": -0.00342089990298911,
+        "median_absolute_tile_deviation_about_average_px": 0.0016816842822908423,
+        "spatial_tile_bootstrap_95_interval_px": [
+          -0.006212472999807983,
+          -0.001451594394347728
+        ],
+        "interpretation": "exploratory spatial repeatability; not calibrated independent-sample confidence interval"
+      },
+      "admission": {
+        "in_preregistered_pool": true,
+        "minimum_samples": true,
+        "resultant_at_average_ge_0_5": false,
+        "ambiguity_clearance_positive": true,
+        "minimum_macrotiles": true,
+        "tile_mad_le_0_01_px": true,
+        "admitted": false
+      }
+    }
+  ],
+  "selected_candidates": [],
+  "decision": "DATA_BLOCKED",
+  "scientific_acceptance": false,
+  "limits": [
+    "Read-only external product screening, not a new SNAP operator execution.",
+    "The pre-ESD product's nonzero source samples do not provide the absent explicit secondary interpolation-validity mask.",
+    "The installed SNAP JAR is not cryptographically mapped to the pinned source snapshot.",
+    "Tile bootstrap intervals summarize spatial repeatability and are not calibrated independent-pixel uncertainty."
+  ]
+}

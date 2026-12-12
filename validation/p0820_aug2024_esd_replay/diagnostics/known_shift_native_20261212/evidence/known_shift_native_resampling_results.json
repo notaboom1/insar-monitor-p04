@@ -1,0 +1,883 @@
+{
+  "schema": "p0820-native-known-shift-results/1",
+  "preregistration": {
+    "path": "C:\\Users\\\u042e\u0440\u0447\u0435\u043d\u043a\u043e \u041c\u0438\u043a\u043e\u043b\u0430\\Downloads\\insar_monitor_codex_handoff\\p0820_known_shift_work_20261212\\known_shift_preregistration.json",
+    "sha256": "29c32af3757477364a96f877f3123f688dcc3e36bbcc5f53a25a227135d28292",
+    "values": {
+      "schema": "p0820-native-resampling-known-shift/1",
+      "created_local": "2026-12-12",
+      "mode": "synthetic_known_truth_native_resampling_pipeline",
+      "purpose": "Exercise analytic TOPS SLC generation -> native resampling -> overlap IFG -> finite-difference sensitivity -> production ESD fit -> apply correction through native resampling -> residual ESD measurement.",
+      "truth_source": "Independent closed-form analytic TOPS carrier and a preregistered coordinate perturbation; expected shift is not generated from sample_burst or estimate_esd.",
+      "pixel_convention": {
+        "coordinate": "zero-based burst-local azimuth sample coordinate",
+        "positive_shift": "query the secondary at later burst-local rows",
+        "reported_estimate": "correction to add to the secondary sampling coordinate",
+        "expected_correction_rule": "negative of injected sampling offset"
+      },
+      "native_backend": "required; any Python fallback is a failed control",
+      "resampler": {
+        "name": "resample_tops",
+        "kernel": "lanczos",
+        "half_width": 4,
+        "speed_m_s": 7500.0,
+        "azimuth_interval_s": 0.0020555563,
+        "steering_rate": 0.017,
+        "wavelength_m": 0.05546576,
+        "fm_rate_top_hz_s": -2300.0,
+        "fm_rate_bottom_hz_s": -2300.0,
+        "doppler_hz": 0.0,
+        "raster_shape_lines_samples": [
+          256,
+          80
+        ],
+        "output_shape": [
+          48,
+          61
+        ],
+        "top_output_rows": [
+          198,
+          246
+        ],
+        "bottom_output_rows": [
+          10,
+          58
+        ],
+        "output_columns": [
+          8,
+          69
+        ],
+        "coherence_window": [
+          3,
+          3
+        ],
+        "coherence_min_samples": 3
+      },
+      "injected_secondary_sampling_offsets_px": [
+        0.0,
+        -0.002,
+        0.002,
+        -0.005,
+        0.005,
+        -0.01,
+        0.01
+      ],
+      "production_esd_gates": {
+        "maximum_shift_prior_half_width_px": 0.012,
+        "minimum_coherence": 0.3,
+        "minimum_samples": 32,
+        "production_minimum_resultant": 0.5,
+        "ambiguity": "prior half-width must be strictly less than pi/max(abs(eligible sensitivity))",
+        "total_correction_error_max_px": 0.001,
+        "post_resampling_residual_correction_max_px": 0.001,
+        "sign": "for each nonzero injected offset, estimated correction must have the opposite sign"
+      },
+      "finite_difference": {
+        "eps_px": 0.002,
+        "half_eps_px": 0.001,
+        "save_dd_and_common_support_at": [
+          -0.002,
+          -0.001,
+          0.001,
+          0.002
+        ],
+        "sensitivity_comparison": "central wrapped phase derivative of top IFG * conjugate(bottom IFG)",
+        "analytic_sensitivity": "difference of independently calculated derivatives of the closed-form carrier phase at the paired top and bottom burst-local rows",
+        "max_abs_eps_vs_half_eps_difference_rad_per_px": 0.02,
+        "max_abs_sensitivity_error_vs_analytic_rad_per_px": 0.02,
+        "near_zero_policy": "retain input samples and support; report sensitivity instability for exact/near zeros; production IFG/coherence/ESD masks must exclude unsupported zero-power samples without altering the fixed support after inspection"
+      },
+      "synthetic_signal": {
+        "model": "positive real analytic range-only reflectivity times independently evaluated quadratic TOPS carrier; no random seed",
+        "near_zero_source_columns": [
+          44,
+          50
+        ],
+        "exact_zero_source_columns": [
+          54,
+          58
+        ],
+        "truth_is_independent_of_production_resampler": true
+      },
+      "scope_limit": "Synthetic algorithmic control only. It does not establish real-scene geometry/coregistration, phase accuracy, coherence equivalence, unwrapping, or scientific acceptance."
+    }
+  },
+  "provenance": {
+    "checkout": {
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04",
+      "head": "223e14f180e70167afed1762796f44a54824234c",
+      "status_before_known_shift_run": [
+        " M docs/REVIEW_PROGRESS.md",
+        "?? reports/swepos-native-diagnostics-20261210/",
+        "?? reports/swepos-real-data-20261209/",
+        "?? validation_data/"
+      ],
+      "tracked_diff_sha256": "d8d5b0b904c3a09ee30b368cfff26808818f5b225c12974744b3eecdf71c3397"
+    },
+    "loaded_modules": {
+      "isce2_s1.coregistration": {
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\src\\isce2_s1\\coregistration.py",
+        "sha256": "4c22f67fc4c0a08945450ab4eebb72c4ef32ff68a7c9f1d312f92452ad3ba283"
+      },
+      "isce2_s1.geometry": {
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\src\\isce2_s1\\geometry.py",
+        "sha256": "6d2d4b751f3d5e3a20a066d880299d0215c912823edef7b5bd6367bab534b15c"
+      },
+      "isce2_s1.esd": {
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\src\\isce2_s1\\esd.py",
+        "sha256": "2b6f6d51882e1efb285541cf5dc83e1215db1c46e2201cf870864f0fc9538a31"
+      },
+      "isce2_s1.phase": {
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\src\\isce2_s1\\phase.py",
+        "sha256": "ddb34083454b4ad2eff54e050ba1c1e8917c5fbaae7bac697daef1e91af927b3"
+      },
+      "isce2_s1.filtering": {
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\src\\isce2_s1\\filtering.py",
+        "sha256": "ca15599ee555476a85e9e5e2840b836245683d897c8202381a6e14e4add8b24e"
+      },
+      "isce2_s1._native": {
+        "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\src\\isce2_s1\\_native.py",
+        "sha256": "a0826cd45c6592dcf707644c46db4705e4ccd474b012b1f9aba19dce6a4c1d83"
+      }
+    },
+    "native_library": {
+      "info": {
+        "available": true,
+        "backend": "native",
+        "version": "isce2-s1-native/0.3.0;abi=1"
+      },
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\src\\isce2_s1\\lib\\isce2_s1_native.dll",
+      "sha256": "69f6a7f6e75ca715af6b0703ea0500a4a099e85ff8bf0b1acd1ed44867ebeb00"
+    },
+    "runtime": {
+      "version": "3.12.16 (main, Oct 26 2026, 14:10:56) [MSC v.1944 64 bit (AMD64)]",
+      "executable": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.venv312\\Scripts\\python.exe",
+      "numpy": "2.3.5",
+      "pythonpath": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\src"
+    }
+  },
+  "truth": "Injected coordinate offset is fixed before execution; independent analytic SLC generator uses the closed-form TOPS carrier and deterministic range-only reflectivity.",
+  "pipeline": "complex analytic source -> actual native resample_tops -> overlap ref*conj(sec) IFGs -> DD -> central FD k at eps and eps/2 -> production estimate_esd/esd_preflight -> add correction to coordinate and re-run native resample_tops -> residual ESD measurement",
+  "npz": {
+    "path": "C:\\Users\\\u042e\u0440\u0447\u0435\u043d\u043a\u043e \u041c\u0438\u043a\u043e\u043b\u0430\\Downloads\\insar_monitor_codex_handoff\\p0820_known_shift_work_20261212\\native_known_shift_run_v1\\known_shift_native_resampling_arrays.npz",
+    "sha256": "dd92f20d4843aa7df206e999a6116a57430cc9ae2f2a3477f19dd04b6e7444af",
+    "size_bytes": 306433,
+    "keys": [
+      "analytic_sensitivity_rad_per_px",
+      "bottom_rows",
+      "case_0_base_coherence",
+      "case_0_base_dd",
+      "case_0_base_raw_weights",
+      "case_0_base_valid",
+      "case_0_corrected_dd",
+      "case_0_corrected_fd_dd",
+      "case_0_corrected_fd_support",
+      "case_0_corrected_valid",
+      "case_0_fd_common_support",
+      "case_0_fd_dd",
+      "case_0_fd_eps_k",
+      "case_0_fd_half_eps_k",
+      "case_0_fd_support",
+      "case_1_base_coherence",
+      "case_1_base_dd",
+      "case_1_base_raw_weights",
+      "case_1_base_valid",
+      "case_1_corrected_dd",
+      "case_1_corrected_fd_dd",
+      "case_1_corrected_fd_support",
+      "case_1_corrected_valid",
+      "case_1_fd_common_support",
+      "case_1_fd_dd",
+      "case_1_fd_eps_k",
+      "case_1_fd_half_eps_k",
+      "case_1_fd_support",
+      "case_2_base_coherence",
+      "case_2_base_dd",
+      "case_2_base_raw_weights",
+      "case_2_base_valid",
+      "case_2_corrected_dd",
+      "case_2_corrected_fd_dd",
+      "case_2_corrected_fd_support",
+      "case_2_corrected_valid",
+      "case_2_fd_common_support",
+      "case_2_fd_dd",
+      "case_2_fd_eps_k",
+      "case_2_fd_half_eps_k",
+      "case_2_fd_support",
+      "case_3_base_coherence",
+      "case_3_base_dd",
+      "case_3_base_raw_weights",
+      "case_3_base_valid",
+      "case_3_corrected_dd",
+      "case_3_corrected_fd_dd",
+      "case_3_corrected_fd_support",
+      "case_3_corrected_valid",
+      "case_3_fd_common_support",
+      "case_3_fd_dd",
+      "case_3_fd_eps_k",
+      "case_3_fd_half_eps_k",
+      "case_3_fd_support",
+      "case_4_base_coherence",
+      "case_4_base_dd",
+      "case_4_base_raw_weights",
+      "case_4_base_valid",
+      "case_4_corrected_dd",
+      "case_4_corrected_fd_dd",
+      "case_4_corrected_fd_support",
+      "case_4_corrected_valid",
+      "case_4_fd_common_support",
+      "case_4_fd_dd",
+      "case_4_fd_eps_k",
+      "case_4_fd_half_eps_k",
+      "case_4_fd_support",
+      "case_5_base_coherence",
+      "case_5_base_dd",
+      "case_5_base_raw_weights",
+      "case_5_base_valid",
+      "case_5_corrected_dd",
+      "case_5_corrected_fd_dd",
+      "case_5_corrected_fd_support",
+      "case_5_corrected_valid",
+      "case_5_fd_common_support",
+      "case_5_fd_dd",
+      "case_5_fd_eps_k",
+      "case_5_fd_half_eps_k",
+      "case_5_fd_support",
+      "case_6_base_coherence",
+      "case_6_base_dd",
+      "case_6_base_raw_weights",
+      "case_6_base_valid",
+      "case_6_corrected_dd",
+      "case_6_corrected_fd_dd",
+      "case_6_corrected_fd_support",
+      "case_6_corrected_valid",
+      "case_6_fd_common_support",
+      "case_6_fd_dd",
+      "case_6_fd_eps_k",
+      "case_6_fd_half_eps_k",
+      "case_6_fd_support",
+      "columns",
+      "source_bottom_iq",
+      "source_top_iq",
+      "top_rows"
+    ]
+  },
+  "cases": [
+    {
+      "injected_secondary_sampling_offset_px": 0.0,
+      "expected_total_correction_px": -0.0,
+      "obtained_total_correction_px": -2.3404556740365517e-20,
+      "total_correction_error_px": 2.3404556740365517e-20,
+      "shift_after_applying_estimate_px": -2.3404556740365517e-20,
+      "residual_measurement_correction_px": -2.3404556740365517e-20,
+      "residual_measurement_error_px": 2.3404556740365517e-20,
+      "initial": {
+        "samples": 2688,
+        "valid_common_support": 2784,
+        "zero_iq_or_ifg_exclusions": 96,
+        "coherence_eligible": 2826,
+        "resultant": 1.0,
+        "ambiguity_limit_px": 0.4105433817587746,
+        "prior_half_width_px": 0.012,
+        "std_px": 0.0,
+        "standard_error_px": 0.0,
+        "preflight": {
+          "sampled_samples": 2928,
+          "valid_support_samples": 2784,
+          "nonzero_finite_interferogram_samples": 2688,
+          "sensitivity_supported_samples": 2688,
+          "eligible_samples": 2688,
+          "minimum_samples": 32,
+          "sensitivity_abs_rad_per_pixel": {
+            "minimum": 7.651571273803711,
+            "p05": 7.651583194732666,
+            "median": 7.651600360870361,
+            "p95": 7.652279376983643,
+            "p99": 7.652279376983643,
+            "maximum": 7.652279376983643
+          },
+          "ambiguity_limit_pixels": 0.4105433817587746,
+          "support_sufficient": true,
+          "prior_half_width_pixels": 0.012,
+          "ambiguity_clearance_pixels": 0.3985433817587746,
+          "prior_unambiguous": true
+        },
+        "analytic_sensitivity_median_rad_per_px": -7.651598245281508,
+        "fd_eps_sensitivity_median_rad_per_px": -7.651600360870361,
+        "fd_half_eps_sensitivity_median_rad_per_px": -7.651594638824463,
+        "fd_eps_vs_half_eps_max_error_rad_per_px": 0.0008883476257324219,
+        "fd_vs_analytic_max_error_rad_per_px": 0.0006811317021355734,
+        "near_zero_column_eligible_count": 336,
+        "exact_zero_column_eligible_count": 0,
+        "production_gates_pass": true,
+        "ambiguity_pass": true
+      },
+      "corrected": {
+        "samples": 2688,
+        "valid_common_support": 2784,
+        "coherence_eligible": 2826,
+        "resultant": 1.0,
+        "ambiguity_limit_px": 0.4105433817587746,
+        "preflight": {
+          "sampled_samples": 2928,
+          "valid_support_samples": 2784,
+          "nonzero_finite_interferogram_samples": 2688,
+          "sensitivity_supported_samples": 2688,
+          "eligible_samples": 2688,
+          "minimum_samples": 32,
+          "sensitivity_abs_rad_per_pixel": {
+            "minimum": 7.651571273803711,
+            "p05": 7.651583194732666,
+            "median": 7.651600360870361,
+            "p95": 7.652279376983643,
+            "p99": 7.652279376983643,
+            "maximum": 7.652279376983643
+          },
+          "ambiguity_limit_pixels": 0.4105433817587746,
+          "support_sufficient": true,
+          "prior_half_width_pixels": 0.012,
+          "ambiguity_clearance_pixels": 0.3985433817587746,
+          "prior_unambiguous": true
+        }
+      },
+      "checks": {
+        "sign_pass": true,
+        "correction_error_le_0_001_px": true,
+        "production_samples_resultant_ambiguity_pass": true,
+        "residual_le_0_001_px_after_native_resampling": true,
+        "fd_eps_convergence_pass": true,
+        "analytic_sensitivity_pass": true,
+        "overall_pass": true
+      }
+    },
+    {
+      "injected_secondary_sampling_offset_px": -0.002,
+      "expected_total_correction_px": 0.002,
+      "obtained_total_correction_px": 0.0019999777902009954,
+      "total_correction_error_px": 2.220979900468753e-08,
+      "shift_after_applying_estimate_px": -2.220979900468753e-08,
+      "residual_measurement_correction_px": 2.2468803701523736e-08,
+      "residual_measurement_error_px": 2.2468803701523736e-08,
+      "initial": {
+        "samples": 2688,
+        "valid_common_support": 2784,
+        "zero_iq_or_ifg_exclusions": 96,
+        "coherence_eligible": 2796,
+        "resultant": 0.9999999999998999,
+        "ambiguity_limit_px": 0.4105433817587746,
+        "prior_half_width_px": 0.012,
+        "std_px": 5.923814028392583e-08,
+        "standard_error_px": 1.1425804383445697e-09,
+        "preflight": {
+          "sampled_samples": 2928,
+          "valid_support_samples": 2784,
+          "nonzero_finite_interferogram_samples": 2688,
+          "sensitivity_supported_samples": 2688,
+          "eligible_samples": 2688,
+          "minimum_samples": 32,
+          "sensitivity_abs_rad_per_pixel": {
+            "minimum": 7.651575565338135,
+            "p05": 7.651586055755615,
+            "median": 7.651599407196045,
+            "p95": 7.652279376983643,
+            "p99": 7.652279376983643,
+            "maximum": 7.652279376983643
+          },
+          "ambiguity_limit_pixels": 0.4105433817587746,
+          "support_sufficient": true,
+          "prior_half_width_pixels": 0.012,
+          "ambiguity_clearance_pixels": 0.3985433817587746,
+          "prior_unambiguous": true
+        },
+        "analytic_sensitivity_median_rad_per_px": -7.651598245281508,
+        "fd_eps_sensitivity_median_rad_per_px": -7.651599407196045,
+        "fd_half_eps_sensitivity_median_rad_per_px": -7.651595592498779,
+        "fd_eps_vs_half_eps_max_error_rad_per_px": 0.000995635986328125,
+        "fd_vs_analytic_max_error_rad_per_px": 0.0006811317021355734,
+        "near_zero_column_eligible_count": 336,
+        "exact_zero_column_eligible_count": 0,
+        "production_gates_pass": true,
+        "ambiguity_pass": true
+      },
+      "corrected": {
+        "samples": 2688,
+        "valid_common_support": 2784,
+        "coherence_eligible": 2790,
+        "resultant": 0.9999999999999999,
+        "ambiguity_limit_px": 0.4105433817587746,
+        "preflight": {
+          "sampled_samples": 2928,
+          "valid_support_samples": 2784,
+          "nonzero_finite_interferogram_samples": 2688,
+          "sensitivity_supported_samples": 2688,
+          "eligible_samples": 2688,
+          "minimum_samples": 32,
+          "sensitivity_abs_rad_per_pixel": {
+            "minimum": 7.651569366455078,
+            "p05": 7.651583671569824,
+            "median": 7.651599407196045,
+            "p95": 7.652279376983643,
+            "p99": 7.652279376983643,
+            "maximum": 7.652279376983643
+          },
+          "ambiguity_limit_pixels": 0.4105433817587746,
+          "support_sufficient": true,
+          "prior_half_width_pixels": 0.012,
+          "ambiguity_clearance_pixels": 0.3985433817587746,
+          "prior_unambiguous": true
+        }
+      },
+      "checks": {
+        "sign_pass": true,
+        "correction_error_le_0_001_px": true,
+        "production_samples_resultant_ambiguity_pass": true,
+        "residual_le_0_001_px_after_native_resampling": true,
+        "fd_eps_convergence_pass": true,
+        "analytic_sensitivity_pass": true,
+        "overall_pass": true
+      }
+    },
+    {
+      "injected_secondary_sampling_offset_px": 0.002,
+      "expected_total_correction_px": -0.002,
+      "obtained_total_correction_px": -0.0019999778179677226,
+      "total_correction_error_px": 2.2182032277402036e-08,
+      "shift_after_applying_estimate_px": 2.2182032277402036e-08,
+      "residual_measurement_correction_px": -2.2396607738348617e-08,
+      "residual_measurement_error_px": 2.2396607738348617e-08,
+      "initial": {
+        "samples": 2688,
+        "valid_common_support": 2784,
+        "zero_iq_or_ifg_exclusions": 96,
+        "coherence_eligible": 2799,
+        "resultant": 0.9999999999999002,
+        "ambiguity_limit_px": 0.4105433817587746,
+        "prior_half_width_px": 0.012,
+        "std_px": 5.928336358318225e-08,
+        "standard_error_px": 1.1434527016605732e-09,
+        "preflight": {
+          "sampled_samples": 2928,
+          "valid_support_samples": 2784,
+          "nonzero_finite_interferogram_samples": 2688,
+          "sensitivity_supported_samples": 2688,
+          "eligible_samples": 2688,
+          "minimum_samples": 32,
+          "sensitivity_abs_rad_per_pixel": {
+            "minimum": 7.651575565338135,
+            "p05": 7.651586055755615,
+            "median": 7.651599407196045,
+            "p95": 7.652279376983643,
+            "p99": 7.652279376983643,
+            "maximum": 7.652279376983643
+          },
+          "ambiguity_limit_pixels": 0.4105433817587746,
+          "support_sufficient": true,
+          "prior_half_width_pixels": 0.012,
+          "ambiguity_clearance_pixels": 0.3985433817587746,
+          "prior_unambiguous": true
+        },
+        "analytic_sensitivity_median_rad_per_px": -7.651598245281508,
+        "fd_eps_sensitivity_median_rad_per_px": -7.651599407196045,
+        "fd_half_eps_sensitivity_median_rad_per_px": -7.651595592498779,
+        "fd_eps_vs_half_eps_max_error_rad_per_px": 0.000995635986328125,
+        "fd_vs_analytic_max_error_rad_per_px": 0.0006811317021355734,
+        "near_zero_column_eligible_count": 336,
+        "exact_zero_column_eligible_count": 0,
+        "production_gates_pass": true,
+        "ambiguity_pass": true
+      },
+      "corrected": {
+        "samples": 2688,
+        "valid_common_support": 2784,
+        "coherence_eligible": 2802,
+        "resultant": 0.9999999999999998,
+        "ambiguity_limit_px": 0.4105433817587746,
+        "preflight": {
+          "sampled_samples": 2928,
+          "valid_support_samples": 2784,
+          "nonzero_finite_interferogram_samples": 2688,
+          "sensitivity_supported_samples": 2688,
+          "eligible_samples": 2688,
+          "minimum_samples": 32,
+          "sensitivity_abs_rad_per_pixel": {
+            "minimum": 7.651569366455078,
+            "p05": 7.651583671569824,
+            "median": 7.651599407196045,
+            "p95": 7.652279376983643,
+            "p99": 7.652279376983643,
+            "maximum": 7.652279376983643
+          },
+          "ambiguity_limit_pixels": 0.4105433817587746,
+          "support_sufficient": true,
+          "prior_half_width_pixels": 0.012,
+          "ambiguity_clearance_pixels": 0.3985433817587746,
+          "prior_unambiguous": true
+        }
+      },
+      "checks": {
+        "sign_pass": true,
+        "correction_error_le_0_001_px": true,
+        "production_samples_resultant_ambiguity_pass": true,
+        "residual_le_0_001_px_after_native_resampling": true,
+        "fd_eps_convergence_pass": true,
+        "analytic_sensitivity_pass": true,
+        "overall_pass": true
+      }
+    },
+    {
+      "injected_secondary_sampling_offset_px": -0.005,
+      "expected_total_correction_px": 0.005,
+      "obtained_total_correction_px": 0.005000230649209624,
+      "total_correction_error_px": 2.3064920962392876e-07,
+      "shift_after_applying_estimate_px": 2.3064920962392876e-07,
+      "residual_measurement_correction_px": -2.3084640224726753e-07,
+      "residual_measurement_error_px": 2.3084640224726753e-07,
+      "initial": {
+        "samples": 2688,
+        "valid_common_support": 2784,
+        "zero_iq_or_ifg_exclusions": 96,
+        "coherence_eligible": 2796,
+        "resultant": 0.9999999999891314,
+        "ambiguity_limit_px": 0.41057840681386576,
+        "prior_half_width_px": 0.012,
+        "std_px": 6.094542240879389e-07,
+        "standard_error_px": 1.1755103905160317e-08,
+        "preflight": {
+          "sampled_samples": 2928,
+          "valid_support_samples": 2784,
+          "nonzero_finite_interferogram_samples": 2688,
+          "sensitivity_supported_samples": 2688,
+          "eligible_samples": 2688,
+          "minimum_samples": 32,
+          "sensitivity_abs_rad_per_pixel": {
+            "minimum": 7.648777961730957,
+            "p05": 7.648777961730957,
+            "median": 7.651596546173096,
+            "p95": 7.651611804962158,
+            "p99": 7.651618003845215,
+            "maximum": 7.6516265869140625
+          },
+          "ambiguity_limit_pixels": 0.41057840681386576,
+          "support_sufficient": true,
+          "prior_half_width_pixels": 0.012,
+          "ambiguity_clearance_pixels": 0.39857840681386575,
+          "prior_unambiguous": true
+        },
+        "analytic_sensitivity_median_rad_per_px": -7.651598245281508,
+        "fd_eps_sensitivity_median_rad_per_px": -7.651596546173096,
+        "fd_half_eps_sensitivity_median_rad_per_px": -7.651597023010254,
+        "fd_eps_vs_half_eps_max_error_rad_per_px": 0.009618759155273438,
+        "fd_vs_analytic_max_error_rad_per_px": 0.00282028355055175,
+        "near_zero_column_eligible_count": 336,
+        "exact_zero_column_eligible_count": 0,
+        "production_gates_pass": true,
+        "ambiguity_pass": true
+      },
+      "corrected": {
+        "samples": 2688,
+        "valid_common_support": 2784,
+        "coherence_eligible": 2793,
+        "resultant": 0.9999999999999998,
+        "ambiguity_limit_px": 0.4105433817587746,
+        "preflight": {
+          "sampled_samples": 2928,
+          "valid_support_samples": 2784,
+          "nonzero_finite_interferogram_samples": 2688,
+          "sensitivity_supported_samples": 2688,
+          "eligible_samples": 2688,
+          "minimum_samples": 32,
+          "sensitivity_abs_rad_per_pixel": {
+            "minimum": 7.65156364440918,
+            "p05": 7.651585102081299,
+            "median": 7.651599884033203,
+            "p95": 7.652279376983643,
+            "p99": 7.652279376983643,
+            "maximum": 7.652279376983643
+          },
+          "ambiguity_limit_pixels": 0.4105433817587746,
+          "support_sufficient": true,
+          "prior_half_width_pixels": 0.012,
+          "ambiguity_clearance_pixels": 0.3985433817587746,
+          "prior_unambiguous": true
+        }
+      },
+      "checks": {
+        "sign_pass": true,
+        "correction_error_le_0_001_px": true,
+        "production_samples_resultant_ambiguity_pass": true,
+        "residual_le_0_001_px_after_native_resampling": true,
+        "fd_eps_convergence_pass": true,
+        "analytic_sensitivity_pass": true,
+        "overall_pass": true
+      }
+    },
+    {
+      "injected_secondary_sampling_offset_px": 0.005,
+      "expected_total_correction_px": -0.005,
+      "obtained_total_correction_px": -0.005000230561211801,
+      "total_correction_error_px": 2.30561211800491e-07,
+      "shift_after_applying_estimate_px": -2.30561211800491e-07,
+      "residual_measurement_correction_px": 2.3080016918457209e-07,
+      "residual_measurement_error_px": 2.3080016918457209e-07,
+      "initial": {
+        "samples": 2688,
+        "valid_common_support": 2784,
+        "zero_iq_or_ifg_exclusions": 96,
+        "coherence_eligible": 2784,
+        "resultant": 0.9999999999891352,
+        "ambiguity_limit_px": 0.41057840681386576,
+        "prior_half_width_px": 0.012,
+        "std_px": 6.093794331955359e-07,
+        "standard_error_px": 1.1753661343397373e-08,
+        "preflight": {
+          "sampled_samples": 2928,
+          "valid_support_samples": 2784,
+          "nonzero_finite_interferogram_samples": 2688,
+          "sensitivity_supported_samples": 2688,
+          "eligible_samples": 2688,
+          "minimum_samples": 32,
+          "sensitivity_abs_rad_per_pixel": {
+            "minimum": 7.648777961730957,
+            "p05": 7.648777961730957,
+            "median": 7.651596546173096,
+            "p95": 7.651611804962158,
+            "p99": 7.651618003845215,
+            "maximum": 7.6516265869140625
+          },
+          "ambiguity_limit_pixels": 0.41057840681386576,
+          "support_sufficient": true,
+          "prior_half_width_pixels": 0.012,
+          "ambiguity_clearance_pixels": 0.39857840681386575,
+          "prior_unambiguous": true
+        },
+        "analytic_sensitivity_median_rad_per_px": -7.651598245281508,
+        "fd_eps_sensitivity_median_rad_per_px": -7.651596546173096,
+        "fd_half_eps_sensitivity_median_rad_per_px": -7.651597023010254,
+        "fd_eps_vs_half_eps_max_error_rad_per_px": 0.009618759155273438,
+        "fd_vs_analytic_max_error_rad_per_px": 0.00282028355055175,
+        "near_zero_column_eligible_count": 336,
+        "exact_zero_column_eligible_count": 0,
+        "production_gates_pass": true,
+        "ambiguity_pass": true
+      },
+      "corrected": {
+        "samples": 2688,
+        "valid_common_support": 2784,
+        "coherence_eligible": 2799,
+        "resultant": 0.9999999999999997,
+        "ambiguity_limit_px": 0.4105433817587746,
+        "preflight": {
+          "sampled_samples": 2928,
+          "valid_support_samples": 2784,
+          "nonzero_finite_interferogram_samples": 2688,
+          "sensitivity_supported_samples": 2688,
+          "eligible_samples": 2688,
+          "minimum_samples": 32,
+          "sensitivity_abs_rad_per_pixel": {
+            "minimum": 7.651564598083496,
+            "p05": 7.651584625244141,
+            "median": 7.651599884033203,
+            "p95": 7.652279376983643,
+            "p99": 7.652279376983643,
+            "maximum": 7.652279376983643
+          },
+          "ambiguity_limit_pixels": 0.4105433817587746,
+          "support_sufficient": true,
+          "prior_half_width_pixels": 0.012,
+          "ambiguity_clearance_pixels": 0.3985433817587746,
+          "prior_unambiguous": true
+        }
+      },
+      "checks": {
+        "sign_pass": true,
+        "correction_error_le_0_001_px": true,
+        "production_samples_resultant_ambiguity_pass": true,
+        "residual_le_0_001_px_after_native_resampling": true,
+        "fd_eps_convergence_pass": true,
+        "analytic_sensitivity_pass": true,
+        "overall_pass": true
+      }
+    },
+    {
+      "injected_secondary_sampling_offset_px": -0.01,
+      "expected_total_correction_px": 0.01,
+      "obtained_total_correction_px": 0.009999889402336124,
+      "total_correction_error_px": 1.1059766387606917e-07,
+      "shift_after_applying_estimate_px": -1.1059766387606917e-07,
+      "residual_measurement_correction_px": 1.106515652407716e-07,
+      "residual_measurement_error_px": 1.106515652407716e-07,
+      "initial": {
+        "samples": 2688,
+        "valid_common_support": 2784,
+        "zero_iq_or_ifg_exclusions": 96,
+        "coherence_eligible": 2787,
+        "resultant": 0.9999999999974539,
+        "ambiguity_limit_px": 0.4105433817587746,
+        "prior_half_width_px": 0.012,
+        "std_px": 2.949900169782654e-07,
+        "standard_error_px": 5.689743487827691e-09,
+        "preflight": {
+          "sampled_samples": 2928,
+          "valid_support_samples": 2784,
+          "nonzero_finite_interferogram_samples": 2688,
+          "sensitivity_supported_samples": 2688,
+          "eligible_samples": 2688,
+          "minimum_samples": 32,
+          "sensitivity_abs_rad_per_pixel": {
+            "minimum": 7.6515703201293945,
+            "p05": 7.651584625244141,
+            "median": 7.6515984535217285,
+            "p95": 7.652279376983643,
+            "p99": 7.652279376983643,
+            "maximum": 7.652279376983643
+          },
+          "ambiguity_limit_pixels": 0.4105433817587746,
+          "support_sufficient": true,
+          "prior_half_width_pixels": 0.012,
+          "ambiguity_clearance_pixels": 0.3985433817587746,
+          "prior_unambiguous": true
+        },
+        "analytic_sensitivity_median_rad_per_px": -7.651598245281508,
+        "fd_eps_sensitivity_median_rad_per_px": -7.6515984535217285,
+        "fd_half_eps_sensitivity_median_rad_per_px": -7.651594638824463,
+        "fd_eps_vs_half_eps_max_error_rad_per_px": 0.0008883476257324219,
+        "fd_vs_analytic_max_error_rad_per_px": 0.0006811317021355734,
+        "near_zero_column_eligible_count": 336,
+        "exact_zero_column_eligible_count": 0,
+        "production_gates_pass": true,
+        "ambiguity_pass": true
+      },
+      "corrected": {
+        "samples": 2688,
+        "valid_common_support": 2784,
+        "coherence_eligible": 2790,
+        "resultant": 0.9999999999999999,
+        "ambiguity_limit_px": 0.4105433817587746,
+        "preflight": {
+          "sampled_samples": 2928,
+          "valid_support_samples": 2784,
+          "nonzero_finite_interferogram_samples": 2688,
+          "sensitivity_supported_samples": 2688,
+          "eligible_samples": 2688,
+          "minimum_samples": 32,
+          "sensitivity_abs_rad_per_pixel": {
+            "minimum": 7.65156364440918,
+            "p05": 7.651584148406982,
+            "median": 7.651599407196045,
+            "p95": 7.652279376983643,
+            "p99": 7.652279376983643,
+            "maximum": 7.652279376983643
+          },
+          "ambiguity_limit_pixels": 0.4105433817587746,
+          "support_sufficient": true,
+          "prior_half_width_pixels": 0.012,
+          "ambiguity_clearance_pixels": 0.3985433817587746,
+          "prior_unambiguous": true
+        }
+      },
+      "checks": {
+        "sign_pass": true,
+        "correction_error_le_0_001_px": true,
+        "production_samples_resultant_ambiguity_pass": true,
+        "residual_le_0_001_px_after_native_resampling": true,
+        "fd_eps_convergence_pass": true,
+        "analytic_sensitivity_pass": true,
+        "overall_pass": true
+      }
+    },
+    {
+      "injected_secondary_sampling_offset_px": 0.01,
+      "expected_total_correction_px": -0.01,
+      "obtained_total_correction_px": -0.009999889444450861,
+      "total_correction_error_px": 1.1055554913902421e-07,
+      "shift_after_applying_estimate_px": 1.1055554913902421e-07,
+      "residual_measurement_correction_px": -1.1056205851665409e-07,
+      "residual_measurement_error_px": 1.1056205851665409e-07,
+      "initial": {
+        "samples": 2688,
+        "valid_common_support": 2784,
+        "zero_iq_or_ifg_exclusions": 96,
+        "coherence_eligible": 2799,
+        "resultant": 0.9999999999974534,
+        "ambiguity_limit_px": 0.4105433817587746,
+        "prior_half_width_px": 0.012,
+        "std_px": 2.9500991099892516e-07,
+        "standard_error_px": 5.690127202010153e-09,
+        "preflight": {
+          "sampled_samples": 2928,
+          "valid_support_samples": 2784,
+          "nonzero_finite_interferogram_samples": 2688,
+          "sensitivity_supported_samples": 2688,
+          "eligible_samples": 2688,
+          "minimum_samples": 32,
+          "sensitivity_abs_rad_per_pixel": {
+            "minimum": 7.651566505432129,
+            "p05": 7.651585102081299,
+            "median": 7.651598691940308,
+            "p95": 7.652279376983643,
+            "p99": 7.652279376983643,
+            "maximum": 7.652279376983643
+          },
+          "ambiguity_limit_pixels": 0.4105433817587746,
+          "support_sufficient": true,
+          "prior_half_width_pixels": 0.012,
+          "ambiguity_clearance_pixels": 0.3985433817587746,
+          "prior_unambiguous": true
+        },
+        "analytic_sensitivity_median_rad_per_px": -7.651598245281508,
+        "fd_eps_sensitivity_median_rad_per_px": -7.651598930358887,
+        "fd_half_eps_sensitivity_median_rad_per_px": -7.651594638824463,
+        "fd_eps_vs_half_eps_max_error_rad_per_px": 0.0008883476257324219,
+        "fd_vs_analytic_max_error_rad_per_px": 0.0006811317021355734,
+        "near_zero_column_eligible_count": 336,
+        "exact_zero_column_eligible_count": 0,
+        "production_gates_pass": true,
+        "ambiguity_pass": true
+      },
+      "corrected": {
+        "samples": 2688,
+        "valid_common_support": 2784,
+        "coherence_eligible": 2790,
+        "resultant": 0.9999999999999999,
+        "ambiguity_limit_px": 0.4105433817587746,
+        "preflight": {
+          "sampled_samples": 2928,
+          "valid_support_samples": 2784,
+          "nonzero_finite_interferogram_samples": 2688,
+          "sensitivity_supported_samples": 2688,
+          "eligible_samples": 2688,
+          "minimum_samples": 32,
+          "sensitivity_abs_rad_per_pixel": {
+            "minimum": 7.65156364440918,
+            "p05": 7.651585268974304,
+            "median": 7.651599407196045,
+            "p95": 7.652279376983643,
+            "p99": 7.652279376983643,
+            "maximum": 7.652279376983643
+          },
+          "ambiguity_limit_pixels": 0.4105433817587746,
+          "support_sufficient": true,
+          "prior_half_width_pixels": 0.012,
+          "ambiguity_clearance_pixels": 0.3985433817587746,
+          "prior_unambiguous": true
+        }
+      },
+      "checks": {
+        "sign_pass": true,
+        "correction_error_le_0_001_px": true,
+        "production_samples_resultant_ambiguity_pass": true,
+        "residual_le_0_001_px_after_native_resampling": true,
+        "fd_eps_convergence_pass": true,
+        "analytic_sensitivity_pass": true,
+        "overall_pass": true
+      }
+    }
+  ],
+  "overall_pass": true,
+  "scientific_acceptance": false,
+  "limitations": [
+    "Synthetic algorithmic control only; not independent real-scene geometry or coregistration validation.",
+    "The reference and secondary use the same analytic acquisition with a controlled mapping-coordinate perturbation.",
+    "The native resampler and production ESD estimator are exercised; no production source code was changed by this control."
+  ]
+}

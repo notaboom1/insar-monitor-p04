@@ -1,0 +1,69 @@
+{
+  "schema": "p0820-real-positive-control-candidate-screen/1",
+  "created_local": "2026-12-12",
+  "selection_stage": "Before any new native fit on these candidate blocks",
+  "candidate_pair": {
+    "reference": "S1A 2024-08-08 05:14:42, IW2/VV",
+    "secondary": "S1A 2024-08-20 05:14:43, IW2/VV",
+    "reference_safe": "E:/project_insar/SWEPOS_2024_10epochs_20261208/B2S/p0820/reference/STWK-REFERENCE.SAFE",
+    "secondary_safe": "E:/project_insar/SWEPOS_2024_10epochs_20261208/B2S/p0820/secondary/STWK-SECONDARY.SAFE",
+    "bursts": [0, 1],
+    "independent_processor": "Existing SNAP 13 Back-Geocoding pre-ESD product and ten-block ESD log",
+    "saved_pre_esd_crop": "26547 samples x 648 lines; SNAP ENVI BSQ; master I/Q signed int16 big-endian, secondary I/Q float32 big-endian"
+  },
+  "fixed_physical_support": {
+    "top_burst_local_rows_half_open": [1370, 1495],
+    "bottom_burst_local_rows_half_open": [28, 153],
+    "bottom_row_derivation": "nearest integer to (top burst time at local row 1370 - bottom burst azimuthTime) / azimuthTimeInterval; derived from saved annotation UTC before reading any block resultant",
+    "crop_local_top_rows_half_open": [140, 265],
+    "crop_local_bottom_rows_half_open": [317, 442],
+    "range_overlap_half_open": [1542, 25796],
+    "block_width": 2425,
+    "trailing_range_samples": 4,
+    "block_partition": "10 equal floor-width blocks; zero-based block b uses [1542+2425*b,1542+2425*(b+1))"
+  },
+  "candidate_pool_fixed_before_external_screen": {
+    "historical_stable_log_cluster_zero_based_blocks": [1, 2, 3, 4, 5, 6, 7, 8, 9],
+    "exclude_historical_outlier_block": 0,
+    "exclude_completed_negative_control_block": 4,
+    "remaining_pool": [1, 2, 3, 5, 6, 7, 8, 9],
+    "maximum_candidates": 3
+  },
+  "external_screen": {
+    "operation": "Read-only replay from already saved SNAP pre-ESD I/Q; no SNAP/JAR/JDWP or geometry run",
+    "coherence": "Pinned SNAP 5x5 top-IFG coherence semantics, clipped block edges, threshold strictly >0.3, unnormalized linear gamma weights",
+    "phase": "Primitive Java-compatible component products for IFG/DD; physical bottom row above; exact zero/nonfinite complex inputs excluded from physical support and retained in provenance counts",
+    "sensitivity": "SNAP annotation FM/range model evaluated on physical global sample coordinates, not the old block-relative spectral index",
+    "fit": "External weighted circular scan/average only for candidate screening; native fit is not used to select candidates",
+    "admission": {
+      "minimum_eligible_samples": 1000,
+      "minimum_corrected_resultant": 0.5,
+      "prior_half_width_px": 0.022,
+      "ambiguity_limit_must_exceed_prior": true,
+      "minimum_usable_25x242_macrotiles": 8,
+      "maximum_tile_mad_about_block_shift_px": 0.01
+    },
+    "rank": "descending corrected resultant, then descending eligible sample count, then ascending block index",
+    "uncertainty": "Non-overlapping macro-tile dispersion and a tile bootstrap interval are exploratory spatial-repeatability summaries, not calibrated independent-sample confidence intervals"
+  },
+  "native_followup_if_admitted": {
+    "maximum_candidates_to_run": 3,
+    "backend": "native",
+    "resampling_kernel": "lanczos",
+    "half_width": 4,
+    "range_step": 1,
+    "azimuth_step": 1,
+    "maximum_shift_prior_half_width_px": 0.022,
+    "minimum_coherence": 0.3,
+    "minimum_samples": 32,
+    "required_resultant": 0.5,
+    "required_ambiguity_clearance": "strictly positive",
+    "maximum_abs_residual_px": 0.01,
+    "comparison": "Same top/bottom physical coordinates, SNAP-derived masks/support separately preserved, and common physical support; no post-fit ROI selection"
+  },
+  "decision_if_none_admitted": {
+    "status": "DATA_BLOCKED",
+    "next_required_dataset": "Independent full-height post-Back-Geocoding/pre-ESD I/Q for both acquisitions and both bursts, with actual secondary interpolation-validity masks and coordinate provenance, on a pair whose independent processor shows stable overlap phase and calibrated shift uncertainty. Keep the already available 2024-08-08/20 SAFE, POEORB and DEM fingerprints for a corrected-coordinate rerun if only support metadata is missing."
+  },
+  "scientific_acceptance": false
+}

@@ -1,0 +1,40 @@
+{
+  "isce2_s1.coregistration": {
+    "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\src\\isce2_s1\\coregistration.py",
+    "sha256": "4c22f67fc4c0a08945450ab4eebb72c4ef32ff68a7c9f1d312f92452ad3ba283"
+  },
+  "isce2_s1.geometry": {
+    "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\src\\isce2_s1\\geometry.py",
+    "sha256": "6d2d4b751f3d5e3a20a066d880299d0215c912823edef7b5bd6367bab534b15c"
+  },
+  "isce2_s1.esd": {
+    "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\src\\isce2_s1\\esd.py",
+    "sha256": "2b6f6d51882e1efb285541cf5dc83e1215db1c46e2201cf870864f0fc9538a31"
+  },
+  "isce2_s1.phase": {
+    "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\src\\isce2_s1\\phase.py",
+    "sha256": "ddb34083454b4ad2eff54e050ba1c1e8917c5fbaae7bac697daef1e91af927b3"
+  },
+  "isce2_s1.filtering": {
+    "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\src\\isce2_s1\\filtering.py",
+    "sha256": "ca15599ee555476a85e9e5e2840b836245683d897c8202381a6e14e4add8b24e"
+  },
+  "isce2_s1._native": {
+    "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\src\\isce2_s1\\_native.py",
+    "sha256": "a0826cd45c6592dcf707644c46db4705e4ccd474b012b1f9aba19dce6a4c1d83"
+  },
+  "native": {
+    "info": {
+      "available": true,
+      "backend": "native",
+      "version": "isce2-s1-native/0.3.0;abi=1"
+    },
+    "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\src\\isce2_s1\\lib\\isce2_s1_native.dll",
+    "sha256": "69f6a7f6e75ca715af6b0703ea0500a4a099e85ff8bf0b1acd1ed44867ebeb00"
+  },
+  "runtime": {
+    "python": "3.12.16 (main, Oct 26 2026, 14:10:56) [MSC v.1944 64 bit (AMD64)]",
+    "executable": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\.venv312\\Scripts\\python.exe",
+    "numpy": "2.3.5"
+  }
+}

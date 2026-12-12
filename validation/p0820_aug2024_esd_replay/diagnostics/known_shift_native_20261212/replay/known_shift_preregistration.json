@@ -1,0 +1,61 @@
+{
+  "schema": "p0820-native-resampling-known-shift/1",
+  "created_local": "2026-12-12",
+  "mode": "synthetic_known_truth_native_resampling_pipeline",
+  "purpose": "Exercise analytic TOPS SLC generation -> native resampling -> overlap IFG -> finite-difference sensitivity -> production ESD fit -> apply correction through native resampling -> residual ESD measurement.",
+  "truth_source": "Independent closed-form analytic TOPS carrier and a preregistered coordinate perturbation; expected shift is not generated from sample_burst or estimate_esd.",
+  "pixel_convention": {
+    "coordinate": "zero-based burst-local azimuth sample coordinate",
+    "positive_shift": "query the secondary at later burst-local rows",
+    "reported_estimate": "correction to add to the secondary sampling coordinate",
+    "expected_correction_rule": "negative of injected sampling offset"
+  },
+  "native_backend": "required; any Python fallback is a failed control",
+  "resampler": {
+    "name": "resample_tops",
+    "kernel": "lanczos",
+    "half_width": 4,
+    "speed_m_s": 7500.0,
+    "azimuth_interval_s": 0.0020555563,
+    "steering_rate": 0.017,
+    "wavelength_m": 0.05546576,
+    "fm_rate_top_hz_s": -2300.0,
+    "fm_rate_bottom_hz_s": -2300.0,
+    "doppler_hz": 0.0,
+    "raster_shape_lines_samples": [256, 80],
+    "output_shape": [48, 61],
+    "top_output_rows": [198, 246],
+    "bottom_output_rows": [10, 58],
+    "output_columns": [8, 69],
+    "coherence_window": [3, 3],
+    "coherence_min_samples": 3
+  },
+  "injected_secondary_sampling_offsets_px": [0.0, -0.002, 0.002, -0.005, 0.005, -0.01, 0.01],
+  "production_esd_gates": {
+    "maximum_shift_prior_half_width_px": 0.012,
+    "minimum_coherence": 0.3,
+    "minimum_samples": 32,
+    "production_minimum_resultant": 0.5,
+    "ambiguity": "prior half-width must be strictly less than pi/max(abs(eligible sensitivity))",
+    "total_correction_error_max_px": 0.001,
+    "post_resampling_residual_correction_max_px": 0.001,
+    "sign": "for each nonzero injected offset, estimated correction must have the opposite sign"
+  },
+  "finite_difference": {
+    "eps_px": 0.002,
+    "half_eps_px": 0.001,
+    "save_dd_and_common_support_at": [-0.002, -0.001, 0.001, 0.002],
+    "sensitivity_comparison": "central wrapped phase derivative of top IFG * conjugate(bottom IFG)",
+    "analytic_sensitivity": "difference of independently calculated derivatives of the closed-form carrier phase at the paired top and bottom burst-local rows",
+    "max_abs_eps_vs_half_eps_difference_rad_per_px": 0.02,
+    "max_abs_sensitivity_error_vs_analytic_rad_per_px": 0.02,
+    "near_zero_policy": "retain input samples and support; report sensitivity instability for exact/near zeros; production IFG/coherence/ESD masks must exclude unsupported zero-power samples without altering the fixed support after inspection"
+  },
+  "synthetic_signal": {
+    "model": "positive real analytic range-only reflectivity times independently evaluated quadratic TOPS carrier; no random seed",
+    "near_zero_source_columns": [44, 50],
+    "exact_zero_source_columns": [54, 58],
+    "truth_is_independent_of_production_resampler": true
+  },
+  "scope_limit": "Synthetic algorithmic control only. It does not establish real-scene geometry/coregistration, phase accuracy, coherence equivalence, unwrapping, or scientific acceptance."
+}
