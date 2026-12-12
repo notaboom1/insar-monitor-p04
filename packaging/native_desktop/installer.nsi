@@ -15,7 +15,7 @@ Unicode true
 !define VERSION "0.3.0"
 !endif
 
-Name "InSAR Monitor Desktop"
+Name "SARVEX InSAR Desktop"
 OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\Programs\InSARMonitorDesktop"
 RequestExecutionLevel user
@@ -25,17 +25,22 @@ CRCCheck force
 ShowInstDetails show
 ShowUninstDetails show
 VIProductVersion "${VERSION}.0"
-VIAddVersionKey "ProductName" "InSAR Monitor Desktop"
-VIAddVersionKey "FileDescription" "InSAR Monitor Desktop per-user installer"
+VIAddVersionKey "ProductName" "SARVEX InSAR Desktop"
+VIAddVersionKey "FileDescription" "SARVEX InSAR Desktop per-user installer"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "LegalCopyright" "See bundled source and third-party notices"
 
 !define MUI_ABORTWARNING
+!define MUI_ICON "${__FILEDIR__}\sarvex.ico"
+!define MUI_UNICON "${__FILEDIR__}\sarvex.ico"
+!define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_BITMAP "${__FILEDIR__}\sarvex-installer-header.bmp"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "${__FILEDIR__}\sarvex-installer-welcome.bmp"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\InSARMonitor.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "Open InSAR Monitor Desktop"
+!define MUI_FINISHPAGE_RUN_TEXT "Open SARVEX InSAR Desktop"
 !define MUI_FINISHPAGE_RUN_NOTCHECKED
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
@@ -150,7 +155,7 @@ Function .onInit
   Call CheckInstallDirectory
 FunctionEnd
 
-Section "InSAR Monitor Desktop" SEC_MAIN
+Section "SARVEX InSAR Desktop" SEC_MAIN
   SetRegView 64
   SetShellVarContext current
   Call RemovePreviousInstallation
@@ -158,10 +163,13 @@ Section "InSAR Monitor Desktop" SEC_MAIN
   SetOutPath "$INSTDIR"
   File /r "${PAYLOAD}\*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  CreateDirectory "$SMPROGRAMS\InSAR Monitor"
-  CreateShortcut "$SMPROGRAMS\InSAR Monitor\InSAR Monitor.lnk" "$INSTDIR\InSARMonitor.exe"
-  CreateShortcut "$SMPROGRAMS\InSAR Monitor\Uninstall.lnk" "$INSTDIR\Uninstall.exe"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\InSARMonitorDesktop" "DisplayName" "InSAR Monitor Desktop"
+  Delete "$SMPROGRAMS\InSAR Monitor\InSAR Monitor.lnk"
+  Delete "$SMPROGRAMS\InSAR Monitor\Uninstall.lnk"
+  RMDir "$SMPROGRAMS\InSAR Monitor"
+  CreateDirectory "$SMPROGRAMS\SARVEX"
+  CreateShortcut "$SMPROGRAMS\SARVEX\SARVEX InSAR Desktop.lnk" "$INSTDIR\InSARMonitor.exe"
+  CreateShortcut "$SMPROGRAMS\SARVEX\Uninstall.lnk" "$INSTDIR\Uninstall.exe"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\InSARMonitorDesktop" "DisplayName" "SARVEX InSAR Desktop"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\InSARMonitorDesktop" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\InSARMonitorDesktop" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\InSARMonitorDesktop" "DisplayIcon" "$INSTDIR\InSARMonitor.exe"
@@ -186,13 +194,16 @@ Section "Uninstall"
   !include "${UNINSTALL_INCLUDE}"
   !insertmacro DeleteOwnedFile "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
+  Delete "$SMPROGRAMS\SARVEX\SARVEX InSAR Desktop.lnk"
+  Delete "$SMPROGRAMS\SARVEX\Uninstall.lnk"
+  RMDir "$SMPROGRAMS\SARVEX"
   Delete "$SMPROGRAMS\InSAR Monitor\InSAR Monitor.lnk"
   Delete "$SMPROGRAMS\InSAR Monitor\Uninstall.lnk"
   RMDir "$SMPROGRAMS\InSAR Monitor"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\InSARMonitorDesktop"
   Goto uninstall_complete
   uninstall_delete_failed:
-    MessageBox MB_OK|MB_ICONSTOP "An application file could not be removed. Close InSAR Monitor and its private Python processes, then run this uninstaller again. Windows Apps registration and the uninstaller have been retained. Your jobs were not removed." /SD IDOK
+    MessageBox MB_OK|MB_ICONSTOP "An application file could not be removed. Close SARVEX and its private Python processes, then run this uninstaller again. Windows Apps registration and the uninstaller have been retained. Your jobs were not removed." /SD IDOK
     SetErrorLevel 1
     Abort
   uninstall_complete:

@@ -24,7 +24,7 @@ static void error_box(const wchar_t *message, DWORD error) {
                    NULL, error, 0, system, 1024, NULL);
     _snwprintf_s(display, 4096, _TRUNCATE,
                  L"%ls\n\nWindows error %lu: %ls", message, error, system);
-    MessageBoxW(NULL, display, L"InSAR Monitor Desktop", MB_OK | MB_ICONERROR);
+    MessageBoxW(NULL, display, L"SARVEX InSAR Desktop", MB_OK | MB_ICONERROR);
 }
 
 static int join_path(wchar_t *destination, const wchar_t *base, const wchar_t *suffix) {
@@ -110,7 +110,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR arguments, int
         error_box(L"Cannot open the application log or standard input.", GetLastError());
         return 1;
     }
-    write_utf8(log, L"InSAR Monitor Desktop launcher\r\nPrivate runtime: ");
+    write_utf8(log, L"SARVEX InSAR Desktop launcher\r\nPrivate runtime: ");
     write_utf8(log, python);
     write_utf8(log, L"\r\n");
     /* _pth already isolates imports. Also remove inherited Python overrides. */
@@ -173,7 +173,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR arguments, int
         wchar_t message[4096];
         _snwprintf_s(message, 4096, _TRUNCATE,
             L"The application stopped with exit code %lu.\n\nDiagnostic log:\n%ls", exit_code, log_path);
-        MessageBoxW(NULL, message, L"InSAR Monitor Desktop", MB_OK | MB_ICONERROR);
+        MessageBoxW(NULL, message, L"SARVEX InSAR Desktop", MB_OK | MB_ICONERROR);
     }
     free(directory); free(python); free(logs); free(log_path); free(command);
     return (int)exit_code;

@@ -383,9 +383,9 @@ def pe_info(path):
             "delay_imports": sorted(set(delay_imports)), "exports": sorted(exports)}
 
 
-def command(args, log, *, environment=None):
+def command(args, log, *, environment=None, cwd=None):
     result = subprocess.run([str(arg) for arg in args], shell=False, check=False,
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=environment)
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=environment, cwd=cwd)
     log.write_text(result.stdout, encoding="utf-8")
     if result.returncode:
         raise RuntimeError(f"Build command failed with code {result.returncode}; see {log}")
@@ -509,8 +509,12 @@ def build(args):
         f"Requires-Python: {project['requires-python']}\nSummary: InSAR Monitor private desktop distribution\n", encoding="utf-8")
     (project_metadata / "INSTALLER").write_text("insar-native-desktop-bundler\n", encoding="ascii")
     template = repo / "packaging/native_desktop"
+    launcher_resource = logs / "launcher.res"
+    command([zig, "rc", "/fo", launcher_resource, template / "launcher.rc"],
+            logs / "launcher-resource-build.txt", cwd=template)
     compile_launcher = [zig, "cc", "-target", "x86_64-windows-gnu", "-O2", "-municode",
-        "-Wl,--subsystem,windows", template / "launcher.c", "-o", payload / "InSARMonitor.exe",
+        "-Wl,--subsystem,windows", template / "launcher.c", launcher_resource,
+        "-o", payload / "InSARMonitor.exe",
         "-lshell32", "-lole32", "-luuid", "-luser32"]
     command(compile_launcher, logs / "launcher-build.txt")
     ps_native = app / "psinsar/_native/pskernels.dll"
@@ -677,7 +681,8 @@ def build(args):
         "payload_file_count": len(payload_files), "payload_bytes": sum(path.stat().st_size for path in payload_files),
         "dependency_versions": dependencies, "target_dependency_metadata_validated": True,
         "build_sources": [record(repo / "scripts/build_native_desktop_windows.py", repo),
-            record(template / "launcher.c", repo), record(template / "installer.nsi", repo),
+            record(template / "launcher.c", repo), record(template / "launcher.rc", repo),
+            record(template / "installer.nsi", repo),
             record(template / "README_UK.txt", repo)],
         "toolchain": {"zig_executable": record(zig),
             "nsis_executable": record(args.nsis) if args.nsis else None,

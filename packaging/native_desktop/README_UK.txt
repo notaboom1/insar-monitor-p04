@@ -1,4 +1,4 @@
-InSAR Monitor Native Desktop для Windows x86-64
+SARVEX InSAR Desktop для Windows x86-64
 
 СТАТУС RELEASE AUDIT 2026-12-05
 Portable ZIP і Setup 0.3.0 збираються з pinned CI toolchain. Перевіряйте точний
