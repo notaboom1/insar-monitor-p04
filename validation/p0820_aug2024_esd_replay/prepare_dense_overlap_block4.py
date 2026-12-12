@@ -13,7 +13,7 @@ import numpy as np
 
 C = 299_792_458.0
 UTC = dt.timezone.utc
-MJD_EPOCH = dt.datetime(1858, 11, 17, tzinfo=UTC)
+SNAP_MJD2000_EPOCH = dt.datetime(2000, 1, 1, tzinfo=UTC)
 
 
 def sha256(path: Path) -> str:
@@ -82,7 +82,17 @@ def parse_utc(value):
 
 
 def snap_time_seconds(value):
-    return ((parse_utc(value) - MJD_EPOCH).total_seconds() / 86400.0) * 86400.0
+    """Match ProductData.UTC.getMJD()*86400, whose epoch is 2000-01-01.
+
+    Preserve SNAP's day/second/microsecond operation order. Conventional
+    MJD1858 is a different coordinate convention and loses more precision
+    when the two large second counts are subtracted.
+    """
+    elapsed = parse_utc(value) - SNAP_MJD2000_EPOCH
+    mjd2000 = elapsed.days + (1.0 / 86400.0) * (
+        elapsed.seconds + (1.0 / 1_000_000.0) * elapsed.microseconds
+    )
+    return mjd2000 * 86400.0
 
 
 def int_array(text):
@@ -162,6 +172,13 @@ def metadata(crop_dim: Path, metadata_dim: Path):
     fm_poly = float_array(attr(child(fm0, "azimuthFmRatePolynomial"), "azimuthFmRatePolynomial"))
     return {
         "lines_per_burst": lines, "samples_per_burst": samples, "azimuth_time_interval_s": az_dt,
+        "time_coordinate_convention": {
+            "name": "SNAP ProductData.UTC MJD2000 seconds",
+            "epoch_utc": "2000-01-01T00:00:00Z",
+            "formula": "(days + (1/86400)*(seconds + (1/1000000)*microseconds))*86400",
+            "input_precision": "annotation UTC parsed to integer microseconds",
+            "source": "SNAP13 ProductData.UTC.getMJD; blob 2e5267d03533694fc21ca0d3c7307c87bc82b812",
+        },
         "burst_metadata": burst_meta,
         "burst_start_delta_lines_float": (burst_meta[1]["time_seconds_mjd_double"] -
                                           burst_meta[0]["time_seconds_mjd_double"]) / az_dt,
@@ -221,7 +238,13 @@ def snap_coherence(reference_i, reference_q, secondary_i, secondary_q):
 
 def ifg(mi, mq, si, sq):
     mi, mq, si, sq = [np.asarray(a, dtype=np.float64) for a in (mi, mq, si, sq)]
-    return (mi * si + mq * sq) + 1j * (mq * si - mi * sq)
+    # Preserve primitive real/imaginary signed zeros, as SNAP's Java arrays do.
+    # Building complex values with real + 1j*imag may turn -0.0 into +0.0,
+    # which changes atan2 at a zero-amplitude double difference by pi.
+    result = np.empty(mi.shape, dtype=np.complex128)
+    result.real = mi * si + mq * sq
+    result.imag = mq * si - mi * sq
+    return result
 
 
 def array_hash(array):
@@ -301,6 +324,9 @@ def main():
     if any(v.shape != (h, w) for v in selected.values()):
         raise ValueError("Extracted arrays differ from SNAP rectangle dimensions")
 
+    # Both masks below describe the reference acquisition's burst grid.
+    # Keep historical keys for replay compatibility, but do not interpret
+    # secondary_bottom as a secondary source/interpolation-support mask.
     first_valid_masks = {}
     for key, burst_i, y_global in (("reference_top", 0, geo["top_y_global"]),
                                    ("secondary_bottom", 1, geo["bottom_y_global"])):
@@ -318,7 +344,7 @@ def main():
     bottom_ifg = ifg(selected["reference_i_bottom"], selected["reference_q_bottom"],
                      selected["secondary_i_bottom"], selected["secondary_q_bottom"])
     # Pinned call: estimateESDPhase(blockRectangle2, blockRectangle1) => top IFG * conj(bottom IFG).
-    dd_complex = top_ifg * np.conj(bottom_ifg)
+    dd_complex = ifg(top_ifg.real, top_ifg.imag, bottom_ifg.real, bottom_ifg.imag)
     phase = np.angle(dd_complex).astype(np.float64).ravel(order="C")
     coherence = snap_coherence(selected["reference_i_top"], selected["reference_q_top"],
                                selected["secondary_i_top"], selected["secondary_q_top"])
@@ -453,6 +479,16 @@ def main():
             "zero_weight_count": int(np.count_nonzero(raw_weights == 0.0)),
             "positive_weight_count": int(np.count_nonzero(raw_weights > 0.0)),
             "sum_raw_linear_weights": sum_w, "weights_normalized": False,
+            "support_mask_provenance": {
+                "metadata_acquisition": "reference Original_Product_Metadata",
+                "reference_top_valid_mask": "reference burst 0 annotation valid-sample support",
+                "secondary_bottom_valid_mask": "legacy key: reference burst 1 annotation support, not secondary source validity",
+                "common_valid_mask": "intersection of the two reference annotation masks",
+                "secondary_source_or_interpolation_support_verified": False,
+                "finite_or_nonzero_iq_mask_included": False,
+                "weights_modified_by_these_masks": False,
+                "legacy_bottom_coordinate_keys": "secondary_bottom_* names denote reference burst 1 target-grid coordinates; not secondary acquisition time",
+            },
             "valid_sample_mask_counts": {
                 "top": int(first_valid_masks["reference_top"].sum()),
                 "bottom": int(first_valid_masks["secondary_bottom"].sum()),

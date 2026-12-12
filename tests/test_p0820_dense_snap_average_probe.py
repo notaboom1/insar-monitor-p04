@@ -6,8 +6,14 @@ import unittest
 
 import numpy as np
 
-PROBE = (Path(__file__).resolve().parents[1] / "validation" / "p0820_aug2024_esd_replay" /
-         "method_probe" / "run_snap_average_probe.py")
+ROOT = Path(__file__).resolve().parents[1]
+PROBE_CANDIDATES = (
+    ROOT / "probe" / "run_snap_average_probe.py",  # exported replay ZIP
+    ROOT / "validation" / "p0820_aug2024_esd_replay" / "method_probe" / "run_snap_average_probe.py",  # checkout
+)
+PROBE = next((path for path in PROBE_CANDIDATES if path.is_file()), None)
+if PROBE is None:
+    raise FileNotFoundError("Average probe is absent from both bundle and checkout layouts")
 SPEC = importlib.util.spec_from_file_location("p0820_snap_average_probe", PROBE)
 probe = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(probe)
