@@ -9,6 +9,8 @@ from pathlib import Path
 
 import numpy as np
 
+from bounded_phase_screen import fit_bounded_phase_offset
+
 
 def sha256(path: Path) -> str:
     digest = hashlib.sha256()
@@ -37,8 +39,11 @@ def corrected_resultant(phase, weights, sensitivity, shift):
                        dtype=np.complex128)) / total)
 
 
-def golden_maximum(phase, weights, sensitivity, half_width):
-    """Bounded golden-section maximum of the fixed weighted circular model."""
+def concentration_maximum(phase, weights, sensitivity, half_width):
+    """Diagnostic max |phasor|; its argmax is not a shift estimate.
+
+    A common rotation leaves this objective invariant for constant k.
+    """
     grid = np.linspace(-half_width, half_width, 65)
     values = [corrected_resultant(phase, weights, sensitivity, float(s)) for s in grid]
     best = int(np.argmax(values))
@@ -237,14 +242,27 @@ def main():
         phase_values = phase[eligible]
         weight_values = weights[eligible]
         sensitivity_values = sensitivity[eligible]
+        criteria = prereg["external_screen"]["admission"]
+        half_width = float(criteria["prior_half_width_px"])
+        phase_fit = fit_bounded_phase_offset(
+            phase_values, weight_values, sensitivity_values, half_width,
+            minimum_samples=int(criteria["minimum_eligible_samples"]),
+            minimum_resultant=float(criteria["minimum_corrected_resultant"]))
+        # Retained as a separate normalized circular-mean diagnostic. This is
+        # not the source-faithful installed SNAP Average normalization.
         average_shift = weighted_average_shift(phase_values, weight_values, sensitivity_values)
-        shift_max, resultant_max = golden_maximum(
-            phase_values, weight_values, sensitivity_values,
-            float(prereg["external_screen"]["admission"]["prior_half_width_px"]))
-        resultant_at_average = corrected_resultant(
-            phase_values, weight_values, sensitivity_values, average_shift)
         total_weight = float(np.sum(weight_values, dtype=np.float64))
-        ambiguity_limit = float(np.pi / np.max(np.abs(sensitivity_values)))
+        if phase_values.size and total_weight > 0:
+            shift_max, resultant_max = concentration_maximum(
+                phase_values, weight_values, sensitivity_values, half_width)
+            resultant_at_average = corrected_resultant(
+                phase_values, weight_values, sensitivity_values, average_shift
+            ) if average_shift is not None else None
+            ambiguity_limit = float(np.pi / np.max(np.abs(sensitivity_values)))
+        else:
+            shift_max, resultant_max, resultant_at_average, ambiguity_limit = None, 0.0, None, None
+        candidate_shift = phase_fit.get("correction_px")
+        candidate_resultant = phase_fit.get("resultant_at_correction")
 
         tile_values, tile_weights = [], []
         tile_height, tile_width = 25, 242
@@ -265,7 +283,8 @@ def main():
         tile_weights = np.asarray(tile_weights, dtype=np.float64)
         if tile_values.size:
             tile_median = float(np.median(tile_values))
-            tile_mad = float(np.median(np.abs(tile_values - average_shift)))
+            tile_mad = (float(np.median(np.abs(tile_values - candidate_shift)))
+                        if candidate_shift is not None else None)
             rng = np.random.default_rng(20261212 + block_index)
             boot = np.empty(2000, dtype=np.float64)
             for b in range(boot.size):
@@ -286,10 +305,13 @@ def main():
             "eligible_weighted_physical_samples": int(np.count_nonzero(eligible)),
             "sum_raw_linear_weights_on_physical_support": total_weight,
             "raw_weights_normalized": False,
-            "source_replay_average_correction_px": average_shift,
-            "maximum_resultant_correction_px_within_prior": shift_max,
+            "normalized_circular_average_diagnostic_px": average_shift,
+            "candidate_phase_fit": phase_fit,
+            "candidate_correction_px": candidate_shift,
+            "candidate_corrected_resultant": candidate_resultant,
+            "concentration_scan_argmax_px_not_offset_estimate": shift_max,
             "maximum_resultant_within_prior": resultant_max,
-            "resultant_at_source_replay_average": resultant_at_average,
+            "resultant_at_normalized_circular_average_diagnostic": resultant_at_average,
             "ambiguity_limit_px": ambiguity_limit,
             "preregistered_prior_half_width_px": 0.022,
             "historical_logged_shift_px_same_old_rectangle": log_values[block_index],
@@ -297,15 +319,15 @@ def main():
                 "tile_shape_lines_samples": [tile_height, tile_width],
                 "used_macrotiles": int(tile_values.size),
                 "median_tile_correction_px": tile_median,
-                "median_absolute_tile_deviation_about_average_px": tile_mad,
+                "median_absolute_tile_deviation_about_candidate_px": tile_mad,
                 "spatial_tile_bootstrap_95_interval_px": interval,
                 "interpretation": "exploratory spatial repeatability; not calibrated independent-sample confidence interval",
             },
             "admission": {
                 "in_preregistered_pool": block_index in candidate_pool,
-                "minimum_samples": int(np.count_nonzero(eligible)) >= 1000,
-                "resultant_at_average_ge_0_5": resultant_at_average >= 0.5,
-                "ambiguity_clearance_positive": ambiguity_limit > 0.022,
+                "minimum_samples": int(np.count_nonzero(eligible)) >= int(criteria["minimum_eligible_samples"]),
+                "bounded_phase_fit_accepted": phase_fit["status"] == "accepted",
+                "ambiguity_clearance_positive": ambiguity_limit is not None and ambiguity_limit > half_width,
                 "minimum_macrotiles": int(tile_values.size) >= 8,
                 "tile_mad_le_0_01_px": tile_mad is not None and tile_mad <= 0.01,
             },
@@ -313,7 +335,7 @@ def main():
         record["admission"]["admitted"] = bool(
             record["admission"]["in_preregistered_pool"] and
             record["admission"]["minimum_samples"] and
-            record["admission"]["resultant_at_average_ge_0_5"] and
+            record["admission"]["bounded_phase_fit_accepted"] and
             record["admission"]["ambiguity_clearance_positive"] and
             record["admission"]["minimum_macrotiles"] and
             record["admission"]["tile_mad_le_0_01_px"])
@@ -323,7 +345,7 @@ def main():
 
     candidate_results.sort(key=lambda r: (
         not r["admission"]["admitted"],
-        -r["resultant_at_source_replay_average"],
+        -(r["candidate_corrected_resultant"] or 0.0),
         -r["eligible_weighted_physical_samples"],
         r["block_index_zero_based"],
     ))
@@ -379,7 +401,15 @@ def main():
             "coherence_window": [5, 5],
             "coherence_weights": "top IFG 5x5; strict gamma>0.3; raw Linear gamma, no normalization",
             "support": "reference annotation masks AND all four finite nonzero I/Q values; this excludes source zeros but is not a separately exported SNAP secondary interpolation mask",
-            "sensitivity": "physical range-coordinate FM model; signed k=-2*pi*spectral_separation*dt; not the old block-relative spectral indexing",
+            "sensitivity": "Range-origin-corrected SNAP-source model; physical FM/time binding is not independently qualified",
+            "sensitivity_provenance": {
+                "fm_record": fm,
+                "cycle_seconds_used": t_cycle,
+                "reference_burst_start_delta_seconds": (geo["burst_metadata"][1]["time_seconds_mjd_double"] -
+                                                        geo["burst_metadata"][0]["time_seconds_mjd_double"]),
+                "physical_fm_time_binding_qualified": False,
+                "required_before_native_followup": "Validate selected-burst FM records and burst-cycle/Doppler model against actual timing; do not equate source replay to a physical reference",
+            },
             "prior_half_width_px": 0.022,
             "candidate_blocks_before_fit": candidate_pool,
             "max_candidates": 3,
@@ -393,10 +423,12 @@ def main():
         },
         "all_blocks": all_block_results,
         "selected_candidates": selected_candidates,
-        "decision": "CANDIDATE_READY_FOR_BOUNDED_NATIVE_FOLLOWUP" if selected_candidates else "DATA_BLOCKED",
+        "decision": "NUMERICAL_CANDIDATE_REQUIRES_PHYSICAL_K_VALIDATION" if selected_candidates else "DATA_BLOCKED",
         "scientific_acceptance": False,
         "limits": [
             "Read-only external product screening, not a new SNAP operator execution.",
+            "MAX_REAL is the bounded offset objective; max absolute resultant is only a concentration diagnostic and its argmax is not an offset estimate.",
+            "The inherited FM record selection and cycle formula remain unqualified as physical sensitivity; numerical admission alone is not permission for native follow-up.",
             "The pre-ESD product's nonzero source samples do not provide the absent explicit secondary interpolation-validity mask.",
             "The installed SNAP JAR is not cryptographically mapped to the pinned source snapshot.",
             "Tile bootstrap intervals summarize spatial repeatability and are not calibrated independent-pixel uncertainty.",
@@ -410,16 +442,18 @@ def main():
         "decision": result["decision"],
         "selected_candidates": [
             {"block": r["block_index_zero_based"], "x": r["range_x_half_open"],
-             "shift": r["maximum_resultant_correction_px_within_prior"],
-             "R": r["maximum_resultant_within_prior"],
+             "shift": r["candidate_correction_px"],
+             "R": r["candidate_corrected_resultant"],
+             "concentration_scan_max_R_diagnostic": r["maximum_resultant_within_prior"],
              "N": r["eligible_weighted_physical_samples"],
              "ambiguity": r["ambiguity_limit_px"],
-             "tile_mad": r["tile_uncertainty"]["median_absolute_tile_deviation_about_average_px"]}
+             "tile_mad": r["tile_uncertainty"]["median_absolute_tile_deviation_about_candidate_px"]}
             for r in selected_candidates],
         "candidate_screen": [
-            {"block": r["block_index_zero_based"], "shift": r["maximum_resultant_correction_px_within_prior"],
-             "R": r["maximum_resultant_within_prior"], "average_R": r["resultant_at_source_replay_average"],
-             "N": r["eligible_weighted_physical_samples"], "tile_mad": r["tile_uncertainty"]["median_absolute_tile_deviation_about_average_px"],
+            {"block": r["block_index_zero_based"], "shift": r["candidate_correction_px"],
+             "R": r["candidate_corrected_resultant"],
+             "concentration_scan_max_R_diagnostic": r["maximum_resultant_within_prior"], "average_R": r["resultant_at_normalized_circular_average_diagnostic"],
+             "N": r["eligible_weighted_physical_samples"], "tile_mad": r["tile_uncertainty"]["median_absolute_tile_deviation_about_candidate_px"],
              "admitted": r["admission"]["admitted"]}
             for r in candidate_results],
         "all_inputs_present_and_hash_match": result["saved_native_manifest_inputs"]["all_inputs_present_and_hash_match"],

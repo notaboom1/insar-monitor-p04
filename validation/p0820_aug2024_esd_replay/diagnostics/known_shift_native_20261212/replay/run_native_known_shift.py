@@ -21,6 +21,18 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def finite_difference_sensitivity(dd_minus, dd_plus, half_step: float):
+    """Central phase derivative without complex64 product underflow.
+
+    Promote before multiplying: a representable low-amplitude complex64 DD
+    may have an unrepresentable or subnormal squared magnitude. The caller
+    keeps the original support and eligibility masks.
+    """
+    minus = np.asarray(dd_minus, dtype=np.complex128)
+    plus = np.asarray(dd_plus, dtype=np.complex128)
+    return np.angle(plus * np.conj(minus)) / (2.0 * half_step)
+
+
 def analytic_carrier_phase(burst, speed: float, rows, columns):
     """Independent closed-form signal model; intentionally not engine carrier_phase."""
     rows, columns = np.broadcast_arrays(np.asarray(rows, float), np.asarray(columns, float))
@@ -86,6 +98,11 @@ def make_source(burst, speed: float):
 
 
 def load_repo_modules(repo: Path):
+    source_root = str((repo / 'src').resolve())
+    while source_root in sys.path:
+        sys.path.remove(source_root)
+    sys.path.insert(0, source_root)
+    source_root_path = Path(source_root)
     names = (
         "isce2_s1.coregistration",
         "isce2_s1.geometry",
@@ -97,7 +114,7 @@ def load_repo_modules(repo: Path):
     modules = {name: importlib.import_module(name) for name in names}
     for name, module in modules.items():
         module_path = Path(module.__file__).resolve()
-        if repo.resolve() not in module_path.parents:
+        if source_root_path not in module_path.parents:
             raise RuntimeError(f"{name} loaded outside checkout source: {module_path}")
     return modules
 
@@ -135,6 +152,9 @@ def main():
         raise RuntimeError("The saved preregistered shift set changed")
     if not math.isclose(eps, 0.002) or not math.isclose(half_eps, 0.001) or not math.isclose(prior, 0.012):
         raise RuntimeError("The saved preregistered FD/prior changed")
+
+    git_status_before = subprocess.check_output(
+        ["git", "status", "--short"], cwd=repo, text=True).splitlines()
 
     modules = load_repo_modules(repo)
     from isce2_s1.models import Burst, RangePolynomial
@@ -240,8 +260,8 @@ def main():
         plus_eps = perturb_measures[3]["dd"]
         dd_stack = np.stack([minus_eps, minus_half, plus_half, plus_eps])
         support_stack = np.stack([item["valid"] for item in perturb_measures])
-        k_eps = np.angle(plus_eps * np.conj(minus_eps)) / (2.0 * eps)
-        k_half = np.angle(plus_half * np.conj(minus_half)) / (2.0 * half_eps)
+        k_eps = finite_difference_sensitivity(minus_eps, plus_eps, eps)
+        k_half = finite_difference_sensitivity(minus_half, plus_half, half_eps)
         k_eps[~common_support] = np.nan
         k_half[~common_support] = np.nan
 
@@ -263,8 +283,8 @@ def main():
         residual_support = corrected["valid"].copy()
         for item in corrected_perturbs:
             residual_support &= item["valid"]
-        residual_k = np.angle(corrected_perturbs[3]["dd"] *
-                              np.conj(corrected_perturbs[0]["dd"])) / (2.0 * eps)
+        residual_k = finite_difference_sensitivity(
+            corrected_perturbs[0]["dd"], corrected_perturbs[3]["dd"], eps)
         residual_k[~residual_support] = np.nan
         residual_preflight = esd_preflight(
             corrected["top_ifg"], corrected["bottom_ifg"], residual_k,
@@ -388,7 +408,7 @@ def main():
     native_record = {"info": backend, "path": str(native_path), "sha256": sha256(native_path)}
     git_head = subprocess.check_output(
         ["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
-    git_status = subprocess.check_output(
+    git_status_after = subprocess.check_output(
         ["git", "status", "--short"], cwd=repo, text=True).splitlines()
     tracked_diff = subprocess.check_output(
         ["git", "diff", "--binary"], cwd=repo)
@@ -400,7 +420,8 @@ def main():
     }
     provenance = {
         "checkout": {"path": str(repo), "head": git_head,
-                     "status_before_known_shift_run": git_status,
+                     "status_before_known_shift_run": git_status_before,
+                     "status_after_known_shift_run": git_status_after,
                      "tracked_diff_sha256": hashlib.sha256(tracked_diff).hexdigest()},
         "loaded_modules": modules_record,
         "native_library": native_record,

@@ -1,0 +1,12 @@
+{
+  "experiment": "native TOPS resampling of independent textured analytic complex field",
+  "coordinates": "zero-based fractional source burst coordinates; interior ROI only",
+  "backend": "native",
+  "kernel": "lanczos",
+  "half_width": 4,
+  "fractional_azimuth_px": 0.37,
+  "fractional_range_px": 0.29,
+  "max_absolute_phase_error_rad": 0.01,
+  "max_relative_amplitude_error": 0.01,
+  "truth": "closed-form carrier with constant FM/DC plus smooth analytic phase and amplitude texture; truth is not produced by engine sampler"
+}
