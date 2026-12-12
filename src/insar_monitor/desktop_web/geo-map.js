@@ -1,0 +1,381 @@
+'use strict';
+(() => {
+  const map = document.getElementById('asf-map');
+  if (!map) return;
+  const tiles = document.getElementById('asf-map-tiles');
+  const overlay = document.getElementById('asf-map-overlay');
+  const status = document.getElementById('asf-map-status');
+  const aoiInput = document.getElementById('asf-stack-aoi');
+  const pointsInput = document.getElementById('asf-stack-points');
+  const SVG = 'http://www.w3.org/2000/svg';
+  const WORLD_METERS = 40075016.68557849;
+  const state = {
+    center: [24, 49], zoom: 5, tool: 'pan', geometry: null, points: [],
+    products: [], pending: [], drag: null, tilesLoaded: 0, tilesFailed: 0,
+  };
+
+  const dimensions = () => ({width: Math.max(1, map.clientWidth), height: Math.max(1, map.clientHeight)});
+  const project = ([lon, lat], zoom = state.zoom) => {
+    const size = 256 * 2 ** zoom;
+    const safeLat = Math.max(-85.05112878, Math.min(85.05112878, lat));
+    const sin = Math.sin(safeLat * Math.PI / 180);
+    return {x: (lon + 180) / 360 * size,
+      y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * size};
+  };
+  const unproject = ({x, y}, zoom = state.zoom) => {
+    const size = 256 * 2 ** zoom;
+    let lon = x / size * 360 - 180;
+    lon = ((lon + 540) % 360) - 180;
+    const n = Math.PI - 2 * Math.PI * y / size;
+    const lat = 180 / Math.PI * Math.atan(Math.sinh(n));
+    return [lon, Math.max(-85.05112878, Math.min(85.05112878, lat))];
+  };
+  const centerWorld = () => project(state.center);
+  const eventPoint = event => {
+    const rect = map.getBoundingClientRect();
+    return {x: event.clientX - rect.left, y: event.clientY - rect.top};
+  };
+  const pointAt = point => {
+    const center = centerWorld();
+    const size = 256 * 2 ** state.zoom;
+    return unproject({x: center.x + point.x - dimensions().width / 2,
+      y: center.y + point.y - dimensions().height / 2}, state.zoom);
+  };
+  const screen = coordinate => {
+    const p = project(coordinate);
+    const c = centerWorld();
+    const size = 256 * 2 ** state.zoom;
+    let dx = p.x - c.x;
+    if (dx > size / 2) dx -= size;
+    if (dx < -size / 2) dx += size;
+    const d = dimensions();
+    return {x: d.width / 2 + dx, y: d.height / 2 + p.y - c.y};
+  };
+  const xml = (tag, attrs = {}) => {
+    const node = document.createElementNS(SVG, tag);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
+    return node;
+  };
+  const polygonRings = geometry => {
+    if (geometry?.type === 'Polygon' && Array.isArray(geometry.coordinates)) return geometry.coordinates;
+    if (geometry?.type === 'MultiPolygon' && Array.isArray(geometry.coordinates)) return geometry.coordinates.flat();
+    return [];
+  };
+  const pathForRings = rings => rings.map(ring => {
+    if (!Array.isArray(ring) || ring.length < 2) return '';
+    const pts = ring.map(screen);
+    return `M${pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join('L')}Z`;
+  }).filter(Boolean).join(' ');
+  const setStatus = text => { status.textContent = text; };
+  const syncSelection = () => {
+    if (state.points.length) {
+      aoiInput.value = '';
+      pointsInput.value = state.points.map(point => point.map(n => n.toFixed(6)).join(',')).join('\n');
+    } else {
+      pointsInput.value = '';
+      aoiInput.value = state.geometry ? JSON.stringify(state.geometry) : '';
+    }
+    window.sarvexInvalidateSearch?.();
+    drawOverlay();
+  };
+  const closeRing = coordinates => {
+    if (coordinates.length < 3) return null;
+    const ring = coordinates.map(point => [point[0], point[1]]);
+    ring.push([...ring[0]]);
+    return {type: 'Polygon', coordinates: [ring]};
+  };
+  const drawOverlay = () => {
+    const d = dimensions();
+    overlay.setAttribute('viewBox', `0 0 ${d.width} ${d.height}`);
+    overlay.replaceChildren();
+    for (const [index, product] of state.products.entries()) {
+      const shape = product.footprint;
+      const path = pathForRings(polygonRings(shape));
+      if (!path) continue;
+      const node = xml('path', {d: path, class: 'product-footprint', 'data-product': index});
+      node.setAttribute('aria-label', `${product.platform} ${product.granule_id}`);
+      overlay.append(node);
+    }
+    const active = state.geometry || closeRing(state.pending);
+    if (active) {
+      const path = xml('path', {d: pathForRings(polygonRings(active)),
+        class: state.pending.length ? 'draft-shape' : 'aoi-shape', 'data-aoi': '1'});
+      overlay.append(path);
+      if (state.geometry?.type === 'Polygon' && state.geometry.coordinates?.[0]) {
+        const ring = state.geometry.coordinates[0].slice(0, -1);
+        ring.forEach((point, index) => {
+          const p = screen(point);
+          overlay.append(xml('circle', {cx: p.x, cy: p.y, r: 5, class: 'vertex', 'data-vertex': index}));
+        });
+      }
+    }
+    const buffer = Number(document.getElementById('asf-stack-buffer').value);
+    if (state.points.length && Number.isFinite(buffer) && buffer > 0) {
+      for (const point of state.points) {
+        const p = screen(point);
+        const radius = buffer * Math.cos(point[1] * Math.PI / 180) * (256 * 2 ** state.zoom) / WORLD_METERS;
+        overlay.append(xml('circle', {cx: p.x, cy: p.y, r: Math.max(2, radius), class: 'point-buffer'}));
+      }
+    }
+    state.points.forEach((point, index) => {
+      const p = screen(point);
+      overlay.append(xml('circle', {cx: p.x, cy: p.y, r: 5, class: 'control-point',
+        'data-point-index': index, 'aria-label': `Видалити контрольну точку ${index + 1}`}));
+    });
+  };
+  const renderTiles = () => {
+    const d = dimensions();
+    const center = centerWorld();
+    const left = center.x - d.width / 2;
+    const top = center.y - d.height / 2;
+    const z = state.zoom;
+    const minX = Math.floor(left / 256) - 1;
+    const maxX = Math.floor((left + d.width) / 256) + 1;
+    const minY = Math.max(0, Math.floor(top / 256) - 1);
+    const maxY = Math.min(2 ** z - 1, Math.floor((top + d.height) / 256) + 1);
+    const fragment = document.createDocumentFragment();
+    state.tilesLoaded = 0;
+    state.tilesFailed = 0;
+    for (let x = minX; x <= maxX; x++) for (let y = minY; y <= maxY; y++) {
+      const image = document.createElement('img');
+      const wrappedX = ((x % 2 ** z) + 2 ** z) % 2 ** z;
+      image.alt = '';
+      image.draggable = false;
+      image.referrerPolicy = 'strict-origin';
+      image.loading = 'eager';
+      image.style.left = `${Math.round(d.width / 2 + x * 256 - center.x)}px`;
+      image.style.top = `${Math.round(d.height / 2 + y * 256 - center.y)}px`;
+      image.src = `https://tile.openstreetmap.org/${z}/${wrappedX}/${y}.png`;
+      image.onload = () => {
+        state.tilesLoaded++;
+        setStatus('Карта OpenStreetMap · переміщуйте мапу або намалюйте AOI');
+      };
+      image.onerror = () => {
+        state.tilesFailed++;
+        if (!state.tilesLoaded) setStatus('Базова карта недоступна. AOI можна намалювати або вставити вручну.');
+      };
+      fragment.append(image);
+    }
+    tiles.replaceChildren(fragment);
+    drawOverlay();
+  };
+  const setTool = tool => {
+    state.tool = tool;
+    for (const [name, id] of [['pan', 'map-tool-pan'], ['rectangle', 'map-tool-rectangle'],
+      ['polygon', 'map-tool-polygon'], ['points', 'map-tool-points']]) {
+      const button = document.getElementById(id);
+      button.classList.toggle('active', name === tool);
+      button.setAttribute('aria-pressed', String(name === tool));
+    }
+    map.classList.toggle('drawing', tool !== 'pan');
+    setStatus(tool === 'polygon' ? 'Клацайте, щоб додавати вершини; потім натисніть «Завершити».' :
+      tool === 'rectangle' ? 'Протягніть курсор, щоб намалювати прямокутний AOI.' :
+      tool === 'points' ? 'Клацайте, щоб додати контрольні точки; буфер заданий у метрах.' :
+      'Переміщуйте карту, масштабуйте або редагуйте вершини AOI.');
+  };
+  const fitPoints = (points, zoomLimit = 11) => {
+    if (!points.length) return;
+    const meanLon = points.reduce((sum, p) => sum + p[0], 0) / points.length;
+    const meanLat = points.reduce((sum, p) => sum + p[1], 0) / points.length;
+    state.center = [meanLon, meanLat];
+    state.zoom = Math.min(zoomLimit, 10);
+    renderTiles();
+  };
+  const geometryPoints = geometry => polygonRings(geometry).flat();
+  const setProducts = products => {
+    state.products = Array.isArray(products) ? products : [];
+    const count = document.getElementById('asf-product-count');
+    count.textContent = `${state.products.length.toLocaleString('uk-UA')} burst footprints`;
+    const list = document.getElementById('asf-product-list');
+    list.replaceChildren();
+    list.hidden = !state.products.length;
+    for (const [index, product] of state.products.entries()) {
+      const row = document.createElement('div');
+      row.className = 'product-row';
+      const label = document.createElement('span');
+      label.textContent = `${product.platform} · ${product.subswath} · ${product.acquired_at?.slice(0, 10) || ''} · ${product.granule_id}`;
+      const focus = document.createElement('button');
+      focus.type = 'button';
+      focus.textContent = 'Показати';
+      focus.setAttribute('aria-label', `Показати footprint ${product.granule_id}`);
+      focus.onclick = () => fitPoints(geometryPoints(product.footprint));
+      row.append(label, focus);
+      list.append(row);
+    }
+    drawOverlay();
+  };
+  const zoomBy = (delta, anchor = {x: dimensions().width / 2, y: dimensions().height / 2}) => {
+    const oldZoom = state.zoom;
+    const next = Math.max(2, Math.min(18, oldZoom + delta));
+    if (next === oldZoom) return;
+    const fixed = pointAt(anchor);
+    const fixedWorld = project(fixed, next);
+    state.zoom = next;
+    state.center = unproject({x: fixedWorld.x - anchor.x + dimensions().width / 2,
+      y: fixedWorld.y - anchor.y + dimensions().height / 2}, next);
+    renderTiles();
+  };
+
+  document.getElementById('map-tool-pan').onclick = () => setTool('pan');
+  document.getElementById('map-tool-rectangle').onclick = () => {
+    state.geometry = null; state.points = []; state.pending = []; syncSelection(); setTool('rectangle');
+  };
+  document.getElementById('map-tool-polygon').onclick = () => {
+    state.geometry = null; state.points = []; state.pending = []; syncSelection(); setTool('polygon');
+  };
+  document.getElementById('map-tool-points').onclick = () => { state.geometry = null; state.pending = []; setTool('points'); syncSelection(); };
+  document.getElementById('map-finish-polygon').onclick = () => {
+    const result = closeRing(state.pending);
+    if (!result) { setStatus('Полігон має містити щонайменше три вершини.'); return; }
+    state.geometry = result;
+    state.pending = [];
+    document.getElementById('map-finish-polygon').disabled = true;
+    setTool('pan');
+    syncSelection();
+  };
+  document.getElementById('map-clear-area').onclick = () => {
+    state.geometry = null; state.points = []; state.pending = [];
+    document.getElementById('map-finish-polygon').disabled = true;
+    syncSelection(); setTool('pan'); setStatus('AOI очищено. Намалюйте нову територію або вставте її вручну.');
+  };
+  document.getElementById('map-zoom-in').onclick = () => zoomBy(1);
+  document.getElementById('map-zoom-out').onclick = () => zoomBy(-1);
+  document.getElementById('asf-stack-buffer').addEventListener('input', drawOverlay);
+
+  map.addEventListener('wheel', event => {
+    event.preventDefault();
+    zoomBy(event.deltaY < 0 ? 1 : -1, eventPoint(event));
+  }, {passive: false});
+  map.addEventListener('pointerdown', event => {
+    const vertex = event.target.closest?.('[data-vertex]');
+    const pointMarker = event.target.closest?.('[data-point-index]');
+    const aoiPath = event.target.closest?.('[data-aoi]');
+    const point = eventPoint(event);
+    if (pointMarker) {
+      state.points.splice(Number(pointMarker.getAttribute('data-point-index')), 1);
+      syncSelection();
+      event.preventDefault();
+      return;
+    } else if (vertex) {
+      state.drag = {kind: 'vertex', index: Number(vertex.getAttribute('data-vertex'))};
+    } else if (aoiPath && state.tool === 'pan' && state.geometry?.type === 'Polygon') {
+      state.drag = {kind: 'shape', start: point, original: state.geometry.coordinates[0].map(p => [...p])};
+    } else if (state.tool === 'rectangle') {
+      state.drag = {kind: 'rectangle', start: point, current: point};
+    } else if (state.tool === 'pan') {
+      state.drag = {kind: 'pan', start: point, center: centerWorld()};
+      map.classList.add('dragging');
+    } else if (state.tool === 'points') {
+      state.points.push(pointAt(point)); syncSelection();
+    }
+    if (state.drag) map.setPointerCapture(event.pointerId);
+    if (state.tool === 'polygon' && event.target === overlay) {
+      state.pending.push(pointAt(point));
+      document.getElementById('map-finish-polygon').disabled = state.pending.length < 3;
+      drawOverlay();
+    }
+  });
+  map.addEventListener('pointermove', event => {
+    if (!state.drag) return;
+    const point = eventPoint(event);
+    if (state.drag.kind === 'pan') {
+      const deltaX = point.x - state.drag.start.x;
+      const deltaY = point.y - state.drag.start.y;
+      state.center = unproject({x: state.drag.center.x - deltaX, y: state.drag.center.y - deltaY});
+      renderTiles();
+    } else if (state.drag.kind === 'rectangle') {
+      state.drag.current = point;
+      const a = pointAt(state.drag.start), b = pointAt(point);
+      state.pending = [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]];
+      drawOverlay();
+    } else if (state.drag.kind === 'vertex') {
+      const ring = state.geometry?.coordinates?.[0];
+      if (ring && state.drag.index < ring.length - 1) {
+        const coordinate = pointAt(point);
+        ring[state.drag.index] = coordinate;
+        if (state.drag.index === 0) ring[ring.length - 1] = [...coordinate];
+        drawOverlay();
+      }
+    } else if (state.drag.kind === 'shape') {
+      const before = pointAt(state.drag.start), after = pointAt(point);
+      const dx = after[0] - before[0], dy = after[1] - before[1];
+      state.geometry.coordinates[0] = state.drag.original.map(([lon, lat]) => [lon + dx, lat + dy]);
+      drawOverlay();
+    }
+  });
+  const endDrag = event => {
+    if (!state.drag) return;
+    const wasRectangle = state.drag.kind === 'rectangle';
+    state.drag = null;
+    map.classList.remove('dragging');
+    if (wasRectangle && state.pending.length >= 3) {
+      state.geometry = closeRing(state.pending);
+      state.pending = [];
+      setTool('pan');
+      syncSelection();
+    } else if (state.geometry) syncSelection();
+    if (map.hasPointerCapture?.(event.pointerId)) map.releasePointerCapture(event.pointerId);
+  };
+  map.addEventListener('pointerup', endDrag);
+  map.addEventListener('pointercancel', endDrag);
+
+  aoiInput.addEventListener('input', () => {
+    if (aoiInput.value.trim()) { state.points = []; pointsInput.value = ''; }
+    if (!aoiInput.value.trim()) { state.geometry = null; drawOverlay(); return; }
+    try {
+      const parsed = JSON.parse(aoiInput.value);
+      if (parsed?.type === 'Polygon' || parsed?.type === 'MultiPolygon') {
+        state.geometry = parsed; state.points = []; drawOverlay();
+      }
+    } catch { /* The form reports malformed manual input when search is submitted. */ }
+  });
+  pointsInput.addEventListener('input', () => {
+    const parsed = pointsInput.value.split(/\r?\n/).filter(line => line.trim()).map(line =>
+      line.trim().split(/[;,\s]+/).map(Number));
+    if (parsed.every(point => point.length === 2 && point.every(Number.isFinite))) {
+      state.points = parsed; state.geometry = null; drawOverlay();
+    }
+  });
+  document.getElementById('asf-map-tiles').addEventListener('click', event => {
+    if (event.target.classList.contains('product-footprint')) return;
+  });
+  window.sarvexMapSetProducts = setProducts;
+  window.sarvexMapCenterOn = (lon, lat, zoom = 11) => {
+    if (!Number.isFinite(lon) || !Number.isFinite(lat)) return;
+    state.center = [lon, lat]; state.zoom = Math.max(2, Math.min(18, zoom)); renderTiles();
+  };
+  window.sarvexMapSetTool = setTool;
+  window.sarvexMapSetSelection = (geometry, points = []) => {
+    state.geometry = geometry || null; state.points = points; state.pending = [];
+    drawOverlay();
+  };
+  window.sarvexMapSetProducts([]);
+  setTool('pan');
+  renderTiles();
+  if ('ResizeObserver' in window) new ResizeObserver(renderTiles).observe(map);
+  else window.addEventListener('resize', renderTiles);
+
+  document.getElementById('map-place-search').addEventListener('click', async () => {
+    const query = document.getElementById('map-place-query').value.trim();
+    const resultsBox = document.getElementById('map-place-results');
+    if (!query) { setStatus('Введіть назву місця.'); return; }
+    resultsBox.hidden = false;
+    resultsBox.textContent = 'Пошук місця…';
+    try {
+      const response = await window.sarvexPlaceSearch(query);
+      resultsBox.replaceChildren();
+      for (const result of response.results || []) {
+        const button = document.createElement('button');
+        button.type = 'button'; button.textContent = result.display_name;
+        button.onclick = () => { window.sarvexMapCenterOn(result.lon, result.lat, 11); resultsBox.hidden = true; };
+        resultsBox.append(button);
+      }
+      if (!response.results?.length) resultsBox.textContent = 'Місць не знайдено.';
+    } catch (error) {
+      resultsBox.textContent = error.message || 'Пошук місця недоступний.';
+    }
+  });
+  document.getElementById('map-place-query').addEventListener('keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); document.getElementById('map-place-search').click(); }
+  });
+})();

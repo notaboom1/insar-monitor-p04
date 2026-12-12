@@ -71,7 +71,8 @@ def prepare_subset(discovery: DiscoveryResult, provider: AsfCatalogue) -> dict[s
             if any(not p.url for p in members): problems.append("MISSING_BURST_URL")
             # Every planned swath layout must be present at every selected epoch.
             swath_epochs=[e for s in plan["stacks"] if s["stack_key"]==key for e in s["epochs"] if e["acquisition_id"]==aid]
-            swath_count=sum(s["stack_key"]==key for s in plan["stacks"])
+            platform = members[0].platform if members else None
+            swath_count=sum(s["stack_key"]==key and s.get("platform")==platform for s in plan["stacks"])
             if len(swath_epochs)!=swath_count or any(not e["complete_burst_set"] for e in swath_epochs):
                 problems.append("INCONSISTENT_BURST_LAYOUT")
             epoch_checks.append({"stack_key":key,"acquisition_id":aid,"target_coverage_fraction":tc,

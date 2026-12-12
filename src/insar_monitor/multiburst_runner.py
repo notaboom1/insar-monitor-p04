@@ -593,7 +593,8 @@ def assemble_multiburst_pair(
     unknown_sizes = sum(products[granule_id].size_bytes is None
                         for request in requests for granule_id in request.granule_ids)
     prepared = MultiBurstStackRequest(
-        stack_key=pair.stack_key, direction=pair.direction, relative_orbit=pair.relative_orbit,
+        stack_key=pair.stack_key, platform=pair.reference.platform,
+        direction=pair.direction, relative_orbit=pair.relative_orbit,
         subswath=pair.subswath, polarization=pair.polarization, epochs=requests,
         catalogued_burst_bytes=sum(request.catalogued_burst_bytes for request in requests),
         unknown_size_count=unknown_sizes,
@@ -774,7 +775,7 @@ def assemble_multiburst_stack(
             raise MultiBurstExecutionError("Selected stack epochs must remain chronological")
         selected_epochs = tuple(full_stack.epochs[index] for index in epoch_indices)
     stack = MultiBurstStackRequest(
-        stack_key=full_stack.stack_key, direction=full_stack.direction,
+        stack_key=full_stack.stack_key, platform=full_stack.platform, direction=full_stack.direction,
         relative_orbit=full_stack.relative_orbit, subswath=full_stack.subswath,
         polarization=full_stack.polarization, epochs=tuple(selected_epochs),
         catalogued_burst_bytes=sum(epoch.catalogued_burst_bytes for epoch in selected_epochs),
@@ -1067,6 +1068,7 @@ def assemble_multiburst_stack(
                 "mode": stack.subswath[:2],
                 "start_date": min(acquired_dates).isoformat(), "end_date": max(acquired_dates).isoformat(),
                 "stack": {"direction": stack.direction, "relative_orbit": stack.relative_orbit,
+                          "platform": stack.platform,
                           "subswath": stack.subswath, "polarization": stack.polarization,
                           "required_full_burst_ids": list(plan["stacks"][stack_index]["required_full_burst_ids"])},
                 "runtime_manifest": runtime_manifest, "epochs": worker_epochs,

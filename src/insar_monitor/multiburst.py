@@ -135,6 +135,7 @@ class MultiBurstStackRequest:
     """Exact, chronologically ordered acquisitions in one prepared ASF stack."""
 
     stack_key: str
+    platform: str
     direction: str
     relative_orbit: int
     subswath: str
@@ -149,6 +150,7 @@ class MultiBurstStackRequest:
             "status": "MULTIBURST_STACK_PREPARED_NOT_EXECUTED",
             "provider": "ASF",
             "stack_key": self.stack_key,
+            "platform": self.platform,
             "direction": self.direction,
             "relative_orbit": self.relative_orbit,
             "subswath": self.subswath,
@@ -285,6 +287,7 @@ def prepare_multiburst_request(
             or scene.stack_key != stack.get("stack_key")
             or scene.acquisition_id != epoch.get("acquisition_id")
             or scene.subswath != stack.get("subswath")
+            or scene.platform != stack.get("platform", scene.platform)
             or scene.platform != first.platform
             or scene.absolute_orbit != first.absolute_orbit
             or scene.relative_orbit != first.relative_orbit
@@ -443,9 +446,11 @@ def prepare_multiburst_stack_request(
     expected_bursts = None
     unknown_size_count = 0
     for epoch in epochs:
-        if (epoch.stack_key, epoch.direction, epoch.relative_orbit, epoch.subswath, epoch.polarization) != (
-                first.stack_key, first.direction, first.relative_orbit, first.subswath, first.polarization):
-            raise MultiBurstPlanError("Stack epochs do not share one direction/orbit/swath/polarization")
+        if (epoch.stack_key, epoch.platform, epoch.direction, epoch.relative_orbit,
+                epoch.subswath, epoch.polarization) != (
+                first.stack_key, first.platform, first.direction, first.relative_orbit,
+                first.subswath, first.polarization):
+            raise MultiBurstPlanError("Stack epochs do not share one platform/direction/orbit/swath/polarization")
         scenes = [product_by_id[granule_id] for granule_id in epoch.granule_ids]
         burst_layout = tuple(sorted(scene.full_burst_id for scene in scenes if scene.full_burst_id))
         if expected_bursts is None:
@@ -458,6 +463,7 @@ def prepare_multiburst_stack_request(
         raise MultiBurstPlanError("Stack acquisitions must be strictly chronological")
     return MultiBurstStackRequest(
         stack_key=first.stack_key,
+        platform=first.platform,
         direction=first.direction,
         relative_orbit=first.relative_orbit,
         subswath=first.subswath,

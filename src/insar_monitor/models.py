@@ -11,6 +11,8 @@ from .config import StackPolicy
 
 Direction = Literal["ASCENDING", "DESCENDING"]
 Polarization = Literal["VV", "VH", "HH", "HV"]
+SentinelPlatform = Literal["Sentinel-1A", "Sentinel-1B", "Sentinel-1C", "Sentinel-1D"]
+IWSubswath = Literal["IW1", "IW2", "IW3"]
 
 
 class SearchRequest(BaseModel):
@@ -20,6 +22,10 @@ class SearchRequest(BaseModel):
     control_point_buffer_m: float | None = Field(default=None, gt=0, le=30000)
     start: datetime
     end: datetime
+    platforms: list[SentinelPlatform] = Field(
+        default_factory=lambda: ["Sentinel-1A", "Sentinel-1B", "Sentinel-1C", "Sentinel-1D"], min_length=1)
+    relative_orbit: int | None = Field(default=None, ge=1, le=175)
+    subswaths: list[IWSubswath] = Field(default_factory=lambda: ["IW1", "IW2", "IW3"], min_length=1)
     polarization: Polarization = "VV"
     directions: list[Direction] = Field(default_factory=lambda: ["ASCENDING", "DESCENDING"], min_length=1)
     reference_buffer_m: float = Field(default=5000, ge=0, le=30000)
@@ -94,6 +100,10 @@ class SearchRequest(BaseModel):
             raise ValueError("end must be after start; the interval is [start, end)")
         if len(set(self.directions)) != len(self.directions):
             raise ValueError("Duplicate orbit directions")
+        if len(set(self.platforms)) != len(self.platforms):
+            raise ValueError("Duplicate Sentinel-1 platforms")
+        if len(set(self.subswaths)) != len(self.subswaths):
+            raise ValueError("Duplicate IW subswaths")
         return self
 
 

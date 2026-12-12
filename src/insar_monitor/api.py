@@ -55,7 +55,7 @@ async def request_log(request: Request, call_next):
     response.headers["X-Content-Type-Options"]="nosniff"
     response.headers["Referrer-Policy"]="no-referrer"
     if request.url.path.startswith("/ui"):
-        response.headers["Content-Security-Policy"]="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'"
+        response.headers["Content-Security-Policy"]="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self'; object-src 'none'; frame-ancestors 'none'"
     logger.info("request_completed",extra={"request_id":request_id,"status_code":response.status_code,
                                           "elapsed_ms":round((time.monotonic()-start)*1000)})
     return response
@@ -92,6 +92,24 @@ def search(query: SearchRequest, bursts: bool=False, provider: AsfCatalogue=Depe
     try: return provider.search(query,bursts=bursts)
     except CatalogueUnavailable as exc: raise HTTPException(503,str(exc)) from exc
     except ValueError as exc: raise HTTPException(422,str(exc)) from exc
+
+
+@app.post("/v1/geo/search")
+def place_search(body: dict, request: Request):
+    if set(body) != {"query"} or not isinstance(body.get("query"), str):
+        raise HTTPException(422, "Supply one explicit place-name query")
+    if request.client is None or request.client.host not in {"127.0.0.1", "::1"}:
+        raise HTTPException(403, "Place lookup is available only from the local UI")
+    origin = request.headers.get("origin")
+    if origin and origin.rstrip("/") != str(request.base_url).rstrip("/"):
+        raise HTTPException(403, "Cross-origin place lookup is refused")
+    from .geocoding import GeocodingUnavailable, search_places
+    try:
+        return {"results": search_places(body["query"]), "provider": "OpenStreetMap Nominatim"}
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except GeocodingUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
 
 
 @app.post("/v1/subsets/prepare")

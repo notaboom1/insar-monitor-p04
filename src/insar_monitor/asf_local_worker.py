@@ -195,10 +195,13 @@ def _load_stack_plan(plan_path: Path, work_dir: Path) -> dict[str, Any]:
         raise ValueError("ASF burst2stack stack identity is invalid")
     required_ids = stack["required_full_burst_ids"]
     relative_orbit = stack.get("relative_orbit")
+    platform = stack.get("platform")
     subswath = stack.get("subswath")
     stack_polarization = stack.get("polarization")
     direction = stack.get("direction")
     if (type(relative_orbit) is not int or not 1 <= relative_orbit <= 175
+            or (platform is not None and (not isinstance(platform, str)
+                or not re.fullmatch(r"Sentinel-1[ABCD]", platform)))
             or not isinstance(subswath, str) or not isinstance(stack_polarization, str)
             or not isinstance(direction, str) or plan.get("mode") not in {"IW", "EW"}
             or len(required_ids) < 2 or not all(isinstance(item, str) for item in required_ids)
@@ -248,6 +251,7 @@ def _load_stack_plan(plan_path: Path, work_dir: Path) -> dict[str, Any]:
                     or type(burst_index) is not int or burst_index < 0
                     or scene.get("absolute_orbit") != absolute_orbit
                     or scene.get("relative_orbit") != relative_orbit
+                    or (platform is not None and scene.get("platform") != platform)
                     or scene.get("direction") != direction
                     or swath != subswath or polarization != stack_polarization):
                 raise ValueError("ASF burst2stack scene identity does not match the stack plan")

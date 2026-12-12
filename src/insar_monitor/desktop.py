@@ -60,7 +60,7 @@ class _LocalBoundary:
                 headers.extend((key.encode(), value.encode()) for key, value in {
                     "cache-control": "no-store", "referrer-policy": "no-referrer",
                     "x-content-type-options": "nosniff", "x-frame-options": "DENY",
-                    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"}.items())
+                    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"}.items())
                 message["headers"] = headers
             await send(message)
         async def refuse(status, detail):
@@ -234,7 +234,7 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         finally:
             queue.close()
 
-    app = FastAPI(title="InSAR Monitor Desktop", version="0.2.0", lifespan=lifespan,
+    app = FastAPI(title="SARVEX InSAR Desktop", version="0.3.0", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.state.queue = queue
     app.state.request_shutdown = lambda: None
@@ -353,6 +353,16 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         return _json_safe(bind_validation_protocol(body["specification"],
             protocol_id=body["protocol_id"], policy=body["policy"], plan=body["plan"]))
 
+    @app.post("/api/geo/search")
+    def search_places(body: dict):
+        if set(body) != {"query"} or not isinstance(body.get("query"), str):
+            raise ValueError("Supply one explicit place-name query")
+        from .geocoding import GeocodingUnavailable, search_places as lookup_places
+        try:
+            return {"results": lookup_places(body["query"]), "provider": "OpenStreetMap Nominatim"}
+        except GeocodingUnavailable as exc:
+            raise HTTPException(503, str(exc)) from exc
+
     @app.post("/api/asf-stacks/search")
     def search_asf_stack(body: dict):
         if set(body) != {"query"} or not isinstance(body.get("query"), dict):
@@ -360,24 +370,26 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         from .catalogue import AsfCatalogue, CatalogueUnavailable
         from .config import load_settings
         from .models import SearchRequest
-        from .planning import build_burst_plan
+        from .planning import prepare_catalogued_burst_plan
         try:
             query = SearchRequest.model_validate(body["query"])
             catalogue_settings = load_settings().model_copy(update={
                 "data_dir": Path(data_directory) / "catalogue-runs",
             })
             discovery = AsfCatalogue(settings=catalogue_settings).search(query, bursts=True)
-            plan = build_burst_plan(discovery)
+            plan = (prepare_catalogued_burst_plan(discovery)
+                    if discovery.catalogue_complete and discovery.metadata_valid else None)
         except CatalogueUnavailable as exc:
             raise HTTPException(503, "ASF burst catalogue is unavailable; no plan was created") from exc
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
-        if len(json.dumps(plan, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > 900_000:
+        if plan is not None and len(json.dumps(plan, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > 900_000:
             raise HTTPException(413, "Prepared ASF plan exceeds the Desktop transfer limit; reduce max_products")
         stacks = []
-        for index, item in enumerate(plan["stacks"]):
+        for index, item in enumerate(plan["stacks"] if plan is not None else []):
             scenes = [scene for scene in discovery.products
-                      if scene.stack_key == item.get("stack_key") and scene.subswath == item.get("subswath")]
+                      if scene.stack_key == item.get("stack_key") and scene.subswath == item.get("subswath")
+                      and scene.platform == item.get("platform")]
             target_coverage = [scene.target_coverage_fraction for scene in scenes
                                if scene.target_coverage_fraction is not None]
             processing_coverage = [scene.processing_coverage_fraction for scene in scenes
@@ -385,6 +397,7 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
             stacks.append({"stack_index": index, "stack_key": item.get("stack_key"),
                 "direction": scenes[0].direction if scenes else None,
                 "relative_orbit": scenes[0].relative_orbit if scenes else None,
+                "platform": scenes[0].platform if scenes else item.get("platform"),
                 "polarization": scenes[0].polarization if scenes else None,
                 "subswath": item.get("subswath"), "epoch_count": len(item.get("epochs", [])),
                 "complete_acquisition_count": item.get("complete_acquisition_count"),
@@ -392,10 +405,21 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                 "catalogue_footprint_coverage_only": {
                     "target_min_fraction": min(target_coverage) if target_coverage else None,
                     "processing_min_fraction": min(processing_coverage) if processing_coverage else None}})
-        return {"plan": plan, "summary": {"provider": "ASF", "query_kind": "BURST",
+        products = [{"granule_id": scene.granule_id, "platform": scene.platform,
+                     "direction": scene.direction, "relative_orbit": scene.relative_orbit,
+                     "absolute_orbit": scene.absolute_orbit, "polarization": scene.polarization,
+                     "subswath": scene.subswath, "full_burst_id": scene.full_burst_id,
+                     "acquired_at": scene.acquired_at.isoformat(), "footprint": scene.footprint,
+                     "target_coverage_fraction": scene.target_coverage_fraction,
+                     "processing_coverage_fraction": scene.processing_coverage_fraction}
+                    for scene in discovery.products]
+        return {"plan": plan, "products": products, "processing_aoi": discovery.processing_aoi,
+            "summary": {"provider": "ASF", "query_kind": "BURST",
             "product_count": len(discovery.products), "catalogue_complete": discovery.catalogue_complete,
             "metadata_valid": discovery.metadata_valid, "rejected_count": len(discovery.rejected),
             "warnings": discovery.warnings, "stacks": stacks,
+            "plan_status": plan.get("subset_status") if plan else "BLOCKED_INCOMPLETE_OR_INVALID_CATALOGUE",
+            "preparation_errors": plan.get("preparation_errors", []) if plan else [],
             "network_data_downloaded": False, "scientific_readiness": "NOT_VALIDATED"}}
 
     @app.post("/api/asf-stacks/preflight")
@@ -1239,7 +1263,7 @@ def _run_server(args):
                 args.connection_file.chmod(0o600)
         if not args.no_browser:
             webbrowser.open(url)
-        print("InSAR Monitor Desktop: " + origin, flush=True)
+        print("SARVEX InSAR Desktop: " + origin, flush=True)
     launch_thread = threading.Thread(target=launch, name="desktop-launch", daemon=True)
     launch_thread.start()
     try:

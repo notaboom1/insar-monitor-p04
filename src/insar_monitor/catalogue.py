@@ -143,10 +143,12 @@ class AsfCatalogue:
     def search(self, query: SearchRequest, *, bursts: bool = False,
                relative_orbit: int | None = None) -> DiscoveryResult:
         aoi = buffered_aoi(query.aoi, query.reference_buffer_m)
+        relative_orbit = query.relative_orbit if relative_orbit is None else relative_orbit
         if relative_orbit is not None and not 1 <= relative_orbit <= 175:
             raise ValueError("Invalid relative orbit")
         params = {"dataset":"SLC-BURST" if bursts else "SENTINEL-1",
                   "processingLevel":"BURST" if bursts else "SLC", "beamMode":"IW",
+                  "platform": ",".join(query.platforms),
                   "intersectsWith": provider_search_polygon(aoi).wkt,
                   "start":query.start.isoformat(),"end":query.end.isoformat()}
         if len(query.directions)==1: params["flightDirection"] = query.directions[0]
@@ -159,6 +161,7 @@ class AsfCatalogue:
         try:
             if self._sdk is not None:
                 sdk_params = {**params,"flightDirection":query.directions,"maxResults":query.max_products+1}
+                sdk_params["platform"] = query.platforms
                 raws=[]
                 for page in self._sdk.search_generator(**sdk_params):
                     raws.extend(page)
@@ -200,7 +203,9 @@ class AsfCatalogue:
             if item.product_type != ("BURST" if bursts else "SLC"): reason="WRONG_PRODUCT_TYPE"
             elif not query.start<=item.acquired_at<query.end: reason="OUTSIDE_DATE_INTERVAL"
             elif item.direction not in query.directions: reason="WRONG_ORBIT_DIRECTION"
+            elif item.platform not in query.platforms: reason="WRONG_PLATFORM"
             elif relative_orbit is not None and item.relative_orbit!=relative_orbit: reason="WRONG_RELATIVE_ORBIT"
+            elif bursts and item.subswath not in query.subswaths: reason="WRONG_SUBSWATH"
             elif item.granule_id in seen: reason="DUPLICATE_PRODUCT_ID"
             else:
                 footprint=shape(item.footprint)

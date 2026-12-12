@@ -32,18 +32,21 @@ async function post(path, body) {
   if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : JSON.stringify(result.detail));
   return result;
 }
+window.sarvexPlaceSearch=query=>post("/v1/geo/search",{query});
 byId("use-bbox").addEventListener("click", () => { try {
   const [w,s,e,n] = ["west","south","east","north"].map(id => Number(byId(id).value));
   if (![w,s,e,n].every(Number.isFinite) || w >= e || s >= n) throw new Error("Перевір межі прямокутника.");
-  byId("aoi").value=JSON.stringify({type:"Polygon",coordinates:[[[w,s],[e,s],[e,n],[w,n],[w,s]]]},null,2); preview();
+  byId("map-points").value="";byId("aoi").value=JSON.stringify({type:"Polygon",coordinates:[[[w,s],[e,s],[e,n],[w,n],[w,s]]]},null,2); preview();window.sarvexMetaMapSetAOI?.(JSON.parse(byId("aoi").value));
 } catch(error) {message(error.message,true);} });
-byId("preview-button").addEventListener("click", () => {try {preview();}catch(error){if(generation===searchGeneration)message(error.message,true);}});
+byId("preview-button").addEventListener("click", () => {try {preview();}catch(error){message(error.message,true);}});
 byId("geojson-file").addEventListener("change", async event => { try {
   const file=event.target.files[0];if(!file)return;if(file.size>1000000)throw new Error("GeoJSON перевищує 1 MB. Спрости AOI.");
-  byId("aoi").value=await file.text();preview();
+  byId("map-points").value="";byId("aoi").value=await file.text();preview();window.sarvexMetaMapSetAOI?.(JSON.parse(byId("aoi").value));
 } catch(error){message(error.message,true);} });
+byId("aoi").addEventListener("input",()=>{if(byId("aoi").value.trim())byId("map-points").value="";});
 function render(result) {
   byId("results").hidden=false;
+  window.sarvexMetaMapSetProducts?.(result.products);
   byId("summary").textContent=`Сцен: ${result.products.length}. Статус: ${result.selection_status}. Відсутні напрями: ${result.missing_directions.join(", ") || "немає"}.`;
   const stacks=byId("stacks");stacks.replaceChildren();
   result.stacks.forEach(s => {const el=make("div",undefined,`stack${s.selected ? " selected" : ""}`);
@@ -60,9 +63,9 @@ function render(result) {
 }
 byId("search-form").addEventListener("submit", async event => {
   event.preventDefault();const generation=++searchGeneration;discovery=null;subsetPlan=null;byId("results").hidden=true;byId("subset-result").hidden=true;byId("search-button").disabled=true;
-  try {preview();message("Виконується запит metadata до ASF. Завантаження SLC не запускається.");
-    const result=await post("/v1/catalogue/search",{aoi:JSON.parse(byId("aoi").value),start:byId("start").value,end:byId("end").value,
-      polarization:byId("polarization").value,orbit_direction:byId("direction").value,reference_buffer_m:Number(byId("buffer").value)});
+  try {let area;const rawPoints=byId("map-points").value.trim();if(rawPoints){const points=rawPoints.split(/\r?\n/).filter(line=>line.trim()).map((line,index)=>{const pair=line.trim().split(/[;,\s]+/).map(Number);if(pair.length!==2||!pair.every(Number.isFinite))throw new Error(`Контрольна точка ${index+1}: потрібні longitude,latitude.`);return pair;});if(!points.length)throw new Error("Додайте принаймні одну контрольну точку.");area={control_points:points,control_point_buffer_m:Number(byId("buffer").value),reference_buffer_m:0};}else{preview();area={aoi:JSON.parse(byId("aoi").value),reference_buffer_m:Number(byId("buffer").value)};}const platforms=[...document.querySelectorAll(".catalogue-platform:checked")].map(item=>item.value),subswaths=[...document.querySelectorAll(".catalogue-subswath:checked")].map(item=>item.value);if(!platforms.length)throw new Error("Оберіть хоча б один супутник Sentinel-1.");if(!subswaths.length)throw new Error("Оберіть хоча б одну підсмугу IW.");window.sarvexMetaMapSetProducts?.([]);message("Виконується запит metadata до ASF. Завантаження SLC не запускається.");
+    const query={...area,start:byId("start").value,end:byId("end").value,platforms,subswaths,polarization:byId("polarization").value,orbit_direction:byId("direction").value};if(byId("relative-orbit").value.trim())query.relative_orbit=Number(byId("relative-orbit").value);
+    const result=await post("/v1/catalogue/search",query);
     if(generation!==searchGeneration)return;discovery=result;render(discovery);message(`Пошук завершено. ${discovery.selection_status}. Доступність самих файлів не перевірена.`);
   }catch(error){if(generation===searchGeneration)message(`Пошук не виконано: ${error.message}. Підставні сцени не використовуються.`,true);}
   finally{if(generation===searchGeneration)byId("search-button").disabled=false;}
