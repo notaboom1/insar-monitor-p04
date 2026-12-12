@@ -184,10 +184,18 @@ def _read_archive(data: bytes, candidate: OrbitCandidate, platform: str,
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             files = [item for item in archive.infolist() if not item.is_dir()]
             wanted = candidate.filename.removesuffix(".zip")
+            source = urlsplit(candidate.url)
+            expected_url_path = (
+                f"/auxdata/orbits/Sentinel-1/POEORB/{platform}/"
+                f"{candidate.valid_from_utc:%Y/%m}/{candidate.filename}"
+            )
+            if (source.scheme != "https" or source.hostname != "step.esa.int"
+                    or source.query or source.fragment or source.path != expected_url_path):
+                raise OrbitAcquisitionError("ORBIT_SOURCE_INVALID",
+                                            "POEORB URL does not match its exact ESA acquisition month")
+            expected_members = {wanted, f"var/www{source.path.removesuffix('.zip')}"}
             if (not 1 <= len(files) <= 2 or any(
-                    PurePosixPath(item.filename).name != wanted
-                    or PureWindowsPath(item.filename).name != wanted
-                    or "/" in item.filename or "\\" in item.filename
+                    item.filename not in expected_members
                     or item.file_size > _MAX_EOF_BYTES or item.flag_bits & 1
                     or (item.compress_size == 0 and item.file_size > 0)
                     or (item.compress_size > 0 and item.file_size / item.compress_size > 128)

@@ -155,3 +155,32 @@ def test_cli_requires_confirmation_and_persists_receipt(tmp_path, monkeypatch, c
     assert calls == [("S1A", "2021-01-05T12:00:00Z", "2021-01-05T12:01:00Z", output_dir, True)]
     assert 'POEORB_VERIFIED' in report.read_text(encoding="utf-8")
     assert str(report) in capsys.readouterr().out
+
+
+def test_accepts_esa_zip_with_verified_duplicate_internal_path(tmp_path):
+    name = _filename()
+    raw = _eof()
+    buffer = io.BytesIO()
+    nested = "var/www/auxdata/orbits/Sentinel-1/POEORB/S1A/2021/01/" + name.removesuffix(".zip")
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(name.removesuffix(".zip"), raw)
+        archive.writestr(nested, raw)
+    client, _, _ = _client(orbit_name=name, orbit_bytes=buffer.getvalue())
+    with client:
+        result = fetch_precise_orbit("S1A", START, STOP, tmp_path / "orbit",
+                                     confirmed=True, client=client)
+    assert result["status"] == "POEORB_VERIFIED"
+    assert Path(result["eof_path"]).read_bytes() == raw
+
+@pytest.mark.parametrize("unsafe_prefix", ["../", "/tmp/", "var/www/other/"])
+def test_rejects_noncanonical_nested_orbit_members(tmp_path, unsafe_prefix):
+    name = _filename()
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(unsafe_prefix + name.removesuffix(".zip"), _eof())
+    client, _, _ = _client(orbit_name=name, orbit_bytes=buffer.getvalue())
+    with client:
+        with pytest.raises(OrbitAcquisitionError) as error:
+            fetch_precise_orbit("S1A", START, STOP, tmp_path / "orbit",
+                                confirmed=True, client=client)
+    assert error.value.code == "ORBIT_ARCHIVE_CONTENTS"
