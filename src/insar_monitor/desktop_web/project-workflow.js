@@ -352,9 +352,10 @@
       else if(el.type==='radio'){if(el.checked)values[el.id]=el.value;}
       else values[el.id]=el.value;
     }
-    return {mode:currentMode(),values,acquisitions:window.sarvexGetAcquisitions?.()||[],automatic_decisions:null};
+    return {mode:currentMode(),values,acquisitions:window.sarvexGetAcquisitions?.()||[],automatic_decisions:window.sarvexGetDecisionSnapshot?.()||null};
   }
   function currentMode() { return $('display-mode-advanced')?.getAttribute('aria-pressed')==='true'?'advanced':'user'; }
+  window.sarvexGetDisplayMode=()=>currentMode();
   function applyMode(mode, persist=false) {
     const advanced=mode==='advanced';
     for(const [id,value] of [['display-mode-user',!advanced],['display-mode-advanced',advanced]]){
@@ -364,7 +365,7 @@
     const specification=$('specification-details');if(specification&&!advanced)specification.open=false;
     document.querySelector('.mode-description').textContent=advanced
       ?window.sarvexT('Розширений режим показує ресурси, повну JSON-специфікацію та зареєстрований протокол перевірки. Значення перевіряє той самий backend preflight.','Advanced mode shows resource settings, the full JSON specification, and the preregistered validation protocol. Values go through the same backend preflight.')
-      :window.sarvexT('Користувацький режим показує основні поля, але ця збірка не підбирає наукові параметри автоматично. Розширений режим відкриває ресурси, JSON-специфікацію й протокол перевірки. Обидва режими проходять однаковий backend preflight.','Guided mode shows the main fields but this build does not automatically choose scientific parameters. Advanced mode shows resources, the JSON specification, and the validation protocol. Both modes use the same backend preflight.');
+      :window.sarvexT('Користувацький режим показує підказки лише за перевіреними метаданими, записує їх прийняття й ручні перевизначення. Стабільність reference та непідтверджені параметри залишаються вашим рішенням. Розширений режим відкриває ресурси, JSON-специфікацію й протокол перевірки. Обидва режими проходять однаковий backend preflight.','Guided mode shows suggestions based only on inspected metadata and records accepted suggestions and manual overrides. Reference stability and unsupported parameters remain user choices. Advanced mode shows resources, the JSON specification, and the validation protocol. Both modes use the same backend preflight.');
     if(persist)persistConfiguration();
   }
   function methodFromForm() {
@@ -374,7 +375,9 @@
   function restoreConfiguration(config) {
     if(!config||typeof config!=='object')return;
     const values=config.values && typeof config.values==='object' ? config.values : {};
+    const savedReferenceEpoch=values['ref-epoch'];
     for(const [id,value] of Object.entries(values)){
+      if(id==='ref-epoch')continue;
       const el=$(id); if(!el || el.type==='password')continue;
       if(el.type==='checkbox')el.checked=Boolean(value);
       else if(el.type==='radio')el.checked=el.value===value;
@@ -386,6 +389,11 @@
     }
     const mode=config.mode==='advanced'?'advanced':'user';
     applyMode(mode,false);
+    window.sarvexRestoreDecisionSnapshot?.(config.automatic_decisions);
+    const epochSelect=$('ref-epoch');
+    if((typeof savedReferenceEpoch==='string'||typeof savedReferenceEpoch==='number')
+        && [...epochSelect.options].some(option=>option.value===String(savedReferenceEpoch)))
+      epochSelect.value=String(savedReferenceEpoch);
     const advanced=$('specification-details'); if(advanced)advanced.open=mode==='advanced';
   }
   function restoreSearch(project) {

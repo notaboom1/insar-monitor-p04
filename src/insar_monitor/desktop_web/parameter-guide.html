@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SARVEX · довідник параметрів</title>
+<style>
+:root{color-scheme:dark;background:#0b1117;color:#e4edf2;font:15px/1.55 "Segoe UI",sans-serif}body{max-width:1180px;margin:auto;padding:28px 20px 70px}h1,h2,h3{line-height:1.2}h1{font-size:30px}h2{margin-top:42px;border-bottom:1px solid #2e414e;padding-bottom:8px}h3{margin-top:28px;color:#8be4cb}p,li{color:#bdcbd3}code{color:#8be4cb;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse;margin:14px 0 28px;font-size:13px}th,td{padding:8px 9px;border:1px solid #2e414e;text-align:left;vertical-align:top}th{background:#14212b;color:#9cb2bf}td:nth-child(1){white-space:nowrap;color:#dce9ee}a{color:#71d9c0}.note{padding:13px 16px;border-left:3px solid #42a78e;background:#10221f}.warning{border-color:#d19a43;background:#251e12}.small{font-size:12px;color:#8fa4af}
+</style></head><body>
+<h1>Довідник параметрів SARVEX</h1>
+<p>Довідник описує поля, які приймає ця збірка у <code>insar-native-job/1</code>. Межі походять із валідаторів і коду рушіїв у поточному checkout. Для не вказаних у JSON необов’язкових полів використовуються показані backend defaults; їх наявність не є науковою рекомендацією.</p>
+<div class="note"><strong>Походження параметрів.</strong> Параметри з форми надходять від користувача або із застосованої ним підказки. Підказки записуються як <code>accepted_recommendation</code>, зміни після підказки — як <code>manual_override</code>, інші зміни у формі — як <code>manual_input</code>, а повний JSON — як <code>advanced_json</code>. Запис задачі зберігає код підказки, безпечне значення й SHA-256 цього запису. Сам JSON з параметрами має окремий SHA-256. Шляхи до файлів і секрети не копіюються до provenance.</div>
+<div class="note warning"><strong>Наукове рішення.</strong> Підказки SBAS аналізують лише заголовок HDF5. Вони не визначають стабільність reference-пікселя, поріг когерентності чи відсутню модель похибок. Preflight і результати не змінюють статус <code>NOT_VALIDATED</code> та не підвищують scientific acceptance.</div>
+
+<h2>SBAS · підготовлений HDF5</h2>
+<p>Форма показує reference pixel/epoch, невизначеність, coherence threshold, component declaration, mask policy, corrections, tile memory і timeout. Решту можна задати у повному JSON.</p>
+<table><thead><tr><th>Параметр</th><th>Одиниці · межі · backend default</th><th>Ефект і походження</th></tr></thead><tbody>
+<tr><td><code>reference_pixel</code></td><td>[row,column], цілі ≥ 0; має бути всередині raster.</td><td>Просторовий відносний нуль. Вибір користувача; стабільність точки не визначається автоматично. Preflight перевіряє підтримку в усіх retained IFG.</td></tr>
+<tr><td><code>reference_epoch</code></td><td>Індекс ≥ 0 або точна дата з inventory.</td><td>Часовий відносний нуль. USER підказка пропонує першу дату лише як конвенцію; protocol або користувач може задати іншу.</td></tr>
+<tr><td><code>uncertainty_mode</code></td><td><code>none</code>, <code>residual_iid</code>, <code>provided</code>; обов’язкове.</td><td>Визначає подальший uncertainty output. Підказка <code>provided</code> з’являється лише якщо заголовок декларує variance/covariance; інакше вибір лишається ручним.</td></tr>
+<tr><td><code>mask_policy</code></td><td><code>auto</code> (default), <code>explicit</code>, <code>components</code>, <code>finite_declared</code>.</td><td>Джерело валідності пікселів. <code>auto</code> використовує оголошену mask/component support. <code>finite_declared</code> є явним твердженням користувача, що скінченні значення валідні.</td></tr>
+<tr><td><code>component_policy</code></td><td><code>same_reference</code> (default), <code>unavailable_declared</code>.</td><td>Зіставляє компоненти розгортання з компонентом reference або оголошує їх недоступними. Другий режим діагностичний; він не є науковим підтвердженням.</td></tr>
+<tr><td><code>coherence_min</code></td><td>Необов’язкове число [0,1]; default <code>null</code>.</td><td>Додатковий поріг coherence. Заголовок не містить розподілу значень; підказка поріг не підбирає.</td></tr>
+<tr><td><code>max_condition</code></td><td>(1, 10¹⁴], default 10⁸.</td><td>Межа числової обумовленості inversion.</td></tr>
+<tr><td><code>tile_rows</code>, <code>tile_columns</code></td><td>Цілі ≥ 1; defaults 8 і 128.</td><td>Розмір блоків raster при читанні й обробці.</td></tr>
+<tr><td><code>max_tile_bytes</code></td><td>1…2 GiB; default 128 MiB.</td><td>Ліміт пам’яті буфера тайла. Preflight повертає оцінку для поточного файла; користувач узгоджує її з доступною RAM.</td></tr>
+<tr><td><code>max_header_bytes</code></td><td>1…2 GiB; default 64 MiB.</td><td>Ліміт на читання заголовка вхідного контейнера.</td></tr>
+<tr><td><code>max_covariance_bytes</code>, <code>max_solver_bytes</code></td><td>Кожен 1…2 GiB; defaults 256 MiB.</td><td>Окремі бюджети covariance і solver allocations.</td></tr>
+<tr><td><code>max_covariance_solves</code></td><td>Ціле 1…2³¹−1; default 4096.</td><td>Обмежує кількість covariance solve операцій.</td></tr>
+<tr><td><code>solver_max_iterations</code></td><td>Ціле 1…2³¹−1; default 10000.</td><td>Ліміт ітерацій числового solver.</td></tr>
+<tr><td><code>max_input_bytes</code>, <code>max_output_bytes</code></td><td>Кожен 1…1 TiB; defaults 32 GiB.</td><td>Обмеження розміру вхідних і вихідних артефактів.</td></tr>
+<tr><td><code>timeout_seconds</code></td><td>(0, 604800]; default 3600 s.</td><td>Часовий ліміт preflight/job. UI приймає хвилини й перетворює на секунди.</td></tr>
+<tr><td><code>store_residuals</code>, <code>store_covariance</code></td><td>Boolean; defaults <code>true</code> і <code>false</code>.</td><td>Керує збереженням цих діагностичних продуктів.</td></tr>
+<tr><td><code>solver_backend</code></td><td><code>auto</code> (default), <code>dense</code>, <code>sparse</code>.</td><td>Вибирає backend inversion. <code>auto</code> використовує розмір задачі й обчислену оцінку пам’яті.</td></tr>
+<tr><td><code>correction_files</code></td><td>Список унікальних локальних шляхів; default порожній.</td><td>Поправки мають бути прив’язані до точного input і містити визначені uncertainty semantics. Шляхи лишаються у job spec, не в provenance.</td></tr>
+</tbody></table>
+
+<h2>PS · підготовлений стек і сцена</h2>
+<p>PS engine є незалежною реалізацією, не повним еквівалентом StaMPS. Вкладені об’єкти <code>selection</code>, <code>unwrap</code>, <code>estimation</code> та <code>space_time</code> приймають backend defaults, якщо JSON їх не задає.</p>
+<h3>PipelineConfig</h3><table><thead><tr><th>Поле</th><th>Межі · default</th><th>Ефект</th></tr></thead><tbody>
+<tr><td><code>unwrap_backend</code></td><td><code>spatial</code> (default), <code>space_time</code></td><td>Просторове або часо-просторове розгортання.</td></tr>
+<tr><td><code>network_neighbors</code></td><td>Ціле ≥ 1; default 8.</td><td>Сусіди для виміряної spatial network.</td></tr>
+<tr><td><code>max_edge_length_m</code></td><td>Скінченне > 0 m; default 750 m.</td><td>Відсікає довгі edges; disconnected support не з’єднується штучно.</td></tr>
+<tr><td><code>reference_point_id</code></td><td>Signed int64 або <code>null</code>; default <code>null</code>.</td><td>Точний ID відносного нуля. Потрібен для SAFE/scene PS; має бути наданий користувачем.</td></tr>
+<tr><td><code>min_selected_points</code></td><td>Ціле ≥ 3; default 6.</td><td>Нижня межа кількості відібраних точок для запуску.</td></tr>
+<tr><td><code>max_working_memory_mb</code></td><td>Ціле ≥ 1 MiB; default 4096 MiB.</td><td>Бюджет тимчасової пам’яті PS pipeline.</td></tr>
+<tr><td><code>max_geometry_model_error_rad</code></td><td>Скінченне ≥ 0 rad; default 0.05 rad.</td><td>Гранична помилка геометричної моделі.</td></tr>
+</tbody></table>
+<h3>SelectionConfig · вибір стабільних розсіювачів</h3><table><thead><tr><th>Поле</th><th>Межі · default</th><th>Ефект / походження</th></tr></thead><tbody>
+<tr><td><code>amplitude_dispersion_max</code></td><td>&gt; 0; 0.4.</td><td>Поріг amplitude dispersion; користувач або backend default.</td></tr>
+<tr><td><code>min_observations</code></td><td>Ціле ≥ 3; 8.</td><td>Мінімум не-reference phase спостережень.</td></tr>
+<tr><td><code>neighbors</code></td><td>Ціле ≥ 1; 12.</td><td>Кількість просторових сусідів selection model.</td></tr>
+<tr><td><code>spatial_radius_m</code>, <code>spatial_sigma_m</code></td><td>Кожне &gt; 0 m; 1000 m і 300 m.</td><td>Радіус і масштаб просторової фільтрації.</td></tr>
+<tr><td><code>max_iterations</code></td><td>Ціле ≥ 1; 4.</td><td>Ітераційний ліміт відбору.</td></tr>
+<tr><td><code>dem_error_max_m</code>, <code>dem_grid_step_m</code></td><td>≥ 0 m і &gt; 0 m; 100 m та 2 m.</td><td>Межа й крок пошуку DEM error.</td></tr>
+<tr><td><code>coherence_min</code></td><td>[0,1]; 0.6.</td><td>Поріг coherence selection; статистично не підлаштовується під дані.</td></tr>
+<tr><td><code>null_samples</code></td><td>Ціле ≥ 32; 1024.</td><td>Кількість симуляцій noise null.</td></tr>
+<tr><td><code>fdr</code></td><td>(0,1); 0.05.</td><td>False-discovery-rate для вказаної null model; не є польовою гарантією.</td></tr>
+<tr><td><code>min_separation_m</code></td><td>≥ 0 m; 0 m.</td><td>Мінімальне рознесення відібраних точок.</td></tr>
+<tr><td><code>seed</code></td><td>Ціле ≥ 0; 42.</td><td>Seed стохастичної частини процедури.</td></tr>
+<tr><td><code>min_support_neighbors</code>, <code>min_neighbor_resultant</code></td><td>Ціле 1…neighbors; 2. Resultant [0,1]; 0.05.</td><td>Мінімум підтримки сусідів і їх кругова узгодженість.</td></tr>
+<tr><td><code>convergence_tolerance</code></td><td>&gt; 0; 0.001.</td><td>Критерій збіжності.</td></tr>
+<tr><td><code>null_profile_quantization_rad_per_m</code></td><td>&gt; 0 rad/m; 0.0005.</td><td>Квантування null profiles; bound враховується консервативно.</td></tr>
+<tr><td><code>null_profile_limit</code>, <code>fit_batch_points</code></td><td>Цілі ≥ 1; 64 і 128.</td><td>Бюджети профілів і batch точок.</td></tr>
+<tr><td><code>fdr_method</code></td><td><code>bh</code> або <code>by</code>; <code>by</code>.</td><td>Вибирає FDR процедуру.</td></tr>
+<tr><td><code>max_grid_points</code></td><td>Ціле ≥ 3; 2001.</td><td>Верхня межа DEM search grid.</td></tr>
+<tr><td><code>filter_backend</code></td><td><code>knn</code> або <code>clap</code>; <code>knn</code>.</td><td>Просторовий filter backend.</td></tr>
+<tr><td><code>filter_grid_size_m</code>, <code>filter_low_pass_wavelength_m</code></td><td>&gt; 0 m; 50 m та 800 m; wavelength ≥ 2 grid cells.</td><td>Grid sampling і low-pass scale.</td></tr>
+</tbody></table>
+<h3>UnwrapConfig</h3><table><thead><tr><th>Поле</th><th>Межі · default</th><th>Ефект</th></tr></thead><tbody>
+<tr><td><code>max_iterations</code>, <code>min_component_size</code>, <code>solver_max_iterations</code></td><td>Цілі ≥ 1; 8, 3, 2000.</td><td>Ліміти robust unwrap, component size та solver.</td></tr>
+<tr><td><code>robust_scale_rad</code>, <code>closure_tolerance_rad</code>, <code>solver_tolerance</code></td><td>Кожне &gt; 0; 0.5 rad, 0.8 rad, 10⁻⁹; closure &lt; π.</td><td>Robust scale, циклова tolerance й solver precision.</td></tr>
+<tr><td><code>max_ambiguous_fraction</code></td><td>[0,1]; 0.2.</td><td>Максимальна частка неоднозначних ребер.</td></tr>
+<tr><td><code>near_pi_margin_rad</code></td><td>(0,π); 0.25 rad.</td><td>Виявлення границі фазового aliasing.</td></tr>
+</tbody></table>
+<h3>EstimationConfig</h3><table><thead><tr><th>Поле</th><th>Межі · default</th><th>Ефект</th></tr></thead><tbody>
+<tr><td><code>estimate_dem</code>, <code>annual_motion</code>, <code>aps_enabled</code></td><td>Boolean; true, false, false.</td><td>Увімкнення DEM error, річного гармонічного члена й APS моделі.</td></tr>
+<tr><td><code>robust_iterations</code>, <code>min_observations</code>, <code>aps_neighbors</code></td><td>Цілі ≥ 1, ≥ 4, ≥ 2; 8, 8, 32.</td><td>Ітерації, мінімум часових даних і APS neighbors.</td></tr>
+<tr><td><code>huber_k</code>, <code>max_condition_number</code></td><td>&gt; 0, &gt; 1; 1.345 і 10⁶.</td><td>Huber robust fit і межа condition number.</td></tr>
+<tr><td><code>orbital_ramp</code></td><td><code>none</code> або <code>plane</code>; <code>none</code>.</td><td>Модель орбітального ramp.</td></tr>
+<tr><td><code>aps_spatial_sigma_m</code>, <code>aps_temporal_sigma_days</code></td><td>&gt; 0 m і днів; 500 m, 90 d.</td><td>APS spatial/temporal scales.</td></tr>
+<tr><td><code>aps_min_temporal_neighbors</code>, <code>aps_min_spatial_neighbors</code></td><td>Цілі ≥ 1; 2 і 2; spatial ≤ aps_neighbors.</td><td>Мінімальна опора фільтра APS.</td></tr>
+<tr><td><code>aps_max_sigma_distance</code></td><td>&gt; 0; 3.</td><td>Межа віддаленості APS оцінки у sigma units.</td></tr>
+</tbody></table>
+<h3>SpaceTimeUnwrapConfig</h3><table><thead><tr><th>Поле</th><th>Межі · default</th><th>Ефект</th></tr></thead><tbody>
+<tr><td><code>max_gap_days</code></td><td>&gt; 0 d; 48 d.</td><td>Максимальний часовий розрив лінка.</td></tr>
+<tr><td><code>temporal_neighbors</code></td><td>Ціле ≥ 1; 3; за вимоги temporal redundancy потрібно ≥ 2.</td><td>Кількість сусідніх acquisition indexes.</td></tr>
+<tr><td><code>require_spatial_redundancy</code>, <code>require_temporal_redundancy</code></td><td>Boolean; true, true.</td><td>Вимоги надлишкового графового support. Вимкнення може позначити продукт REVIEW_REQUIRED.</td></tr>
+<tr><td><code>max_spatial_refinements</code>, <code>max_temporal_links</code></td><td>Цілі ≥ 1; 2 і 4096.</td><td>Обчислювальні ліміти ітерацій та часових лінків.</td></tr>
+<tr><td><code>temporal_cycle_tolerance_rad</code></td><td>(0,π); 0.1 rad.</td><td>Часова циклова consistency tolerance.</td></tr>
+<tr><td><code>max_working_memory_mb</code></td><td>&gt; 0 MiB; 1024 MiB.</td><td>Ліміт робочої пам’яті.</td></tr>
+<tr><td><code>cycle_policy</code></td><td><code>reject</code> або <code>l1_consensus</code>; <code>reject</code>.</td><td>L1 recovery лишає початковий conflict і REVIEW_REQUIRED.</td></tr>
+<tr><td><code>max_rejected_link_fraction</code>, <code>min_consensus_dual_margin</code></td><td>[0,1); default 0.15; (0,1] default 0.02.</td><td>Межа відкинутих лінків і запас сертифіката consensus.</td></tr>
+</tbody></table>
+<h3>PS tiled execution · TileConfig</h3><table><thead><tr><th>Поле</th><th>Межі · default</th><th>Ефект</th></tr></thead><tbody>
+<tr><td><code>tile_size_m</code>, <code>halo_m</code></td><td>&gt; 0 m; 2000 m. Halo ≥ 0 m; 400 m.</td><td>Розмір ядра тайла і просторове перекриття. Form показує ці значення для tiled mode.</td></tr>
+<tr><td><code>max_tile_points</code></td><td>Ціле ≥ 3; 20000.</td><td>Максимум точок в одному тайлі.</td></tr>
+<tr><td><code>max_tiles</code>, <code>max_split_depth</code></td><td>Цілі ≥ 1; 4096 і 32.</td><td>Ліміти кількості тайлів і поділів.</td></tr>
+<tr><td><code>min_shared_points</code></td><td>Ціле ≥ 3; 6.</td><td>Мінімум спільних точок для злиття; це не незалежна наукова валідація.</td></tr>
+<tr><td><code>max_overlap_residual_mm</code>, <code>max_overlap_velocity_residual_mm_year</code></td><td>≥ 0 mm і mm/year; 1.0 та 0.5.</td><td>Ліміти стику за зміщенням і швидкістю.</td></tr>
+<tr><td><code>max_overlap_phase_residual_rad</code></td><td>≥ 0 rad; 0.25.</td><td>Ліміт фазового залишку стику.</td></tr>
+<tr><td><code>max_loop_residual_mm</code>, <code>max_loop_velocity_residual_mm_year</code>, <code>max_loop_phase_residual_rad</code></td><td>≥ 0; 0.5 mm, 0.25 mm/year, 0.1 rad.</td><td>Ліміти loop-consistency.</td></tr>
+<tr><td><code>disconnected_policy</code></td><td><code>separate</code> або <code>error</code>; <code>separate</code>.</td><td>Зберегти або зупинити на роз’єднаних тайлах; дотичні тайли не отримують спільний datum автоматично.</td></tr>
+<tr><td><code>max_merge_memory_mb</code></td><td>Ціле ≥ 1 MiB; 2048 MiB.</td><td>Merge memory budget; form показує його у tiled mode.</td></tr>
+<tr><td><code>max_alignment_nodes</code>, <code>max_overlap_edges</code></td><td>Цілі ≥ 1; 32768 і 131072.</td><td>Межі побудови графа вирівнювання.</td></tr>
+</tbody></table>
+
+<h2>Sentinel-1 SAFE · PairConfig</h2>
+<p>Поля без окремого контролу у формі успадковують defaults із <code>isce2_s1.pipeline.PairConfig</code>. ESD prior ніколи не генерується з цих defaults; при ESD він має містити зовнішньо обґрунтовані pair shifts та джерело.</p>
+<table><thead><tr><th>Поле</th><th>Межі · default</th><th>Ефект / походження</th></tr></thead><tbody>
+<tr><td><code>swath</code>, <code>polarization</code></td><td>IW1/IW2/IW3 (IW2); VV/VH/HH/HV (VV).</td><td>Сумісний subswath і канал; вводить користувач або verified ASF stack.</td></tr>
+<tr><td><code>coregistration</code></td><td><code>geometry</code> або <code>esd</code>; default <code>esd</code>.</td><td>ESD очікує явний prior і tolerance; default сам не є вимірюванням. UI блокує запуск без prior.</td></tr>
+<tr><td><code>selected_bursts</code></td><td>Список наявних burst indexes або null.</td><td>Обмежує burst support; визначається явним користувацьким/підготовленим планом.</td></tr>
+<tr><td><code>backend</code></td><td>Валідне ім’я доступного backend; default <code>auto</code>.</td><td>Вибір SLC processing backend.</td></tr>
+<tr><td><code>tile_rows</code>, <code>memory_limit_mb</code></td><td>Цілі ≥ 1; 16 rows і 1024 MiB (мінімум 64 MiB).</td><td>Raster batching і пам’ять processing tiles.</td></tr>
+<tr><td><code>half_width</code></td><td>2…32; default 4.</td><td>Sinc resampling support. Для <code>isce2_table</code> мусить дорівнювати 4.</td></tr>
+<tr><td><code>resampling_kernel</code></td><td><code>lanczos</code> або <code>isce2_table</code>; <code>lanczos</code>.</td><td>Ядро SLC resampling.</td></tr>
+<tr><td><code>coherence_estimator</code></td><td><code>amplitude_weighted</code> або <code>isce2_phase_only</code>; amplitude weighted.</td><td>Estimator когерентності.</td></tr>
+<tr><td><code>looks</code></td><td>Пара цілих ≥ 1; default [3,7].</td><td>Range/azimuth looks.</td></tr>
+<tr><td><code>coherence_window</code></td><td>Пара непарних цілих ≥ 1, добуток ≥ 4; [5,5]. Для phase-only — квадрат ≤ 127.</td><td>Локальне вікно когерентності.</td></tr>
+<tr><td><code>minimum_valid_fraction</code>, <code>minimum_output_fraction</code></td><td>(0,1]; defaults 0.5 і 0.01.</td><td>Мінімальна частка валідного вікна й вихідного support.</td></tr>
+<tr><td><code>filter_alpha</code></td><td>null або [0,1]; default null.</td><td>Опційне налаштування фільтра.</td></tr>
+<tr><td><code>filter_block_size</code></td><td>Парне ціле ≥ 8; default 32.</td><td>Розмір фільтраційного блоку.</td></tr>
+<tr><td><code>unwrap</code>, <code>unwrap_method</code></td><td>Boolean false; <code>icu</code>, <code>icu_tiled</code>, <code>quality_guided</code>; default <code>icu_tiled</code>.</td><td>Вмикає і вибирає алгоритм phase unwrapping.</td></tr>
+<tr><td><code>unwrap_minimum_coherence</code></td><td>[0,1]; default 0.3.</td><td>Нижня межа coherence для unwrapping.</td></tr>
+<tr><td><code>max_unwrap_pixels</code>, <code>unwrap_tile_shape</code></td><td>Ціле ≥ 1; 4,000,000 pixels; пара додатних цілих [1024,1024].</td><td>Native-call pixel limit і unwrap tile dimensions.</td></tr>
+<tr><td><code>unwrap_overlap</code>, <code>unwrap_minimum_overlap_samples</code></td><td>Цілі ≥ 1; 64 px і 16 samples.</td><td>Перекриття й мінімальна кількість samples для tiled unwrap.</td></tr>
+<tr><td><code>esd_maximum_shift</code></td><td>Скінченне > 0 px; default 0.1 px.</td><td>Outer ESD shift bound.</td></tr>
+<tr><td><code>esd_prior</code></td><td>Валідний <code>isce2-s1-esd-prior/1</code>; default null.</td><td>Зовнішня незалежна оцінка для acquisition pairs. Походження має бути записане у prior; форма не вигадує його.</td></tr>
+<tr><td><code>esd_minimum_coherence</code></td><td>[0,1]; 0.3.</td><td>Мінімальна coherence ESD sample.</td></tr>
+<tr><td><code>esd_minimum_samples</code>, <code>esd_maximum_samples</code></td><td>Цілі ≥ 1; 32 та 1,000,000.</td><td>Межі ESD sample count.</td></tr>
+<tr><td><code>esd_range_step</code>, <code>esd_azimuth_step</code></td><td>Цілі ≥ 1; 16 і 4 px.</td><td>Крок вибірки у двох осях.</td></tr>
+<tr><td><code>esd_residual_tolerance_pixels</code></td><td>0 &lt; tolerance &lt; maximum shift; default 0.01 px; також менша за кожен ESD prior half-width.</td><td>Залишкова похибка registration. UI вимагає явного вводу.</td></tr>
+<tr><td><code>esd_maximum_iterations</code></td><td>Ціле ≥ 1; 3.</td><td>Ліміт ESD уточнення.</td></tr>
+<tr><td><code>terrain_visibility</code></td><td>Boolean; true.</td><td>Увімкнення terrain visibility model.</td></tr>
+<tr><td><code>terrain_ceiling_m</code>, <code>terrain_ray_step_m</code></td><td>Finite metres або null; ray step > 0 m. Defaults null.</td><td>Обмеження висоти й кроку terrain ray.</td></tr>
+<tr><td><code>terrain_max_samples_per_ray</code></td><td>Ціле ≥ 1; 4096.</td><td>Ліміт семплів terrain ray.</td></tr>
+<tr><td><code>timeout_seconds</code></td><td>null або скінченне > 0; default null (спадкує job timeout).</td><td>Окремий ліміт Pair processing.</td></tr>
+</tbody></table>
+
+<h2>Scene mosaic · GeoGrid і MosaicConfig</h2>
+<table><thead><tr><th>Поле</th><th>Межі · default</th><th>Ефект / походження</th></tr></thead><tbody>
+<tr><td><code>west</code>, <code>north</code></td><td>Скінченні градуси EPSG:4326; верхній лівий центр пікселя.</td><td>Явна географічна сітка користувача/plan.</td></tr>
+<tr><td><code>x_step</code>, <code>y_step</code></td><td>Скінченні градуси; x &gt; 0, y &lt; 0.</td><td>Крок центру пікселя на схід і південь.</td></tr>
+<tr><td><code>width</code>, <code>height</code></td><td>Додатні цілі.</td><td>Розмір спільної географічної сітки; не обчислюється з radar-grid як приблизна georeference.</td></tr>
+<tr><td><code>tile_rows</code>, <code>memory_limit_mb</code></td><td>Цілі ≥ 1; defaults 16 rows, 1024 MiB; пам’ять ≥ 64 MiB.</td><td>Рядки й пам’ять mosaic batches.</td></tr>
+<tr><td><code>max_output_pixels</code></td><td>Ціле ≥ 1; 200,000,000.</td><td>Верхня межа розміру спільного raster.</td></tr>
+<tr><td><code>minimum_coherence</code></td><td>[0,1]; 0.3.</td><td>Мінімальна coherence для mosaic input support.</td></tr>
+<tr><td><code>minimum_overlap_samples</code></td><td>Ціле ≥ 1; 64.</td><td>Мінімум sample на overlap fit.</td></tr>
+<tr><td><code>minimum_overlap_resultant</code>, <code>minimum_blend_resultant</code></td><td>[0,1]; 0.9 і 0.5.</td><td>Кругова узгодженість phase overlap і blend.</td></tr>
+<tr><td><code>maximum_phase_fit_residual_rad</code></td><td>(0,π); 0.25 rad.</td><td>Межа фазового fit residual.</td></tr>
+<tr><td><code>require_connected</code></td><td>Boolean; true.</td><td>Вимагає зв’язний mosaic support graph.</td></tr>
+<tr><td><code>max_calibration_unknowns</code></td><td>Ціле ≥ 1; 2048.</td><td>Ліміт calibration невідомих.</td></tr>
+<tr><td><code>timeout_seconds</code></td><td>null або скінченне > 0; default null.</td><td>Окремий ліміт mosaic operation.</td></tr>
+</tbody></table>
+
+<h3>Job-level PS selection і SAFE burst mapping</h3>
+<table><thead><tr><th>Поле</th><th>Форма</th><th>Ефект / походження</th></tr></thead><tbody>
+<tr><td><code>ps_execution.mode</code></td><td><code>standard</code> (default) або <code>tiled</code>.</td><td>Вибирає повний стек або обробку тайлами. Tiled mode приймає наведені вище <code>tile_config</code>.</td></tr>
+<tr><td><code>ps_points.window</code></td><td>null або [y0,y1,x0,x1] у межах явної сітки.</td><td>Scene PS вибирає точки у вказаному вікні; null використовує весь support. Обмеження задає користувач.</td></tr>
+<tr><td><code>ps_points.stride</code></td><td>Пара додатних цілих [dy,dx].</td><td>Крок вибору точок у рядках і стовпцях; UI не вгадує sparse sampling.</td></tr>
+<tr><td><code>stable_control_ids</code></td><td>Список точних signed int64 IDs.</td><td>Опційний набір контрольних точок; походження/стабільність має надати користувач.</td></tr>
+<tr><td><code>bursts</code> map</td><td>Explicit burst index → <code>parameters</code> object; залежить від SBAS/PS.</td><td>Reference/config кожного burst задається явно. Для SAFE PS додатково можуть бути задані point controls; backend перевіряє mapping до SLC resampling.</td></tr>
+</tbody></table>
+
+<h2>Обмеження підказок та джерела реалізації</h2>
+<ul><li>SBAS підказки формуються зі списку дат, uncertainty metadata, наявності components/mask/coherence. Raster-wide coherence статистика не сканується.</li><li>PS і SAFE не отримують наукові parameter recommendations. Для них UI покаже межі підтриманих полів та просить явного вибору.</li><li>Після прийняття підказки зміна поля фіксується як ручне перевизначення. Формат і схема job specification та backend preflight залишаються тими самими.</li><li>Параметрні обмеження визначаються validators у <code>src/insar_monitor/processing/native_sbas_workflow.py</code>, <code>src/psinsar/</code> та <code>src/isce2_s1/</code>. При оновленні коду перевіряйте цей довідник проти їх поточного вмісту.</li></ul>
+</body></html>

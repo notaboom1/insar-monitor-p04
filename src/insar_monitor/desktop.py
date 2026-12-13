@@ -536,11 +536,14 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
             raise ValueError("A local input file path is required")
         from .processing.native_sbas_io import StackReader
         with StackReader(body["input"], input_format=body.get("input_format", "native")) as reader:
+            from .desktop_guidance import sbas_parameter_guidance
             return {"shape": list(reader.shape), "dates": list(reader.dates), "time_basis": reader.time_basis,
                 "components": reader.has_components, "coherence": reader.has_coherence,
+                "valid_mask": reader.has_valid_mask,
                 "uncertainty": reader.uncertainty_type,
                 "uncertainty_reference_pixel": reader.uncertainty_reference_pixel,
-                "wavelength_m": reader.wavelength_m, "metadata": reader.metadata}
+                "wavelength_m": reader.wavelength_m, "metadata": reader.metadata,
+                "guidance": sbas_parameter_guidance(reader)}
 
     @app.post("/api/preflight")
     def preflight(body: dict):
@@ -686,7 +689,7 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
 
     @app.post("/api/jobs", status_code=201)
     def submit(body: dict):
-        allowed = {"specification", "label", "project_id", "project_revision"}
+        allowed = {"specification", "label", "project_id", "project_revision", "decision_provenance"}
         if set(body) - allowed or "specification" not in body or (
                 "project_revision" in body and "project_id" not in body):
             raise ValueError("Supply a specification, optional label, and optional project_id")
@@ -698,7 +701,8 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                     type(body["project_revision"]) is not int or body["project_revision"] != manifest["revision"]):
                 raise HTTPException(409, "Project changed while the job was being prepared; refresh the project and retry")
             input_fingerprint = project_input_fingerprint(manifest)
-        record = queue.submit(body["specification"], label=body.get("label", ""), project_id=project_id)
+        record = queue.submit(body["specification"], label=body.get("label", ""), project_id=project_id,
+                              decision_provenance=body.get("decision_provenance"))
         if project_id is not None:
             try:
                 project_store.add_run(project_id, record["id"], input_fingerprint)

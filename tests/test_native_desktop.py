@@ -432,11 +432,21 @@ def test_real_http_job_worker_map_and_timeseries_round_trip(tmp_path):
         headers=authenticate(client)
         inspected=client.post("/api/inspect",json={"input":spec["input"]},headers=headers)
         assert inspected.status_code==200 and inspected.json()["shape"]==[3,2,8]
-        response=client.post("/api/jobs",json={"specification":spec,"label":"Тестова ділянка"},headers=headers)
+        assert inspected.json()["guidance"]["schema_version"]=="sarvex-sbas-guidance/1"
+        assert inspected.json()["guidance"]["analysis_scope"]=="bounded_header_metadata_only"
+        decisions={"schema_version":"sarvex-parameter-decisions/1","mode":"user","entries":[
+            {"parameter":"reference_epoch","selected_value":0,"source":"accepted_recommendation",
+             "basis_code":"FIRST_INPUT_EPOCH_CONVENTION"}]}
+        response=client.post("/api/jobs",json={"specification":spec,"label":"Тестова ділянка",
+            "decision_provenance":decisions},headers=headers)
         assert response.status_code==201,response.text
+        assert response.json()["decision_provenance"]==decisions
+        assert len(response.json()["decision_provenance_sha256"])==64
         job_id=response.json()["id"]
         record=finish(client.app.state.queue,job_id)
         assert record["state"]=="COMPLETED",record
+        assert record["decision_provenance"]==decisions
+        assert record["decision_provenance_sha256"]==response.json()["decision_provenance_sha256"]
         assert record["result"]["scientific_acceptance"] is False
         result=client.get(f"/api/jobs/{job_id}/map")
         assert result.status_code==200,result.text

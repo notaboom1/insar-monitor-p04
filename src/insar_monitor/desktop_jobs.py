@@ -22,6 +22,7 @@ import uuid
 
 TERMINAL = {"COMPLETED", "FAILED", "CANCELLED", "INTERRUPTED"}
 _STATES = TERMINAL | {"QUEUED", "RUNNING", "CANCELLING"}
+_DECISION_SOURCES = {"accepted_recommendation", "manual_override", "manual_input", "advanced_json"}
 
 
 def utc_now():
@@ -150,6 +151,59 @@ def read_json(path, limit=2 * 1024**2):
             time.sleep(0.025)
             continue
         return parse_json(payload, limit)
+
+
+def validate_decision_provenance(value):
+    """Validate small, secret-free UI decision metadata stored beside a job."""
+    if value is None:
+        return None
+    if (not isinstance(value, dict) or set(value) != {"schema_version", "mode", "entries"}
+            or value.get("schema_version") != "sarvex-parameter-decisions/1"
+            or not isinstance(value.get("mode"), str) or value["mode"] not in {"user", "advanced"}
+            or not isinstance(value.get("entries"), list) or len(value["entries"]) > 64):
+        raise ValueError("JOB_DECISION_PROVENANCE_INVALID: unsupported decision record")
+    entries = []
+    for item in value["entries"]:
+        if (not isinstance(item, dict)
+                or set(item) != {"parameter", "selected_value", "source", "basis_code"}
+                or not isinstance(item.get("parameter"), str)
+                or not re.fullmatch(r"[a-z][a-z0-9_.]{0,79}", item["parameter"])
+                or not isinstance(item.get("source"), str) or item["source"] not in _DECISION_SOURCES
+                or not isinstance(item.get("basis_code"), str)
+                or not re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", item["basis_code"])):
+            raise ValueError("JOB_DECISION_PROVENANCE_INVALID: malformed decision entry")
+        selected = item["selected_value"]
+        if isinstance(selected, str):
+            if len(selected) > 96 or not re.fullmatch(r"[A-Za-z0-9_.+\-]*", selected):
+                raise ValueError("JOB_DECISION_PROVENANCE_INVALID: unsafe decision value")
+        elif isinstance(selected, bool) or selected is None:
+            pass
+        elif isinstance(selected, int):
+            if not -(2**63) <= selected < 2**63:
+                raise ValueError("JOB_DECISION_PROVENANCE_INVALID: decision integer is outside signed 64-bit range")
+        elif isinstance(selected, float):
+            if not math.isfinite(selected):
+                raise ValueError("JOB_DECISION_PROVENANCE_INVALID: non-finite decision value")
+        elif (isinstance(selected, list) and len(selected) <= 4
+              and all((isinstance(part, int) and not isinstance(part, bool) and -(2**63) <= part < 2**63)
+                      or (isinstance(part, float) and math.isfinite(part)) for part in selected)):
+            selected = list(selected)
+        else:
+            raise ValueError("JOB_DECISION_PROVENANCE_INVALID: unsupported decision value")
+        entries.append({"parameter": item["parameter"], "selected_value": selected,
+                        "source": item["source"], "basis_code": item["basis_code"]})
+    result = {"schema_version": value["schema_version"], "mode": value["mode"], "entries": entries}
+    encoded = json.dumps(result, ensure_ascii=True, allow_nan=False, sort_keys=True,
+                         separators=(",", ":")).encode("ascii")
+    if len(encoded) > 64 * 1024:
+        raise ValueError("JOB_DECISION_PROVENANCE_INVALID: decision record exceeds its size limit")
+    return result
+
+
+def decision_provenance_sha256(value):
+    encoded = json.dumps(value, ensure_ascii=True, allow_nan=False, sort_keys=True,
+                         separators=(",", ":")).encode("ascii")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 class QueueBusyError(RuntimeError):
@@ -636,8 +690,9 @@ class LocalJobQueue:
         if self._thread is None or not self._thread.is_alive() or self._stop.is_set() or self._fatal:
             raise QueueUnavailableError("The local queue is stopped or failed; restart the desktop application")
 
-    def submit(self, specification, *, label="", project_id=None):
+    def submit(self, specification, *, label="", project_id=None, decision_provenance=None):
         from .processing.native_pipeline import _input_paths, preflight_native_job
+        decision_provenance = validate_decision_provenance(decision_provenance)
         preflight = preflight_native_job(specification)
         if not preflight["ready"]:
             reasons = "; ".join(f"{item['code']}: {item['message']}" for item in preflight["blocking_issues"])
@@ -666,6 +721,9 @@ class LocalJobQueue:
                 "attempt": 0, "attempts": [],
                 "request_sha256": sha256_file(directory / "request.json"),
                 "preflight_sha256": sha256_file(directory / "preflight.json")}
+            if decision_provenance is not None:
+                record["decision_provenance"] = decision_provenance
+                record["decision_provenance_sha256"] = decision_provenance_sha256(decision_provenance)
             if project_id is not None:
                 record["project_id"] = project_id
             atomic_json(directory / "job.json", record)
