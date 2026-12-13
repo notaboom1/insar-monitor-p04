@@ -573,6 +573,21 @@
       const back=make('button','secondary','До карти результатів');back.type='button';back.onclick=()=>setStage('results');panel.append(back);
     }
   }
+  function resumeStage(payload) {
+    const project=payload?.project||{},runs=Array.isArray(payload?.runs)?payload.runs:[];
+    if(runs.some(item=>['QUEUED','RUNNING','CANCELLING'].includes(item.state)))return 'processing';
+    const ordered=[...runs].sort((a,b)=>(a.created_utc||'').localeCompare(b.created_utc||''));
+    const latest=ordered[ordered.length-1];
+    if(latest&&['FAILED','CANCELLED','INTERRUPTED'].includes(latest.state))return 'processing';
+    const hasCompletedResult=runs.some(item=>item.state==='COMPLETED'&&(
+      (Array.isArray(item.result?.products)&&item.result.products.length>0)
+      ||Boolean(item.result?.comparison_report)));
+    if(hasCompletedResult)return 'results';
+    if(project.method||project.selected_stack
+      ||(Array.isArray(project.selected_products)&&project.selected_products.length>0))return 'method';
+    return 'data';
+  }
+
   async function loadProject(projectId) {
     clearTimeout(state.saveTimer);
     if(state.project&&!(await flushSave())){
@@ -586,7 +601,10 @@
       state.restoring=true; resetProjectControls(); state.project=payload; window.sarvexActiveProjectId=payload.project.id;
       $('project-home').hidden=true; document.querySelector('.app-shell').hidden=false; $('active-project-header').hidden=false;
       restoreConfiguration(payload.project.configuration); restoreSearch(payload.project);
-      updateHeader(); await setStage(STAGES.includes(payload.project.active_stage)?payload.project.active_stage:'data',false);
+      updateHeader();
+      const stage=resumeStage(payload);
+      state.restoring=false;
+      await setStage(stage,stage!==payload.project.active_stage);
       projectNotice(''); appNotice('Проєкт відкрито. Жоден пошук, завантаження чи обчислення не було повторено.');
     } catch(error) {
       if(/moved or inaccessible|inaccessible|moved/i.test(error.message)){
@@ -691,6 +709,7 @@
   window.sarvexProjectDiscovery=searchDiscovered;
   window.sarvexProjectSearchDraftChanged=persistSearchDraft;
   window.sarvexProjectSelectionChanged=persistSelection;
+  window.sarvexProjectConfigurationChanged=persistConfiguration;
   window.sarvexProjectMapViewChanged=view=>queueSave({map_view:view});
   window.sarvexFlushProjectSave=flushSave;
   window.sarvexGetProjectRevision=()=>state.project?.project?.revision;
