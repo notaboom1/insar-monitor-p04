@@ -41,7 +41,7 @@
     '#earthdata-token-label':['Токен NASA Earthdata для ASF','NASA Earthdata token for ASF'],
     '#earthdata-session-label':['Лише на поточний сеанс','For this session only'],
     '#earthdata-computer-label':['Зберегти у Windows Credential Manager','Save in Windows Credential Manager'],
-    '#earthdata-warning':['Від’єднання видаляє токен із SARVEX, але не відкликає його в NASA. «Перевірити підключення» окремо перевіряє токен Earthdata й обмежено створює ASF-сесію без завантаження burst. Cookie залишається в пам’яті worker; стан завантажувача й складання SAFE показано окремо.','Disconnecting removes the token from SARVEX but does not revoke it at NASA. “Test connection” checks the Earthdata token and performs a bounded ASF session check without downloading a burst. The cookie stays in worker memory; downloader and SAFE assembler status are shown separately.'],
+    '#earthdata-warning':['Від’єднання видаляє токен із SARVEX, але не відкликає його в NASA. «Перевірити підключення» окремо перевіряє токен Earthdata й обмежено створює ASF-сесію без завантаження burst. Cookie залишається в пам’яті worker; стан завантажувача, перевірки одного SAFE та складання повного стека показано окремо.','Disconnecting removes the token from SARVEX but does not revoke it at NASA. “Test connection” checks the Earthdata token and performs a bounded ASF session check without downloading a burst. The cookie stays in worker memory; downloader, one-SAFE validation, and full-stack assembly status are shown separately.'],
     '#basemap-explanation':['Потрібен власний ArcGIS Location Platform API key з доступом до World Imagery та Static Basemap Tiles. Ключ передається лише локальному backend і сервісу через Authorization header. ArcGIS може рахувати usage за повернені тайли.','A personal ArcGIS Location Platform API key with World Imagery and Static Basemap Tiles access is required. The key is sent only to the local backend and upstream service in an Authorization header. ArcGIS may bill usage for returned tiles.'],
     '#basemap-key-label':['ArcGIS basemap API key','ArcGIS basemap API key'],
     '#basemap-session-label':['Лише на поточний сеанс','For this session only'],
@@ -74,6 +74,11 @@
     '#home .intro p:not(.eyebrow)':['Знайдіть дані, перевірте план і переглядайте результати локально.','Find data, review the plan, and inspect results locally.'],
     '#asf-stack-panel h2':['Територія та дані Sentinel-1','Area and Sentinel-1 data'],
     '#asf-stack-panel>.hint':['Оберіть територію на карті або введіть GeoJSON. Пошук звертається до ASF лише за метаданими; завантаження починається тільки після окремого preflight і підтвердження.','Select an area on the map or enter GeoJSON. Search requests ASF metadata only; download starts only after a separate preflight and confirmation.'],
+    '#asf-single-burst-heading':['Завантажити один burst SAFE','Download one burst SAFE'],
+    '#asf-single-burst-panel>p.hint':['Це окрема операція для одного структурно перевіреного burst SAFE. Вона не створює повну епоху чи стек, не передає результат до PS/SBAS і не підтверджує наукову готовність.','This separate operation downloads and structurally validates one burst SAFE. It does not create a complete epoch or stack, pass the result to PS/SBAS, or establish scientific readiness.'],
+    '#asf-single-burst-panel>.check':['Підтверджую завантаження лише вибраного burst після перевірки квот','I confirm downloading only the selected burst after reviewing the limits'],
+    '#asf-burst-preflight':['Перевірити один burst і квоти · без мережі','Preflight one burst and limits · offline'],
+    '#asf-burst-submit':['Завантажити один burst SAFE','Download one burst SAFE'],
     '#map-tool-pan':['Переміщення','Pan'], '#map-tool-rectangle':['Прямокутник','Rectangle'],
     '#map-tool-polygon':['Полігон','Polygon'], '#map-finish-polygon':['Завершити','Finish'],
     '#map-tool-points':['Контрольні точки','Control points'], '#map-clear-area':['Очистити','Clear AOI'],
@@ -214,9 +219,22 @@
       document.querySelectorAll(selector).forEach(element=>writeElementText(element,values[language==='en'?1:0]));
     }
     const placeholders={
+      '#new-project-name':['Наприклад, Київ · Sentinel-1','e.g., Kyiv · Sentinel-1'],
+      '#new-project-parent':['Виберіть папку на цьому комп’ютері','Choose a folder on this computer'],
       '#map-place-query':['Місто, адреса або широта,довгота','Place, address or latitude,longitude'],
+      '#asf-stack-relative-orbit':['Усі','Any'],
       '#asf-stack-aoi':['GeoJSON Polygon','GeoJSON Polygon'],
       '#asf-stack-points':['24.0312,49.8421','24.0312,49.8421'],
+      '#asf-stack-plan':['Вставте повний PREPARED_METADATA_ONLY plan JSON','Paste the complete PREPARED_METADATA_ONLY plan JSON'],
+      '#label':['Назва ділянки або серії','Area or series name'],
+      '#input':['Виберіть локальний HDF5 / NPZ','Choose a local HDF5 / NPZ file'],
+      '#ref-y':['Оберіть піксель','Select a pixel'],
+      '#ref-x':['Оберіть піксель','Select a pixel'],
+      '#coherence':['Без порога','No threshold'],
+      '#corrections':['Атмосфера, іоносфера, DEM, припливи або орбіта','Atmosphere, ionosphere, DEM, tides, or orbit'],
+      '#ref-point':['Оберіть точку за незалежними даними','Choose a point using independent data'],
+      '#dem':['NPZ або GeoTIFF з datum','NPZ or GeoTIFF with a datum'],
+      '#reference-date':['Дата з вашого стеку','Date from your stack'],
     };
     for(const [selector,values] of Object.entries(placeholders))document.querySelector(selector).placeholder=values[language==='en'?1:0];
     const accessible={
@@ -237,6 +255,8 @@
       'asf-stack-relative-orbit':['Відносна орбіта','Relative orbit'],'asf-stack-buffer':['Буфер AOI / точок, м','AOI / point buffer, m'],
       'asf-stack-max-products':['Ліміт результатів','Maximum results'],'asf-stack-plan':['Підготовлений plan · JSON','Prepared plan · JSON'],
       'asf-stack-index':['Індекс стека','Stack index'],'asf-stack-label':['Назва задачі','Job label'],
+      'asf-burst-epoch':['Епоха','Epoch'],'asf-burst-index':['Ідентифікатор burst','Burst identifier'],
+      'asf-burst-label':['Назва задачі','Job label'],
       'label':['Назва задачі','Job label'],'kind':['Метод і вхідні дані','Method and input data'],
       'input':['Вхідний файл','Input file'],'format':['Формат','Format'],'ref-y':['Reference: рядок','Reference: row'],
       'ref-x':['Reference: стовпець','Reference: column'],'ref-epoch':['Reference: епоха','Reference: epoch'],
@@ -743,13 +763,17 @@
             ?window.sarvexT('Токен прийнято NASA, але ASF-сесію не підтверджено.','NASA accepted the token, but the ASF session was not verified.')
             :window.sarvexT('ASF-сесію ще не перевірено.','ASF session has not been checked.');
       const assembler=data.asf_components?.assembler||{};
+      const singleBurst=data.asf_components?.single_burst_safe||{};
+      const singleBurstText=singleBurst.available
+        ?window.sarvexT('Валідація одного burst SAFE доступна; це не складання повного стека.','Single-burst SAFE validation is available; this does not assemble a full stack.')
+        :`${window.sarvexT('Валідація одного burst SAFE недоступна.','Single-burst SAFE validation is unavailable.')}${singleBurst.reason?` ${singleBurst.reason}`:''}`;
       const runtimeText=assembler.available
         ?window.sarvexT('Завантажувач ASF вбудовано; runtime складання SAFE доступний.','ASF downloader is bundled; SAFE assembly runtime is available.')
         :`${window.sarvexT('Завантажувач ASF вбудовано; runtime складання SAFE недоступний.','ASF downloader is bundled; SAFE assembly runtime is unavailable.')}${assembler.reason?` ${assembler.reason}`:''}`;
       const checked=[];
       if(earth.last_successful_check_utc)checked.push(`${window.sarvexT('Токен Earthdata підтверджено','Earthdata token verified')}: ${dateLabel(earth.last_successful_check_utc)}`);
       if(earth.last_successful_asf_session_check_utc)checked.push(`${window.sarvexT('Останню успішну ASF-сесію перевірено','Last successful ASF session check')}: ${dateLabel(earth.last_successful_asf_session_check_utc)}`);
-      checked.push(asfStatusText, runtimeText);
+      checked.push(asfStatusText, singleBurstText, runtimeText);
       $('earthdata-checked-at').textContent=checked.join('\n');
       $('basemap-status').textContent=base.configured
         ? (base.session_only?window.sarvexT('ArcGIS ключ доступний лише в поточному сеансі.','ArcGIS key is available for this session only.'):window.sarvexT('ArcGIS ключ є у Windows Credential Manager.','ArcGIS key is stored in Windows Credential Manager.'))

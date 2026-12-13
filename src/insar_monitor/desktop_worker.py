@@ -150,6 +150,45 @@ def main(argv=None):
             print(f"ASF stack report {descriptor['report_sha256']} persisted; scientific readiness NOT_VALIDATED",
                   flush=True)
             return 0
+        if kind == "asf_burst":
+            if (specification.get("schema_version") != "insar-desktop-asf-burst-job/1"
+                    or specification.get("confirm_download") is not True
+                    or any(type(specification.get(key)) is not int or specification[key] < 0
+                           for key in ("stack_index", "epoch_index", "burst_index"))):
+                raise ValueError("Desktop ASF burst request is invalid or lacks download confirmation")
+            from .download_config import DownloadSettings
+            from .ingestion import download_burst
+            from .safe_validation import require_io_dependencies
+            settings = DownloadSettings.model_validate(specification.get("settings"))
+            require_io_dependencies()
+            output_root = directory / "output"
+            output_root.mkdir(mode=0o700, exist_ok=True)
+            report_path = output_root / "asf-burst-report.json"
+            progress({"stage": "ASF_SINGLE_BURST_READY", "fraction": 0.05,
+                      "scope": "ONE_BURST_ONLY_NOT_COMPLETE_EPOCH_OR_STACK", "network_started": False})
+            threading.Thread(target=watch_parent, name="desktop-parent-watch", daemon=True).start()
+            if cancelled():
+                raise InterruptedError("ASF burst download cancelled before the first request")
+            progress({"stage": "ASF_SINGLE_BURST_DOWNLOAD_AND_SAFE_VALIDATION", "fraction": None,
+                      "scope": "ONE_BURST_ONLY_NOT_COMPLETE_EPOCH_OR_STACK"})
+            report = download_burst(
+                specification["plan"], specification["stack_index"], specification["epoch_index"],
+                specification["burst_index"], output_root / "burst-download", settings=settings)
+            if cancelled():
+                raise InterruptedError("ASF burst download cancelled before completion publication")
+            atomic_json(report_path, report)
+            descriptor = {"filename": report_path.name,
+                "report_sha256": hashlib.sha256(report_path.read_bytes()).hexdigest(),
+                "status": report["status"], "granule_id": report["granule_id"],
+                "scope": report["scope"]}
+            result = {"schema_version": "insar-native-job-result/1", "state": "COMPLETED",
+                "kind": "asf_burst", "scientific_readiness": "NOT_VALIDATED",
+                "scientific_acceptance": False, "products": [], "asf_burst_report": descriptor}
+            atomic_json(output_root / "job.json", result)
+            atomic_json(directory / "result.json", result)
+            print(f"ASF one-burst report {descriptor['report_sha256']} persisted; not an InSAR product",
+                  flush=True)
+            return 0
         if kind == "comparison":
             print("Building hash-bound product descriptors", flush=True)
             # Complete scientific C-extension imports before starting the raw

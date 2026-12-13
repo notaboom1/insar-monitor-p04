@@ -43,11 +43,13 @@ def test_validate_secret_rejects_short_or_whitespace_values():
             raise AssertionError(f"credential accepted unexpectedly: {value!r}")
 
 
-def test_child_environment_limits_earthdata_token_to_asf_stack():
+def test_child_environment_limits_earthdata_token_to_asf_download_workers():
     from insar_monitor.desktop_jobs import _worker_environment
 
     base = {"PATH": "fixture", "EARTHDATA_TOKEN": "inherited"}
     stack = _worker_environment({"kind": "asf_stack"}, lambda: "credential-manager-token", base_environment=base)
+    burst = _worker_environment({"kind": "asf_burst"}, lambda: "credential-manager-token", base_environment=base)
     assert stack["EARTHDATA_TOKEN"] == "credential-manager-token"
+    assert burst["EARTHDATA_TOKEN"] == "credential-manager-token"
     assert "EARTHDATA_TOKEN" not in _worker_environment({"kind": "sbas"}, lambda: "never", base_environment=base)
     assert base["EARTHDATA_TOKEN"] == "inherited"

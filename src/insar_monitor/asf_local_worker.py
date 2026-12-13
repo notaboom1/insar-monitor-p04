@@ -72,6 +72,40 @@ def _deny_network(event: str, args: tuple[Any, ...]) -> None:
         raise PermissionError("ASF SAFE assembly worker is offline")
 
 
+def _select_native_data_path(path: Path, short_path: str | None) -> str:
+    value = str(path)
+    if value.isascii():
+        return value
+    if short_path and short_path.isascii():
+        return short_path
+    raise RuntimeError("Private geospatial data path has no ASCII Windows short path")
+
+
+def _windows_short_path(path: Path) -> str:
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    get_short_path = kernel32.GetShortPathNameW
+    get_short_path.argtypes = (wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD)
+    get_short_path.restype = wintypes.DWORD
+    buffer = ctypes.create_unicode_buffer(32768)
+    if not get_short_path(str(path), buffer, len(buffer)):
+        return ""
+    return buffer.value
+
+
+def _native_data_path(path: Path) -> str:
+    value = str(path)
+    if os.name != "nt" or value.isascii():
+        return value
+    try:
+        short_path = _windows_short_path(path)
+    except (AttributeError, OSError):
+        short_path = ""
+    return _select_native_data_path(path, short_path)
+
+
 def _configure_private_geospatial_runtime() -> None:
     if os.name != "nt":
         return
@@ -83,9 +117,11 @@ def _configure_private_geospatial_runtime() -> None:
     gdal_data = runtime / "Library" / "share" / "gdal"
     proj_data = runtime / "Library" / "share" / "proj"
     if gdal_data.is_dir():
-        os.environ["GDAL_DATA"] = str(gdal_data)
+        os.environ["GDAL_DATA"] = _native_data_path(gdal_data)
     if proj_data.is_dir():
-        os.environ["PROJ_DATA"] = str(proj_data)
+        native_proj_data = _native_data_path(proj_data)
+        os.environ["PROJ_DATA"] = native_proj_data
+        os.environ["PROJ_LIB"] = native_proj_data
 
 
 def _validate_tree(tree: Any) -> dict[str, Any]:

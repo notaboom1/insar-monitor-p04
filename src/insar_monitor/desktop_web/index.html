@@ -96,7 +96,17 @@
 <label>Маршрут після складання<select id="asf-stack-engine"><option value="">Обрати PS або SBAS при передачі стека</option><option value="safe_ps">SAFE → PS</option><option value="safe_sbas">SAFE → SBAS</option></select></label>
 <button type="button" id="asf-stack-preflight" class="secondary wide">Перевірити вибір і квоти · без завантаження</button><pre id="asf-stack-preview" hidden></pre>
 <label class="check"><input type="checkbox" id="asf-stack-confirm"> Підтверджую завантаження лише показаних у перевіреному стека ASF burst assets у межах показаних квот</label>
-<button type="button" id="asf-stack-submit" class="primary wide" disabled>Додати ASF стек до черги</button></section>
+<button type="button" id="asf-stack-submit" class="primary wide" disabled>Додати ASF стек до черги</button>
+<section id="asf-single-burst-panel" class="panel compact" aria-labelledby="asf-single-burst-heading">
+  <div class="panel-heading"><h3 id="asf-single-burst-heading">Завантажити один burst SAFE</h3></div>
+  <p class="hint">Окреме завантаження працює без runtime складання повного стека. Результат містить лише один структурно перевірений burst SAFE: це не повна епоха або стек, він не передається автоматично в PS/SBAS і не підтверджує наукову готовність.</p>
+  <div class="two"><label>Епоха<select id="asf-burst-epoch" disabled><option>Спершу підготуйте ASF plan</option></select></label><label>Ідентифікатор burst<select id="asf-burst-index" disabled><option>Оберіть епоху</option></select></label></div>
+  <label>Назва задачі<input id="asf-burst-label" value="Один ASF burst"></label>
+  <button type="button" id="asf-burst-preflight" class="secondary wide" disabled>Перевірити один burst і квоти · без мережі</button>
+  <pre id="asf-burst-preview" hidden></pre>
+  <label class="check"><input type="checkbox" id="asf-burst-confirm" disabled> Підтверджую завантаження лише вибраного burst після перевірки квот</label>
+  <button type="button" id="asf-burst-submit" class="secondary wide" disabled>Завантажити один burst SAFE</button>
+</section></section>
 <div class="workspace">
 <section id="compose-panel" class="panel compose"><div class="panel-heading"><span class="step">02</span><h2>Нове обчислення</h2></div><div class="mode-switch" role="group" aria-label="Режим налаштування"><button id="display-mode-user" type="button" class="mode-option active" aria-pressed="true">Користувацький</button><button id="display-mode-advanced" type="button" class="mode-option" aria-pressed="false">Розширений</button></div><p class="fine mode-description">Підказки спираються лише на перевірені метадані. Обидва режими проходять однаковий backend preflight.</p><p class="fine"><a href="/assets/parameter-guide.html" target="_blank" rel="noopener">Довідник параметрів · одиниці, межі, ефект і джерела значень</a></p>
 <form id="job-form">

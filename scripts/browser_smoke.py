@@ -1,5 +1,5 @@
-"""Local browser smoke test. No live ASF access and no fake-scene fallback.
-Only geometry entry, page rendering and a deliberate HTTP error are exercised.
+"""Local browser smoke test for the project-first SARVEX UI.
+No ASF access, filesystem selection, credential entry, or project creation occurs.
 Requires optional Playwright + installed Chromium (not a runtime dependency).
 """
 from pathlib import Path
@@ -45,27 +45,24 @@ with (report/'browser_server.log').open('w') as log:
             page=browser.new_page(viewport={'width':1440,'height':1100},device_scale_factor=1)
             errors=[]
             page.on('pageerror',lambda error:errors.append(str(error)))
-            page.goto(url)
-            assert page.locator('#message').inner_text()=='Пошук ще не виконувався.'
-            page.locator('#use-bbox').click()
-            assert page.locator('#preview path').count()==1
-            page.locator('#start').fill('2021-01-01')
-            page.locator('#end').fill('2021-01-31')
-            # Explicit error injection, not product metadata and not an actual ASF request.
-            captured=[]
-            def fail_route(route):
-                captured.append(route.request.post_data_json)
-                route.fulfill(status=503,content_type='application/json',body=json.dumps({'detail':'Controlled UI error-path test'}))
-            page.route('**/v1/catalogue/search',fail_route)
-            page.locator('#search-button').click()
-            page.locator('#message').get_by_text('Controlled UI error-path test', exact=False).wait_for(state='visible')
-            assert captured[0]['orbit_direction']=='BOTH'
-            assert captured[0]['start']=='2021-01-01'
-            assert page.locator('#results').is_hidden()
-            assert page.locator('#scenes tr').count()==0
+            page.add_init_script("localStorage.setItem('sarvex-language','en'); localStorage.setItem('sarvex-theme','light');")
+            page.route('**/api/projects',lambda route:route.fulfill(
+                status=200,content_type='application/json',body=json.dumps({'projects':[]})))
+            page.goto(url,wait_until='domcontentloaded')
+            page.locator('#project-home h1').wait_for(state='visible')
+            page.locator('#project-list .project-empty').wait_for(state='visible')
+            assert page.locator('html').get_attribute('lang')=='en'
+            assert page.locator('#project-home h1').inner_text()=='Projects'
+            page.locator('#create-project-open').click()
+            dialog=page.locator('#create-project-dialog')
+            dialog.wait_for(state='visible')
+            assert page.locator('#new-project-name').get_attribute('placeholder')=='e.g., Kyiv · Sentinel-1'
+            assert page.locator('#new-project-parent').get_attribute('placeholder')=='Choose a folder on this computer'
+            page.locator('#create-project-close').click()
+            assert dialog.is_hidden()
             assert not errors,errors
             page.screenshot(path=str(report/'ui_smoke.png'),full_page=True)
-            (report/'browser_smoke.json').write_text(json.dumps({'status':'PASSED','checks':['local page load','AOI bbox to GeoJSON','SVG preview','UTC date/polarization/direction request','503 shown without substituted scenes','no JavaScript exceptions'], 'scope':'LOCAL_UI_ONLY_NO_LIVE_ASF_SEARCH'},indent=2))
+            (report/'browser_smoke.json').write_text(json.dumps({'status':'PASSED','checks':['project-first home renders','empty project list renders','English preference applies','project dialog opens without filesystem writes','English project placeholders render','no JavaScript exceptions'], 'scope':'LOCAL_UI_ONLY_NO_ASF_OR_PROJECT_CREATION'},indent=2))
             browser.close()
     except Exception as exc:
         (report/"browser_smoke.json").write_text(json.dumps({"status":"NOT_PASSED", "error_type":type(exc).__name__, "error":str(exc), "scope":"NO_BROWSER_VISUAL_VALIDATION_CLAIMED"},indent=2))

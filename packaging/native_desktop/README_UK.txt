@@ -1,13 +1,18 @@
 SARVEX InSAR Desktop для Windows x86-64
 
-СТАТУС RELEASE AUDIT 2026-12-05
-Portable ZIP і Setup 0.3.0 збираються з pinned CI toolchain. Перевіряйте точний
-source revision і Windows acceptance у GitHub Actions перед використанням або
-передачею пакета. Докази R7 і межі package acceptance: docs/SUPPORT_EVIDENCE_MATRIX_2026-12-05_UK.md.
-Package acceptance не означає наукову валідність. Перший numerical pilot має
-статус BLOCKED_INPUTS_NOT_SUPPLIED; потрібні campaign input, повний незалежний
-MintPy export і зафіксовані policy/support:
-docs/FIRST_NUMERICAL_PILOT_MANIFEST_2026-12-05_UK.json.
+СТАТУС RELEASE AUDIT 2026-12-13
+Portable ZIP і Setup 0.3.0 зібрані з pinned Windows toolchain та перевіреного
+private ASF runtime. Точну source revision і SHA-256 артефактів наведено у
+build-report.json. Windows bundle runtime acceptance пройшов; повний JSON-звіт
+і дочірні журнали зберігаються у
+windows-acceptance/acceptance.json поруч із файлами цього release.
+
+Цей acceptance запускав private Python, offline synthetic two-epoch
+burst2safe assembly, bundle native worker, loopback Desktop, pinned Fernandina
+regression і експорти. Live Earthdata download не виконувався. Він не
+перевіряв інсталяцію/видалення Setup, clean-machine image чи ручний запуск GUI
+у браузері. Наукова готовність залишається NOT_VALIDATED; потрібні campaign
+input, незалежний MintPy export, зафіксована policy/support і фізична перевірка.
 
 Portable:
 1. Розпакуйте весь ZIP в окрему постійну теку.
@@ -15,12 +20,21 @@ Portable:
 3. Worker і Python runtime постачаються в комплекті. Сервер слухає тільки
    127.0.0.1; не переміщуйте окремі файли всередині каталогу bundle.
 
+ASF burst download:
+У проєкті можна вибрати завершену епоху та один burst, пройти offline preflight
+і окремо підтвердити завантаження його SAFE з ASF. Для live download потрібні
+дійсні ASF/Earthdata credentials, налаштовані через захищене сховище Windows;
+не додавайте токени до project files. Ця дія завантажує один burst і не є
+повною епохою, стеком, автоматичним PS/SBAS handoff або науковим прийманням.
+Кожен запуск зберігає локальний request, preflight та report.
+
 ASF multi-date SAFE assembly є окремою можливістю. Вона доступна лише коли
 payload-manifest.json має asf_stack_runtime_included=true і комплект містить
 asf_runtime з окремим Python, pinned burst2safe 2.0.3 та GDAL/PROJ DLL/data.
-Builder вимагає заздалегідь підготовлений локальний
-asf-runtime-windows-x86_64.zip; він не завантажує runtime сам і завершується
-помилкою без цього input, щоб не видати неповний portable/Setup пакет.
+Assembly приймає сплановані локальні burst assets; вона не завантажує ASF
+runtime сама. Builder вимагає заздалегідь підготовлений hash-pinned
+asf-runtime-windows-x86_64.zip і завершується помилкою без нього, щоб не видати
+неповний portable/Setup пакет.
 
 Встановлення:
 Запустіть InSARMonitor-<version>-windows-x86_64-Setup.exe для поточного
@@ -32,9 +46,10 @@ asf-runtime-windows-x86_64.zip; він не завантажує runtime сам 
 Задачі та журнали — jobs; comparison reports — comparison-reports.
 Видалення програми зберігає ці дані.
 
-Підтримувані native jobs: prepared PS/SBAS, SAFE PS/SBAS та scene PS/SBAS.
-Файли SAFE, orbit, DEM, scene manifests, corrections та зовнішні reference
-подаються користувачем локально. Preflight показує вхідний інвентар до submit.
+Підтримувані jobs: confirmed single-burst ASF download, prepared PS/SBAS,
+SAFE PS/SBAS, scene PS/SBAS і спланована ASF multi-date assembly. Для PS/SBAS
+файли SAFE, orbit, DEM, scene manifests, corrections та зовнішні references
+подаються локально. Preflight показує вхідний інвентар перед submit.
 Confirmatory comparison вимагає candidate з validation protocol /2,
 прив'язаним до запуску; PS reference має бути незалежним hash-bound descriptor,
 а SBAS reference може бути native product або MintPy export adapter.

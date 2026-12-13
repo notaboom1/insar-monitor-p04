@@ -39,6 +39,15 @@ def test_local2safe_asset_path_maps_windows_paths_in_wsl(monkeypatch):
     ], {"check": True, "capture_output": True, "text": True, "encoding": "utf-8"})]
 
 
+def test_native_data_path_prefers_ascii_windows_short_path():
+    path = Path(r"C:\Users\Юрченко Микола\runtime\Library\share\proj")
+    short_path = r"C:\Users\B2B5~1\runtime\Library\share\proj"
+
+    assert asf_local_worker._select_native_data_path(path, short_path) == short_path
+    with pytest.raises(RuntimeError, match="ASCII Windows short path"):
+        asf_local_worker._select_native_data_path(path, str(path))
+
+
 def _fixture_plan(tmp_path: Path) -> tuple[Path, Path, dict]:
     cache = tmp_path / "asset-cache"
     output = tmp_path / "stack-output"

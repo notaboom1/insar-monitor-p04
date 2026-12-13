@@ -298,11 +298,11 @@ def _worker_environment(record, credential_provider=None, *, base_environment=No
     environment = dict(os.environ if base_environment is None else base_environment)
     environment.update(OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1",
                        PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
-    if record.get("kind") == "asf_stack" and callable(credential_provider):
+    if record.get("kind") in {"asf_stack", "asf_burst"} and callable(credential_provider):
         earthdata_token = credential_provider()
         if earthdata_token:
             environment["EARTHDATA_TOKEN"] = earthdata_token
-    elif record.get("kind") != "asf_stack":
+    elif record.get("kind") not in {"asf_stack", "asf_burst"}:
         environment.pop("EARTHDATA_TOKEN", None)
     return environment
 
@@ -403,6 +403,72 @@ def _completion_inventory(directory, record, result):
         return {"result_sha256": sha256_file(directory / "result.json"),
                 "pipeline_receipt_sha256": sha256_file(directory / "output" / "job.json"),
                 "asf_stack_report": dict(descriptor)}
+    if record.get("kind") == "asf_burst":
+        if (result.get("schema_version") != "insar-native-job-result/1"
+                or result.get("state") != "COMPLETED" or result.get("kind") != "asf_burst"
+                or result.get("scientific_readiness") != "NOT_VALIDATED"
+                or result.get("scientific_acceptance") is not False or result.get("products") != []):
+            raise ValueError("Worker ASF burst result has an invalid completion contract")
+        if (sha256_file(directory / "request.json") != record.get("request_sha256")
+                or sha256_file(directory / "preflight.json") != record.get("preflight_sha256")):
+            raise ValueError("Submitted ASF burst request or preflight changed during download")
+        if read_json(directory / "output" / "job.json") != result:
+            raise ValueError("Worker result disagrees with its ASF burst receipt")
+        descriptor = result.get("asf_burst_report")
+        if (not isinstance(descriptor, dict)
+                or set(descriptor) != {"filename", "report_sha256", "status", "granule_id", "scope"}
+                or descriptor.get("filename") != "asf-burst-report.json"
+                or not isinstance(descriptor.get("report_sha256"), str)
+                or not re.fullmatch(r"[0-9a-f]{64}", descriptor["report_sha256"])
+                or descriptor.get("status") != "DOWNLOADED_AND_STRUCTURALLY_VALIDATED"
+                or descriptor.get("scope") != "ONE_BURST_ONLY_NOT_COMPLETE_EPOCH_OR_STACK"):
+            raise ValueError("Worker ASF burst report descriptor is invalid")
+        report_path = directory / "output" / descriptor["filename"]
+        report = read_json(report_path)
+        if sha256_file(report_path) != descriptor["report_sha256"]:
+            raise ValueError("ASF burst report does not match its completed job receipt")
+        from .planning import canonical_hash
+        from .ingestion import select_burst
+        from .download_config import DownloadSettings
+        from .safe_validation import validate_safe
+        from .path_safety import is_junction
+        request = read_json(directory / "request.json")
+        if (request.get("schema_version") != "insar-desktop-asf-burst-job/1"
+                or request.get("kind") != "asf_burst" or request.get("confirm_download") is not True
+                or any(type(request.get(key)) is not int or request[key] < 0
+                       for key in ("stack_index", "epoch_index", "burst_index"))):
+            raise ValueError("Completed ASF burst request is invalid or lacks download confirmation")
+        expected_scene, _ = select_burst(request["plan"], request["stack_index"],
+                                         request["epoch_index"], request["burst_index"])
+        if (report.get("status") != descriptor["status"]
+                or report.get("granule_id") != expected_scene.granule_id
+                or descriptor.get("granule_id") != expected_scene.granule_id
+                or report.get("plan_hash") != request["plan"].get("manifest_hash")
+                or report.get("scope") != descriptor["scope"]
+                or report.get("scientific_readiness") != "NOT_VALIDATED"
+                or report.get("receipt_hash") != canonical_hash(
+                    {key: value for key, value in report.items() if key != "receipt_hash"})):
+            raise ValueError("ASF burst report does not match its prepared selection or integrity receipt")
+        validation = report.get("validation")
+        if (not isinstance(validation, dict) or not isinstance(validation.get("safe_path"), str)
+                or validation.get("status") != "SINGLE_BURST_SAFE_STRUCTURALLY_VALIDATED"
+                or validation.get("scientific_readiness") != "NOT_VALIDATED"):
+            raise ValueError("ASF burst report has no validated SAFE path")
+        output_root = (directory / "output").resolve(strict=True)
+        safe_path = Path(validation["safe_path"])
+        if safe_path.is_symlink() or is_junction(safe_path) or not safe_path.is_dir():
+            raise ValueError("Completed ASF burst SAFE is missing or linked")
+        safe_path = safe_path.resolve(strict=True)
+        if (not safe_path.is_relative_to(output_root) or not safe_path.name.upper().endswith(".SAFE")):
+            raise ValueError("Completed ASF burst SAFE escapes its job output")
+        settings = DownloadSettings.model_validate(request.get("settings"))
+        checked = validate_safe(safe_path, expected_scene, settings=settings)
+        receipt_validation = {key: value for key, value in validation.items() if key != "safe_path"}
+        if checked != receipt_validation:
+            raise ValueError("Completed ASF burst SAFE changed after structural validation")
+        return {"result_sha256": sha256_file(directory / "result.json"),
+                "pipeline_receipt_sha256": sha256_file(directory / "output" / "job.json"),
+                "asf_burst_report": dict(descriptor)}
     if (result.get("schema_version") != "insar-native-job-result/1" or result.get("state") != "COMPLETED"
             or result.get("kind") != record["kind"] or result.get("scientific_readiness") != "NOT_VALIDATED"
             or result.get("scientific_acceptance") is not False
@@ -774,6 +840,57 @@ class LocalJobQueue:
             atomic_json(directory / "preflight.json", preflight)
             record = {"id": job_id, "label": label.strip() or "ASF багатодатний стек",
                 "kind": "asf_stack", "state": "QUEUED", "created_utc": utc_now(),
+                "started_utc": None, "finished_utc": None, "scientific_readiness": "NOT_VALIDATED",
+                "attempt": 0, "attempts": [],
+                "request_sha256": sha256_file(directory / "request.json"),
+                "preflight_sha256": sha256_file(directory / "preflight.json")}
+            if project_id is not None:
+                record["project_id"] = project_id
+            atomic_json(directory / "job.json", record)
+            self._wake.set()
+            return record
+
+    def submit_asf_burst(self, body, *, label="Один ASF burst", project_id=None):
+        """Queue one explicitly confirmed, bounded ASF burst SAFE download."""
+        expected = {"plan", "stack_index", "epoch_index", "burst_index", "confirm_download"}
+        if (not isinstance(body, dict) or set(body) != expected or not isinstance(body.get("plan"), dict)
+                or any(type(body.get(key)) is not int or body[key] < 0
+                       for key in ("stack_index", "epoch_index", "burst_index"))
+                or body.get("confirm_download") is not True):
+            raise ValueError("One ASF burst download requires a prepared plan, exact indices, and explicit confirmation")
+        from .download_config import load_download_settings
+        from .ingestion import preflight_burst
+        from .safe_validation import require_io_dependencies
+        require_io_dependencies()
+        settings = load_download_settings().model_copy(update={
+            "cache_dir": (self.root.parent / "asf-burst-cache").resolve(),
+        })
+        preview = preflight_burst(body["plan"], body["stack_index"], body["epoch_index"],
+                                  body["burst_index"], self.root / "asf-burst-preview", settings)
+        specification = {
+            "schema_version": "insar-desktop-asf-burst-job/1", "kind": "asf_burst",
+            "plan": body["plan"], "stack_index": body["stack_index"],
+            "epoch_index": body["epoch_index"], "burst_index": body["burst_index"],
+            "confirm_download": True, "settings": settings.model_dump(mode="json"),
+        }
+        preflight = {**preview, "status": "ASF_BURST_DISK_PREFLIGHT_PASSED",
+                     "download_confirmation": True, "network_started": False,
+                     "scope": "ONE_BURST_ONLY_NOT_COMPLETE_EPOCH_OR_STACK"}
+        if len(json.dumps(specification, ensure_ascii=False).encode("utf-8")) > 2 * 1024**2:
+            raise ValueError("Prepared ASF burst request exceeds the local queue record limit")
+        if not isinstance(label, str) or len(label) > 240 or "\0" in label:
+            raise ValueError("Job label must contain at most 240 characters without NUL")
+        if project_id is not None and (not isinstance(project_id, str) or not re.fullmatch(r"[0-9a-f]{32}", project_id)):
+            raise ValueError("Project identifier is invalid")
+        with self._mutex:
+            self._require_running()
+            job_id = uuid.uuid4().hex
+            directory = self.root / job_id
+            directory.mkdir(mode=0o700)
+            atomic_json(directory / "request.json", specification)
+            atomic_json(directory / "preflight.json", preflight)
+            record = {"id": job_id, "label": label.strip() or "Один ASF burst",
+                "kind": "asf_burst", "state": "QUEUED", "created_utc": utc_now(),
                 "started_utc": None, "finished_utc": None, "scientific_readiness": "NOT_VALIDATED",
                 "attempt": 0, "attempts": [],
                 "request_sha256": sha256_file(directory / "request.json"),

@@ -153,6 +153,16 @@ def _json_safe(value):
     return value
 
 
+def _asf_single_burst_io_status():
+    try:
+        from .safe_validation import require_io_dependencies
+        require_io_dependencies()
+    except RuntimeError as exc:
+        return {"available": False, "status": "SINGLE_BURST_VALIDATION_RUNTIME_MISSING",
+                "reason": str(exc)}
+    return {"available": True, "status": "SINGLE_BURST_SAFE_VALIDATION_AVAILABLE"}
+
+
 def default_data_directory():
     if os.name == "nt":
         return Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData/Local"))) / "InSARMonitorDesktop"
@@ -363,7 +373,8 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                               "asf_session_status": credential_checks["earthdata_asf_status"],
                               "last_successful_asf_session_check_utc": credential_checks["earthdata_asf"]},
                 "asf_components": {"downloader": {"available": True,
-                    "status": "BUNDLED_BURST_DOWNLOADER"}, "assembler": assembler},
+                    "status": "BUNDLED_BURST_DOWNLOADER"},
+                    "single_burst_safe": _asf_single_burst_io_status(), "assembler": assembler},
                 "basemap": {**basemap, "last_successful_check_utc": credential_checks["basemap"]},
                 "browser_oauth": {"available": False,
                     "reason": "Earthdata application client registration and redirect URI are not configured in this build."}}
@@ -499,6 +510,10 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                 "required_manifest_field": "engine.build_digest"},
             "asf_stack_assembly": {"provider": "ASF", "assembler": "pinned offline burst2safe local2safe",
                 "runtime": asf_runtime_status(), "download_requires_explicit_confirmation": True,
+                "scientific_readiness": "NOT_VALIDATED"},
+            "asf_single_burst_download": {"provider": "ASF", **_asf_single_burst_io_status(),
+                "download_requires_explicit_confirmation": True,
+                "scope": "ONE_BURST_ONLY_NOT_COMPLETE_EPOCH_OR_STACK",
                 "scientific_readiness": "NOT_VALIDATED"},
             "jobs_directory": str(queue.root), "scientific_readiness": "NOT_VALIDATED",
             "corrections": corrections,
@@ -683,6 +698,55 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                 record["project_saved"] = False
         return record
 
+    @app.post("/api/asf-bursts/preflight")
+    def preflight_asf_burst(body: dict):
+        required = {"plan", "stack_index", "epoch_index", "burst_index"}
+        if (set(body) != required or not isinstance(body.get("plan"), dict)
+                or any(type(body.get(key)) is not int or body[key] < 0
+                       for key in ("stack_index", "epoch_index", "burst_index"))):
+            raise ValueError("Supply a prepared ASF plan and non-negative stack, epoch, and burst indices")
+        io_status = _asf_single_burst_io_status()
+        if not io_status["available"]:
+            raise HTTPException(503, io_status["reason"])
+        from .download_config import load_download_settings
+        from .ingestion import preflight_burst
+        from .multiburst_runner import asf_runtime_status
+        settings = load_download_settings().model_copy(update={
+            "cache_dir": (queue.root.parent / "asf-burst-cache").resolve(),
+        })
+        preview = preflight_burst(body["plan"], body["stack_index"], body["epoch_index"],
+                                  body["burst_index"], queue.root / "asf-burst-preflight", settings)
+        return _json_safe({**preview, "single_burst_safe": io_status,
+                           "full_stack_assembly_runtime": asf_runtime_status(),
+                           "network_started": False})
+
+    @app.post("/api/asf-bursts", status_code=201)
+    def submit_asf_burst(body: dict):
+        required = {"plan", "stack_index", "epoch_index", "burst_index", "confirm_download", "label"}
+        allowed = required | {"project_id", "project_revision"}
+        if (not required <= set(body) or set(body) - allowed
+                or ("project_revision" in body and "project_id" not in body)):
+            raise ValueError("Supply a prepared burst selection, explicit download confirmation, label, and optional project")
+        if body.get("confirm_download") is not True:
+            raise ValueError("One-burst download requires explicit confirmation")
+        project_id = body.get("project_id")
+        input_fingerprint = None
+        if project_id is not None:
+            manifest, _ = require_project(project_id)
+            if body.get("project_revision") is not None and (
+                    type(body["project_revision"]) is not int or body["project_revision"] != manifest["revision"]):
+                raise HTTPException(409, "Project changed while the burst was being prepared; refresh the project and retry")
+            input_fingerprint = project_input_fingerprint(manifest)
+        record = queue.submit_asf_burst({key: body[key] for key in
+            ("plan", "stack_index", "epoch_index", "burst_index", "confirm_download")},
+            label=body["label"], project_id=project_id)
+        if project_id is not None:
+            try:
+                project_store.add_run(project_id, record["id"], input_fingerprint)
+            except (OSError, ValueError, KeyError):
+                record["project_saved"] = False
+        return record
+
     @app.get("/api/jobs")
     def jobs():
         return {"jobs": queue.list(), "queue_status": queue.health()}
@@ -752,6 +816,23 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         report = read_json(report_path, limit=32 * 1024**2)
         if sha256_file(report_path) != descriptor["report_sha256"]:
             raise ValueError("ASF stack report does not match the completed job inventory")
+        return _json_safe(report)
+
+    @app.get("/api/asf-bursts/{job_id}/report")
+    def asf_burst_report(job_id: str):
+        record = get_job(job_id)
+        if record.get("kind") != "asf_burst" or record.get("state") != "COMPLETED":
+            raise HTTPException(409, "Only completed one-burst ASF jobs have a report")
+        descriptor = record.get("result", {}).get("asf_burst_report")
+        if (not isinstance(descriptor, dict) or descriptor.get("filename") != "asf-burst-report.json"
+                or not isinstance(descriptor.get("report_sha256"), str)
+                or not re.fullmatch(r"[0-9a-f]{64}", descriptor["report_sha256"])
+                or descriptor.get("scope") != "ONE_BURST_ONLY_NOT_COMPLETE_EPOCH_OR_STACK"):
+            raise ValueError("Completed ASF burst job has an invalid report descriptor")
+        report_path = queue._directory(job_id) / "output" / descriptor["filename"]
+        report = read_json(report_path)
+        if sha256_file(report_path) != descriptor["report_sha256"]:
+            raise ValueError("ASF burst report does not match the completed job inventory")
         return _json_safe(report)
 
     @app.get("/api/comparisons/{job_id}/report")

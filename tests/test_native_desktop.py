@@ -177,6 +177,115 @@ def test_asf_stack_preflight_enforces_configured_transfer_limit(monkeypatch, tmp
     assert response.status_code >= 400
     assert "transfer limit" in response.text.lower()
 
+
+def test_asf_single_burst_preflight_is_offline_when_stack_runtime_is_missing(monkeypatch, tmp_path):
+    from insar_monitor import multiburst_runner
+    from m02_helpers import plan
+
+    monkeypatch.setattr(multiburst_runner, "asf_runtime_status", lambda: {
+        "available": False, "status": "PRIVATE_ASF_RUNTIME_MISSING_OR_INVALID"})
+    with client_for(tmp_path) as client:
+        response = client.post("/api/asf-bursts/preflight", headers=authenticate(client), json={
+            "plan": plan(), "stack_index": 0, "epoch_index": 0, "burst_index": 0})
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["scope"] == "ONE_BURST_ONLY_NOT_COMPLETE_EPOCH_OR_STACK"
+    assert result["full_stack_assembly_runtime"]["available"] is False
+    assert result["single_burst_safe"]["available"] is True
+    assert result["network_started"] is False
+    assert result["network_access_checked"] is False
+    assert result["auth_checked"] is False
+
+
+def test_asf_single_burst_queue_submission_records_confirmed_offline_preflight(monkeypatch, tmp_path):
+    from insar_monitor import ingestion, multiburst_runner
+    from m02_helpers import plan
+
+    monkeypatch.setattr(ingestion, "preflight_burst", lambda *args: {
+        "status": "DISK_PREFLIGHT_PASSED", "network_access_checked": False,
+        "auth_checked": False, "scope": "ONE_BURST_ONLY_NOT_COMPLETE_EPOCH_OR_STACK"})
+    monkeypatch.setattr(multiburst_runner, "asf_runtime_status", lambda: pytest.fail(
+        "single-burst download must not require full-stack assembly runtime"))
+    queue = LocalJobQueue(tmp_path / "jobs")
+    queue.root.mkdir(parents=True)
+    queue._thread = threading.current_thread()
+    body = {"plan": plan(), "stack_index": 0, "epoch_index": 0, "burst_index": 0,
+            "confirm_download": True}
+    record = queue.submit_asf_burst(body, label="one burst", project_id="a" * 32)
+    request = queue.request(record["id"])
+    preflight = read_json(queue._directory(record["id"]) / "preflight.json")
+    assert record["kind"] == "asf_burst" and record["state"] == "QUEUED"
+    assert record["project_id"] == "a" * 32
+    assert request["schema_version"] == "insar-desktop-asf-burst-job/1"
+    assert request["confirm_download"] is True
+    assert "EARTHDATA_TOKEN" not in json.dumps(request)
+    assert preflight["network_started"] is False
+    assert preflight["scope"] == "ONE_BURST_ONLY_NOT_COMPLETE_EPOCH_OR_STACK"
+    with pytest.raises(ValueError, match="explicit confirmation"):
+        queue.submit_asf_burst({**body, "confirm_download": False})
+
+
+def test_asf_single_burst_api_requires_explicit_confirmation(monkeypatch, tmp_path):
+    from insar_monitor import desktop_jobs
+    from m02_helpers import plan
+
+    calls = []
+    def submit(self, body, *, label="", project_id=None):
+        calls.append((body, label, project_id))
+        return {"id": "f" * 32, "kind": "asf_burst", "state": "QUEUED"}
+    monkeypatch.setattr(desktop_jobs.LocalJobQueue, "submit_asf_burst", submit)
+    payload = {"plan": plan(), "stack_index": 0, "epoch_index": 0, "burst_index": 0,
+               "confirm_download": False, "label": "one burst"}
+    with client_for(tmp_path) as client:
+        headers = authenticate(client)
+        rejected = client.post("/api/asf-bursts", headers=headers, json=payload)
+        assert rejected.status_code == 400
+        accepted = client.post("/api/asf-bursts", headers=headers,
+            json={**payload, "confirm_download": True})
+    assert accepted.status_code == 201, accepted.text
+    assert len(calls) == 1 and calls[0][1] == "one burst"
+    assert calls[0][0]["confirm_download"] is True
+
+
+def test_asf_single_burst_completion_revalidates_the_exact_safe(tmp_path):
+    from insar_monitor.download_config import DownloadSettings
+    from insar_monitor.ingestion import download_burst
+    from m02_helpers import plan, safe_zip
+    from test_transfer_m02 import downloader as make_downloader, zip_response
+
+    selected_plan = plan()
+    transport = make_downloader(tmp_path, lambda request: zip_response(safe_zip()))
+    job = tmp_path / "j"
+    output = job / "output"
+    output.mkdir(parents=True)
+    report = download_burst(selected_plan, 0, 0, 0, output / "d",
+                            settings=transport.settings, downloader=transport)
+    report_path = output / "asf-burst-report.json"
+    atomic_json(report_path, report)
+    settings = DownloadSettings.model_validate(transport.settings.model_dump(mode="json"))
+    request = {"schema_version": "insar-desktop-asf-burst-job/1", "kind": "asf_burst",
+        "plan": selected_plan, "stack_index": 0, "epoch_index": 0, "burst_index": 0,
+        "confirm_download": True, "settings": settings.model_dump(mode="json")}
+    request_path, preflight_path = job / "request.json", job / "preflight.json"
+    atomic_json(request_path, request)
+    atomic_json(preflight_path, {"network_started": False})
+    descriptor = {"filename": report_path.name, "report_sha256": sha256_file(report_path),
+        "status": report["status"], "granule_id": report["granule_id"], "scope": report["scope"]}
+    result = {"schema_version": "insar-native-job-result/1", "state": "COMPLETED",
+        "kind": "asf_burst", "scientific_readiness": "NOT_VALIDATED",
+        "scientific_acceptance": False, "products": [], "asf_burst_report": descriptor}
+    atomic_json(output / "job.json", result)
+    atomic_json(job / "result.json", result)
+    record = {"kind": "asf_burst", "request_sha256": sha256_file(request_path),
+        "preflight_sha256": sha256_file(preflight_path)}
+
+    completion = _completion_inventory(job, record, result)
+    assert completion["asf_burst_report"] == descriptor
+    assert completion["result_sha256"] == sha256_file(job / "result.json")
+    Path(report["validation"]["safe_path"], "measurement", "synthetic.tiff").write_bytes(b"changed")
+    with pytest.raises(Exception):
+        _completion_inventory(job, record, result)
+
 def use_source_tree_for_worker(monkeypatch):
     source_root = str(Path(__file__).resolve().parents[1] / "src")
     existing_pythonpath = os.environ.get("PYTHONPATH", "")
