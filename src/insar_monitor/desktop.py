@@ -243,7 +243,8 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
     project_store = LocalProjectStore(data_directory)
     from .credential_store import CredentialVault, validate_secret
     credentials = CredentialVault()
-    credential_checks = {"earthdata": None, "basemap": None}
+    credential_checks = {"earthdata": None, "earthdata_asf": None,
+                         "earthdata_asf_status": "NOT_CHECKED", "basemap": None}
     queue.credential_provider = lambda: credentials.get("earthdata")
     verified_cache = {}
     cache_lock = threading.Lock()
@@ -356,7 +357,13 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
     def credential_status():
         earthdata = credentials.status("earthdata")
         basemap = credentials.status("arcgis")
-        return {"earthdata": {**earthdata, "last_successful_check_utc": credential_checks["earthdata"]},
+        from .multiburst_runner import asf_runtime_status
+        assembler = asf_runtime_status()
+        return {"earthdata": {**earthdata, "last_successful_check_utc": credential_checks["earthdata"],
+                              "asf_session_status": credential_checks["earthdata_asf_status"],
+                              "last_successful_asf_session_check_utc": credential_checks["earthdata_asf"]},
+                "asf_components": {"downloader": {"available": True,
+                    "status": "BUNDLED_BURST_DOWNLOADER"}, "assembler": assembler},
                 "basemap": {**basemap, "last_successful_check_utc": credential_checks["basemap"]},
                 "browser_oauth": {"available": False,
                     "reason": "Earthdata application client registration and redirect URI are not configured in this build."}}
@@ -366,13 +373,17 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         if set(body) != {"token"}:
             raise ValueError("Supply exactly one Earthdata token for the connection check")
         token = validate_secret(body["token"])
-        from .desktop_services import UpstreamServiceError, test_earthdata_token
+        from .desktop_services import UpstreamServiceError, test_earthdata_token, test_asf_burst_authentication
         try:
             result = test_earthdata_token(token)
         except UpstreamServiceError as exc:
             raise HTTPException(exc.status_code, {"code": exc.code, "message": str(exc)}) from exc
         credential_checks["earthdata"] = utc_now()
-        return result
+        asf_result = test_asf_burst_authentication(token)
+        credential_checks["earthdata_asf_status"] = asf_result["status"]
+        credential_checks["earthdata_asf"] = (utc_now()
+            if asf_result["status"] == "ASF_SESSION_ESTABLISHED" else None)
+        return {**result, "asf_session": asf_result}
 
     @app.post("/api/settings/earthdata/connect")
     def connect_earthdata(body: dict):
@@ -390,8 +401,11 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         except OSError as exc:
             raise HTTPException(503, "Windows Credential Manager could not save this credential") from exc
         credential_checks["earthdata"] = utc_now()
+        credential_checks["earthdata_asf"] = None
+        credential_checks["earthdata_asf_status"] = "NOT_CHECKED"
         return {"status": result["status"], "credential": credentials.status("earthdata"),
-                "burst_cookie_ready": False, "warning": result["warning"]}
+                "asf_session_status": "NOT_CHECKED",
+                "warning": "NASA accepted the token. ASF session verification is separate and does not download a burst."}
 
     @app.post("/api/settings/earthdata/disconnect")
     def disconnect_earthdata():
@@ -400,6 +414,8 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         except OSError as exc:
             raise HTTPException(503, "Windows Credential Manager could not remove this credential") from exc
         credential_checks["earthdata"] = None
+        credential_checks["earthdata_asf"] = None
+        credential_checks["earthdata_asf_status"] = "NOT_CHECKED"
         return {"status": "DISCONNECTED", "credential": credentials.status("earthdata")}
 
     @app.post("/api/settings/basemap/connect")

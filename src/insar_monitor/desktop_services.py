@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import httpx
 
@@ -53,8 +54,35 @@ def test_earthdata_token(token: str) -> dict[str, object]:
     if not 200 <= response.status_code < 300:
         raise UpstreamServiceError("EARTHDATA_CHECK_FAILED",
                                    f"Earthdata token check failed (HTTP {response.status_code})")
-    return {"status": "EDL_TOKEN_VALID", "burst_cookie_ready": False,
-            "warning": "Bearer token validation does not establish the asf-urs cookie required by the current SLC BURST extractor."}
+    return {"status": "EDL_TOKEN_VALID"}
+
+
+def test_asf_burst_authentication(token: str) -> dict[str, object]:
+    """Check the bounded ASF cookie bootstrap without requesting a burst asset."""
+    from .download_config import DownloadSettings
+    from .transfer import AuthenticationRequired, BurstDownloader, Credentials, DownloadError
+
+    settings = DownloadSettings(cache_dir=Path("."), connect_timeout_s=5, read_timeout_s=10,
+                                deadline_s=20, retries=0, max_requests=8,
+                                max_transfer_bytes=2 * 1024**2)
+    downloader = BurstDownloader(settings, credentials=Credentials(token=token))
+    try:
+        return downloader.check_authentication()
+    except AuthenticationRequired as exc:
+        details = exc.safe_details()
+        return {"status": "ASF_SESSION_NOT_ESTABLISHED",
+                "reason_code": details["reason_code"],
+                "http_status": details.get("http_status"),
+                "auth_host": details.get("auth_host"),
+                "download_performed": False}
+    except httpx.HTTPError:
+        return {"status": "ASF_UNAVAILABLE", "reason_code": "NETWORK_ERROR",
+                "download_performed": False}
+    except DownloadError:
+        return {"status": "ASF_SESSION_NOT_ESTABLISHED", "reason_code": "ASF_CHECK_FAILED",
+                "download_performed": False}
+    finally:
+        downloader.close()
 
 
 def basemap_metadata(api_key: str) -> dict[str, object]:

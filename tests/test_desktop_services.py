@@ -1,4 +1,5 @@
 import pytest
+import httpx
 
 from insar_monitor import desktop_services
 
@@ -68,6 +69,50 @@ def test_rejected_earthdata_token_returns_secret_safe_error(monkeypatch):
         desktop_services.test_earthdata_token("secret-test-token-value")
     assert error.value.code == "EARTHDATA_TOKEN_REJECTED"
     assert "secret-test-token-value" not in str(error.value)
+
+
+def test_asf_session_check_uses_bearer_token_without_requesting_a_burst(monkeypatch):
+    from insar_monitor import transfer
+
+    token = "secret-test-earthdata-token"
+    seen = []
+    real_client = httpx.Client
+
+    def handler(request):
+        seen.append(request)
+        assert str(request.url) == transfer.COOKIE_URL
+        assert request.headers["authorization"] == f"Bearer {token}"
+        return httpx.Response(200, headers={
+            "set-cookie": "asf-urs=fixture-cookie; Domain=.asf.alaska.edu; Path=/; Secure",
+            "content-type": "application/xml"}, stream=httpx.ByteStream(b"<metadata/>"), request=request)
+
+    monkeypatch.setattr(transfer.httpx, "Client", lambda **kwargs: real_client(
+        transport=httpx.MockTransport(handler), **kwargs))
+    result = desktop_services.test_asf_burst_authentication(token)
+
+    assert result == {"status": "ASF_SESSION_ESTABLISHED", "credential_mode": "TOKEN",
+                      "request_count": 1, "download_performed": False}
+    assert len(seen) == 1 and str(seen[0].url) == transfer.COOKIE_URL
+    assert token not in str(seen[0].url)
+    assert token not in repr(result)
+
+
+def test_asf_session_check_keeps_network_failure_separate_from_token_validity(monkeypatch):
+    from insar_monitor import transfer
+
+    token = "secret-test-earthdata-token"
+    real_client = httpx.Client
+
+    def handler(request):
+        raise httpx.ConnectError("offline; token=" + token, request=request)
+
+    monkeypatch.setattr(transfer.httpx, "Client", lambda **kwargs: real_client(
+        transport=httpx.MockTransport(handler), **kwargs))
+    result = desktop_services.test_asf_burst_authentication(token)
+
+    assert result == {"status": "ASF_UNAVAILABLE", "reason_code": "NETWORK_ERROR",
+                      "download_performed": False}
+    assert token not in repr(result)
 
 
 def test_arcgis_metadata_and_tile_use_bearer_header(monkeypatch):

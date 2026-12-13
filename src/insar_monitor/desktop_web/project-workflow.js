@@ -41,7 +41,7 @@
     '#earthdata-token-label':['Токен NASA Earthdata для ASF','NASA Earthdata token for ASF'],
     '#earthdata-session-label':['Лише на поточний сеанс','For this session only'],
     '#earthdata-computer-label':['Зберегти у Windows Credential Manager','Save in Windows Credential Manager'],
-    '#earthdata-warning':['Від’єднання видаляє токен із SARVEX і не відкликає його у NASA. Поточний BURST extractor також потребує cookie asf-urs; перевірка Bearer-токена сама по собі не підтверджує готовність завантаження SLC.','Disconnecting removes the token from SARVEX but does not revoke it at NASA. The current BURST extractor also requires the asf-urs cookie; validating a Bearer token alone does not confirm that SLC downloads are ready.'],
+    '#earthdata-warning':['Від’єднання видаляє токен із SARVEX, але не відкликає його в NASA. «Перевірити підключення» окремо перевіряє токен Earthdata й обмежено створює ASF-сесію без завантаження burst. Cookie залишається в пам’яті worker; стан завантажувача й складання SAFE показано окремо.','Disconnecting removes the token from SARVEX but does not revoke it at NASA. “Test connection” checks the Earthdata token and performs a bounded ASF session check without downloading a burst. The cookie stays in worker memory; downloader and SAFE assembler status are shown separately.'],
     '#basemap-explanation':['Потрібен власний ArcGIS Location Platform API key з доступом до World Imagery та Static Basemap Tiles. Ключ передається лише локальному backend і сервісу через Authorization header. ArcGIS може рахувати usage за повернені тайли.','A personal ArcGIS Location Platform API key with World Imagery and Static Basemap Tiles access is required. The key is sent only to the local backend and upstream service in an Authorization header. ArcGIS may bill usage for returned tiles.'],
     '#basemap-key-label':['ArcGIS basemap API key','ArcGIS basemap API key'],
     '#basemap-session-label':['Лише на поточний сеанс','For this session only'],
@@ -726,8 +726,23 @@
       $('earthdata-status').textContent=earth.configured
         ? (earth.session_only?window.sarvexT('Токен збережено лише до завершення цього сеансу.','Token is stored for this session only.'):earth.session_override?window.sarvexT('Діє токен цього сеансу; також є захищений токен Windows.','This session token is active; a protected Windows token is also stored.'):window.sarvexT('Токен є у Windows Credential Manager.','Token is stored in Windows Credential Manager.'))
         : window.sarvexT('Облікові дані не налаштовані','Credentials are not configured');
-      $('earthdata-checked-at').textContent=data.earthdata.last_successful_check_utc
-        ?`${window.sarvexT('Остання успішна перевірка','Last successful check')}: ${dateLabel(data.earthdata.last_successful_check_utc)}`:'';
+      const asfStatus=earth.asf_session_status||'NOT_CHECKED';
+      const asfStatusText=asfStatus==='ASF_SESSION_ESTABLISHED'
+        ?window.sarvexT('ASF-сесію підтверджено; burst не завантажувався.','ASF session verified; no burst was downloaded.')
+        :asfStatus==='ASF_UNAVAILABLE'
+          ?window.sarvexT('ASF тимчасово недоступний; стан токена Earthdata відображено окремо.','ASF is temporarily unavailable; Earthdata token status is shown separately.')
+          :asfStatus==='ASF_SESSION_NOT_ESTABLISHED'
+            ?window.sarvexT('Токен прийнято NASA, але ASF-сесію не підтверджено.','NASA accepted the token, but the ASF session was not verified.')
+            :window.sarvexT('ASF-сесію ще не перевірено.','ASF session has not been checked.');
+      const assembler=data.asf_components?.assembler||{};
+      const runtimeText=assembler.available
+        ?window.sarvexT('Завантажувач ASF вбудовано; runtime складання SAFE доступний.','ASF downloader is bundled; SAFE assembly runtime is available.')
+        :`${window.sarvexT('Завантажувач ASF вбудовано; runtime складання SAFE недоступний.','ASF downloader is bundled; SAFE assembly runtime is unavailable.')}${assembler.reason?` ${assembler.reason}`:''}`;
+      const checked=[];
+      if(earth.last_successful_check_utc)checked.push(`${window.sarvexT('Токен Earthdata підтверджено','Earthdata token verified')}: ${dateLabel(earth.last_successful_check_utc)}`);
+      if(earth.last_successful_asf_session_check_utc)checked.push(`${window.sarvexT('Останню успішну ASF-сесію перевірено','Last successful ASF session check')}: ${dateLabel(earth.last_successful_asf_session_check_utc)}`);
+      checked.push(asfStatusText, runtimeText);
+      $('earthdata-checked-at').textContent=checked.join('\n');
       $('basemap-status').textContent=base.configured
         ? (base.session_only?window.sarvexT('ArcGIS ключ доступний лише в поточному сеансі.','ArcGIS key is available for this session only.'):window.sarvexT('ArcGIS ключ є у Windows Credential Manager.','ArcGIS key is stored in Windows Credential Manager.'))
         : window.sarvexT('Картографічний ключ не налаштований. Схематична підкладка OpenStreetMap доступна без ключа.','Map key is not configured. The OpenStreetMap street basemap is available without a key.');
@@ -751,7 +766,15 @@
     const token=$('earthdata-token').value;
     if(!token){$('earthdata-status').textContent=window.sarvexT('Введіть токен для перевірки.','Enter a token to test.');return;}
     $('earthdata-test').disabled=true;
-    try {const result=await api('/api/settings/earthdata/test',{token});$('earthdata-checked-at').textContent=`${window.sarvexT('Успішно','Success')}: ${dateLabel(new Date().toISOString())}. ${window.sarvexT('Токен прийнято NASA','NASA accepted the token')}; ${result.warning}`;}
+    try {
+      const result=await api('/api/settings/earthdata/test',{token}),session=result.asf_session||{};
+      const sessionText=session.status==='ASF_SESSION_ESTABLISHED'
+        ?window.sarvexT('ASF-сесію підтверджено без завантаження burst.','ASF session verified without downloading a burst.')
+        :session.status==='ASF_UNAVAILABLE'
+          ?window.sarvexT('ASF тимчасово недоступний; це не означає, що токен неправильний.','ASF is temporarily unavailable; this does not mean the token is invalid.')
+          :window.sarvexT('Токен прийнято NASA, але ASF-сесію не підтверджено.','NASA accepted the token, but the ASF session was not verified.');
+      $('earthdata-checked-at').textContent=`${window.sarvexT('Токен Earthdata підтверджено','Earthdata token verified')}: ${dateLabel(new Date().toISOString())}. ${sessionText}${session.reason_code?` (${session.reason_code}${session.http_status?` · HTTP ${session.http_status}`:''})`:''}`;
+    }
     catch(error){$('earthdata-checked-at').textContent=`${window.sarvexT('Перевірка не пройшла','Check failed')}: ${errorText(error)}`;}
     finally {$('earthdata-test').disabled=false;}
   };
