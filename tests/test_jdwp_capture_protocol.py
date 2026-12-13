@@ -16,7 +16,10 @@ from unittest.mock import patch
 
 import numpy as np
 
-PATH = Path(os.environ.get("JDWP_CAPTURE_MODULE", str(Path(__file__).parent / "patched/capture_snap_average_jdwp.py")))
+PATH = Path(os.environ.get(
+    "JDWP_CAPTURE_MODULE",
+    str(Path(__file__).resolve().parents[1] / "validation/p0820_aug2024_esd_replay/capture_snap_average_jdwp.py"),
+))
 spec = importlib.util.spec_from_file_location("capture_under_test", PATH)
 mod = importlib.util.module_from_spec(spec)
 sys.dont_write_bytecode = True

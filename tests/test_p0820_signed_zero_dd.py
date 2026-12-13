@@ -9,7 +9,10 @@ import unittest
 import numpy as np
 
 sys.dont_write_bytecode = True
-path=Path(os.environ.get("DENSE_EXPORTER_UNDER_TEST", str(Path(__file__).resolve().parents[1]/"replay/prepare_dense_overlap_block4.py")))
+path=Path(os.environ.get(
+    "DENSE_EXPORTER_UNDER_TEST",
+    str(Path(__file__).resolve().parents[1]/"validation/p0820_aug2024_esd_replay/prepare_dense_overlap_block4.py"),
+))
 spec=importlib.util.spec_from_file_location("dense_exporter",path)
 module=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)

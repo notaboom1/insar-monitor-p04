@@ -7,8 +7,15 @@ import sys
 import unittest
 
 HERE = Path(__file__).resolve().parent
-EXPORTER = Path(os.environ.get("DENSE_EXPORTER_UNDER_TEST", str(HERE.parent / "replay/prepare_dense_overlap_block4.py")))
+EXPORTER = Path(os.environ.get(
+    "DENSE_EXPORTER_UNDER_TEST",
+    str(HERE.parent / "validation/p0820_aug2024_esd_replay/prepare_dense_overlap_block4.py"),
+))
 BUNDLE = Path(os.environ.get("P0820_DENSE_BUNDLE_DIR", str(HERE.parent / "baseline")))
+PROBE_JSON = Path(os.environ.get(
+    "P0820_ORBIT_VELOCITY_PROBE",
+    str(HERE.parent / "validation/p0820_aug2024_esd_replay/diagnostics/dense_block4_20261212/orbit_velocity_source_probe.json"),
+))
 sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("dense_geometry_exporter", EXPORTER)
 exporter = importlib.util.module_from_spec(spec)
@@ -17,12 +24,17 @@ spec.loader.exec_module(exporter)
 
 class SnapEpochTests(unittest.TestCase):
     def test_utc_epoch_matches_actual_saved_snap_mjd_value(self):
-        runtime = json.loads((BUNDLE / "results/orbit_velocity_source_probe.json").read_text(encoding="utf-8"))
+        runtime = json.loads(PROBE_JSON.read_text(encoding="utf-8"))
         observed = runtime["preregistered_roi_reference_time"]
         self.assertEqual(observed["time"], "2024-08-08T05:14:44.434829")
         self.assertEqual(exporter.snap_time_seconds(observed["time"]), observed["time_mjd"] * 86400.0)
         self.assertEqual(exporter.snap_time_seconds("2000-01-01T00:00:00Z"), 0.0)
 
+    @unittest.skipUnless(
+        (BUNDLE / "input_metadata/snap_esd_overlap_iq_pre_esd_20261211.dim").is_file()
+        and (BUNDLE / "input_metadata/snap_esd_overlap_iq_pre_esd_with_source_metadata_20261211.dim").is_file(),
+        "SNAP .dim bundle is not available; set P0820_DENSE_BUNDLE_DIR to its extracted directory",
+    )
     def test_fixture_rectangles_remain_unchanged_with_snap_epoch(self):
         geo = exporter.metadata(
             BUNDLE / "input_metadata/snap_esd_overlap_iq_pre_esd_20261211.dim",
