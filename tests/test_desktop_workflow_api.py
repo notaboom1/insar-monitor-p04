@@ -1,0 +1,93 @@
+from fastapi.testclient import TestClient
+
+from insar_monitor.desktop import create_desktop_app
+
+
+ORIGIN = "http://127.0.0.1:8765"
+BOOTSTRAP = "sarvex-test-bootstrap-token-123456789"
+
+
+def local_client(tmp_path):
+    app = create_desktop_app(tmp_path / "app-data", bootstrap_token=BOOTSTRAP, origin=ORIGIN)
+    client = TestClient(app, base_url=ORIGIN, client=("127.0.0.1", 55123))
+    assert client.get("/bootstrap", params={"token": BOOTSTRAP}).status_code == 200
+    return client, {"Origin": ORIGIN, "X-Insar-Request": "1"}
+
+
+def test_earthdata_settings_store_session_token_without_echoing_it(monkeypatch, tmp_path):
+    from insar_monitor import desktop_services
+
+    secret = "earthdata-test-token-not-returned"
+    monkeypatch.setattr(desktop_services, "test_earthdata_token", lambda token: {
+        "status": "EDL_TOKEN_VALID", "warning": "Bearer check does not create the burst cookie."})
+    client, headers = local_client(tmp_path)
+    try:
+        with client:
+            response = client.post("/api/settings/earthdata/connect", headers=headers,
+                                   json={"token": secret, "persistence": "session"})
+            assert response.status_code == 200, response.text
+            assert secret not in response.text
+            assert client.app.state.credential_vault.get("earthdata") == secret
+            status = client.get("/api/settings/credentials", headers=headers)
+            assert status.status_code == 200, status.text
+            assert status.json()["earthdata"]["configured"] is True
+            assert status.json()["earthdata"]["session_only"] is True
+            disconnected = client.post("/api/settings/earthdata/disconnect", headers=headers, json={})
+            assert disconnected.status_code == 200
+            assert client.app.state.credential_vault.get("earthdata") is None
+    finally:
+        client.close()
+
+
+def test_basemap_key_is_available_only_to_same_origin_proxy(monkeypatch, tmp_path):
+    from insar_monitor import desktop_services
+
+    secret = "arcgis-test-key-not-returned"
+    monkeypatch.setattr(desktop_services, "basemap_metadata", lambda _key: {
+        "status": "ARCGIS_BASEMAP_AVAILABLE", "style": "open/hybrid/detail", "attribution": "Map data providers"})
+    monkeypatch.setattr(desktop_services, "basemap_tile", lambda _key, _level, _row, _column: b"png-fixture")
+    client, headers = local_client(tmp_path)
+    try:
+        with client:
+            connected = client.post("/api/settings/basemap/connect", headers=headers,
+                                    json={"key": secret, "persistence": "session"})
+            assert connected.status_code == 200, connected.text
+            assert secret not in connected.text
+            metadata = client.get("/api/basemap/metadata", headers=headers)
+            assert metadata.status_code == 200
+            tile = client.get("/api/basemap/tile/3/2/1", headers=headers)
+            assert tile.status_code == 200
+            assert tile.content == b"png-fixture"
+            assert tile.headers["content-type"] == "image/png"
+            assert tile.headers["cache-control"] == "no-store"
+    finally:
+        client.close()
+
+
+def test_project_api_round_trips_view_search_and_user_mode(tmp_path):
+    client, headers = local_client(tmp_path)
+    parent = tmp_path / "projects"
+    parent.mkdir()
+    try:
+        with client:
+            created = client.post("/api/projects", headers=headers,
+                                  json={"name": "Київський проєкт", "parent_directory": str(parent)})
+            assert created.status_code == 201, created.text
+            project_id = created.json()["project"]["id"]
+            updated = client.put(f"/api/projects/{project_id}", headers=headers, json={
+                "revision": 1,
+                "updates": {"aoi_label": "Київ", "map_view": {"center": [30.52, 50.45], "zoom": 9,
+                    "basemap": "street"}, "search_request": {"start": "2025-01-01", "end": "2025-06-30"},
+                    "configuration": {"mode": "user", "values": {},
+                        "automatic_decisions": {"rule_version": "sarvex-ui-engine-defaults/1"}},
+                    "display_mode": "user"}})
+            assert updated.status_code == 200, updated.text
+            reopened = client.post("/api/projects/open", headers=headers,
+                                   json={"path": updated.json()["summary"]["path"]})
+            assert reopened.status_code == 200, reopened.text
+            assert reopened.json()["project"]["id"] == project_id
+            assert reopened.json()["project"]["map_view"]["center"] == [30.52, 50.45]
+            assert reopened.json()["project"]["search_request"]["start"] == "2025-01-01"
+            assert reopened.json()["project"]["scientific_readiness"] == "NOT_VALIDATED"
+    finally:
+        client.close()

@@ -239,6 +239,20 @@ def _worker_python(executable, *, windows=None):
     return str(path)
 
 
+def _worker_environment(record, credential_provider=None, *, base_environment=None):
+    """Build a bounded child environment without exposing Earthdata tokens to unrelated jobs."""
+    environment = dict(os.environ if base_environment is None else base_environment)
+    environment.update(OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1",
+                       PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
+    if record.get("kind") == "asf_stack" and callable(credential_provider):
+        earthdata_token = credential_provider()
+        if earthdata_token:
+            environment["EARTHDATA_TOKEN"] = earthdata_token
+    elif record.get("kind") != "asf_stack":
+        environment.pop("EARTHDATA_TOKEN", None)
+    return environment
+
+
 def _worker_matches_launched_process(ready, launched_pid, *, windows=None):
     """Match the launched process or a direct interpreter child behind a Windows launcher."""
     if (not isinstance(ready, dict) or type(launched_pid) is not int
@@ -547,6 +561,7 @@ class LocalJobQueue:
         self._thread = self._lease = self._process = None
         self._active_id = self._log_stream = self._cancel_since = self._terminate_since = None
         self._handshake_sent, self._orphans, self._fatal = False, set(), None
+        self.credential_provider = None
 
     def _record(self, job_id):
         record = read_json(self._directory(job_id) / "job.json")
@@ -621,7 +636,7 @@ class LocalJobQueue:
         if self._thread is None or not self._thread.is_alive() or self._stop.is_set() or self._fatal:
             raise QueueUnavailableError("The local queue is stopped or failed; restart the desktop application")
 
-    def submit(self, specification, *, label=""):
+    def submit(self, specification, *, label="", project_id=None):
         from .processing.native_pipeline import _input_paths, preflight_native_job
         preflight = preflight_native_job(specification)
         if not preflight["ready"]:
@@ -633,6 +648,8 @@ class LocalJobQueue:
                 raise ValueError("Queue journals must remain outside immutable input directories")
         if not isinstance(label, str) or len(label) > 240 or "\0" in label:
             raise ValueError("Job label must contain at most 240 characters without NUL")
+        if project_id is not None and (not isinstance(project_id, str) or not re.fullmatch(r"[0-9a-f]{32}", project_id)):
+            raise ValueError("Project identifier is invalid")
         with self._mutex:
             self._require_running()  # close() may have run concurrently with validation
             job_id = uuid.uuid4().hex
@@ -649,11 +666,13 @@ class LocalJobQueue:
                 "attempt": 0, "attempts": [],
                 "request_sha256": sha256_file(directory / "request.json"),
                 "preflight_sha256": sha256_file(directory / "preflight.json")}
+            if project_id is not None:
+                record["project_id"] = project_id
             atomic_json(directory / "job.json", record)
             self._wake.set()
             return record
 
-    def submit_asf_stack(self, body, *, label="ASF багатодатний стек"):
+    def submit_asf_stack(self, body, *, label="ASF багатодатний стек", project_id=None):
         """Queue an explicitly confirmed, bounded ASF burst stack acquisition."""
         if (not isinstance(body, dict) or set(body) != {"plan", "stack_index", "confirm_download", "keep_files"}
                 or not isinstance(body.get("plan"), dict)
@@ -686,6 +705,8 @@ class LocalJobQueue:
             raise ValueError("Prepared ASF stack request exceeds the local queue record limit")
         if not isinstance(label, str) or len(label) > 240 or "\0" in label:
             raise ValueError("Job label must contain at most 240 characters without NUL")
+        if project_id is not None and (not isinstance(project_id, str) or not re.fullmatch(r"[0-9a-f]{32}", project_id)):
+            raise ValueError("Project identifier is invalid")
         with self._mutex:
             self._require_running()
             job_id = uuid.uuid4().hex
@@ -699,11 +720,13 @@ class LocalJobQueue:
                 "attempt": 0, "attempts": [],
                 "request_sha256": sha256_file(directory / "request.json"),
                 "preflight_sha256": sha256_file(directory / "preflight.json")}
+            if project_id is not None:
+                record["project_id"] = project_id
             atomic_json(directory / "job.json", record)
             self._wake.set()
             return record
 
-    def submit_comparison(self, body, *, label="Порівняння продуктів"):
+    def submit_comparison(self, body, *, label="Порівняння продуктів", project_id=None):
         """Queue a product comparison; numerical work runs in desktop_worker."""
         if (not isinstance(body, dict) or set(body) != {"candidate", "reference", "policy", "plan"}
                 or not isinstance(body.get("candidate"), dict)
@@ -711,6 +734,8 @@ class LocalJobQueue:
                 or not isinstance(body.get("policy"), dict)
                 or not isinstance(body.get("plan"), dict)):
             raise ValueError("Supply candidate, reference, frozen policy, and observation plan objects")
+        if project_id is not None and (not isinstance(project_id, str) or not re.fullmatch(r"[0-9a-f]{32}", project_id)):
+            raise ValueError("Project identifier is invalid")
         selections, product_kinds = {}, {}
         candidate_record = None
         for role in ("candidate",):
@@ -856,6 +881,8 @@ class LocalJobQueue:
                 "started_utc": None, "finished_utc": None, "scientific_readiness": "NOT_VALIDATED",
                 "attempt": 0, "attempts": [], "request_sha256": sha256_file(directory / "request.json"),
                 "preflight_sha256": sha256_file(directory / "preflight.json")}
+            if project_id is not None:
+                record["project_id"] = project_id
             atomic_json(directory / "job.json", record)
             self._wake.set()
             return record
@@ -968,9 +995,7 @@ class LocalJobQueue:
                 "resume": resume, "started_utc": record["started_utc"], "worker_log": log_relative})
             atomic_json(directory / "job.json", record)
             self._log_stream = log_path.open("xb")
-            environment = dict(os.environ)
-            environment.update(OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1",
-                               PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
+            environment = _worker_environment(record, self.credential_provider)
             command = [_worker_python(sys.executable), "-B", "-u", "-X", "utf8", "-m", "insar_monitor.desktop_worker",
                 "--job-directory", str(directory), "--launch-token", record["launch_token"],
                 "--orphan-grace-seconds", str(self.cancellation_grace_seconds)]

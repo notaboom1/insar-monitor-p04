@@ -1,0 +1,99 @@
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from insar_monitor.local_projects import LocalProjectStore, ProjectConflict, PROJECT_FILENAME
+
+
+def test_project_create_update_and_reopen_preserves_user_state(tmp_path):
+    parent = tmp_path / "work"
+    parent.mkdir()
+    store = LocalProjectStore(tmp_path / "app-data")
+    created = store.create("Київський пілот", parent)
+    project, path = store.get(created["id"])
+    assert path.parent == parent
+    assert (path / PROJECT_FILENAME).is_file()
+    assert project["display_mode"] == "user"
+    assert project["scientific_acceptance"] is False
+
+    updated = store.update(created["id"], 1, {
+        "aoi": {"type": "Polygon", "coordinates": [[[30, 50], [31, 50], [31, 51], [30, 50]]]},
+        "aoi_label": "Київ",
+        "search_request": {"start_date": "2025-01-01", "end_date": "2025-06-30"},
+        "selected_products": [{"granule_id": "S1A_TEST"}],
+        "method": "sbas",
+        "configuration": {"mode": "user", "values": {"reference_epoch": "2025-01-01"},
+                           "automatic_decisions": {"rule_version": "native-defaults/1"}},
+        "active_stage": "processing",
+    })
+    assert updated["revision"] == 2
+    reopened = LocalProjectStore(tmp_path / "app-data").open_path(path)
+    assert reopened["id"] == created["id"]
+    assert reopened["aoi_label"] == "Київ"
+    assert reopened["selected_products"][0]["granule_id"] == "S1A_TEST"
+    assert reopened["method"] == "sbas"
+    assert reopened["configuration"]["mode"] == "user"
+    assert reopened["active_stage"] == "processing"
+
+
+def test_project_updates_are_revision_checked_and_reject_secrets(tmp_path):
+    parent = tmp_path / "work"
+    parent.mkdir()
+    store = LocalProjectStore(tmp_path / "app-data")
+    project = store.create("Test", parent)
+    with pytest.raises(ProjectConflict):
+        store.update(project["id"], 4, {"aoi_label": "stale"})
+    with pytest.raises(ValueError, match="credentials"):
+        store.update(project["id"], 1, {"configuration": {"mode": "user", "values": {"earthdata_token": "secret"}}})
+    assert store.get(project["id"])[0]["revision"] == 1
+
+
+def test_missing_or_moved_project_is_retained_and_can_be_relinked(tmp_path):
+    parent = tmp_path / "work"
+    parent.mkdir()
+    store = LocalProjectStore(tmp_path / "app-data")
+    project = store.create("Move me", parent)
+    _, original_path = store.get(project["id"])
+    moved_path = tmp_path / "moved-project"
+    original_path.rename(moved_path)
+
+    listed = store.list()
+    assert listed[0]["availability"] == "MOVED_OR_INACCESSIBLE"
+    assert listed[0]["path"] == str(original_path)
+    with pytest.raises(FileNotFoundError):
+        store.get(project["id"])
+
+    reopened = store.open_path(moved_path)
+    assert reopened["id"] == project["id"]
+    assert store.list()[0]["availability"] == "AVAILABLE"
+    assert store.get(project["id"])[1] == moved_path
+
+
+def test_opening_non_project_folder_does_not_create_or_delete_data(tmp_path):
+    folder = tmp_path / "not-a-project"
+    folder.mkdir()
+    content = folder / "keep.txt"
+    content.write_text("preserve", encoding="utf-8")
+    store = LocalProjectStore(tmp_path / "app-data")
+    with pytest.raises(ValueError, match="not a SARVEX project"):
+        store.open_path(folder)
+    assert content.read_text(encoding="utf-8") == "preserve"
+    assert not store.index_path.exists()
+
+
+def test_project_summary_separates_job_state_from_scientific_acceptance(tmp_path):
+    parent = tmp_path / "work"
+    parent.mkdir()
+    store = LocalProjectStore(tmp_path / "app-data")
+    project = store.create("Active", parent)
+    job_id = "a" * 32
+    store.add_run(project["id"], job_id)
+    listed = store.list([{"id": job_id, "project_id": project["id"], "state": "RUNNING",
+                          "created_utc": "2026-01-01T00:00:00Z", "result": None}])[0]
+    assert listed["user_state"] == "RUNNING"
+    assert listed["processing_state"] == "RUNNING"
+    manifest, _ = store.get(project["id"])
+    assert manifest["scientific_readiness"] == "NOT_VALIDATED"
+    assert manifest["scientific_acceptance"] is False

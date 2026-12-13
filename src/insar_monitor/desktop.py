@@ -28,7 +28,8 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 
 from .desktop_jobs import (LocalJobQueue, QueueUnavailableError, atomic_json, file_identity,
-                           owned_product_directory, parse_json, read_json, sha256_file)
+                           owned_product_directory, parse_json, read_json, sha256_file, utc_now)
+from .local_projects import LocalProjectStore, project_summary
 from .observation_bundle import (MAX_BUNDLE_EPOCHS, encode_csv, encode_hdf5, encode_json,
                                  make_bundle)
 
@@ -223,6 +224,11 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
     bootstrap_used = [False]
     bootstrap_lock = threading.Lock()
     queue = LocalJobQueue(Path(data_directory) / "jobs")
+    project_store = LocalProjectStore(data_directory)
+    from .credential_store import CredentialVault, validate_secret
+    credentials = CredentialVault()
+    credential_checks = {"earthdata": None, "basemap": None}
+    queue.credential_provider = lambda: credentials.get("earthdata")
     verified_cache = {}
     cache_lock = threading.Lock()
 
@@ -237,6 +243,8 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
     app = FastAPI(title="SARVEX InSAR Desktop", version="0.3.0", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.state.queue = queue
+    app.state.project_store = project_store
+    app.state.credential_vault = credentials
     app.state.request_shutdown = lambda: None
 
     app.add_middleware(_LocalBoundary, authority=authority, origin=origin, session=session)
@@ -269,6 +277,171 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
     @app.get("/")
     def index():
         return FileResponse(web / "index.html")
+
+    def project_payload(project_id):
+        try:
+            manifest, directory = project_store.get(project_id)
+        except KeyError as exc:
+            raise HTTPException(404, "Unknown project") from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        jobs = queue.list()
+        related = [item for item in jobs if item.get("id") in manifest.get("run_ids", [])
+                   or item.get("project_id") == project_id]
+        summary = project_summary(manifest, related)
+        summary["path"] = str(directory)
+        return {"project": manifest, "summary": summary, "runs": related}
+
+    def require_project(project_id):
+        try:
+            return project_store.get(project_id)
+        except KeyError as exc:
+            raise HTTPException(404, "Unknown project") from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+    @app.get("/api/projects")
+    def list_projects():
+        return {"projects": project_store.list(queue.list())}
+
+    @app.post("/api/projects", status_code=201)
+    def create_project(body: dict):
+        if set(body) != {"name", "parent_directory"}:
+            raise ValueError("Supply exactly a project name and parent directory")
+        manifest = project_store.create(body["name"], body["parent_directory"])
+        return project_payload(manifest["id"])
+
+    @app.post("/api/projects/open")
+    def open_project(body: dict):
+        if set(body) != {"path"} or not isinstance(body.get("path"), str):
+            raise ValueError("Select a SARVEX project folder")
+        try:
+            manifest = project_store.open_path(body["path"])
+        except (OSError, ValueError) as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return project_payload(manifest["id"])
+
+    @app.get("/api/projects/{project_id}")
+    def get_project(project_id: str):
+        return project_payload(project_id)
+
+    @app.put("/api/projects/{project_id}")
+    def update_project(project_id: str, body: dict):
+        if set(body) != {"revision", "updates"}:
+            raise ValueError("Supply the loaded revision and project updates")
+        from .local_projects import ProjectConflict
+        try:
+            project_store.update(project_id, body["revision"], body["updates"])
+        except ProjectConflict as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return project_payload(project_id)
+
+    @app.get("/api/settings/credentials")
+    def credential_status():
+        earthdata = credentials.status("earthdata")
+        basemap = credentials.status("arcgis")
+        return {"earthdata": {**earthdata, "last_successful_check_utc": credential_checks["earthdata"]},
+                "basemap": {**basemap, "last_successful_check_utc": credential_checks["basemap"]},
+                "browser_oauth": {"available": False,
+                    "reason": "Earthdata application client registration and redirect URI are not configured in this build."}}
+
+    @app.post("/api/settings/earthdata/test")
+    def test_earthdata(body: dict):
+        if set(body) != {"token"}:
+            raise ValueError("Supply exactly one Earthdata token for the connection check")
+        token = validate_secret(body["token"])
+        from .desktop_services import UpstreamServiceError, test_earthdata_token
+        try:
+            result = test_earthdata_token(token)
+        except UpstreamServiceError as exc:
+            raise HTTPException(exc.status_code, {"code": exc.code, "message": str(exc)}) from exc
+        credential_checks["earthdata"] = utc_now()
+        return result
+
+    @app.post("/api/settings/earthdata/connect")
+    def connect_earthdata(body: dict):
+        if set(body) != {"token", "persistence"} or body.get("persistence") not in {"session", "computer"}:
+            raise ValueError("Supply an Earthdata token and choose session-only or protected computer storage")
+        token = validate_secret(body["token"])
+        from .desktop_services import UpstreamServiceError, test_earthdata_token
+        try:
+            result = test_earthdata_token(token)
+            credentials.set("earthdata", token, persist=body["persistence"] == "computer")
+        except UpstreamServiceError as exc:
+            raise HTTPException(exc.status_code, {"code": exc.code, "message": str(exc)}) from exc
+        except RuntimeError as exc:
+            raise HTTPException(501, str(exc)) from exc
+        except OSError as exc:
+            raise HTTPException(503, "Windows Credential Manager could not save this credential") from exc
+        credential_checks["earthdata"] = utc_now()
+        return {"status": result["status"], "credential": credentials.status("earthdata"),
+                "burst_cookie_ready": False, "warning": result["warning"]}
+
+    @app.post("/api/settings/earthdata/disconnect")
+    def disconnect_earthdata():
+        try:
+            credentials.delete("earthdata")
+        except OSError as exc:
+            raise HTTPException(503, "Windows Credential Manager could not remove this credential") from exc
+        credential_checks["earthdata"] = None
+        return {"status": "DISCONNECTED", "credential": credentials.status("earthdata")}
+
+    @app.post("/api/settings/basemap/connect")
+    def connect_basemap(body: dict):
+        if set(body) != {"key", "persistence"} or body.get("persistence") not in {"session", "computer"}:
+            raise ValueError("Supply an ArcGIS API key and choose session-only or protected computer storage")
+        key = validate_secret(body["key"])
+        from .desktop_services import UpstreamServiceError, basemap_metadata
+        try:
+            result = basemap_metadata(key)
+            credentials.set("arcgis", key, persist=body["persistence"] == "computer")
+        except UpstreamServiceError as exc:
+            raise HTTPException(exc.status_code, {"code": exc.code, "message": str(exc)}) from exc
+        except RuntimeError as exc:
+            raise HTTPException(501, str(exc)) from exc
+        except OSError as exc:
+            raise HTTPException(503, "Windows Credential Manager could not save this credential") from exc
+        credential_checks["basemap"] = utc_now()
+        return {"status": result["status"], "credential": credentials.status("arcgis"),
+                "attribution": result["attribution"], "style": result["style"]}
+
+    @app.post("/api/settings/basemap/disconnect")
+    def disconnect_basemap():
+        try:
+            credentials.delete("arcgis")
+        except OSError as exc:
+            raise HTTPException(503, "Windows Credential Manager could not remove this credential") from exc
+        credential_checks["basemap"] = None
+        return {"status": "DISCONNECTED", "credential": credentials.status("arcgis")}
+
+    @app.get("/api/basemap/status")
+    def basemap_status():
+        return {"credential": credentials.status("arcgis"), "last_successful_check_utc": credential_checks["basemap"]}
+
+    @app.get("/api/basemap/metadata")
+    def basemap_style_metadata():
+        key = credentials.get("arcgis")
+        if not key:
+            raise HTTPException(409, "Configure an ArcGIS Static Basemap Tiles key in Settings first")
+        from .desktop_services import UpstreamServiceError, basemap_metadata
+        try:
+            result = basemap_metadata(key)
+        except UpstreamServiceError as exc:
+            raise HTTPException(exc.status_code, {"code": exc.code, "message": str(exc)}) from exc
+        return result
+
+    @app.get("/api/basemap/tile/{level}/{row}/{column}")
+    def basemap_tile(level: int, row: int, column: int):
+        key = credentials.get("arcgis")
+        if not key:
+            raise HTTPException(409, "ArcGIS satellite basemap is not configured")
+        from .desktop_services import UpstreamServiceError, basemap_tile as fetch_tile
+        try:
+            payload = fetch_tile(key, level, row, column)
+        except UpstreamServiceError as exc:
+            raise HTTPException(exc.status_code, {"code": exc.code, "message": str(exc)}) from exc
+        from fastapi.responses import Response
+        return Response(payload, media_type="image/png")
 
     @app.get("/api/capabilities")
     def capabilities():
@@ -454,10 +627,20 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
     @app.post("/api/asf-stacks", status_code=201)
     def submit_asf_stack(body: dict):
         expected = {"plan", "stack_index", "confirm_download", "keep_files", "label"}
-        if set(body) != expected:
-            raise ValueError("Supply plan, stack_index, explicit confirmation, keep_files, and label")
-        return queue.submit_asf_stack({key: body[key] for key in
-            ("plan", "stack_index", "confirm_download", "keep_files")}, label=body["label"])
+        if set(body) not in (expected, expected | {"project_id"}):
+            raise ValueError("Supply plan, stack_index, explicit confirmation, keep_files, label, and optional project_id")
+        project_id = body.get("project_id")
+        if project_id is not None:
+            require_project(project_id)
+        record = queue.submit_asf_stack({key: body[key] for key in
+            ("plan", "stack_index", "confirm_download", "keep_files")},
+            label=body["label"], project_id=project_id)
+        if project_id is not None:
+            try:
+                project_store.add_run(project_id, record["id"])
+            except (OSError, ValueError, KeyError):
+                record["project_saved"] = False
+        return record
 
     @app.get("/api/jobs")
     def jobs():
@@ -465,11 +648,34 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
 
     @app.post("/api/jobs", status_code=201)
     def submit(body: dict):
-        return queue.submit(body.get("specification"), label=body.get("label", ""))
+        if set(body) - {"specification", "label", "project_id"} or "specification" not in body:
+            raise ValueError("Supply a specification, optional label, and optional project_id")
+        project_id = body.get("project_id")
+        if project_id is not None:
+            require_project(project_id)
+        record = queue.submit(body["specification"], label=body.get("label", ""), project_id=project_id)
+        if project_id is not None:
+            try:
+                project_store.add_run(project_id, record["id"])
+            except (OSError, ValueError, KeyError):
+                record["project_saved"] = False
+        return record
 
     @app.post("/api/comparisons", status_code=201)
     def submit_comparison(body: dict):
-        return queue.submit_comparison(body)
+        if not isinstance(body, dict):
+            raise ValueError("Supply a comparison request")
+        project_id = body.get("project_id")
+        if project_id is not None:
+            require_project(project_id)
+        record = queue.submit_comparison({key: value for key, value in body.items() if key != "project_id"},
+                                         project_id=project_id)
+        if project_id is not None:
+            try:
+                project_store.add_run(project_id, record["id"])
+            except (OSError, ValueError, KeyError):
+                record["project_saved"] = False
+        return record
 
     def get_job(job_id):
         try:

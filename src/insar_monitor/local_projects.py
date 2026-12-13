@@ -1,0 +1,338 @@
+"""Versioned project manifests for the single-user native desktop profile.
+
+This is deliberately a filesystem-backed local workspace over the existing
+desktop job queue. It is not the planned PostgreSQL/Celery projects service.
+Secrets are rejected from project state and remain owned by the local user.
+"""
+from __future__ import annotations
+
+import json
+import re
+import threading
+import unicodedata
+import uuid
+from pathlib import Path
+from typing import Any
+
+from .desktop_jobs import atomic_json, read_json, utc_now
+
+
+PROJECT_SCHEMA = "sarvex-local-project/1"
+PROJECT_FILENAME = "sarvex-project.json"
+REGISTRY_SCHEMA = "sarvex-local-project-index/1"
+MAX_PROJECT_BYTES = 4 * 1024**2
+_ID = re.compile(r"^[0-9a-f]{32}$")
+_SECRET_KEYS = {
+    "token", "earthdata_token", "password", "secret", "authorization",
+    "api_key", "apikey", "basemap_key", "client_secret",
+}
+_EDITABLE = {
+    "aoi", "aoi_label", "search_request", "discovery", "selected_products",
+    "selected_stack", "method", "configuration", "display_mode",
+    "active_stage", "map_view",
+}
+_STAGES = {"data", "method", "processing", "results"}
+_MODES = {"user", "advanced"}
+_METHODS = {None, "sbas", "ps"}
+
+
+class ProjectConflict(ValueError):
+    """The project changed since the UI loaded its previous revision."""
+
+
+def _is_junction(path: Path) -> bool:
+    check = getattr(path, "is_junction", None)
+    return bool(check and check())
+
+
+def _reject_link(path: Path, label: str) -> None:
+    if path.is_symlink() or _is_junction(path):
+        raise ValueError(f"{label} cannot be a symbolic link or junction")
+
+
+def _clone_json(value: Any, *, limit: int = MAX_PROJECT_BYTES) -> Any:
+    try:
+        raw = json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+        if len(raw.encode("utf-8")) > limit:
+            raise ValueError("Project data exceeds its storage limit")
+        clone = json.loads(raw)
+    except (TypeError, ValueError, OverflowError) as exc:
+        if isinstance(exc, ValueError) and str(exc) == "Project data exceeds its storage limit":
+            raise
+        raise ValueError("Project data must be finite JSON") from None
+
+    def visit(item: Any) -> None:
+        if isinstance(item, dict):
+            for key, child in item.items():
+                if str(key).casefold() in _SECRET_KEYS:
+                    raise ValueError("Project files cannot contain credentials or secret fields")
+                visit(child)
+        elif isinstance(item, list):
+            for child in item:
+                visit(child)
+        elif isinstance(item, str):
+            if "\0" in item or re.search(r"(?i)\bbearer\s+[A-Za-z0-9._~-]{12,}", item):
+                raise ValueError("Project files cannot contain credentials or secret text")
+
+    visit(clone)
+    return clone
+
+
+def _project_id(value: Any) -> str:
+    if not isinstance(value, str) or not _ID.fullmatch(value):
+        raise ValueError("Invalid project identifier")
+    return value
+
+
+def _safe_directory_name(name: str) -> str:
+    value = unicodedata.normalize("NFKC", name).strip()
+    value = re.sub(r'[\x00-\x1f<>:"/\\|?*]+', "-", value).strip(" .-")
+    value = re.sub(r"\s+", "-", value)
+    value = value[:72].rstrip(" .-") or "project"
+    if value.upper() in {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}:
+        value = "project-" + value
+    return value
+
+
+def _new_manifest(name: str, project_id: str) -> dict[str, Any]:
+    now = utc_now()
+    return {
+        "schema_version": PROJECT_SCHEMA,
+        "id": project_id,
+        "revision": 1,
+        "name": name,
+        "created_utc": now,
+        "updated_utc": now,
+        "aoi": None,
+        "aoi_label": "",
+        "search_request": None,
+        "discovery": None,
+        "selected_products": [],
+        "selected_stack": None,
+        "method": None,
+        "configuration": {"mode": "user", "values": {}, "automatic_decisions": None},
+        "display_mode": "user",
+        "active_stage": "data",
+        "map_view": {"basemap": "imagery", "center": [0.0, 20.0], "zoom": 2},
+        "run_ids": [],
+        "scientific_readiness": "NOT_VALIDATED",
+        "scientific_acceptance": False,
+    }
+
+
+class LocalProjectStore:
+    """Store project files at user-selected paths and keep a recent-path index."""
+
+    def __init__(self, data_directory: Path | str):
+        self.root = Path(data_directory).expanduser().absolute() / "project-index"
+        self.index_path = self.root / "recent.json"
+        self._lock = threading.RLock()
+
+    def _read_index(self) -> dict[str, Any]:
+        if not self.index_path.exists():
+            return {"schema_version": REGISTRY_SCHEMA, "projects": []}
+        _reject_link(self.index_path, "Project index")
+        value = read_json(self.index_path, limit=1024**2)
+        if value.get("schema_version") != REGISTRY_SCHEMA or not isinstance(value.get("projects"), list):
+            raise ValueError("Local project index has an unsupported format")
+        entries = []
+        for item in value["projects"]:
+            if (not isinstance(item, dict) or not isinstance(item.get("id"), str)
+                    or not _ID.fullmatch(item["id"]) or not isinstance(item.get("path"), str)):
+                raise ValueError("Local project index contains an invalid entry")
+            entries.append({"id": item["id"], "path": item["path"],
+                            "last_opened_utc": item.get("last_opened_utc")})
+        return {"schema_version": REGISTRY_SCHEMA, "projects": entries}
+
+    def _write_index(self, index: dict[str, Any]) -> None:
+        self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        _reject_link(self.root, "Project index directory")
+        atomic_json(self.index_path, index)
+
+    def _register(self, manifest: dict[str, Any], directory: Path) -> None:
+        with self._lock:
+            index = self._read_index()
+            entry = {"id": manifest["id"], "path": str(directory), "last_opened_utc": utc_now()}
+            index["projects"] = [item for item in index["projects"] if item["id"] != manifest["id"]]
+            index["projects"].insert(0, entry)
+            index["projects"] = index["projects"][:500]
+            self._write_index(index)
+
+    def _load_directory(self, directory: Path) -> dict[str, Any]:
+        _reject_link(directory, "Project directory")
+        resolved = directory.expanduser().resolve(strict=True)
+        if not resolved.is_dir():
+            raise ValueError("Selected project path is not a directory")
+        path = resolved / PROJECT_FILENAME
+        _reject_link(path, "Project manifest")
+        try:
+            manifest = read_json(path, limit=MAX_PROJECT_BYTES)
+        except FileNotFoundError:
+            raise ValueError("Selected folder is not a SARVEX project; its data were left untouched") from None
+        self._validate_manifest(manifest)
+        return manifest
+
+    @staticmethod
+    def _validate_manifest(manifest: Any) -> None:
+        if (not isinstance(manifest, dict) or manifest.get("schema_version") != PROJECT_SCHEMA
+                or not isinstance(manifest.get("id"), str) or not _ID.fullmatch(manifest["id"])
+                or not isinstance(manifest.get("name"), str) or not manifest["name"].strip()
+                or type(manifest.get("revision")) is not int or manifest["revision"] < 1
+                or not isinstance(manifest.get("run_ids"), list) or len(manifest["run_ids"]) > 1000
+                or any(not isinstance(item, str) or not _ID.fullmatch(item) for item in manifest["run_ids"])):
+            raise ValueError("Project manifest is incomplete or has an unsupported format")
+        if manifest.get("scientific_readiness") != "NOT_VALIDATED" or manifest.get("scientific_acceptance") is not False:
+            raise ValueError("Project manifest cannot promote scientific acceptance")
+        _clone_json(manifest)
+
+    def create(self, name: str, parent_directory: str | Path) -> dict[str, Any]:
+        if not isinstance(name, str) or not name.strip() or len(name.strip()) > 120 or any(ord(c) < 32 for c in name):
+            raise ValueError("Project name must contain 1–120 printable characters")
+        parent = Path(parent_directory).expanduser()
+        _reject_link(parent, "Project parent directory")
+        try:
+            parent = parent.resolve(strict=True)
+        except OSError:
+            raise ValueError("Project parent directory is missing or inaccessible") from None
+        if not parent.is_dir():
+            raise ValueError("Project parent path is not a directory")
+        project_id = uuid.uuid4().hex
+        directory = parent / f"{_safe_directory_name(name.strip())}-{project_id[:8]}"
+        directory.mkdir(mode=0o700, exist_ok=False)
+        manifest = _new_manifest(name.strip(), project_id)
+        try:
+            atomic_json(directory / PROJECT_FILENAME, manifest)
+            self._register(manifest, directory)
+        except BaseException:
+            # The durable project file is intentionally retained if index
+            # registration fails; the user can open it by selecting its folder.
+            raise
+        return manifest
+
+    def open_path(self, path: str | Path) -> dict[str, Any]:
+        selected = Path(path).expanduser()
+        if selected.name.casefold() == PROJECT_FILENAME.casefold():
+            selected = selected.parent
+        manifest = self._load_directory(selected)
+        directory = selected.resolve(strict=True)
+        self._register(manifest, directory)
+        return manifest
+
+    def get(self, project_id: str) -> tuple[dict[str, Any], Path]:
+        project_id = _project_id(project_id)
+        index = self._read_index()
+        entry = next((item for item in index["projects"] if item["id"] == project_id), None)
+        if entry is None:
+            raise KeyError(project_id)
+        directory = Path(entry["path"])
+        try:
+            manifest = self._load_directory(directory)
+        except (OSError, ValueError) as exc:
+            raise FileNotFoundError("Project moved or inaccessible; its saved path and data were preserved") from exc
+        if manifest["id"] != project_id:
+            raise ValueError("Project index points to a different project")
+        return manifest, directory.resolve(strict=True)
+
+    def update(self, project_id: str, revision: int, updates: dict[str, Any]) -> dict[str, Any]:
+        if type(revision) is not int or revision < 1 or not isinstance(updates, dict) or not updates:
+            raise ValueError("Supply the current project revision and at least one update")
+        unknown = set(updates) - _EDITABLE
+        if unknown:
+            raise ValueError("Unsupported project fields: " + ", ".join(sorted(unknown)))
+        updates = _clone_json(updates)
+        with self._lock:
+            current, directory = self.get(project_id)
+            if current["revision"] != revision:
+                raise ProjectConflict("Project changed in another window; reload it before saving")
+            for key, value in updates.items():
+                if key == "active_stage" and value not in _STAGES:
+                    raise ValueError("Unknown project stage")
+                if key == "display_mode" and value not in _MODES:
+                    raise ValueError("Unknown project settings mode")
+                if key == "method" and value not in _METHODS:
+                    raise ValueError("Method must be SBAS, PS-InSAR, or unset")
+                if key == "selected_products" and (not isinstance(value, list) or len(value) > 10000):
+                    raise ValueError("Selected product list exceeds its bound")
+                if key == "aoi_label" and (not isinstance(value, str) or len(value) > 240):
+                    raise ValueError("AOI label exceeds its bound")
+                current[key] = value
+            configuration = current.get("configuration")
+            if not isinstance(configuration, dict) or configuration.get("mode", "user") not in _MODES:
+                raise ValueError("Project processing configuration is invalid")
+            current["revision"] += 1
+            current["updated_utc"] = utc_now()
+            self._validate_manifest(current)
+            atomic_json(directory / PROJECT_FILENAME, current)
+            return current
+
+    def add_run(self, project_id: str, job_id: str) -> dict[str, Any]:
+        _project_id(job_id)
+        with self._lock:
+            current, directory = self.get(project_id)
+            if job_id in current["run_ids"]:
+                return current
+            if len(current["run_ids"]) >= 1000:
+                raise ValueError("Project run history reached its storage limit")
+            current["run_ids"].append(job_id)
+            current["revision"] += 1
+            current["updated_utc"] = utc_now()
+            atomic_json(directory / PROJECT_FILENAME, current)
+            return current
+
+    def list(self, queue_jobs: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+        jobs = {item.get("id"): item for item in (queue_jobs or []) if isinstance(item, dict)}
+        result = []
+        for entry in self._read_index()["projects"]:
+            try:
+                manifest = self._load_directory(Path(entry["path"]))
+                if manifest["id"] != entry["id"]:
+                    raise ValueError("Project index points to a different project")
+                summary = project_summary(manifest, jobs.values())
+                summary["path"] = entry["path"]
+                summary["last_opened_utc"] = entry.get("last_opened_utc")
+                result.append(summary)
+            except (OSError, ValueError):
+                result.append({"id": entry["id"], "name": "Проєкт недоступний",
+                    "path": entry["path"], "availability": "MOVED_OR_INACCESSIBLE",
+                    "last_opened_utc": entry.get("last_opened_utc"), "has_results": False,
+                    "processing_state": "UNKNOWN", "active_stage": "data"})
+        return result
+
+
+def project_summary(manifest: dict[str, Any], queue_jobs: Any = ()) -> dict[str, Any]:
+    run_ids = set(manifest.get("run_ids", []))
+    runs = [item for item in queue_jobs if item.get("id") in run_ids or item.get("project_id") == manifest.get("id")]
+    runs.sort(key=lambda item: item.get("created_utc", ""))
+    latest = runs[-1] if runs else None
+    active = latest and latest.get("state") in {"QUEUED", "RUNNING", "CANCELLING"}
+    completed = [item for item in runs if item.get("state") == "COMPLETED"]
+    has_results = any(bool((item.get("result") or {}).get("products") or (item.get("result") or {}).get("asf_stack_report"))
+                      for item in completed)
+    if active:
+        processing_state = latest["state"]
+        user_state = "RUNNING"
+    elif latest and latest.get("state") in {"FAILED", "CANCELLED", "INTERRUPTED"}:
+        processing_state = latest["state"]
+        user_state = "NEEDS_ATTENTION"
+    elif has_results:
+        processing_state = "COMPLETED"
+        user_state = "COMPLETED"
+    elif latest:
+        processing_state = latest.get("state", "UNKNOWN")
+        user_state = "PARTIAL_RESULTS" if completed else "DRAFT"
+    else:
+        processing_state = "NOT_STARTED"
+        user_state = "READY_TO_RUN" if manifest.get("method") and manifest.get("configuration", {}).get("values") else "DRAFT"
+    query = manifest.get("search_request") or {}
+    selected = manifest.get("selected_products") or []
+    return {
+        "id": manifest["id"], "name": manifest["name"], "path": manifest.get("path"),
+        "aoi_label": manifest.get("aoi_label") or ("AOI задана" if manifest.get("aoi") else "Територію не вибрано"),
+        "period": {"start": query.get("start", query.get("start_date")),
+                   "end": query.get("end", query.get("end_date"))},
+        "selected_count": len(selected), "method": manifest.get("method"),
+        "user_state": user_state, "processing_state": processing_state,
+        "active_stage": manifest.get("active_stage", "data"), "updated_utc": manifest.get("updated_utc"),
+        "has_results": has_results, "run_count": len(runs), "latest_job_id": latest.get("id") if latest else None,
+        "availability": "AVAILABLE",
+    }
