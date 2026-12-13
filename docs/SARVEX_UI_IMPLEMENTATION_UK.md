@@ -51,7 +51,7 @@ Earthdata та basemap credentials налаштовуються окремо в 
 
 Наступний CI-прохід виявив старий browser smoke для metadata API UI. Після переходу на project-first UI smoke ще стартував неправильний ASGI застосунок. Коміт `9073717` переключив smoke на `insar_monitor.desktop`, приватний bootstrap URL і реальний project-home; тест перевіряє англійські placeholders і відсутність JS-помилок. Він не створює проєкт, не відкриває системний picker, не вводить облікові дані та не звертається до ASF.
 
-У GitHub Actions run **49138007170 (№ 101)** повний test suite і browser smoke пройшли на Ubuntu та macOS. Windows test suite теж пройшов, але browser smoke завершився `WinError 32`: `TemporaryDirectory` намагався видалити `queue.lock`, поки desktop server ще працював. Виправлення переносить зупинку server process перед очищенням тимчасового каталогу. Після змін `py_compile` пройшов локально; локальний браузерний запуск недоступний, бо системний Python не має Playwright. Результат нового CI run має підтвердити Windows teardown fix.
+У GitHub Actions run **49138007170 (№ 101)** повний test suite і browser smoke пройшли на Ubuntu та macOS. Windows test suite теж пройшов, але browser smoke завершився `WinError 32`: `TemporaryDirectory` намагався видалити `queue.lock`, поки desktop server ще працював. Виправлення переносить зупинку server process перед очищенням тимчасового каталогу. `py_compile` пройшов локально; локальний браузерний запуск недоступний, бо системний Python не має Playwright. GitHub Actions run **49139124344 (№ 102)** після виправлення завершився успішно на Windows, Ubuntu та macOS, включно з browser smoke і Docker metadata API job.
 
 ## 6. Windows package evidence
 
