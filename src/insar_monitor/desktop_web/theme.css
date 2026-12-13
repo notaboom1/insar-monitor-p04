@@ -1,0 +1,40 @@
+:root{--canvas:var(--bg);--raised:var(--surface-2);--action:var(--accent);--orange:var(--brand-orange);--error:var(--danger)}
+button{background:var(--surface-2);color:var(--text)}
+button:hover{background:var(--surface-3);border-color:var(--accent)}
+input,select,textarea{background:var(--surface-2);border-color:var(--border);color:var(--text)}
+label{color:var(--text)}
+.sidebar{background:var(--surface-2);border-color:var(--border)}
+.topbar{background:var(--surface);border-color:var(--border)}
+.panel{background:var(--surface);border-color:var(--border)}
+.nav-link{color:var(--muted)}
+.nav-link:hover{background:var(--surface-3);color:var(--text)}
+.nav-link.active{background:var(--selected);color:var(--accent)}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.primary:hover{background:var(--accent-soft);border-color:var(--accent-soft);color:var(--accent-ink)}
+.secondary{background:var(--surface-2);border-color:var(--border)}
+.quiet{color:var(--muted)}
+.quiet:hover{background:var(--surface-3);color:var(--text)}
+.search-side,.settings-section,.project-card,.method-card,.acquisition{background:var(--surface-2);border-color:var(--border)}
+.project-card-main span,.project-card-cell span,.fine,.hint,.empty p,.job-info{color:var(--muted)}
+.project-card-cell b,.empty h3,.summary,.side-title,summary{color:var(--text)}
+.count{background:var(--surface-3);color:var(--accent)}
+.job-state{background:var(--surface-3);color:var(--muted)}
+.job-state.COMPLETED{background:#d9efe7;color:#086c50}
+.job-state.FAILED{background:#f5dddd;color:#a72d30}
+.job-state.RUNNING{background:#dfe9fa;color:#2855a5}
+.catalogue-results pre,.asf-stack-panel pre,pre{background:var(--surface-2);border-color:var(--border);color:var(--text)}
+.map-tool,.map-zoom button{background:var(--surface-2);color:var(--text)}
+.map-tool.active{background:var(--selected);color:var(--accent)}
+.project-empty,.control-point-row{background:var(--surface-2);border-color:var(--border);color:var(--text)}
+.message{background:#fff3cf;color:#805200;border-color:#d6b763}
+.message.error{background:#fbe4e2;color:#a72d30;border-color:#d78d88}
+.badge{background:#d9efe7;border-color:#9bcdbd;color:#086c50}
+.badge.amber{background:#fff0cc;border-color:#e2c679;color:#805200}
+.workflow-dialog,dialog{background:var(--surface);border-color:var(--border);color:var(--text)}
+.credential-choice label{color:var(--muted)}
+.map-attribution{background:#0b1117e8;color:#e3eaf1}
+.geo-map{background:#152331}
+.geo-map-tiles,.geo-map-overlay{color-scheme:dark}
+.app-shell{color-scheme:light}
+:root[data-theme=dark] .app-shell{color-scheme:dark}
+:root[data-theme=light] .project-home{background:radial-gradient(ellipse at 80% 12%,#d3eeeb,transparent 40%),var(--canvas)}

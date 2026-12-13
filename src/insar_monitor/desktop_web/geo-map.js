@@ -12,6 +12,7 @@
   const state = {
     center: [24, 49], zoom: 5, tool: 'pan', geometry: null, points: [],
     products: [], pending: [], drag: null, tilesLoaded: 0, tilesFailed: 0,
+    basemap: 'street', requestedBasemap:'street', basemapAvailable: false, highlightedProduct: -1, attribution: '',
   };
 
   const dimensions = () => ({width: Math.max(1, map.clientWidth), height: Math.max(1, map.clientHeight)});
@@ -66,7 +67,8 @@
     const pts = ring.map(screen);
     return `M${pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join('L')}Z`;
   }).filter(Boolean).join(' ');
-  const setStatus = text => { status.textContent = text; };
+  let lastStatus='';
+  const setStatus = text => { lastStatus=text; status.textContent = window.sarvexT?.(text) ?? text; };
   const syncSelection = () => {
     if (state.points.length) {
       aoiInput.value = '';
@@ -76,6 +78,8 @@
       aoiInput.value = state.geometry ? JSON.stringify(state.geometry) : '';
     }
     window.sarvexInvalidateSearch?.();
+    window.sarvexProjectSearchDraftChanged?.();
+    renderControlPointList();
     drawOverlay();
   };
   const closeRing = coordinates => {
@@ -84,6 +88,36 @@
     ring.push([...ring[0]]);
     return {type: 'Polygon', coordinates: [ring]};
   };
+  const ringAreaKm2 = ring => {
+    if (!Array.isArray(ring) || ring.length < 4) return 0;
+    const radius=6371.0088;let sum=0;
+    for(let index=0;index<ring.length-1;index++){
+      const [lon1,lat1]=ring[index],[lon2,lat2]=ring[index+1];
+      sum+=(lon2-lon1)*Math.PI/180*(2+Math.sin(lat1*Math.PI/180)+Math.sin(lat2*Math.PI/180));
+    }
+    return Math.abs(sum*radius*radius/2);
+  };
+  const areaKm2 = geometry => {
+    const polygons=geometry?.type==='Polygon'?[geometry.coordinates]:geometry?.type==='MultiPolygon'?geometry.coordinates:[];
+    return polygons.reduce((total,rings)=>Array.isArray(rings)&&rings.length
+      ?total+Math.max(0,ringAreaKm2(rings[0])-rings.slice(1).reduce((sum,ring)=>sum+ringAreaKm2(ring),0)):total,0);
+  };
+  const renderControlPointList = () => {
+    const list=document.getElementById('asf-control-point-list');list.replaceChildren();list.hidden=!state.points.length;
+    state.points.forEach(([lon,lat],index)=>{
+      const row=document.createElement('div');row.className='control-point-row';
+      const label=document.createElement('span');label.textContent=`${index+1}. ${lon.toFixed(6)}, ${lat.toFixed(6)} · ${window.sarvexT?.('довгота, широта','longitude, latitude') ?? 'довгота, широта'}`;
+      const remove=document.createElement('button');remove.type='button';remove.className='quiet';remove.dataset.removePoint=String(index);remove.textContent=window.sarvexT?.('Видалити') ?? 'Видалити';
+      row.append(label,remove);list.append(row);
+    });
+  };
+  const updateAreaLabel = () => {
+    const output=document.getElementById('asf-aoi-area');const geometry=state.geometry||closeRing(state.pending);
+    if(state.points.length)output.textContent=`${window.sarvexT?.('Контрольних точок','Control points') ?? 'Контрольних точок'}: ${state.points.length} · ${window.sarvexT?.('буфер','buffer') ?? 'буфер'} ${document.getElementById('asf-stack-buffer').value||'—'} ${window.sarvexT?.('м','m') ?? 'м'}`;
+    else if(geometry){const area=areaKm2(geometry);output.textContent=Number.isFinite(area)&&area>0?`${window.sarvexT?.('Орієнтовна площа AOI','Approximate AOI area') ?? 'Орієнтовна площа AOI'}: ≈ ${area.toLocaleString(document.documentElement.lang==='en'?'en-US':'uk-UA',{maximumFractionDigits:1})} ${document.documentElement.lang==='en'?'km²':'км²'}`:(window.sarvexT?.('Площа AOI: перевірте геометрію') ?? 'Площа AOI: перевірте геометрію');}
+    else output.textContent=window.sarvexT?.('Орієнтовна площа: —','Approximate area: —') ?? 'Орієнтовна площа: —';
+  };
+  const publishView=()=>window.sarvexProjectMapViewChanged?.({center:[...state.center],zoom:state.zoom,basemap:state.basemap});
   const drawOverlay = () => {
     const d = dimensions();
     overlay.setAttribute('viewBox', `0 0 ${d.width} ${d.height}`);
@@ -92,7 +126,7 @@
       const shape = product.footprint;
       const path = pathForRings(polygonRings(shape));
       if (!path) continue;
-      const node = xml('path', {d: path, class: 'product-footprint', 'data-product': index});
+      const node = xml('path', {d: path, class: `product-footprint${state.highlightedProduct===index?' selected':''}`, 'data-product': index});
       node.setAttribute('aria-label', `${product.platform} ${product.granule_id}`);
       overlay.append(node);
     }
@@ -122,6 +156,7 @@
       overlay.append(xml('circle', {cx: p.x, cy: p.y, r: 5, class: 'control-point',
         'data-point-index': index, 'aria-label': `Видалити контрольну точку ${index + 1}`}));
     });
+    updateAreaLabel();
   };
   const renderTiles = () => {
     const d = dimensions();
@@ -129,26 +164,31 @@
     const left = center.x - d.width / 2;
     const top = center.y - d.height / 2;
     const z = state.zoom;
-    const minX = Math.floor(left / 256) - 1;
-    const maxX = Math.floor((left + d.width) / 256) + 1;
-    const minY = Math.max(0, Math.floor(top / 256) - 1);
-    const maxY = Math.min(2 ** z - 1, Math.floor((top + d.height) / 256) + 1);
+    const satellite=state.basemap==='satellite'&&state.basemapAvailable;
+    const tileSize=satellite?512:256;
+    const level=satellite?Math.max(0,z-1):z;
+    const tileCount=2**level;
+    const minX = Math.floor(left / tileSize) - 1;
+    const maxX = Math.floor((left + d.width) / tileSize) + 1;
+    const minY = Math.max(0, Math.floor(top / tileSize) - 1);
+    const maxY = Math.min(tileCount - 1, Math.floor((top + d.height) / tileSize) + 1);
     const fragment = document.createDocumentFragment();
     state.tilesLoaded = 0;
     state.tilesFailed = 0;
     for (let x = minX; x <= maxX; x++) for (let y = minY; y <= maxY; y++) {
       const image = document.createElement('img');
-      const wrappedX = ((x % 2 ** z) + 2 ** z) % 2 ** z;
+      const wrappedX = ((x % tileCount) + tileCount) % tileCount;
       image.alt = '';
       image.draggable = false;
       image.referrerPolicy = 'strict-origin';
       image.loading = 'eager';
-      image.style.left = `${Math.round(d.width / 2 + x * 256 - center.x)}px`;
-      image.style.top = `${Math.round(d.height / 2 + y * 256 - center.y)}px`;
-      image.src = `https://tile.openstreetmap.org/${z}/${wrappedX}/${y}.png`;
+      image.style.width=`${tileSize}px`;image.style.height=`${tileSize}px`;
+      image.style.left = `${Math.round(d.width / 2 + x * tileSize - center.x)}px`;
+      image.style.top = `${Math.round(d.height / 2 + y * tileSize - center.y)}px`;
+      image.src = satellite?`/api/basemap/tile/${level}/${y}/${wrappedX}`:`https://tile.openstreetmap.org/${z}/${wrappedX}/${y}.png`;
       image.onload = () => {
         state.tilesLoaded++;
-        setStatus('Карта OpenStreetMap · переміщуйте мапу або намалюйте AOI');
+        setStatus(satellite?'Супутникова підкладка ArcGIS · переміщуйте мапу або намалюйте AOI':'Схематична карта OpenStreetMap · переміщуйте мапу або намалюйте AOI');
       };
       image.onerror = () => {
         state.tilesFailed++;
@@ -157,7 +197,11 @@
       fragment.append(image);
     }
     tiles.replaceChildren(fragment);
+    const attribution=document.getElementById('map-attribution');
+    if(satellite)attribution.textContent=state.attribution||'Map data © OpenStreetMap contributors, Microsoft, Esri Community Maps contributors; map layer by Esri';
+    else attribution.innerHTML='© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>';
     drawOverlay();
+    publishView();
   };
   const setTool = tool => {
     state.tool = tool;
@@ -184,6 +228,7 @@
   const geometryPoints = geometry => polygonRings(geometry).flat();
   const setProducts = products => {
     state.products = Array.isArray(products) ? products : [];
+    state.highlightedProduct=-1;
     const count = document.getElementById('asf-product-count');
     count.textContent = `${state.products.length.toLocaleString('uk-UA')} burst footprints`;
     const list = document.getElementById('asf-product-list');
@@ -193,12 +238,15 @@
       const row = document.createElement('div');
       row.className = 'product-row';
       const label = document.createElement('span');
-      label.textContent = `${product.platform} · ${product.subswath} · ${product.acquired_at?.slice(0, 10) || ''} · ${product.granule_id}`;
+      const coverage=Number.isFinite(product.target_coverage_fraction)?` · coverage ${(100*product.target_coverage_fraction).toLocaleString('uk-UA',{maximumFractionDigits:1})}%`:'';
+      const burst=product.full_burst_id?` · ${product.full_burst_id}`:'';
+      label.textContent = `${product.platform||'Sentinel-1'} · ${product.direction|| (window.sarvexT?.('напрямок —','orbit —') ?? 'напрямок —')} · ${window.sarvexT?.('орбіта','orbit') ?? 'орбіта'} ${product.relative_orbit??'—'} · ${product.subswath||'IW —'} · ${product.polarization|| (window.sarvexT?.('поляризація —','polarization —') ?? 'поляризація —')} · ${product.acquired_at?.slice(0, 10) || ''}${burst}${coverage} · ${product.granule_id}`;
       const focus = document.createElement('button');
       focus.type = 'button';
-      focus.textContent = 'Показати';
-      focus.setAttribute('aria-label', `Показати footprint ${product.granule_id}`);
-      focus.onclick = () => fitPoints(geometryPoints(product.footprint));
+      focus.textContent = product.footprint?(window.sarvexT?.('Показати на мапі','Show on map') ?? 'Показати на мапі'):(window.sarvexT?.('Геометрія відсутня','No geometry') ?? 'Геометрія відсутня');
+      focus.disabled=!geometryPoints(product.footprint).length;
+      focus.setAttribute('aria-label', `${window.sarvexT?.('Показати footprint','Show footprint') ?? 'Показати footprint'} ${product.granule_id}`);
+      focus.onclick = () => {state.highlightedProduct=index;drawOverlay();fitPoints(geometryPoints(product.footprint));};
       row.append(label, focus);
       list.append(row);
     }
@@ -240,7 +288,34 @@
   };
   document.getElementById('map-zoom-in').onclick = () => zoomBy(1);
   document.getElementById('map-zoom-out').onclick = () => zoomBy(-1);
-  document.getElementById('asf-stack-buffer').addEventListener('input', drawOverlay);
+  document.getElementById('asf-stack-buffer').addEventListener('input',()=>{drawOverlay();renderControlPointList();});
+  document.getElementById('asf-control-point-list').addEventListener('click',event=>{
+    const button=event.target.closest?.('[data-remove-point]');if(!button)return;
+    state.points.splice(Number(button.dataset.removePoint),1);syncSelection();
+  });
+  const setBasemap = value => {
+    state.requestedBasemap=value==='satellite'?'satellite':'street';
+    state.basemap=state.requestedBasemap==='satellite'&&state.basemapAvailable?'satellite':'street';
+    for(const [name,id] of [['street','map-basemap-street'],['satellite','map-basemap-satellite']]){
+      const button=document.getElementById(id);button.classList.toggle('active',state.basemap===name);button.setAttribute('aria-pressed',String(state.basemap===name));
+    }
+    renderTiles();
+  };
+  document.getElementById('map-basemap-street').onclick=()=>setBasemap('street');
+  document.getElementById('map-basemap-satellite').onclick=()=>setBasemap('satellite');
+  window.sarvexMapSetBasemap=setBasemap;
+  window.sarvexMapRefreshBasemap=async()=>{
+    try{
+      const response=await fetch('/api/basemap/metadata',{credentials:'same-origin'});
+      if(!response.ok)throw new Error('Satellite basemap is not configured');
+      const metadata=await response.json();state.basemapAvailable=true;state.attribution=metadata.attribution||'';
+      document.getElementById('map-basemap-satellite').hidden=false;
+      if(state.requestedBasemap==='satellite')setBasemap('satellite');else renderTiles();
+    }catch{
+      state.basemapAvailable=false;document.getElementById('map-basemap-satellite').hidden=true;
+      if(state.basemap==='satellite')setBasemap('street');
+    }
+  };
 
   map.addEventListener('wheel', event => {
     event.preventDefault();
@@ -252,10 +327,8 @@
     const aoiPath = event.target.closest?.('[data-aoi]');
     const point = eventPoint(event);
     if (pointMarker) {
-      state.points.splice(Number(pointMarker.getAttribute('data-point-index')), 1);
-      syncSelection();
+      state.drag = {kind: 'control-point', index: Number(pointMarker.getAttribute('data-point-index'))};
       event.preventDefault();
-      return;
     } else if (vertex) {
       state.drag = {kind: 'vertex', index: Number(vertex.getAttribute('data-vertex'))};
     } else if (aoiPath && state.tool === 'pan' && state.geometry?.type === 'Polygon') {
@@ -296,6 +369,8 @@
         if (state.drag.index === 0) ring[ring.length - 1] = [...coordinate];
         drawOverlay();
       }
+    } else if (state.drag.kind === 'control-point') {
+      if(state.points[state.drag.index]){state.points[state.drag.index]=pointAt(point);drawOverlay();renderControlPointList();}
     } else if (state.drag.kind === 'shape') {
       const before = pointAt(state.drag.start), after = pointAt(point);
       const dx = after[0] - before[0], dy = after[1] - before[1];
@@ -305,7 +380,8 @@
   });
   const endDrag = event => {
     if (!state.drag) return;
-    const wasRectangle = state.drag.kind === 'rectangle';
+    const dragKind = state.drag.kind;
+    const wasRectangle = dragKind === 'rectangle';
     state.drag = null;
     map.classList.remove('dragging');
     if (wasRectangle && state.pending.length >= 3) {
@@ -313,14 +389,14 @@
       state.pending = [];
       setTool('pan');
       syncSelection();
-    } else if (state.geometry) syncSelection();
+    } else if (state.geometry||dragKind==='control-point') syncSelection();
     if (map.hasPointerCapture?.(event.pointerId)) map.releasePointerCapture(event.pointerId);
   };
   map.addEventListener('pointerup', endDrag);
   map.addEventListener('pointercancel', endDrag);
 
   aoiInput.addEventListener('input', () => {
-    if (aoiInput.value.trim()) { state.points = []; pointsInput.value = ''; }
+    if (aoiInput.value.trim()) { state.points = []; pointsInput.value = ''; renderControlPointList(); }
     if (!aoiInput.value.trim()) { state.geometry = null; drawOverlay(); return; }
     try {
       const parsed = JSON.parse(aoiInput.value);
@@ -333,7 +409,7 @@
     const parsed = pointsInput.value.split(/\r?\n/).filter(line => line.trim()).map(line =>
       line.trim().split(/[;,\s]+/).map(Number));
     if (parsed.every(point => point.length === 2 && point.every(Number.isFinite))) {
-      state.points = parsed; state.geometry = null; drawOverlay();
+      state.points = parsed; state.geometry = null; renderControlPointList(); drawOverlay();
     }
   });
   document.getElementById('asf-map-tiles').addEventListener('click', event => {
@@ -347,11 +423,21 @@
   window.sarvexMapSetTool = setTool;
   window.sarvexMapSetSelection = (geometry, points = []) => {
     state.geometry = geometry || null; state.points = points; state.pending = [];
+    renderControlPointList();
     drawOverlay();
+  };
+  window.sarvexMapGetView=()=>({center:[...state.center],zoom:state.zoom,basemap:state.basemap});
+  window.sarvexMapSetView=view=>{
+    if(!view||!Array.isArray(view.center)||view.center.length!==2||!view.center.every(Number.isFinite))return;
+    if(Math.abs(view.center[0])>180||Math.abs(view.center[1])>85.05112878)return;
+    state.center=[...view.center];state.zoom=Math.max(2,Math.min(18,Number.isInteger(view.zoom)?view.zoom:5));
+    state.requestedBasemap=view.basemap==='satellite'?'satellite':'street';
+    state.basemap=state.requestedBasemap==='satellite'&&state.basemapAvailable?'satellite':'street';renderTiles();
   };
   window.sarvexMapSetProducts([]);
   setTool('pan');
   renderTiles();
+  window.sarvexMapRefreshBasemap();
   if ('ResizeObserver' in window) new ResizeObserver(renderTiles).observe(map);
   else window.addEventListener('resize', renderTiles);
 
@@ -359,8 +445,14 @@
     const query = document.getElementById('map-place-query').value.trim();
     const resultsBox = document.getElementById('map-place-results');
     if (!query) { setStatus('Введіть назву місця.'); return; }
+    const coordinates=query.match(/^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
+    if(coordinates){
+      const lat=Number(coordinates[1]),lon=Number(coordinates[2]);
+      if(Math.abs(lat)>90||Math.abs(lon)>180){setStatus('Координати очікують широту −90…90, довготу −180…180.');return;}
+      resultsBox.hidden=true;window.sarvexMapCenterOn(lon,lat,11);setStatus('Координати введено як широта, довгота; мережевий пошук не виконувався.');return;
+    }
     resultsBox.hidden = false;
-    resultsBox.textContent = 'Пошук місця…';
+    resultsBox.textContent = window.sarvexT?.('Пошук місця…') ?? 'Пошук місця…';
     try {
       const response = await window.sarvexPlaceSearch(query);
       resultsBox.replaceChildren();
@@ -370,7 +462,7 @@
         button.onclick = () => { window.sarvexMapCenterOn(result.lon, result.lat, 11); resultsBox.hidden = true; };
         resultsBox.append(button);
       }
-      if (!response.results?.length) resultsBox.textContent = 'Місць не знайдено.';
+      if (!response.results?.length) resultsBox.textContent = window.sarvexT?.('Місць не знайдено.') ?? 'Місць не знайдено.';
     } catch (error) {
       resultsBox.textContent = error.message || 'Пошук місця недоступний.';
     }
@@ -378,4 +470,8 @@
   document.getElementById('map-place-query').addEventListener('keydown', event => {
     if (event.key === 'Enter') { event.preventDefault(); document.getElementById('map-place-search').click(); }
   });
+  window.sarvexMapLanguageChanged=()=>{
+    renderControlPointList();updateAreaLabel();setStatus(lastStatus);
+    window.sarvexMapSetProducts(state.products||[]);
+  };
 })();
