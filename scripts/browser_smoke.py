@@ -1,5 +1,5 @@
-"""Local browser smoke test for the project-first SARVEX UI.
-No ASF access, filesystem selection, credential entry, or project creation occurs.
+"""Local browser smoke test for project creation, persistence, and safe reopening.
+No ASF access, credential entry, catalogue search, or processing occurs.
 Requires optional Playwright + installed Chromium (not a runtime dependency).
 """
 from pathlib import Path
@@ -52,10 +52,13 @@ try:
                     browser=p.chromium.launch(**launch_options)
                     page=browser.new_page(viewport={'width':1440,'height':1100},device_scale_factor=1)
                     errors=[]
+                    requests=[]
                     page.on('pageerror',lambda error:errors.append(str(error)))
+                    page.on('request',lambda request:requests.append((request.method,request.url)))
                     page.add_init_script("localStorage.setItem('sarvex-language','en'); localStorage.setItem('sarvex-theme','light');")
-                    page.route('**/api/projects',lambda route:route.fulfill(
-                        status=200,content_type='application/json',body=json.dumps({'projects':[]})))
+                    page.route('**/api/basemap/metadata',lambda route:route.fulfill(
+                        status=503,content_type='application/json',body='{}'))
+                    page.route('https://tile.openstreetmap.org/**',lambda route:route.abort())
                     page.goto(url,wait_until='domcontentloaded')
                     page.locator('#project-home h1').wait_for(state='visible')
                     page.locator('#project-list .project-empty').wait_for(state='visible')
@@ -66,11 +69,30 @@ try:
                     dialog.wait_for(state='visible')
                     assert page.locator('#new-project-name').get_attribute('placeholder')=='e.g., Kyiv · Sentinel-1'
                     assert page.locator('#new-project-parent').get_attribute('placeholder')=='Choose a folder on this computer'
-                    page.locator('#create-project-close').click()
+                    project_parent=temporary/'user-projects'
+                    project_parent.mkdir()
+                    page.locator('#new-project-name').fill('Browser smoke project')
+                    page.locator('#new-project-parent').evaluate('(el, value) => { el.value = value; }',str(project_parent))
+                    page.locator('#create-project-submit').click()
+                    page.locator('#asf-stack-panel').wait_for(state='visible')
                     assert dialog.is_hidden()
+                    page.locator('#asf-stack-start').fill('2020-01-01')
+                    page.locator('#asf-stack-end').fill('2020-01-13')
+                    page.locator('#project-list-nav').click()
+                    card=page.locator('.project-card').filter(has_text='Browser smoke project')
+                    card.wait_for(state='visible')
+                    assert card.locator('.project-card-cell').count()>=4
+                    before_open=len(requests)
+                    card.locator('.project-card-open').click()
+                    page.locator('#asf-stack-panel').wait_for(state='visible')
+                    assert page.locator('#asf-stack-start').input_value()=='2020-01-01'
+                    assert page.locator('#asf-stack-end').input_value()=='2020-01-13'
+                    reopened=requests[before_open:]
+                    assert not any(method=='POST' and any(path in request for path in (
+                        '/api/jobs','/api/asf-stacks','/api/asf-bursts')) for method,request in reopened),reopened
                     assert not errors,errors
                     page.screenshot(path=str(report/'ui_smoke.png'),full_page=True)
-                    (report/'browser_smoke.json').write_text(json.dumps({'status':'PASSED','checks':['SARVEX desktop bootstrap','project-first home renders','empty project list renders','English preference applies','project dialog opens without filesystem writes','English project placeholders render','no JavaScript exceptions'], 'scope':'LOCAL_UI_ONLY_NO_ASF_OR_PROJECT_CREATION'},indent=2))
+                    (report/'browser_smoke.json').write_text(json.dumps({'status':'PASSED','checks':['SARVEX desktop bootstrap','project-first home renders','empty project list renders','English preference applies','project dialog renders English placeholders','project created in temporary folder','project dates persist across home/reopen','reopening submits no search/download/processing jobs','no JavaScript exceptions'], 'scope':'LOCAL_PROJECT_INTEGRATION_NO_ASF_OR_PROCESSING'},indent=2))
                     browser.close()
         finally:
             # Release the queue lock before TemporaryDirectory removes its files;

@@ -29,46 +29,35 @@ class StreamResponse:
         return False
 
 
-def test_earthdata_token_is_posted_in_body_and_never_in_url(monkeypatch):
-    calls = {}
+def test_earthdata_token_check_uses_the_downloader_asf_session(monkeypatch):
+    calls = []
+    session = {"status": "ASF_SESSION_ESTABLISHED", "request_count": 1,
+               "download_performed": False}
+    monkeypatch.setattr(desktop_services, "test_asf_burst_authentication",
+                        lambda token: calls.append(token) or session)
 
-    class Client:
-        def __init__(self, **kwargs):
-            calls["client"] = kwargs
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_):
-            return False
-
-        def post(self, url, **kwargs):
-            calls.update(url=url, kwargs=kwargs)
-            return Response()
-
-    monkeypatch.setattr(desktop_services, "_client_id", lambda: "public-asf-client-id")
-    monkeypatch.setattr(desktop_services.httpx, "Client", Client)
     result = desktop_services.test_earthdata_token("secret-test-token-value")
 
-    assert result["status"] == "EDL_TOKEN_VALID"
-    assert "secret-test-token-value" not in calls["url"]
-    assert calls["kwargs"]["data"] == {"token": "secret-test-token-value"}
-    assert calls["kwargs"]["params"] == {"client_id": "public-asf-client-id"}
+    assert result == {"status": "EARTHDATA_TOKEN_VALID", "verification": "ASF_BEARER_SESSION",
+                      "asf_session": session}
+    assert calls == ["secret-test-token-value"]
 
 
-def test_rejected_earthdata_token_returns_secret_safe_error(monkeypatch):
-    class Client:
-        def __init__(self, **_): pass
-        def __enter__(self): return self
-        def __exit__(self, *_): return False
-        def post(self, *_args, **_kwargs): return Response(401)
+@pytest.mark.parametrize(("session", "expected"), [
+    ({"status": "ASF_UNAVAILABLE", "reason_code": "NETWORK_ERROR", "download_performed": False},
+     "CHECK_UNAVAILABLE"),
+    ({"status": "ASF_SESSION_NOT_ESTABLISHED", "reason_code": "AUTH_REJECTED", "download_performed": False},
+     "TOKEN_REJECTED"),
+])
+def test_earthdata_token_check_separates_rejection_from_network_failure(monkeypatch, session, expected):
+    monkeypatch.setattr(desktop_services, "test_asf_burst_authentication", lambda _token: session)
 
-    monkeypatch.setattr(desktop_services, "_client_id", lambda: "client")
-    monkeypatch.setattr(desktop_services.httpx, "Client", Client)
-    with pytest.raises(desktop_services.UpstreamServiceError) as error:
-        desktop_services.test_earthdata_token("secret-test-token-value")
-    assert error.value.code == "EARTHDATA_TOKEN_REJECTED"
-    assert "secret-test-token-value" not in str(error.value)
+    result = desktop_services.test_earthdata_token("secret-test-token-value")
+
+    assert result["status"] == expected
+    assert result["verification"] == "ASF_BEARER_SESSION"
+    assert result["asf_session"] == session
+    assert "secret-test-token-value" not in repr(result)
 
 
 def test_asf_session_check_uses_bearer_token_without_requesting_a_burst(monkeypatch):

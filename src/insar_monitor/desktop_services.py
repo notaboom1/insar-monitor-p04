@@ -7,7 +7,6 @@ from pathlib import Path
 import httpx
 
 
-EARTHDATA_OAUTH_URL = "https://urs.earthdata.nasa.gov/oauth/tokens/user"
 ARCGIS_BASE = "https://static-map-tiles-api.arcgis.com/arcgis/rest/services/static-basemap-tiles-service/v1"
 ARCGIS_HYBRID_METADATA = ARCGIS_BASE + "/open/hybrid/detail/static"
 ARCGIS_HYBRID_TILE = ARCGIS_BASE + "/open/hybrid/detail/static/tile"
@@ -24,37 +23,24 @@ class UpstreamServiceError(RuntimeError):
         self.status_code = status_code
 
 
-def _client_id() -> str:
-    try:
-        from asf_search.constants import INTERNAL
-        value = INTERNAL.EDL_CLIENT_ID
-    except Exception:
-        raise UpstreamServiceError("ASF_AUTH_RUNTIME_UNAVAILABLE",
-                                   "The pinned ASF authentication client is unavailable in this runtime") from None
-    if not isinstance(value, str) or not value or any(char in value for char in "\r\n"):
-        raise UpstreamServiceError("ASF_AUTH_CLIENT_INVALID", "The ASF authentication client is not configured")
-    return value
-
-
 def test_earthdata_token(token: str) -> dict[str, object]:
-    """Validate a user token through ASF's registered Earthdata OAuth client."""
-    timeout = httpx.Timeout(20.0, connect=5.0)
-    try:
-        with httpx.Client(timeout=timeout, follow_redirects=False, trust_env=True) as client:
-            response = client.post(EARTHDATA_OAUTH_URL, params={"client_id": _client_id()},
-                                   data={"token": token}, headers={"Accept": "application/json"})
-    except UpstreamServiceError:
-        raise
-    except httpx.HTTPError:
-        raise UpstreamServiceError("EARTHDATA_UNAVAILABLE",
-                                   "Could not reach NASA Earthdata Login. Check the network and try again") from None
-    if response.status_code in (401, 403):
-        raise UpstreamServiceError("EARTHDATA_TOKEN_REJECTED",
-                                   "Earthdata rejected this token. Check that it is current and try again", 422)
-    if not 200 <= response.status_code < 300:
-        raise UpstreamServiceError("EARTHDATA_CHECK_FAILED",
-                                   f"Earthdata token check failed (HTTP {response.status_code})")
-    return {"status": "EDL_TOKEN_VALID"}
+    """Verify that the Bearer token can establish the ASF session used by downloads.
+
+    Earthdata's documented user-token management API uses Basic credentials to list
+    tokens; it does not provide a Bearer-token introspection endpoint.  The bounded
+    ASF cookie bootstrap is the check the actual downloader needs and requests no
+    burst data.
+    """
+    session = test_asf_burst_authentication(token)
+    status = session.get("status")
+    if status == "ASF_SESSION_ESTABLISHED":
+        return {"status": "EARTHDATA_TOKEN_VALID", "verification": "ASF_BEARER_SESSION",
+                "asf_session": session}
+    if status == "ASF_UNAVAILABLE":
+        return {"status": "CHECK_UNAVAILABLE", "verification": "ASF_BEARER_SESSION",
+                "asf_session": session}
+    return {"status": "TOKEN_REJECTED", "verification": "ASF_BEARER_SESSION",
+            "asf_session": session}
 
 
 def test_asf_burst_authentication(token: str) -> dict[str, object]:

@@ -19,7 +19,8 @@ def test_earthdata_settings_store_session_token_without_echoing_it(monkeypatch, 
 
     secret = "earthdata-test-token-not-returned"
     monkeypatch.setattr(desktop_services, "test_earthdata_token", lambda token: {
-        "status": "EDL_TOKEN_VALID", "warning": "Bearer check does not create the burst cookie."})
+        "status": "EARTHDATA_TOKEN_VALID", "verification": "ASF_BEARER_SESSION",
+        "asf_session": {"status": "ASF_SESSION_ESTABLISHED", "download_performed": False}})
     client, headers = local_client(tmp_path)
     try:
         with client:
@@ -27,6 +28,7 @@ def test_earthdata_settings_store_session_token_without_echoing_it(monkeypatch, 
                                    json={"token": secret, "persistence": "session"})
             assert response.status_code == 200, response.text
             assert secret not in response.text
+            assert response.json()["asf_session_status"] == "ASF_SESSION_ESTABLISHED"
             assert client.app.state.credential_vault.get("earthdata") == secret
             status = client.get("/api/settings/credentials", headers=headers)
             assert status.status_code == 200, status.text
@@ -39,14 +41,14 @@ def test_earthdata_settings_store_session_token_without_echoing_it(monkeypatch, 
         client.close()
 
 
-def test_earthdata_check_separates_nasa_token_from_asf_session_and_runtime(monkeypatch, tmp_path):
+def test_earthdata_check_reports_asf_network_failure_without_claiming_token_valid(monkeypatch, tmp_path):
     from insar_monitor import desktop_services
 
     secret = "earthdata-test-token-not-returned"
     monkeypatch.setattr(desktop_services, "test_earthdata_token", lambda _token: {
-        "status": "EDL_TOKEN_VALID"})
-    monkeypatch.setattr(desktop_services, "test_asf_burst_authentication", lambda _token: {
-        "status": "ASF_UNAVAILABLE", "reason_code": "NETWORK_ERROR", "download_performed": False})
+        "status": "CHECK_UNAVAILABLE", "verification": "ASF_BEARER_SESSION",
+        "asf_session": {"status": "ASF_UNAVAILABLE", "reason_code": "NETWORK_ERROR",
+                         "download_performed": False}})
     client, headers = local_client(tmp_path)
     try:
         with client:
@@ -54,15 +56,34 @@ def test_earthdata_check_separates_nasa_token_from_asf_session_and_runtime(monke
                                    json={"token": secret})
             assert response.status_code == 200, response.text
             assert secret not in response.text
-            assert response.json()["status"] == "EDL_TOKEN_VALID"
+            assert response.json()["status"] == "CHECK_UNAVAILABLE"
             assert response.json()["asf_session"]["status"] == "ASF_UNAVAILABLE"
             status = client.get("/api/settings/credentials", headers=headers)
             earth = status.json()["earthdata"]
             assert earth["asf_session_status"] == "ASF_UNAVAILABLE"
-            assert earth["last_successful_check_utc"]
+            assert earth["last_successful_check_utc"] is None
             assert earth["last_successful_asf_session_check_utc"] is None
             assert status.json()["asf_components"]["downloader"]["available"] is True
             assert "assembler" in status.json()["asf_components"]
+    finally:
+        client.close()
+
+
+def test_earthdata_connect_does_not_store_token_rejected_by_asf(monkeypatch, tmp_path):
+    from insar_monitor import desktop_services
+
+    secret = "earthdata-test-token-not-returned"
+    monkeypatch.setattr(desktop_services, "test_earthdata_token", lambda _token: {
+        "status": "TOKEN_REJECTED", "verification": "ASF_BEARER_SESSION",
+        "asf_session": {"status": "ASF_SESSION_NOT_ESTABLISHED", "download_performed": False}})
+    client, headers = local_client(tmp_path)
+    try:
+        with client:
+            response = client.post("/api/settings/earthdata/connect", headers=headers,
+                                   json={"token": secret, "persistence": "session"})
+            assert response.status_code == 422
+            assert secret not in response.text
+            assert client.app.state.credential_vault.get("earthdata") is None
     finally:
         client.close()
 

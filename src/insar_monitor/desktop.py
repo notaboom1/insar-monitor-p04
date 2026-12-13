@@ -384,17 +384,18 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         if set(body) != {"token"}:
             raise ValueError("Supply exactly one Earthdata token for the connection check")
         token = validate_secret(body["token"])
-        from .desktop_services import UpstreamServiceError, test_earthdata_token, test_asf_burst_authentication
+        from .desktop_services import UpstreamServiceError, test_earthdata_token
         try:
             result = test_earthdata_token(token)
         except UpstreamServiceError as exc:
             raise HTTPException(exc.status_code, {"code": exc.code, "message": str(exc)}) from exc
-        credential_checks["earthdata"] = utc_now()
-        asf_result = test_asf_burst_authentication(token)
+        if result["status"] == "EARTHDATA_TOKEN_VALID":
+            credential_checks["earthdata"] = utc_now()
+        asf_result = result["asf_session"]
         credential_checks["earthdata_asf_status"] = asf_result["status"]
         credential_checks["earthdata_asf"] = (utc_now()
             if asf_result["status"] == "ASF_SESSION_ESTABLISHED" else None)
-        return {**result, "asf_session": asf_result}
+        return result
 
     @app.post("/api/settings/earthdata/connect")
     def connect_earthdata(body: dict):
@@ -404,7 +405,15 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         from .desktop_services import UpstreamServiceError, test_earthdata_token
         try:
             result = test_earthdata_token(token)
+            if result["status"] == "CHECK_UNAVAILABLE":
+                raise HTTPException(503, {"code": "ASF_UNAVAILABLE",
+                                          "message": "Could not reach ASF to verify this Earthdata token"})
+            if result["status"] != "EARTHDATA_TOKEN_VALID":
+                raise HTTPException(422, {"code": "EARTHDATA_TOKEN_REJECTED",
+                                          "message": "ASF could not establish a session with this Earthdata token"})
             credentials.set("earthdata", token, persist=body["persistence"] == "computer")
+        except HTTPException:
+            raise
         except UpstreamServiceError as exc:
             raise HTTPException(exc.status_code, {"code": exc.code, "message": str(exc)}) from exc
         except RuntimeError as exc:
@@ -412,11 +421,11 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         except OSError as exc:
             raise HTTPException(503, "Windows Credential Manager could not save this credential") from exc
         credential_checks["earthdata"] = utc_now()
-        credential_checks["earthdata_asf"] = None
-        credential_checks["earthdata_asf_status"] = "NOT_CHECKED"
+        credential_checks["earthdata_asf"] = utc_now()
+        credential_checks["earthdata_asf_status"] = "ASF_SESSION_ESTABLISHED"
         return {"status": result["status"], "credential": credentials.status("earthdata"),
-                "asf_session_status": "NOT_CHECKED",
-                "warning": "NASA accepted the token. ASF session verification is separate and does not download a burst."}
+                "asf_session_status": "ASF_SESSION_ESTABLISHED",
+                "warning": "ASF established a session without downloading a burst. This does not verify product access or a complete SLC download."}
 
     @app.post("/api/settings/earthdata/disconnect")
     def disconnect_earthdata():
