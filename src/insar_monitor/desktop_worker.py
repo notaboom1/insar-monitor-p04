@@ -13,6 +13,7 @@ import time
 import traceback
 
 from .desktop_jobs import FileLease, atomic_json, read_json, utc_now
+from .path_safety import is_junction
 
 
 def main(argv=None):
@@ -111,7 +112,7 @@ def main(argv=None):
                 raise RuntimeError("The private ASF runtime is unavailable; no data request was started")
             output_root.mkdir(mode=0o700, exist_ok=True)
             if args.resume and report_path.exists():
-                if report_path.is_symlink() or report_path.is_junction() or not report_path.is_file():
+                if report_path.is_symlink() or is_junction(report_path) or not report_path.is_file():
                     raise ValueError("Previous ASF stack report is linked or invalid")
                 previous = read_json(report_path, limit=32 * 1024**2)
                 if (previous.get("plan_hash") != specification["plan"].get("manifest_hash")

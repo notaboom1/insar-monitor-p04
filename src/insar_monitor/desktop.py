@@ -29,13 +29,29 @@ from fastapi.staticfiles import StaticFiles
 
 from .desktop_jobs import (LocalJobQueue, QueueUnavailableError, atomic_json, file_identity,
                            owned_product_directory, parse_json, read_json, sha256_file, utc_now)
-from .local_projects import LocalProjectStore, project_summary
+from .local_projects import LocalProjectStore, project_input_fingerprint, project_summary
 from .observation_bundle import (MAX_BUNDLE_EPOCHS, encode_csv, encode_hdf5, encode_json,
                                  make_bundle)
 
 
 def _secure_equal(left, right):
     return isinstance(left, str) and left.isascii() and secrets.compare_digest(left, right)
+
+
+def _geographic_grid_transform(grid):
+    """Return an affine only when its CRS and numeric WGS84 axes are explicit."""
+    if (not isinstance(grid, dict) or grid.get("kind") != "geographic"
+            or grid.get("coordinate_reference") != "EPSG:4326"):
+        return None
+    keys = ("west", "north", "x_step", "y_step")
+    values = [grid.get(key) for key in keys]
+    if any(not isinstance(value, (int, float)) or isinstance(value, bool)
+           or not math.isfinite(float(value)) for value in values):
+        return None
+    west, north, x_step, y_step = map(float, values)
+    if x_step == 0 or y_step == 0:
+        return None
+    return dict(zip(keys, (west, north, x_step, y_step)))
 
 
 def _distribution_version(name):
@@ -626,18 +642,24 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
 
     @app.post("/api/asf-stacks", status_code=201)
     def submit_asf_stack(body: dict):
-        expected = {"plan", "stack_index", "confirm_download", "keep_files", "label"}
-        if set(body) not in (expected, expected | {"project_id"}):
+        required = {"plan", "stack_index", "confirm_download", "keep_files", "label"}
+        allowed = required | {"project_id", "project_revision"}
+        if not required <= set(body) or set(body) - allowed or ("project_revision" in body and "project_id" not in body):
             raise ValueError("Supply plan, stack_index, explicit confirmation, keep_files, label, and optional project_id")
         project_id = body.get("project_id")
+        input_fingerprint = None
         if project_id is not None:
-            require_project(project_id)
+            manifest, _ = require_project(project_id)
+            if body.get("project_revision") is not None and (
+                    type(body["project_revision"]) is not int or body["project_revision"] != manifest["revision"]):
+                raise HTTPException(409, "Project changed while the job was being prepared; refresh the project and retry")
+            input_fingerprint = project_input_fingerprint(manifest)
         record = queue.submit_asf_stack({key: body[key] for key in
             ("plan", "stack_index", "confirm_download", "keep_files")},
             label=body["label"], project_id=project_id)
         if project_id is not None:
             try:
-                project_store.add_run(project_id, record["id"])
+                project_store.add_run(project_id, record["id"], input_fingerprint)
             except (OSError, ValueError, KeyError):
                 record["project_saved"] = False
         return record
@@ -648,15 +670,22 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
 
     @app.post("/api/jobs", status_code=201)
     def submit(body: dict):
-        if set(body) - {"specification", "label", "project_id"} or "specification" not in body:
+        allowed = {"specification", "label", "project_id", "project_revision"}
+        if set(body) - allowed or "specification" not in body or (
+                "project_revision" in body and "project_id" not in body):
             raise ValueError("Supply a specification, optional label, and optional project_id")
         project_id = body.get("project_id")
+        input_fingerprint = None
         if project_id is not None:
-            require_project(project_id)
+            manifest, _ = require_project(project_id)
+            if body.get("project_revision") is not None and (
+                    type(body["project_revision"]) is not int or body["project_revision"] != manifest["revision"]):
+                raise HTTPException(409, "Project changed while the job was being prepared; refresh the project and retry")
+            input_fingerprint = project_input_fingerprint(manifest)
         record = queue.submit(body["specification"], label=body.get("label", ""), project_id=project_id)
         if project_id is not None:
             try:
-                project_store.add_run(project_id, record["id"])
+                project_store.add_run(project_id, record["id"], input_fingerprint)
             except (OSError, ValueError, KeyError):
                 record["project_saved"] = False
         return record
@@ -666,13 +695,15 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         if not isinstance(body, dict):
             raise ValueError("Supply a comparison request")
         project_id = body.get("project_id")
+        input_fingerprint = None
         if project_id is not None:
-            require_project(project_id)
+            manifest, _ = require_project(project_id)
+            input_fingerprint = project_input_fingerprint(manifest)
         record = queue.submit_comparison({key: value for key, value in body.items() if key != "project_id"},
                                          project_id=project_id)
         if project_id is not None:
             try:
-                project_store.add_run(project_id, record["id"])
+                project_store.add_run(project_id, record["id"], input_fingerprint)
             except (OSError, ValueError, KeyError):
                 record["project_saved"] = False
         return record
@@ -921,13 +952,13 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                 values[status != 1] = np.nan
                 contract = metadata.get("geometry_time_contract")
                 grid = contract.get("grid", {}) if isinstance(contract, dict) else {}
-                geographic = grid.get("kind") == "geographic"
+                grid_transform = _geographic_grid_transform(grid)
+                geographic = grid_transform is not None
                 payload = {"kind": "raster", "values_mm_year": values, "step": step,
                     "full_shape": [height,width], "dates": metadata["dates"], "reference": metadata["reference"],
                     "coordinates": "geographic_grid" if geographic else "radar_grid_row_column",
                     "coordinate_reference": grid.get("coordinate_reference") if geographic else None,
-                    "grid_transform": ({key: grid[key] for key in ("west", "north", "x_step", "y_step")}
-                        if geographic and all(key in grid for key in ("west", "north", "x_step", "y_step")) else None),
+                    "grid_transform": grid_transform if geographic else None,
                     "scientific_readiness": "NOT_VALIDATED"}
             else:
                 count = len(handle["point_ids"])

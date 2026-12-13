@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from .path_safety import is_junction
 from .transfer import (BurstDownloader, DownloadError, IntegrityError, check_disk,
                        file_lock, file_sha256, validate_source)
 from .provenance import atomic_json
@@ -48,12 +49,12 @@ class BurstAssetDownloader(BurstDownloader):
     def import_local_asset(self, scene, kind, source: Path):
         """Explicit local cache import; source is copied, never modified."""
         url, filename, root = self._spec(scene, kind)
-        if source.is_symlink() or source.is_junction() or not source.is_file():
+        if source.is_symlink() or is_junction(source) or not source.is_file():
             raise IntegrityError("Local input source is missing or linked")
         limit = min(self.settings.max_archive_bytes, self.settings.max_xml_bytes) if kind == "xml" else self.settings.max_archive_bytes
         if source.stat().st_size > limit:
             raise DownloadError("Local input exceeds asset quota")
-        if root.is_symlink() or root.is_junction():
+        if root.is_symlink() or is_junction(root):
             raise IntegrityError("Linked input cache refused")
         root.mkdir(parents=True, exist_ok=True)
         final = root / ("asset." + kind)
@@ -147,13 +148,13 @@ class BurstAssetDownloader(BurstDownloader):
             self._deadline = time.monotonic() + self.settings.deadline_s
         self._remaining()
         self.kind = kind
-        if root.is_symlink() or root.is_junction():
+        if root.is_symlink() or is_junction(root):
             raise IntegrityError("Linked input cache refused")
         if offline and not root.is_dir():
             raise DownloadError("Offline burst input cache is incomplete")
         root.mkdir(parents=True, exist_ok=True)
         final, part, state, receipt_path = [root / name for name in ("asset." + kind, "asset.part", "partial.json", "receipt.json")]
-        if any(path.is_symlink() or path.is_junction() for path in (final, part, state, receipt_path, root / ".lock")):
+        if any(path.is_symlink() or is_junction(path) for path in (final, part, state, receipt_path, root / ".lock")):
             raise IntegrityError("Linked input cache files refused")
         original_settings = self.settings
         if kind == "xml":

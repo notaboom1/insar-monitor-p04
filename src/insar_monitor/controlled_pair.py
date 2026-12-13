@@ -7,6 +7,7 @@ from .download_config import DownloadSettings
 from .multiburst import prepare_multiburst_pair_request
 from .multiburst_runner import (MultiBurstExecutionError, _run_burst2safe,
     _scenes_for_request, _tree_bytes)
+from .path_safety import is_junction
 from .provenance import atomic_json
 from .safe_validation import validate_multiburst_pair, validate_multiburst_safe
 from .transfer import Credentials
@@ -17,7 +18,7 @@ def assemble_controlled_pair(plan, stack, reference, secondary, output_dir: Path
                             settings: DownloadSettings, offline=False, downloader=None):
     root = output_dir.resolve()
     report = report_path.resolve()
-    if output_dir.exists() or output_dir.is_symlink() or output_dir.is_junction():
+    if output_dir.exists() or output_dir.is_symlink() or is_junction(output_dir):
         raise MultiBurstExecutionError("Controlled output must be new")
     if report_path.exists() or report_path.is_symlink() or report.is_relative_to(root):
         raise MultiBurstExecutionError("Report must be new and outside output")

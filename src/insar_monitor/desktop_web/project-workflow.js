@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   const STATUS = {QUEUED:'У черзі',RUNNING:'Виконується',CANCELLING:'Скасовується',COMPLETED:'Завершено',FAILED:'Помилка',CANCELLED:'Скасовано',INTERRUPTED:'Перервано',NOT_STARTED:'Не запускали'};
   const STAGES = ['data','method','processing','results'];
-  const state = {project:null, saving:false, pending:{}, saveTimer:null, restoring:false, generation:0, screen:'data', language:document.documentElement.lang||'uk'};
+  const state = {project:null, saving:false, savePromise:null, pending:{}, saveTimer:null, restoring:false, generation:0, screen:'data', language:document.documentElement.lang||'uk'};
   window.sarvexActiveProjectId = null;
 
   async function api(path, body, method) {
@@ -79,6 +79,9 @@
     '#map-tool-points':['Контрольні точки','Control points'], '#map-clear-area':['Очистити','Clear AOI'],
     '#map-basemap-street':['Схематична карта','Schematic map'], '#map-basemap-satellite':['Супутник','Satellite'],
     '#map-basemap-satellite-labels':['Супутник із підписами','Satellite with labels'],
+    '#result-basemap-street':['Схематична карта','Schematic map'], '#result-basemap-satellite':['Супутник','Satellite'],
+    '#result-basemap-satellite-labels':['Супутник із підписами','Satellite with labels'],
+    '#result-layer-velocity-label':['Шар LOS','LOS layer'], '#result-opacity-label':['Непрозорість','Opacity'],
     '#display-mode-user':['Користувацький','Guided'], '#display-mode-advanced':['Розширений','Advanced'],
     '[data-workflow-screen="data"]':['Територія та SAR','Area and SAR'],
     '[data-workflow-screen="method"]':['Метод і параметри','Method and settings'],
@@ -289,6 +292,12 @@
     const card = make('article', 'project-card' + (item.availability !== 'AVAILABLE' ? ' project-unavailable' : ''));
     const main = make('div','project-card-main');
     main.append(make('strong','',item.name || 'Проєкт'),make('span','',item.path || 'Шлях не зареєстрований'));
+    main.append(make('span','project-card-meta',`${window.sarvexT('Оновлено','Updated')}: ${dateLabel(item.updated_utc)}`));
+    const freshness = item.results_freshness === 'CURRENT' ? window.sarvexT('актуальні','current')
+      : item.results_freshness === 'STALE' ? window.sarvexT('застарілі після зміни входів','stale after input changes')
+      : item.results_freshness === 'UNKNOWN' ? window.sarvexT('є, але актуальність не підтверджено','present, freshness unknown')
+      : window.sarvexT('немає','none');
+    main.append(make('span','project-card-meta',`${window.sarvexT('Результати','Results')}: ${freshness}`));
     const period = item.period || {};
     const values = [
       ['Територія',item.aoi_label || 'Територію не вибрано'],
@@ -336,10 +345,14 @@
     return Array.isArray(value)?value:[];
   }
   function configurationSnapshot() {
-    const ids=['kind','label','input','format','ref-y','ref-x','ref-epoch','uncertainty','coherence','no-components','corrections','tile-memory','timeout','ps-mode','ps-execution-fields','tile-size','tile-halo','tile-points','merge-memory','dem','reference-date','swath','safe-polarization','coregistration','esd-residual-tolerance','esd-prior','qualification-policy','bursts','asf-stack-engine'];
     const values={};
-    for(const id of ids){const el=$(id); if(!el)continue; if(el.type==='checkbox')values[id]=el.checked; else if(el.type!=='password')values[id]=el.value;}
-    return {mode:currentMode(),values,automatic_decisions:null};
+    for(const el of document.querySelectorAll('#job-form input[id],#job-form select[id],#job-form textarea[id]')){
+      if(['password','file','submit','button'].includes(el.type))continue;
+      if(el.type==='checkbox')values[el.id]=el.checked;
+      else if(el.type==='radio'){if(el.checked)values[el.id]=el.value;}
+      else values[el.id]=el.value;
+    }
+    return {mode:currentMode(),values,acquisitions:window.sarvexGetAcquisitions?.()||[],automatic_decisions:null};
   }
   function currentMode() { return $('display-mode-advanced')?.getAttribute('aria-pressed')==='true'?'advanced':'user'; }
   function applyMode(mode, persist=false) {
@@ -364,7 +377,12 @@
     for(const [id,value] of Object.entries(values)){
       const el=$(id); if(!el || el.type==='password')continue;
       if(el.type==='checkbox')el.checked=Boolean(value);
+      else if(el.type==='radio')el.checked=el.value===value;
       else if(typeof value==='string'||typeof value==='number')el.value=String(value);
+    }
+    if(Array.isArray(config.acquisitions)){
+      window.sarvexSetAcquisitions?.(config.acquisitions.filter(item=>item&&typeof item.safe==='string'&&typeof (item.orbit||'')==='string')
+        .map(item=>({safe:item.safe,orbit:item.orbit||''})));
     }
     const mode=config.mode==='advanced'?'advanced':'user';
     applyMode(mode,false);
@@ -395,6 +413,22 @@
     $('asf-stack-plan').value=''; $('asf-stack-select').replaceChildren(); $('asf-stack-select').disabled=true;
     $('asf-stack-index').value=''; $('asf-stack-confirm').checked=false; $('asf-stack-preview').hidden=true;
     window.sarvexInvalidateSearch?.();
+  }
+
+  function resetProjectControls() {
+    $('job-form').reset();
+    window.sarvexSetAcquisitions?.([]);
+    for(const id of ['asf-stack-aoi','asf-stack-points','asf-stack-start','asf-stack-end','asf-stack-direction',
+      'asf-stack-polarization','asf-stack-relative-orbit','asf-stack-buffer','asf-stack-max-products','map-place-query']){
+      const el=$(id);if(el){if(el.type==='checkbox')el.checked=el.defaultChecked;else el.value=el.defaultValue;}
+    }
+    for(const el of document.querySelectorAll('.asf-platform,.asf-subswath'))el.checked=el.defaultChecked;
+    $('asf-stack-plan').value='';$('asf-stack-index').value='';$('asf-stack-confirm').checked=false;
+    $('asf-stack-select').replaceChildren();$('asf-stack-select').disabled=true;
+    window.sarvexInvalidateSearch?.();
+    window.sarvexMapSetSelection?.(null,[]);
+    window.sarvexMapSetProducts?.([]);
+    $('kind').dispatchEvent(new Event('change',{bubbles:true}));
   }
 
   function setVisibility(stage) {
@@ -429,15 +463,19 @@
     setVisibility(stage); state.project.project.active_stage=stage; updateHeader();
     setWorkflowNavActive(stage);
     if(persist)queueSave({active_stage:stage});
+    if(persist)await flushSave();
     if(stage==='processing'||stage==='results'){
       await window.sarvexRefresh?.();
       try { state.project=await api(`/api/projects/${state.project.project.id}`); updateHeader(); }
       catch(error) { appNotice(`Не вдалося оновити стан запусків: ${error.message}`,true); }
     }
     if(stage==='results'){
+      window.sarvexResultMap?.setView(state.project.project.map_view);
       const completed=(state.project.runs||[]).filter(item=>item.state==='COMPLETED').sort((a,b)=>(a.created_utc||'').localeCompare(b.created_utc||''));
       const latest=completed[completed.length-1];
       if(latest)try{await window.sarvexShowJob?.(latest.id);}catch(error){appNotice(`Останній завершений запуск є, але його результат не вдалося відкрити: ${error.message}`,true);}
+      if(state.project.summary?.results_freshness==='STALE')appNotice('Входи проєкту змінилися після збережених результатів. Їх відкрито для перегляду; повторний запуск не створювався.');
+      else if(state.project.summary?.results_freshness==='UNKNOWN')appNotice('Є завершені результати без збереженого знімка входів, тому їхню актуальність визначити неможливо.');
     }
   }
   function setWorkflowNavActive(screen){
@@ -536,11 +574,16 @@
     }
   }
   async function loadProject(projectId) {
+    clearTimeout(state.saveTimer);
+    if(state.project&&!(await flushSave())){
+      projectNotice('Чернетку не вдалося зберегти. Залишився у поточному проєкті; перевірте повідомлення та повторіть дію.',true);
+      return;
+    }
     const generation=++state.generation;
     try {
       const payload=await api(`/api/projects/${encodeURIComponent(projectId)}`);
       if(generation!==state.generation)return;
-      state.restoring=true; state.project=payload; window.sarvexActiveProjectId=payload.project.id;
+      state.restoring=true; resetProjectControls(); state.project=payload; window.sarvexActiveProjectId=payload.project.id;
       $('project-home').hidden=true; document.querySelector('.app-shell').hidden=false; $('active-project-header').hidden=false;
       restoreConfiguration(payload.project.configuration); restoreSearch(payload.project);
       updateHeader(); await setStage(STAGES.includes(payload.project.active_stage)?payload.project.active_stage:'data',false);
@@ -569,22 +612,36 @@
     clearTimeout(state.saveTimer); state.saveTimer=setTimeout(flushSave,450);
   }
   async function flushSave() {
-    if(state.saving||!state.project||!Object.keys(state.pending).length)return;
+    if(state.savePromise){
+      const saved=await state.savePromise;
+      return Object.keys(state.pending).length&&state.project?flushSave():saved;
+    }
+    if(!state.project||!Object.keys(state.pending).length)return true;
+    const projectId=state.project.project.id;
     state.saving=true;
-    try {
-      while(Object.keys(state.pending).length&&state.project){
+    state.savePromise=(async()=>{
+      while(Object.keys(state.pending).length&&state.project?.project?.id===projectId){
         const updates=state.pending; state.pending={};
         let payload;
-        try { payload=await api(`/api/projects/${state.project.project.id}`,{revision:state.project.project.revision,updates},'PUT'); }
+        try { payload=await api(`/api/projects/${projectId}`,{revision:state.project.project.revision,updates},'PUT'); }
         catch(error){
-          if(!/changed in another window/i.test(error.message))throw error;
-          const fresh=await api(`/api/projects/${state.project.project.id}`); state.project.project.revision=fresh.project.revision;
-          Object.assign(state.pending,updates); continue;
+          if(!/changed in another window/i.test(error.message)){
+            state.pending={...updates,...state.pending};
+            appNotice(`Стан проєкту не збережено: ${error.message}`,true);
+            return false;
+          }
+          const fresh=await api(`/api/projects/${projectId}`); state.project.project.revision=fresh.project.revision;
+          state.pending={...updates,...state.pending}; continue;
         }
         state.project=payload; updateHeader();
       }
-    } catch(error){appNotice(`Стан проєкту не збережено: ${error.message}`,true);}
-    finally {state.saving=false; if(Object.keys(state.pending).length)setTimeout(flushSave,200);}
+      return true;
+    })();
+    try { return await state.savePromise; }
+    finally {
+      state.saving=false;state.savePromise=null;
+      if(Object.keys(state.pending).length&&state.project?.project?.id===projectId)setTimeout(flushSave,200);
+    }
   }
   function persistSearchDraft() {
     if(!state.project||state.restoring)return;
@@ -635,6 +692,8 @@
   window.sarvexProjectSearchDraftChanged=persistSearchDraft;
   window.sarvexProjectSelectionChanged=persistSelection;
   window.sarvexProjectMapViewChanged=view=>queueSave({map_view:view});
+  window.sarvexFlushProjectSave=flushSave;
+  window.sarvexGetProjectRevision=()=>state.project?.project?.revision;
 
   const errorText=error=>error?.message||'Невідома помилка';
   function persistenceChoice(name) { return document.querySelector(`input[name="${name}"]:checked`)?.value||'session'; }
@@ -744,8 +803,13 @@
   $('display-mode-advanced').onclick=()=>applyMode('advanced',true);
   applyMode('user',false);
 
-  function showHome() {
-    ++state.generation; clearTimeout(state.saveTimer); flushSave();
+  async function showHome() {
+    clearTimeout(state.saveTimer);
+    if(state.project&&!(await flushSave())){
+      projectNotice('Чернетку не вдалося зберегти. Залишився у поточному проєкті; перевірте повідомлення та повторіть дію.',true);
+      return;
+    }
+    ++state.generation;
     state.project=null;state.pending={};window.sarvexActiveProjectId=null;
     $('active-project-header').hidden=true;document.querySelector('.app-shell').hidden=true;$('project-home').hidden=false;
     loadProjects();

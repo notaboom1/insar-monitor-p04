@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from insar_monitor.local_projects import LocalProjectStore, ProjectConflict, PROJECT_FILENAME
+from insar_monitor.local_projects import LocalProjectStore, ProjectConflict, PROJECT_FILENAME, project_summary
 
 
 def test_project_create_update_and_reopen_preserves_user_state(tmp_path):
@@ -97,3 +97,43 @@ def test_project_summary_separates_job_state_from_scientific_acceptance(tmp_path
     manifest, _ = store.get(project["id"])
     assert manifest["scientific_readiness"] == "NOT_VALIDATED"
     assert manifest["scientific_acceptance"] is False
+
+
+def test_project_summary_marks_results_stale_when_saved_processing_inputs_change(tmp_path):
+    parent = tmp_path / "work"
+    parent.mkdir()
+    store = LocalProjectStore(tmp_path / "app-data")
+    project = store.create("Freshness", parent)
+    manifest, _ = store.get(project["id"])
+    manifest = store.update(project["id"], manifest["revision"], {
+        "aoi_label": "AOI A", "selected_products": [{"granule_id": "S1A_A"}], "method": "sbas",
+        "configuration": {"mode": "user", "values": {"reference_epoch": "2026-01-01"}},
+    })
+    job_id = "b" * 32
+    store.add_run(project["id"], job_id)
+    job = {"id": job_id, "project_id": project["id"], "state": "COMPLETED",
+           "created_utc": "2026-01-01T00:00:00Z", "result": {"products": [{"kind": "sbas"}]}}
+    current, _ = store.get(project["id"])
+    assert project_summary(current, [job])["results_freshness"] == "CURRENT"
+
+    store.update(project["id"], current["revision"], {"selected_products": [{"granule_id": "S1A_B"}]})
+    changed, _ = store.get(project["id"])
+    summary = project_summary(changed, [job])
+    assert summary["results_freshness"] == "STALE"
+    assert summary["stale_result_job_ids"] == [job_id]
+
+
+def test_project_summary_prefers_any_active_run_over_a_newer_terminal_run(tmp_path):
+    parent = tmp_path / "work"
+    parent.mkdir()
+    store = LocalProjectStore(tmp_path / "app-data")
+    project = store.create("Multiple runs", parent)
+    active_id, failed_id = "c" * 32, "d" * 32
+    store.add_run(project["id"], active_id)
+    store.add_run(project["id"], failed_id)
+    summary = project_summary(store.get(project["id"])[0], [
+        {"id": active_id, "project_id": project["id"], "state": "RUNNING", "created_utc": "2026-01-01T00:00:00Z"},
+        {"id": failed_id, "project_id": project["id"], "state": "FAILED", "created_utc": "2026-01-02T00:00:00Z"},
+    ])
+    assert summary["processing_state"] == "RUNNING"
+    assert summary["active_job_id"] == active_id

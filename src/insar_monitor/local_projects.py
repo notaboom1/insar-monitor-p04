@@ -6,6 +6,7 @@ Secrets are rejected from project state and remain owned by the local user.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import threading
@@ -115,6 +116,7 @@ def _new_manifest(name: str, project_id: str) -> dict[str, Any]:
         "active_stage": "data",
         "map_view": {"basemap": "satellite", "center": [0.0, 20.0], "zoom": 2},
         "run_ids": [],
+        "run_input_fingerprints": {},
         "scientific_readiness": "NOT_VALIDATED",
         "scientific_acceptance": False,
     }
@@ -181,6 +183,12 @@ class LocalProjectStore:
                 or not isinstance(manifest.get("run_ids"), list) or len(manifest["run_ids"]) > 1000
                 or any(not isinstance(item, str) or not _ID.fullmatch(item) for item in manifest["run_ids"])):
             raise ValueError("Project manifest is incomplete or has an unsupported format")
+        fingerprints = manifest.get("run_input_fingerprints", {})
+        if (not isinstance(fingerprints, dict) or len(fingerprints) > 1000
+                or any(not isinstance(key, str) or not _ID.fullmatch(key)
+                       or not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value)
+                       for key, value in fingerprints.items())):
+            raise ValueError("Project run input fingerprints are invalid")
         if manifest.get("scientific_readiness") != "NOT_VALIDATED" or manifest.get("scientific_acceptance") is not False:
             raise ValueError("Project manifest cannot promote scientific acceptance")
         _clone_json(manifest)
@@ -265,15 +273,20 @@ class LocalProjectStore:
             atomic_json(directory / PROJECT_FILENAME, current)
             return current
 
-    def add_run(self, project_id: str, job_id: str) -> dict[str, Any]:
+    def add_run(self, project_id: str, job_id: str, input_fingerprint: str | None = None) -> dict[str, Any]:
         _project_id(job_id)
         with self._lock:
             current, directory = self.get(project_id)
+            fingerprint = input_fingerprint or project_input_fingerprint(current)
+            if not isinstance(fingerprint, str) or not re.fullmatch(r"[0-9a-f]{64}", fingerprint):
+                raise ValueError("Project run input fingerprint is invalid")
             if job_id in current["run_ids"]:
                 return current
             if len(current["run_ids"]) >= 1000:
                 raise ValueError("Project run history reached its storage limit")
             current["run_ids"].append(job_id)
+            fingerprints = current.setdefault("run_input_fingerprints", {})
+            fingerprints[job_id] = fingerprint
             current["revision"] += 1
             current["updated_utc"] = utc_now()
             atomic_json(directory / PROJECT_FILENAME, current)
@@ -304,12 +317,25 @@ def project_summary(manifest: dict[str, Any], queue_jobs: Any = ()) -> dict[str,
     runs = [item for item in queue_jobs if item.get("id") in run_ids or item.get("project_id") == manifest.get("id")]
     runs.sort(key=lambda item: item.get("created_utc", ""))
     latest = runs[-1] if runs else None
-    active = latest and latest.get("state") in {"QUEUED", "RUNNING", "CANCELLING"}
+    active_runs = [item for item in runs if item.get("state") in {"QUEUED", "RUNNING", "CANCELLING"}]
+    active = active_runs[-1] if active_runs else None
     completed = [item for item in runs if item.get("state") == "COMPLETED"]
     has_results = any(bool((item.get("result") or {}).get("products") or (item.get("result") or {}).get("asf_stack_report"))
                       for item in completed)
+    current_fingerprint = project_input_fingerprint(manifest)
+    fingerprints = manifest.get("run_input_fingerprints", {})
+    result_runs = [item for item in completed if (item.get("result") or {}).get("products")
+                   or (item.get("result") or {}).get("asf_stack_report")]
+    stale_result_job_ids = [item.get("id") for item in result_runs
+                            if fingerprints.get(item.get("id"))
+                            and fingerprints[item.get("id")] != current_fingerprint]
+    latest_result = result_runs[-1] if result_runs else None
+    latest_result_fingerprint = fingerprints.get(latest_result.get("id")) if latest_result else None
+    freshness = ("NONE" if not latest_result else
+                 "UNKNOWN" if not latest_result_fingerprint else
+                 "CURRENT" if latest_result_fingerprint == current_fingerprint else "STALE")
     if active:
-        processing_state = latest["state"]
+        processing_state = active["state"]
         user_state = "RUNNING"
     elif latest and latest.get("state") in {"FAILED", "CANCELLED", "INTERRUPTED"}:
         processing_state = latest["state"]
@@ -333,6 +359,23 @@ def project_summary(manifest: dict[str, Any], queue_jobs: Any = ()) -> dict[str,
         "selected_count": len(selected), "method": manifest.get("method"),
         "user_state": user_state, "processing_state": processing_state,
         "active_stage": manifest.get("active_stage", "data"), "updated_utc": manifest.get("updated_utc"),
-        "has_results": has_results, "run_count": len(runs), "latest_job_id": latest.get("id") if latest else None,
+        "has_results": has_results, "results_freshness": freshness,
+        "stale_result_job_ids": stale_result_job_ids,
+        "run_count": len(runs), "latest_job_id": latest.get("id") if latest else None,
+        "active_job_id": active.get("id") if active else None,
         "availability": "AVAILABLE",
     }
+
+
+def project_input_fingerprint(manifest: dict[str, Any]) -> str:
+    """Hash only saved project inputs that can change a processing result."""
+    configuration = manifest.get("configuration") if isinstance(manifest.get("configuration"), dict) else {}
+    snapshot = {
+        "aoi": manifest.get("aoi"),
+        "selected_products": manifest.get("selected_products"),
+        "selected_stack": manifest.get("selected_stack"),
+        "method": manifest.get("method"),
+        "configuration": {key: configuration.get(key) for key in ("values", "acquisitions", "automatic_decisions")},
+    }
+    encoded = json.dumps(snapshot, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()

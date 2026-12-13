@@ -20,10 +20,21 @@ from typing import Any
 
 if __package__:
     from .asf_burst2safe_compat import patch_duplicate_parent_metadata
+    from .path_safety import is_junction
 else:  # The frozen worker is also launched as a standalone file in private Python.
+    _path_safety_path = Path(__file__).with_name("path_safety.py")
+    if _path_safety_path.is_symlink() or not _path_safety_path.is_file():
+        raise RuntimeError("Pinned path safety helper is missing or linked")
+    _path_safety_spec = importlib.util.spec_from_file_location(
+        "_insar_monitor_path_safety", _path_safety_path)
+    if _path_safety_spec is None or _path_safety_spec.loader is None:
+        raise RuntimeError("Pinned path safety helper cannot be loaded")
+    _path_safety_module = importlib.util.module_from_spec(_path_safety_spec)
+    _path_safety_spec.loader.exec_module(_path_safety_module)
+    is_junction = _path_safety_module.is_junction
+
     _compat_path = Path(__file__).with_name("asf_burst2safe_compat.py")
-    _is_junction = getattr(_compat_path, "is_junction", None)
-    if (_compat_path.is_symlink() or (callable(_is_junction) and _is_junction())
+    if (_compat_path.is_symlink() or is_junction(_compat_path)
             or not _compat_path.is_file()):
         raise RuntimeError("Pinned burst2safe compatibility adapter is missing or linked")
     _compat_spec = importlib.util.spec_from_file_location(
@@ -165,9 +176,9 @@ def _atomic_json(path: Path, value: dict[str, Any]) -> None:
 
 
 def _load_stack_plan(plan_path: Path, work_dir: Path) -> dict[str, Any]:
-    if plan_path.is_symlink() or plan_path.is_junction() or not plan_path.is_file():
+    if plan_path.is_symlink() or is_junction(plan_path) or not plan_path.is_file():
         raise ValueError("ASF burst2stack plan is missing or linked")
-    if work_dir.is_symlink() or work_dir.is_junction() or not work_dir.is_dir():
+    if work_dir.is_symlink() or is_junction(work_dir) or not work_dir.is_dir():
         raise ValueError("ASF burst2stack output root is missing or linked")
     if not plan_path.resolve().is_relative_to(work_dir.resolve()):
         raise ValueError("ASF burst2stack plan is outside its owned output root")
@@ -184,7 +195,7 @@ def _load_stack_plan(plan_path: Path, work_dir: Path) -> dict[str, Any]:
     resolved_roots = []
     for value in allowed_roots:
         candidate = Path(value)
-        if not candidate.is_absolute() or candidate.is_symlink() or candidate.is_junction() or not candidate.is_dir():
+        if not candidate.is_absolute() or candidate.is_symlink() or is_junction(candidate) or not candidate.is_dir():
             raise ValueError("ASF burst2stack input root is missing or linked")
         resolved_roots.append(candidate.resolve())
     epochs = plan.get("epochs")
@@ -226,7 +237,7 @@ def _load_stack_plan(plan_path: Path, work_dir: Path) -> dict[str, Any]:
         seen_indices.add(epoch_index)
         seen_orbits.add(absolute_orbit)
         output_dir = Path(epoch.get("output_dir", ""))
-        if (not output_dir.is_absolute() or output_dir.is_symlink() or output_dir.is_junction()
+        if (not output_dir.is_absolute() or output_dir.is_symlink() or is_junction(output_dir)
                 or output_dir.resolve().parent != root or not output_dir.is_dir()):
             raise ValueError("ASF burst2stack epoch output directory is outside its owned stack root")
         scenes = epoch.get("scenes")
@@ -277,7 +288,7 @@ def _load_stack_plan(plan_path: Path, work_dir: Path) -> dict[str, Any]:
                 source_url = scene.get(kind + "_url")
                 expected_name = granule + ".tiff" if kind == "tiff" else parent + "_" + polarization + ".xml"
                 if (source_url != base + suffix or scene.get(kind + "_filename") != expected_name
-                        or not asset_path.is_absolute() or asset_path.is_symlink() or asset_path.is_junction()
+                        or not asset_path.is_absolute() or asset_path.is_symlink() or is_junction(asset_path)
                         or not asset_path.is_file() or asset_path.stat().st_size <= 0
                         or type(scene.get(kind + "_bytes")) is not int
                         or asset_path.stat().st_size != scene[kind + "_bytes"]
@@ -312,7 +323,7 @@ def _load_stack_plan(plan_path: Path, work_dir: Path) -> dict[str, Any]:
                 if path_value is None:
                     continue
                 asset_path = Path(path_value)
-                if (not asset_path.is_absolute() or asset_path.is_symlink() or asset_path.is_junction()
+                if (not asset_path.is_absolute() or asset_path.is_symlink() or is_junction(asset_path)
                         or not asset_path.is_file()
                         or not any(asset_path.resolve().is_relative_to(root_dir) for root_dir in resolved_roots)
                         or asset_path.stat().st_size != expected_asset["bytes"]
@@ -482,7 +493,7 @@ def run_stack(plan_path: Path, work_dir: Path) -> dict[str, Any]:
 
         def create_safe(self):
             raw_safe_path = Path(super().create_safe())
-            if raw_safe_path.is_symlink() or raw_safe_path.is_junction():
+            if raw_safe_path.is_symlink() or is_junction(raw_safe_path):
                 raise ValueError("Upstream SAFE assembly returned a linked product")
             safe_path = raw_safe_path.resolve()
             epoch = self._planned_epoch
@@ -533,7 +544,7 @@ def run_stack(plan_path: Path, work_dir: Path) -> dict[str, Any]:
         if not isinstance(safe_name, str) or not safe_name.endswith(".SAFE"):
             raise RuntimeError("Upstream burst2stack completion marker has an invalid SAFE name")
         safe_path = output_dir / safe_name
-        if (safe_path.is_symlink() or safe_path.is_junction() or safe_path.parent != output_dir
+        if (safe_path.is_symlink() or is_junction(safe_path) or safe_path.parent != output_dir
                 or safe_path.suffix != ".SAFE" or not safe_path.is_dir()):
             raise RuntimeError("Upstream burst2stack completion marker names an invalid SAFE")
         outputs.append({"epoch_index": epoch["epoch_index"], "safe_name": safe_path.name,

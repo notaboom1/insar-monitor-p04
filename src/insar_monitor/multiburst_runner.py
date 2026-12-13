@@ -38,6 +38,7 @@ from .asf_runtime import (ASF_LICENSE_NOTICE, ASF_UPSTREAM_COMMIT,
                           ASF_UPSTREAM_VERSION)
 from .provenance import atomic_json
 from .planning import canonical_hash
+from .path_safety import is_junction
 
 
 class MultiBurstExecutionError(RuntimeError):
@@ -47,10 +48,10 @@ class MultiBurstExecutionError(RuntimeError):
 def _safe_inventory(root: Path, deadline: float) -> dict[str, str]:
     """Stream hashes; reject linked files and keep verification time bounded."""
     inventory = {}
-    if root.is_symlink() or root.is_junction() or not root.is_dir():
+    if root.is_symlink() or is_junction(root) or not root.is_dir():
         raise MultiBurstExecutionError("Cached SAFE is missing or linked")
     for path in sorted(root.rglob("*")):
-        if path.is_symlink() or path.is_junction():
+        if path.is_symlink() or is_junction(path):
             raise MultiBurstExecutionError("Linked cache content is refused")
         if path.is_file():
             digest = hashlib.sha256()
@@ -179,7 +180,7 @@ def _inspect_stack_epoch_aoi_support(safe_path: Path, scenes: list[Scene], plan:
 def _tree_bytes(root: Path) -> int:
     total = 0
     for path in root.rglob("*"):
-        if path.is_symlink() or path.is_junction():
+        if path.is_symlink() or is_junction(path):
             raise MultiBurstExecutionError("Symlink appeared in acquisition output; stopping safely")
         if path.is_file():
             total += path.stat().st_size
@@ -212,12 +213,12 @@ def _retain_stack_asset(receipt: dict[str, Any], epoch_dir: Path) -> Path:
     digest = receipt.get("sha256")
     if (not isinstance(filename, str) or Path(filename).name != filename
             or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
-            or source.is_symlink() or source.is_junction() or not source.is_file()):
+            or source.is_symlink() or is_junction(source) or not source.is_file()):
         raise MultiBurstExecutionError("Verified stack input cannot be retained safely")
     root = epoch_dir / "input-assets"
     root.mkdir(exist_ok=True)
     target = root / f"{digest[:16]}-{filename}"
-    if target.exists() or target.is_symlink() or target.is_junction():
+    if target.exists() or target.is_symlink() or is_junction(target):
         raise MultiBurstExecutionError("Retained ASF input target already exists")
     computed = hashlib.sha256()
     count = 0
@@ -239,13 +240,13 @@ def _resolve_private_asf_runtime() -> tuple[Path, Path, dict[str, Any]]:
     runtime = product_root / "asf_runtime"
     python = runtime / "python.exe"
     manifest_path = runtime / "asf-runtime-manifest.json"
-    if (runtime.is_symlink() or runtime.is_junction()
-            or not python.is_file() or python.is_symlink() or python.is_junction()
-            or not manifest_path.is_file() or manifest_path.is_symlink() or manifest_path.is_junction()):
+    if (runtime.is_symlink() or is_junction(runtime)
+            or not python.is_file() or python.is_symlink() or is_junction(python)
+            or not manifest_path.is_file() or manifest_path.is_symlink() or is_junction(manifest_path)):
         raise MultiBurstExecutionError("The private ASF runtime is missing from this product build")
     for relative in ("Library/bin", "Library/share/gdal", "Library/share/proj"):
         directory = runtime / relative
-        if directory.is_symlink() or directory.is_junction() or not directory.is_dir():
+        if directory.is_symlink() or is_junction(directory) or not directory.is_dir():
             raise MultiBurstExecutionError(f"The private ASF runtime lacks {relative}")
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -649,7 +650,7 @@ def _checkpoint_burst2stack_epoch(
     metrics: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], dict[str, str], list[bool], Path, dict[str, Any]]:
     marker_path = epoch_dir / "burst2stack-complete.json"
-    if marker_path.is_symlink() or marker_path.is_junction() or not marker_path.is_file():
+    if marker_path.is_symlink() or is_junction(marker_path) or not marker_path.is_file():
         raise MultiBurstExecutionError("Upstream burst2stack completion marker is missing or linked")
     try:
         marker = json.loads(marker_path.read_text(encoding="utf-8"))
@@ -670,7 +671,7 @@ def _checkpoint_burst2stack_epoch(
             or not isinstance(marker.get("safe_name"), str)):
         raise MultiBurstExecutionError("Upstream burst2stack completion evidence differs from the prepared epoch")
     safe_path = epoch_dir / marker["safe_name"]
-    if (safe_path.is_symlink() or safe_path.is_junction() or safe_path.parent != epoch_dir
+    if (safe_path.is_symlink() or is_junction(safe_path) or safe_path.parent != epoch_dir
             or safe_path.suffix != ".SAFE" or not safe_path.is_dir()):
         raise MultiBurstExecutionError("Upstream burst2stack SAFE path is invalid")
     safe_dirs = [path for path in epoch_dir.glob("*.SAFE") if path.is_dir() and not path.is_symlink()]
@@ -737,9 +738,9 @@ def assemble_multiburst_stack(
         raise MultiBurstExecutionError("Partial retry requires --resume and cannot be offline")
     if not isinstance(output_dir, Path) or not isinstance(report_path, Path):
         raise MultiBurstExecutionError("Output and report paths must be Path values")
-    if output_dir.is_symlink() or output_dir.is_junction():
+    if output_dir.is_symlink() or is_junction(output_dir):
         raise MultiBurstExecutionError("Linked output directory is refused")
-    if report_path.exists() or report_path.is_symlink() or report_path.is_junction():
+    if report_path.exists() or report_path.is_symlink() or is_junction(report_path):
         raise MultiBurstExecutionError("Report path already exists; choose a new path")
     resolved_output = output_dir.expanduser().resolve()
     resolved_report = report_path.expanduser().resolve()
@@ -803,7 +804,7 @@ def assemble_multiburst_stack(
                                "aoi_sample_spacing_m": 20})
     checkpoint = {"schema_version": "asf-stack-checkpoint/3", "identity": identity, "epochs": {}}
     if resume:
-        if checkpoint_path.is_symlink() or checkpoint_path.is_junction() or not checkpoint_path.is_file():
+        if checkpoint_path.is_symlink() or is_junction(checkpoint_path) or not checkpoint_path.is_file():
             raise MultiBurstExecutionError("Resume requires a completed-epoch stack checkpoint")
         try:
             checkpoint = json.loads(checkpoint_path.read_text(encoding="utf-8"))
@@ -850,8 +851,8 @@ def assemble_multiburst_stack(
                     raise MultiBurstExecutionError("Invalid cached stack epoch directory")
                 epoch_dir = resolved_output / directory_name
                 safe_path = epoch_dir / cached["safe_name"]
-                if (epoch_dir.is_symlink() or epoch_dir.is_junction() or safe_path.is_symlink()
-                        or safe_path.is_junction() or safe_path.parent != epoch_dir
+                if (epoch_dir.is_symlink() or is_junction(epoch_dir) or safe_path.is_symlink()
+                        or is_junction(safe_path) or safe_path.parent != epoch_dir
                         or safe_path.suffix != ".SAFE"):
                     raise MultiBurstExecutionError("Invalid cached stack SAFE path")
                 if _tree_bytes(resolved_output) > settings.max_unpacked_bytes:
@@ -984,7 +985,7 @@ def assemble_multiburst_stack(
         if missing_requests:
             runtime, asf_python, runtime_manifest = _resolve_private_asf_runtime()
             worker = Path(__file__).with_name("asf_local_worker.py").resolve(strict=True)
-            if worker.is_symlink() or worker.is_junction():
+            if worker.is_symlink() or is_junction(worker):
                 raise MultiBurstExecutionError("Bundled ASF worker is linked")
             worker_environment = _asf_worker_environment(runtime)
             worker_epochs = []
@@ -1010,7 +1011,7 @@ def assemble_multiburst_stack(
                     local_inputs = {"tiff": Path(tiff["path"]), "xml": Path(xml["path"])}
                     for kind, receipt in (("tiff", tiff), ("xml", xml)):
                         asset_path = Path(receipt["path"])
-                        if (asset_path.is_symlink() or asset_path.is_junction() or not asset_path.is_file()
+                        if (asset_path.is_symlink() or is_junction(asset_path) or not asset_path.is_file()
                                 or not asset_path.resolve().is_relative_to(cache_root)):
                             raise MultiBurstExecutionError("ASF asset cache returned a missing or out-of-cache path")
                         asset_key = receipt["source_url"]
@@ -1233,7 +1234,7 @@ def checkpoint_local_multiburst_pair(
     after both epochs pass structural checks and a stable two-pass inventory.
     """
     settings = settings or DownloadSettings()
-    if output_dir.is_symlink() or output_dir.is_junction() or not output_dir.is_dir():
+    if output_dir.is_symlink() or is_junction(output_dir) or not output_dir.is_dir():
         raise MultiBurstExecutionError("Local pair root is missing or linked")
     root = output_dir.resolve()
     target = root / "completed-stack.json"
@@ -1250,7 +1251,7 @@ def checkpoint_local_multiburst_pair(
     safes = []
     for name, request in (("reference", pair.reference), ("secondary", pair.secondary)):
         directory = root / name
-        if directory.is_symlink() or directory.is_junction():
+        if directory.is_symlink() or is_junction(directory):
             raise MultiBurstExecutionError("Linked epoch directory is refused")
         candidates = list(directory.glob("*.SAFE"))
         if len(candidates) != 1:

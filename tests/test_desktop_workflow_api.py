@@ -94,3 +94,26 @@ def test_project_api_round_trips_view_search_and_user_mode(tmp_path):
             assert reopened.json()["project"]["scientific_readiness"] == "NOT_VALIDATED"
     finally:
         client.close()
+
+
+def test_job_submit_rejects_a_stale_project_revision_before_queueing(tmp_path):
+    client, headers = local_client(tmp_path)
+    parent = tmp_path / "projects"
+    parent.mkdir()
+    try:
+        with client:
+            created = client.post("/api/projects", headers=headers,
+                                  json={"name": "Revision check", "parent_directory": str(parent)})
+            assert created.status_code == 201, created.text
+            project_id = created.json()["project"]["id"]
+            updated = client.put(f"/api/projects/{project_id}", headers=headers, json={
+                "revision": 1, "updates": {"aoi_label": "Changed after form snapshot"}})
+            assert updated.status_code == 200, updated.text
+            response = client.post("/api/jobs", headers=headers, json={
+                "specification": {"schema_version": "invalid"}, "project_id": project_id,
+                "project_revision": 1,
+            })
+            assert response.status_code == 409, response.text
+            assert client.get("/api/jobs", headers=headers).json()["jobs"] == []
+    finally:
+        client.close()

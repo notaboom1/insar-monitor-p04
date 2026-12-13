@@ -19,6 +19,7 @@ from .safe_validation import (
     validate_multiburst_pair, validate_multiburst_safe,
 )
 from .transfer import IntegrityError, file_sha256
+from .path_safety import is_junction
 
 
 def _sample_aoi(aoi, spacing_m):
@@ -219,7 +220,7 @@ def _inspect_multiburst_safe_aoi_samples(safe_root, samples, projector, sampling
     expected_hashes = {str(item['path']).replace('\\', '/'): item['sha256']
                        for item in structural['files']}
     for path in (measurement, annotation_path):
-        if path.is_symlink() or path.is_junction() or path.stat().st_size > settings.max_unpacked_bytes:
+        if path.is_symlink() or is_junction(path) or path.stat().st_size > settings.max_unpacked_bytes:
             raise IntegrityError('SAFE measurement or annotation changed to an unsafe file during AOI inspection')
         relative_path = path.relative_to(root).as_posix()
         if file_sha256(path) != expected_hashes.get(relative_path):
