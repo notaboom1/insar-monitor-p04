@@ -29,3 +29,21 @@
 - [ArcGIS Static Basemap Tiles](https://developers.arcgis.com/rest/static-basemap-tiles/)
 - [ArcGIS HTTP authorization headers](https://developers.arcgis.com/documentation/security-and-authentication/reference/http-authorization-headers/)
 - [NASA Earthdata user tokens](https://urs.earthdata.nasa.gov/documentation/for_users/user_token)
+
+## Continuation update — 2026-12-13
+
+- Implementation and regression coverage for this continuation were committed locally as 7d4ab87; no push was made.
+
+- Added a Python 3.11-safe junction check shared by the local processing modules. Python 3.11 has no `Path.is_junction()`; the compatibility helper uses it when available and otherwise checks Windows reparse metadata conservatively. A live local `/api/capabilities` request now returns HTTP 200; ASF is reported as `PRIVATE_ASF_RUNTIME_MISSING_OR_INVALID` instead of failing during capability discovery.
+- Project runs now retain a fingerprint of processing-relevant inputs. The project list reports result freshness (`CURRENT`, `STALE`, `UNKNOWN`, or `NONE`), and job submission can reject a stale project revision before queueing. The project editor now persists acquisition selections and all supported job-form controls, and blocks navigation when saving fails.
+- Added georeferenced result-map support for explicitly described EPSG:4326 affine grids, map-style controls, an LOS overlay with opacity, and pixel selection. Unsupported or incomplete georeferencing is not placed on geographic tiles. When no ArcGIS key is configured, the UI labels the OpenStreetMap fallback as schematic.
+- An isolated browser smoke test created a project, saved an AOI and PS/Advanced settings, reloaded the page, and reopened the saved project with those selections restored. No processing job was launched. The result screen with no products showed no fabricated chart or map layer.
+- The bundled Fernandina real-data case completed locally without network access or MintPy. It contains 36 epochs, 102 interferograms, and a 32 × 32 crop; its time series matched the pinned upstream estimates. This is regression evidence only: the output retains `scientific_readiness=NOT_VALIDATED` and `scientific_acceptance=false`.
+- Focused compatibility, project, workflow, result-map, and burst tests: **77 passed** with one Starlette/AnyIO deprecation warning. The real Fernandina regression test: **1 passed**. Python compilation, JavaScript syntax checks, and `git diff --check` passed.
+
+## Remaining acceptance limits
+
+- The browser OAuth application registration and redirect URI are not configured. No user Earthdata token or ArcGIS key was used. Live provider entitlement, authenticated ASF search/download, and the private ASF assembly runtime remain unverified or unavailable.
+- Windows Portable and Setup acceptance was not performed on this source revision. The earlier 27-input release preflight belongs to revision `d6e2f92`, not the current source.
+- The map was smoke-tested with the schematic OpenStreetMap fallback. Live satellite tiles and provider billing/access were not validated. The guided mode still has no scientific parameter recommender, and advanced controls remain limited to the exposed specification and supported form fields.
+- No external acquisition was downloaded or processed. Scientific readiness remains `NOT_VALIDATED`; scientific acceptance remains false.
