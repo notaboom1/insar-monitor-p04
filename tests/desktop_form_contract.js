@@ -16,7 +16,7 @@ Object.assign(field('bursts'),{value:'{}'});
 Object.assign(field('ps-mode'),{value:'standard'});
 let report=null;
 const state={acquisitions:[{safe:'/old/stack.SAFE'}],jobs:[{id:'job-1',label:'synthetic handoff'}]};
-const context={console,$:field,state,api:async()=>report,renderAcquisitions(){},message(){},refreshValidationPlan(){}};
+const context={console,$:field,state,api:async()=>report,renderAcquisitions(){},message(){},refreshValidationPlan(){},window:{sarvexProjectConfigurationChanged(){}}};
 vm.createContext(context);
 const buildStart=source.indexOf('function buildSpec(){');
 const buildEnd=source.indexOf('function updateKind(){',buildStart);
