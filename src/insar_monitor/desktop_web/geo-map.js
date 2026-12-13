@@ -12,7 +12,8 @@
   const state = {
     center: [24, 49], zoom: 5, tool: 'pan', geometry: null, points: [],
     products: [], pending: [], drag: null, tilesLoaded: 0, tilesFailed: 0,
-    basemap: 'street', requestedBasemap:'street', basemapAvailable: false, highlightedProduct: -1, attribution: '',
+    basemap: 'street', requestedBasemap:'satellite', basemapAvailable: false,
+    basemapMetadata: {}, highlightedProduct: -1,
   };
 
   const dimensions = () => ({width: Math.max(1, map.clientWidth), height: Math.max(1, map.clientHeight)});
@@ -117,7 +118,7 @@
     else if(geometry){const area=areaKm2(geometry);output.textContent=Number.isFinite(area)&&area>0?`${window.sarvexT?.('Орієнтовна площа AOI','Approximate AOI area') ?? 'Орієнтовна площа AOI'}: ≈ ${area.toLocaleString(document.documentElement.lang==='en'?'en-US':'uk-UA',{maximumFractionDigits:1})} ${document.documentElement.lang==='en'?'km²':'км²'}`:(window.sarvexT?.('Площа AOI: перевірте геометрію') ?? 'Площа AOI: перевірте геометрію');}
     else output.textContent=window.sarvexT?.('Орієнтовна площа: —','Approximate area: —') ?? 'Орієнтовна площа: —';
   };
-  const publishView=()=>window.sarvexProjectMapViewChanged?.({center:[...state.center],zoom:state.zoom,basemap:state.basemap});
+  const publishView=()=>window.sarvexProjectMapViewChanged?.({center:[...state.center],zoom:state.zoom,basemap:state.requestedBasemap});
   const drawOverlay = () => {
     const d = dimensions();
     overlay.setAttribute('viewBox', `0 0 ${d.width} ${d.height}`);
@@ -164,9 +165,10 @@
     const left = center.x - d.width / 2;
     const top = center.y - d.height / 2;
     const z = state.zoom;
-    const satellite=state.basemap==='satellite'&&state.basemapAvailable;
-    const tileSize=satellite?512:256;
-    const level=satellite?Math.max(0,z-1):z;
+    const satellite=state.basemap==='satellite'||state.basemap==='satellite-labels';
+    const imageryLabels=state.basemap==='satellite-labels';
+    const tileSize=imageryLabels?512:256;
+    const level=imageryLabels?Math.max(0,z-1):z;
     const tileCount=2**level;
     const minX = Math.floor(left / tileSize) - 1;
     const maxX = Math.floor((left + d.width) / tileSize) + 1;
@@ -185,10 +187,12 @@
       image.style.width=`${tileSize}px`;image.style.height=`${tileSize}px`;
       image.style.left = `${Math.round(d.width / 2 + x * tileSize - center.x)}px`;
       image.style.top = `${Math.round(d.height / 2 + y * tileSize - center.y)}px`;
-      image.src = satellite?`/api/basemap/tile/${level}/${y}/${wrappedX}`:`https://tile.openstreetmap.org/${z}/${wrappedX}/${y}.png`;
+      image.src = satellite?`/api/basemap/tile/${state.basemap}/${level}/${y}/${wrappedX}`:`https://tile.openstreetmap.org/${z}/${wrappedX}/${y}.png`;
       image.onload = () => {
         state.tilesLoaded++;
-        setStatus(satellite?'Супутникова підкладка ArcGIS · переміщуйте мапу або намалюйте AOI':'Схематична карта OpenStreetMap · переміщуйте мапу або намалюйте AOI');
+        setStatus(imageryLabels?'Супутник із підписами ArcGIS · переміщуйте мапу або намалюйте AOI':
+          satellite?'Супутник ArcGIS World Imagery · переміщуйте мапу або намалюйте AOI':
+            'Схематична карта OpenStreetMap · переміщуйте мапу або намалюйте AOI');
       };
       image.onerror = () => {
         state.tilesFailed++;
@@ -198,7 +202,7 @@
     }
     tiles.replaceChildren(fragment);
     const attribution=document.getElementById('map-attribution');
-    if(satellite)attribution.textContent=state.attribution||'Map data © OpenStreetMap contributors, Microsoft, Esri Community Maps contributors; map layer by Esri';
+    if(satellite)attribution.textContent=state.basemapMetadata[state.basemap]?.attribution||'ArcGIS imagery attribution unavailable';
     else attribution.innerHTML='© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>';
     drawOverlay();
     publishView();
@@ -294,26 +298,32 @@
     state.points.splice(Number(button.dataset.removePoint),1);syncSelection();
   });
   const setBasemap = value => {
-    state.requestedBasemap=value==='satellite'?'satellite':'street';
-    state.basemap=state.requestedBasemap==='satellite'&&state.basemapAvailable?'satellite':'street';
-    for(const [name,id] of [['street','map-basemap-street'],['satellite','map-basemap-satellite']]){
+    state.requestedBasemap=['satellite','satellite-labels'].includes(value)?value:'street';
+    state.basemap=state.requestedBasemap!=='street'&&state.basemapAvailable?state.requestedBasemap:'street';
+    for(const [name,id] of [['street','map-basemap-street'],['satellite','map-basemap-satellite'],['satellite-labels','map-basemap-satellite-labels']]){
       const button=document.getElementById(id);button.classList.toggle('active',state.basemap===name);button.setAttribute('aria-pressed',String(state.basemap===name));
     }
     renderTiles();
   };
   document.getElementById('map-basemap-street').onclick=()=>setBasemap('street');
   document.getElementById('map-basemap-satellite').onclick=()=>setBasemap('satellite');
+  document.getElementById('map-basemap-satellite-labels').onclick=()=>setBasemap('satellite-labels');
   window.sarvexMapSetBasemap=setBasemap;
   window.sarvexMapRefreshBasemap=async()=>{
     try{
       const response=await fetch('/api/basemap/metadata',{credentials:'same-origin'});
       if(!response.ok)throw new Error('Satellite basemap is not configured');
-      const metadata=await response.json();state.basemapAvailable=true;state.attribution=metadata.attribution||'';
+      const metadata=await response.json();
+      if(!metadata.styles?.satellite||!metadata.styles?.['satellite-labels'])throw new Error('Satellite basemap styles are incomplete');
+      state.basemapMetadata=metadata.styles;state.basemapAvailable=true;
       document.getElementById('map-basemap-satellite').hidden=false;
-      if(state.requestedBasemap==='satellite')setBasemap('satellite');else renderTiles();
+      document.getElementById('map-basemap-satellite-labels').hidden=false;
+      if(state.requestedBasemap!=='street')setBasemap(state.requestedBasemap);else renderTiles();
     }catch{
-      state.basemapAvailable=false;document.getElementById('map-basemap-satellite').hidden=true;
-      if(state.basemap==='satellite')setBasemap('street');
+      state.basemapAvailable=false;state.basemapMetadata={};
+      document.getElementById('map-basemap-satellite').hidden=true;
+      document.getElementById('map-basemap-satellite-labels').hidden=true;
+      setBasemap(state.requestedBasemap);
     }
   };
 
@@ -426,13 +436,19 @@
     renderControlPointList();
     drawOverlay();
   };
-  window.sarvexMapGetView=()=>({center:[...state.center],zoom:state.zoom,basemap:state.basemap});
+  window.sarvexMapGetView=()=>({center:[...state.center],zoom:state.zoom,basemap:state.requestedBasemap});
   window.sarvexMapSetView=view=>{
     if(!view||!Array.isArray(view.center)||view.center.length!==2||!view.center.every(Number.isFinite))return;
     if(Math.abs(view.center[0])>180||Math.abs(view.center[1])>85.05112878)return;
     state.center=[...view.center];state.zoom=Math.max(2,Math.min(18,Number.isInteger(view.zoom)?view.zoom:5));
-    state.requestedBasemap=view.basemap==='satellite'?'satellite':'street';
-    state.basemap=state.requestedBasemap==='satellite'&&state.basemapAvailable?'satellite':'street';renderTiles();
+    const viewBasemap=view.basemap;
+    state.requestedBasemap=viewBasemap==='satellite-labels'?'satellite-labels':
+      ['satellite','imagery'].includes(viewBasemap)?'satellite':'street';
+    state.basemap=state.requestedBasemap!=='street'&&state.basemapAvailable?state.requestedBasemap:'street';
+    for(const [name,id] of [['street','map-basemap-street'],['satellite','map-basemap-satellite'],['satellite-labels','map-basemap-satellite-labels']]){
+      const button=document.getElementById(id);button.classList.toggle('active',state.basemap===name);button.setAttribute('aria-pressed',String(state.basemap===name));
+    }
+    renderTiles();
   };
   window.sarvexMapSetProducts([]);
   setTool('pan');

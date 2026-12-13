@@ -113,7 +113,7 @@ def _new_manifest(name: str, project_id: str) -> dict[str, Any]:
         "configuration": {"mode": "user", "values": {}, "automatic_decisions": None},
         "display_mode": "user",
         "active_stage": "data",
-        "map_view": {"basemap": "imagery", "center": [0.0, 20.0], "zoom": 2},
+        "map_view": {"basemap": "satellite", "center": [0.0, 20.0], "zoom": 2},
         "run_ids": [],
         "scientific_readiness": "NOT_VALIDATED",
         "scientific_acceptance": False,

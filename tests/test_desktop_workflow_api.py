@@ -44,8 +44,10 @@ def test_basemap_key_is_available_only_to_same_origin_proxy(monkeypatch, tmp_pat
 
     secret = "arcgis-test-key-not-returned"
     monkeypatch.setattr(desktop_services, "basemap_metadata", lambda _key: {
-        "status": "ARCGIS_BASEMAP_AVAILABLE", "style": "open/hybrid/detail", "attribution": "Map data providers"})
-    monkeypatch.setattr(desktop_services, "basemap_tile", lambda _key, _level, _row, _column: b"png-fixture")
+        "status": "ARCGIS_BASEMAP_AVAILABLE", "styles": {
+            "satellite": {"style": "World_Imagery", "tile_size": 256, "attribution": "Imagery providers"},
+            "satellite-labels": {"style": "open/hybrid/detail", "tile_size": 512, "attribution": "Map data providers"}}})
+    monkeypatch.setattr(desktop_services, "basemap_tile", lambda _key, _style, _level, _row, _column: b"png-fixture")
     client, headers = local_client(tmp_path)
     try:
         with client:
@@ -55,7 +57,7 @@ def test_basemap_key_is_available_only_to_same_origin_proxy(monkeypatch, tmp_pat
             assert secret not in connected.text
             metadata = client.get("/api/basemap/metadata", headers=headers)
             assert metadata.status_code == 200
-            tile = client.get("/api/basemap/tile/3/2/1", headers=headers)
+            tile = client.get("/api/basemap/tile/satellite/3/2/1", headers=headers)
             assert tile.status_code == 200
             assert tile.content == b"png-fixture"
             assert tile.headers["content-type"] == "image/png"
@@ -73,6 +75,7 @@ def test_project_api_round_trips_view_search_and_user_mode(tmp_path):
             created = client.post("/api/projects", headers=headers,
                                   json={"name": "Київський проєкт", "parent_directory": str(parent)})
             assert created.status_code == 201, created.text
+            assert created.json()["project"]["map_view"]["basemap"] == "satellite"
             project_id = created.json()["project"]["id"]
             updated = client.put(f"/api/projects/{project_id}", headers=headers, json={
                 "revision": 1,

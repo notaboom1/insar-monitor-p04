@@ -79,25 +79,39 @@ def test_arcgis_metadata_and_tile_use_bearer_header(monkeypatch):
         def __exit__(self, *_): return False
         def get(self, url, **kwargs):
             calls.append((url, kwargs))
-            return Response(payload={"copyrightText": "Map providers", "tileInfo": {"rows": 512}})
+            size, attribution = (256, "World imagery providers") if "World_Imagery" in url else (512, "Hybrid map providers")
+            return Response(payload={"copyrightText": attribution, "tileInfo": {"rows": size}})
         def stream(self, method, url, **kwargs):
             calls.append((url, kwargs))
             return StreamResponse(Response(headers={"content-type": "image/png"}))
 
     monkeypatch.setattr(desktop_services.httpx, "Client", Client)
     metadata = desktop_services.basemap_metadata("arcgis-test-key")
-    tile = desktop_services.basemap_tile("arcgis-test-key", 5, 9, 13)
+    imagery_tile = desktop_services.basemap_tile("arcgis-test-key", "satellite", 5, 9, 13)
+    labels_tile = desktop_services.basemap_tile("arcgis-test-key", "satellite-labels", 4, 4, 4)
 
     assert metadata["status"] == "ARCGIS_BASEMAP_AVAILABLE"
-    assert metadata["attribution"] == "Map providers"
-    assert tile == b"image-bytes"
+    assert metadata["styles"]["satellite"]["attribution"] == "World imagery providers"
+    assert metadata["styles"]["satellite"]["tile_size"] == 256
+    assert metadata["styles"]["satellite-labels"]["style"] == "open/hybrid/detail"
+    assert metadata["styles"]["satellite-labels"]["tile_size"] == 512
+    assert imagery_tile == labels_tile == b"image-bytes"
     assert all("arcgis-test-key" not in url for url, _ in calls)
     assert all(kwargs["headers"]["Authorization"] == "Bearer arcgis-test-key" for _, kwargs in calls)
     assert calls[0][1]["params"] == {"f": "json"}
+    assert any("World_Imagery/MapServer/tile/5/9/13" in url for url, _ in calls)
+    assert any("open/hybrid/detail/static/tile/4/4/4" in url for url, _ in calls)
 
 
 def test_arcgis_tile_bounds_are_checked_before_network():
     with pytest.raises(desktop_services.UpstreamServiceError) as error:
-        desktop_services.basemap_tile("arcgis-test-key", 3, 8, 0)
+        desktop_services.basemap_tile("arcgis-test-key", "satellite-labels", 3, 8, 0)
     assert error.value.status_code == 400
     assert error.value.code == "TILE_COORDINATE_INVALID"
+
+
+def test_arcgis_tile_style_is_allowlisted_before_network():
+    with pytest.raises(desktop_services.UpstreamServiceError) as error:
+        desktop_services.basemap_tile("arcgis-test-key", "https://attacker.invalid", 3, 2, 1)
+    assert error.value.status_code == 400
+    assert error.value.code == "BASEMAP_STYLE_INVALID"

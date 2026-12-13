@@ -403,7 +403,7 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
             raise HTTPException(503, "Windows Credential Manager could not save this credential") from exc
         credential_checks["basemap"] = utc_now()
         return {"status": result["status"], "credential": credentials.status("arcgis"),
-                "attribution": result["attribution"], "style": result["style"]}
+                "styles": result["styles"]}
 
     @app.post("/api/settings/basemap/disconnect")
     def disconnect_basemap():
@@ -422,7 +422,7 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
     def basemap_style_metadata():
         key = credentials.get("arcgis")
         if not key:
-            raise HTTPException(409, "Configure an ArcGIS Static Basemap Tiles key in Settings first")
+            raise HTTPException(409, "Configure an ArcGIS Location Platform key in Settings first")
         from .desktop_services import UpstreamServiceError, basemap_metadata
         try:
             result = basemap_metadata(key)
@@ -430,14 +430,14 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
             raise HTTPException(exc.status_code, {"code": exc.code, "message": str(exc)}) from exc
         return result
 
-    @app.get("/api/basemap/tile/{level}/{row}/{column}")
-    def basemap_tile(level: int, row: int, column: int):
+    @app.get("/api/basemap/tile/{style}/{level}/{row}/{column}")
+    def basemap_tile(style: str, level: int, row: int, column: int):
         key = credentials.get("arcgis")
         if not key:
             raise HTTPException(409, "ArcGIS satellite basemap is not configured")
         from .desktop_services import UpstreamServiceError, basemap_tile as fetch_tile
         try:
-            payload = fetch_tile(key, level, row, column)
+            payload = fetch_tile(key, style, level, row, column)
         except UpstreamServiceError as exc:
             raise HTTPException(exc.status_code, {"code": exc.code, "message": str(exc)}) from exc
         from fastapi.responses import Response

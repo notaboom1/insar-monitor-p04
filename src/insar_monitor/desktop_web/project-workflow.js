@@ -42,11 +42,11 @@
     '#earthdata-session-label':['Лише на поточний сеанс','For this session only'],
     '#earthdata-computer-label':['Зберегти у Windows Credential Manager','Save in Windows Credential Manager'],
     '#earthdata-warning':['Від’єднання видаляє токен із SARVEX і не відкликає його у NASA. Поточний BURST extractor також потребує cookie asf-urs; перевірка Bearer-токена сама по собі не підтверджує готовність завантаження SLC.','Disconnecting removes the token from SARVEX but does not revoke it at NASA. The current BURST extractor also requires the asf-urs cookie; validating a Bearer token alone does not confirm that SLC downloads are ready.'],
-    '#basemap-explanation':['Потрібен власний API key з доступом до Static Basemap Tiles. Ключ передається сервісу лише через Authorization header. ArcGIS може рахувати usage за повернені тайли.','A personal API key with Static Basemap Tiles access is required. The key is sent to the service only in the Authorization header. ArcGIS may bill usage for returned tiles.'],
+    '#basemap-explanation':['Потрібен власний ArcGIS Location Platform API key з доступом до World Imagery та Static Basemap Tiles. Ключ передається лише локальному backend і сервісу через Authorization header. ArcGIS може рахувати usage за повернені тайли.','A personal ArcGIS Location Platform API key with World Imagery and Static Basemap Tiles access is required. The key is sent only to the local backend and upstream service in an Authorization header. ArcGIS may bill usage for returned tiles.'],
     '#basemap-key-label':['ArcGIS basemap API key','ArcGIS basemap API key'],
     '#basemap-session-label':['Лише на поточний сеанс','For this session only'],
     '#basemap-computer-label':['Зберегти у Windows Credential Manager','Save in Windows Credential Manager'],
-    '#basemap-help-link':['Налаштування й умови ArcGIS Static Basemap Tiles','ArcGIS Static Basemap Tiles setup and terms'],
+    '#basemap-help-link':['Документація та умови ArcGIS Static Basemap Tiles','ArcGIS Static Basemap Tiles documentation and terms'],
     '#browser-login-explanation':['Повернення через OAuth потребує реєстрації застосунку Earthdata з узгодженим redirect URI. SARVEX не вбудовує client secret; додавання кнопки відкриття сторінки без callback не вважатиметься входом.','OAuth sign-in requires an Earthdata application registered with a matching redirect URI. SARVEX does not embed a client secret; opening a page without handling its callback does not count as sign-in.'],
     '.sidebar>nav[aria-label]':['Основна навігація','Primary navigation'],
     '.project-stepper[aria-label]':['Етапи проєкту','Project stages'],
@@ -77,7 +77,8 @@
     '#map-tool-pan':['Переміщення','Pan'], '#map-tool-rectangle':['Прямокутник','Rectangle'],
     '#map-tool-polygon':['Полігон','Polygon'], '#map-finish-polygon':['Завершити','Finish'],
     '#map-tool-points':['Контрольні точки','Control points'], '#map-clear-area':['Очистити','Clear AOI'],
-    '#map-basemap-street':['Схема','Street'], '#map-basemap-satellite':['Супутник','Satellite'],
+    '#map-basemap-street':['Схематична карта','Schematic map'], '#map-basemap-satellite':['Супутник','Satellite'],
+    '#map-basemap-satellite-labels':['Супутник із підписами','Satellite with labels'],
     '#display-mode-user':['Користувацький','Guided'], '#display-mode-advanced':['Розширений','Advanced'],
     '[data-workflow-screen="data"]':['Територія та SAR','Area and SAR'],
     '[data-workflow-screen="method"]':['Метод і параметри','Method and settings'],
@@ -149,7 +150,8 @@
     'Метод і параметри':'Method and settings','Обробка':'Processing','Результати':'Results','Користувацький':'Guided','Розширений':'Advanced',
     'Обрано фактичний фрагмент Fernandina, 36 епох і 102 IFG. Натисніть «Додати до черги», щоб обчислити результат.':'Loaded the actual Fernandina sample: 36 epochs and 102 IFGs. Select “Add to queue” to run it.',
     'Видалити':'Remove','Контрольних точок:':'Control points:','Орієнтовна площа AOI:':'Approximate AOI area:','Площа AOI: перевірте геометрію':'AOI area: check the geometry',
-    'Супутникова підкладка ArcGIS · переміщуйте мапу або намалюйте AOI':'ArcGIS satellite basemap · pan the map or draw an AOI',
+    'Супутник ArcGIS World Imagery · переміщуйте мапу або намалюйте AOI':'ArcGIS World Imagery satellite · pan the map or draw an AOI',
+    'Супутник із підписами ArcGIS · переміщуйте мапу або намалюйте AOI':'ArcGIS hybrid satellite with labels · pan the map or draw an AOI',
     'Схематична карта OpenStreetMap · переміщуйте мапу або намалюйте AOI':'OpenStreetMap street map · pan the map or draw an AOI',
     'Базова карта недоступна. AOI можна намалювати або вставити вручну.':'Basemap unavailable. Draw the AOI or paste it manually.',
     'Клацайте, щоб додавати вершини; потім натисніть «Завершити».':'Click to add vertices, then select “Finish”.',
@@ -337,8 +339,7 @@
     const ids=['kind','label','input','format','ref-y','ref-x','ref-epoch','uncertainty','coherence','no-components','corrections','tile-memory','timeout','ps-mode','ps-execution-fields','tile-size','tile-halo','tile-points','merge-memory','dem','reference-date','swath','safe-polarization','coregistration','esd-residual-tolerance','esd-prior','qualification-policy','bursts','asf-stack-engine'];
     const values={};
     for(const id of ids){const el=$(id); if(!el)continue; if(el.type==='checkbox')values[id]=el.checked; else if(el.type!=='password')values[id]=el.value;}
-    return {mode:currentMode(),values,
-      automatic_decisions:{rule_version:'sarvex-ui-engine-defaults/1',summary:'Застосовано видимі параметри форми та чинний backend preflight; автоматичного наукового оптимізатора в цій збірці немає.'}};
+    return {mode:currentMode(),values,automatic_decisions:null};
   }
   function currentMode() { return $('display-mode-advanced')?.getAttribute('aria-pressed')==='true'?'advanced':'user'; }
   function applyMode(mode, persist=false) {
@@ -349,8 +350,8 @@
     document.querySelector('.app-shell')?.setAttribute('data-display-mode',advanced?'advanced':'user');
     const specification=$('specification-details');if(specification&&!advanced)specification.open=false;
     document.querySelector('.mode-description').textContent=advanced
-      ?'Розширений режим показує параметри ресурсів, повну JSON-специфікацію та preregistered validation protocol. Усі значення перевіряє той самий backend preflight.'
-      :'Користувацький режим веде через основні параметри. Розширений відкриває JSON, ресурсні параметри та preregistered validation protocol; обидва режими проходять той самий backend preflight.';
+      ?window.sarvexT('Розширений режим показує ресурси, повну JSON-специфікацію та зареєстрований протокол перевірки. Значення перевіряє той самий backend preflight.','Advanced mode shows resource settings, the full JSON specification, and the preregistered validation protocol. Values go through the same backend preflight.')
+      :window.sarvexT('Користувацький режим показує основні поля, але ця збірка не підбирає наукові параметри автоматично. Розширений режим відкриває ресурси, JSON-специфікацію й протокол перевірки. Обидва режими проходять однаковий backend preflight.','Guided mode shows the main fields but this build does not automatically choose scientific parameters. Advanced mode shows resources, the JSON specification, and the validation protocol. Both modes use the same backend preflight.');
     if(persist)persistConfiguration();
   }
   function methodFromForm() {
@@ -653,6 +654,7 @@
         ? (base.session_only?window.sarvexT('ArcGIS ключ доступний лише в поточному сеансі.','ArcGIS key is available for this session only.'):window.sarvexT('ArcGIS ключ є у Windows Credential Manager.','ArcGIS key is stored in Windows Credential Manager.'))
         : window.sarvexT('Картографічний ключ не налаштований. Схематична підкладка OpenStreetMap доступна без ключа.','Map key is not configured. The OpenStreetMap street basemap is available without a key.');
       $('map-basemap-satellite').hidden=!base.configured;
+      $('map-basemap-satellite-labels').hidden=!base.configured;
       const oauth=data.browser_oauth||{};
       const oauthReason=oauth.reason==='Earthdata application client registration and redirect URI are not configured in this build.'
         ? window.sarvexT('У цій збірці не налаштовано реєстрацію застосунку Earthdata та redirect URI.','Earthdata application client registration and redirect URI are not configured in this build.')
@@ -691,12 +693,12 @@
     const key=$('basemap-api-key').value;
     if(!key){$('basemap-status').textContent=window.sarvexT('Введіть ArcGIS API key.','Enter an ArcGIS API key.');return;}
     const button=$('basemap-save');button.disabled=true;
-    try {const result=await api('/api/settings/basemap/connect',{key,persistence:persistenceChoice('basemap-persistence')});$('basemap-api-key').value='';$('basemap-status').textContent=`${window.sarvexT('Підключено стиль','Connected style')} ${result.style}. ${result.attribution}`;await loadCredentialSettings();}
+    try {const result=await api('/api/settings/basemap/connect',{key,persistence:persistenceChoice('basemap-persistence')});$('basemap-api-key').value='';$('basemap-status').textContent=window.sarvexT('Підключено супутник і супутник із підписами.','Satellite and satellite-with-labels styles are connected.');await loadCredentialSettings();}
     catch(error){$('basemap-status').textContent=`${window.sarvexT('Не вдалося підключити підкладку','Could not connect basemap')}: ${errorText(error)}`;}
     finally {button.disabled=false;}
   };
   $('basemap-clear').onclick=async()=>{
-    try {await api('/api/settings/basemap/disconnect',{});await loadCredentialSettings();window.sarvexMapSetBasemap?.('street');}
+    try {await api('/api/settings/basemap/disconnect',{});await loadCredentialSettings();}
     catch(error){$('basemap-status').textContent=`${window.sarvexT('Не вдалося видалити ключ','Could not remove key')}: ${errorText(error)}`;}
   };
   $('browser-login-info').onclick=loadCredentialSettings;

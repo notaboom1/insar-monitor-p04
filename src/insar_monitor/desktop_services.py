@@ -10,6 +10,8 @@ EARTHDATA_OAUTH_URL = "https://urs.earthdata.nasa.gov/oauth/tokens/user"
 ARCGIS_BASE = "https://static-map-tiles-api.arcgis.com/arcgis/rest/services/static-basemap-tiles-service/v1"
 ARCGIS_HYBRID_METADATA = ARCGIS_BASE + "/open/hybrid/detail/static"
 ARCGIS_HYBRID_TILE = ARCGIS_BASE + "/open/hybrid/detail/static/tile"
+ARCGIS_IMAGERY_METADATA = "https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer"
+ARCGIS_IMAGERY_TILE = ARCGIS_IMAGERY_METADATA + "/tile"
 MAX_TILE_BYTES = 2 * 1024**2
 MAX_METADATA_BYTES = 512 * 1024
 
@@ -57,41 +59,56 @@ def test_earthdata_token(token: str) -> dict[str, object]:
 
 def basemap_metadata(api_key: str) -> dict[str, object]:
     timeout = httpx.Timeout(15.0, connect=5.0)
+    headers = {"Authorization": "Bearer " + api_key, "Accept": "application/json"}
     try:
         with httpx.Client(timeout=timeout, follow_redirects=False, trust_env=True) as client:
-            response = client.get(ARCGIS_HYBRID_METADATA, params={"f": "json"},
-                                  headers={"Authorization": "Bearer " + api_key, "Accept": "application/json"})
+            imagery_response = client.get(ARCGIS_IMAGERY_METADATA, params={"f": "json"}, headers=headers)
+            hybrid_response = client.get(ARCGIS_HYBRID_METADATA, params={"f": "json"}, headers=headers)
     except httpx.HTTPError:
         raise UpstreamServiceError("ARCGIS_UNAVAILABLE",
-                                   "Could not reach ArcGIS Static Basemap Tiles. Check the network and try again") from None
-    if response.status_code in (401, 403):
-        raise UpstreamServiceError("ARCGIS_KEY_REJECTED",
-                                   "ArcGIS rejected this key or it lacks Static Basemap Tiles access", 422)
-    if not 200 <= response.status_code < 300:
-        raise UpstreamServiceError("ARCGIS_CHECK_FAILED",
-                                   f"ArcGIS basemap check failed (HTTP {response.status_code})")
-    if len(response.content) > MAX_METADATA_BYTES:
-        raise UpstreamServiceError("ARCGIS_METADATA_TOO_LARGE", "ArcGIS style metadata exceeded its size limit")
-    try:
-        payload = response.json()
-    except (json.JSONDecodeError, ValueError):
-        raise UpstreamServiceError("ARCGIS_METADATA_INVALID", "ArcGIS returned invalid style metadata") from None
-    if not isinstance(payload, dict) or payload.get("error"):
-        raise UpstreamServiceError("ARCGIS_METADATA_INVALID", "ArcGIS returned invalid style metadata")
-    attribution = payload.get("copyrightText")
-    if not isinstance(attribution, str) or not attribution.strip():
-        attribution = "Map data © OpenStreetMap contributors, Microsoft, Esri Community Maps contributors; map layer by Esri"
-    return {"status": "ARCGIS_BASEMAP_AVAILABLE", "style": "open/hybrid/detail",
-            "attribution": attribution[:2000]}
+                                   "Could not reach ArcGIS basemap services. Check the network and try again") from None
+    styles = {}
+    for name, response, expected_size, style_name in (
+        ("satellite", imagery_response, 256, "World_Imagery"),
+        ("satellite-labels", hybrid_response, 512, "open/hybrid/detail"),
+    ):
+        if response.status_code in (401, 403):
+            raise UpstreamServiceError("ARCGIS_KEY_REJECTED",
+                                       "ArcGIS rejected this key or its basemap tile privilege", 422)
+        if not 200 <= response.status_code < 300:
+            raise UpstreamServiceError("ARCGIS_CHECK_FAILED",
+                                       f"ArcGIS basemap metadata failed (HTTP {response.status_code})")
+        if len(response.content) > MAX_METADATA_BYTES:
+            raise UpstreamServiceError("ARCGIS_METADATA_TOO_LARGE", "ArcGIS basemap metadata exceeded its size limit")
+        try:
+            payload = response.json()
+        except (json.JSONDecodeError, ValueError):
+            raise UpstreamServiceError("ARCGIS_METADATA_INVALID", "ArcGIS returned invalid basemap metadata") from None
+        if not isinstance(payload, dict) or payload.get("error"):
+            raise UpstreamServiceError("ARCGIS_METADATA_INVALID", "ArcGIS returned invalid basemap metadata")
+        tile_info = payload.get("tileInfo")
+        tile_size = tile_info.get("rows") if isinstance(tile_info, dict) else expected_size
+        if type(tile_size) is not int or tile_size != expected_size:
+            raise UpstreamServiceError("ARCGIS_TILING_UNSUPPORTED", "ArcGIS returned an unsupported tile scheme")
+        attribution = payload.get("copyrightText") or payload.get("attribution")
+        if not isinstance(attribution, str) or not attribution.strip():
+            raise UpstreamServiceError("ARCGIS_ATTRIBUTION_MISSING", "ArcGIS basemap metadata did not include attribution")
+        styles[name] = {"style": style_name, "tile_size": tile_size,
+                        "attribution": attribution[:2000]}
+    return {"status": "ARCGIS_BASEMAP_AVAILABLE", "styles": styles}
 
 
-def basemap_tile(api_key: str, level: int, row: int, column: int) -> bytes:
-    if any(type(value) is not int for value in (level, row, column)) or not 0 <= level <= 21:
+def basemap_tile(api_key: str, style: str, level: int, row: int, column: int) -> bytes:
+    if style not in {"satellite", "satellite-labels"}:
+        raise UpstreamServiceError("BASEMAP_STYLE_INVALID", "Basemap style is not supported", 400)
+    maximum_level = 23 if style == "satellite" else 22
+    if any(type(value) is not int for value in (level, row, column)) or not 0 <= level <= maximum_level:
         raise UpstreamServiceError("TILE_COORDINATE_INVALID", "Basemap tile coordinates are outside their valid range", 400)
     limit = 2 ** level
     if not 0 <= row < limit or not 0 <= column < limit:
         raise UpstreamServiceError("TILE_COORDINATE_INVALID", "Basemap tile coordinates are outside their valid range", 400)
-    url = f"{ARCGIS_HYBRID_TILE}/{level}/{row}/{column}"
+    tile_root = ARCGIS_IMAGERY_TILE if style == "satellite" else ARCGIS_HYBRID_TILE
+    url = f"{tile_root}/{level}/{row}/{column}"
     timeout = httpx.Timeout(15.0, connect=5.0)
     try:
         with httpx.Client(timeout=timeout, follow_redirects=False, trust_env=True) as client:
