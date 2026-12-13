@@ -2133,3 +2133,20 @@ with the historical closeout ledger. See `docs/REVIEW_PROGRESS.md` and
   reference route, not the candidate engine. The metadata-only fixture is not a
   reference product; no comparison was run and scientific readiness remains
   `NOT_VALIDATED`.
+
+### SARVEX design-kit continuation — 2026-12-13
+
+- [x] Add ArcGIS World Imagery and hybrid-with-labels map modes through the local
+  backend proxy; persist the selected map mode with its project.
+- [x] Apply the requested design-kit workflow and keep local project data isolated.
+- [x] Focused desktop/service/project suite: **16 passed**; JavaScript syntax and
+  `git diff --check` pass. UI smoke used local tile fixtures only.
+- [ ] Implement and validate the scientific recommender for guided mode. Until then,
+  the UI states that scientific parameters are not chosen automatically and stores
+  no generated `automatic_decisions` record.
+- [ ] Configure Earthdata OAuth app registration/redirect URI and verify the required
+  `asf-urs` cookie flow with the private ASF runtime.
+- [ ] Build and accept Portable/Setup for the current source revision. This checkout
+  currently has a wheel only; local installer/compiler tools were unavailable.
+- [ ] Scientific acceptance remains `NOT_VALIDATED`; no real SAR data were processed.
+  Details: `reports/sarvex-design-kit-resume-2026-12-13/SARVEX_DESIGN_KIT_CLOSEOUT_20261213_UK.md`.
