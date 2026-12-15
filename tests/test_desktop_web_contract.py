@@ -61,3 +61,38 @@ def test_desktop_asf_handoff_and_esd_form_contracts():
     assert "'/api/asf-stacks/'+jobId+'/guidance?method='" in app
     assert "sarvex-parameter-decisions/2" in app
     assert "sarvex-user-guidance/1.0.0" in app
+
+
+def test_sarvex_project_workspace_contract():
+    web = ROOT / "src" / "insar_monitor" / "desktop_web"
+    index = (web / "index.html").read_text(encoding="utf-8")
+    workflow = (web / "project-workflow.js").read_text(encoding="utf-8")
+    workspace = (web / "workspace.js").read_text(encoding="utf-8")
+
+    for text in ("Проєкти", "Створити проєкт", "Відкрити проєкт"):
+        assert text in index
+    assert "Проєкт відкрито." in workflow
+    assert '/assets/workspace.css' in index
+    assert '/assets/workspace.js' in index
+    layout_css = (web / "workspace.css").read_text(encoding="utf-8")
+    assert "overflow: auto;" in layout_css
+    assert "flex: 1 0 clamp(330px" in layout_css
+    assert ".asf-stack-panel > :not(.discovery-grid) { flex-shrink: 0; }" in layout_css
+    for stage in ("data", "method", "processing", "results"):
+        assert f'data-project-stage="{stage}"' in index
+    for splitter in ("workspace-stage-splitter", "workspace-data-splitter",
+                     "workspace-right-splitter", "workspace-bottom-splitter"):
+        assert f'id="{splitter}"' in index
+    assert 'id="results-bottom-panel"' in index
+    for pane in ("table", "quality", "log", "artifacts", "reports", "fusion"):
+        assert f'data-results-pane="{pane}"' in index
+        assert f'data-results-pane-body="{pane}"' in index
+    assert 'storageKey = id => `sarvex-workspace-v1:' in workspace
+    assert 'window.addEventListener(\'sarvex-stage-change\'' in workspace
+    for splitter, kind in (("workspace-stage-splitter", "stage"),
+                           ("workspace-data-splitter", "data"),
+                           ("workspace-right-splitter", "inspector"),
+                           ("workspace-bottom-splitter", "bottom")):
+        tag = index[index.index(f'id="{splitter}"'):].split(">", 1)[0]
+        assert f'data-resize="{kind}"' in tag
+    assert 'moveResultsPanels();' in workspace

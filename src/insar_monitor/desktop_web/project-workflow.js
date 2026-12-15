@@ -485,11 +485,13 @@
     if(left)left.hidden=stage==='results';
     if(right)right.hidden=stage==='method';
     if(compose)compose.hidden=stage==='results';
-    if(jobs)jobs.hidden=stage==='method'||stage==='results';
+    if(jobs)jobs.hidden=stage==='method';
     if(comparison)comparison.hidden=stage!=='results';
     if(viewer)viewer.hidden=stage!=='results';
     if(report)report.hidden=stage!=='results';
     workspace.classList.toggle('workflow-single',stage==='method'||stage==='results');
+    window.sarvexWorkspaceSetProject?.(state.project?.project?.id);
+    window.sarvexWorkspaceSetStage?.(stage);
     for(const b of document.querySelectorAll('[data-project-stage]')){
       b.classList.toggle('active',b.dataset.projectStage===stage);
       b.setAttribute('aria-current',b.dataset.projectStage===stage?'step':'false');
@@ -517,8 +519,17 @@
     if(stage==='results'){
       window.sarvexResultMap?.setView(state.project.project.map_view);
       const completed=(state.project.runs||[]).filter(item=>item.state==='COMPLETED').sort((a,b)=>(a.created_utc||'').localeCompare(b.created_utc||''));
-      const latest=completed[completed.length-1];
-      if(latest)try{await window.sarvexShowJob?.(latest.id);}catch(error){appNotice(`Останній завершений запуск є, але його результат не вдалося відкрити: ${error.message}`,true);}
+      const latestProduct=[...completed].reverse().find(item=>Array.isArray(item.result?.products)&&item.result.products.length);
+      const latest=latestProduct||completed[completed.length-1];
+      const saved=window.sarvexWorkspaceGetResultSelection?.();
+      const existingId=window.sarvexViewedJobId?.();
+      const validIds=new Set(completed.map(item=>item.id));
+      const targetId=saved?.jobId&&validIds.has(saved.jobId)?saved.jobId:
+        existingId&&validIds.has(existingId)?existingId:latest?.id;
+      if(targetId)try{
+        if(existingId!==targetId)await window.sarvexShowJob?.(targetId);
+        if(saved?.jobId===targetId&&saved.query&&window.sarvexCurrentObservationQuery?.()!==saved.query)await window.sarvexRestoreResultSelection?.(saved.query);
+      }catch(error){appNotice(`Завершений запуск є, але його результат не вдалося відкрити: ${error.message}`,true);}
       if(state.project.summary?.results_freshness==='STALE')appNotice('Входи проєкту змінилися після збережених результатів. Їх відкрито для перегляду; повторний запуск не створювався.');
       else if(state.project.summary?.results_freshness==='UNKNOWN')appNotice('Є завершені результати без збереженого знімка входів, тому їхню актуальність визначити неможливо.');
     }
@@ -526,10 +537,11 @@
   function setWorkflowNavActive(screen){
     for(const button of document.querySelectorAll('[data-workflow-screen]')){
       const active=button.dataset.workflowScreen===screen;
-      button.classList.toggle('active',active);button.setAttribute('aria-current',active?'page':'false');
+      const parentActive=STAGES.includes(screen)?false:screen!=='about'&&STAGES.includes('results')&&['result-map','analysis','comparison','artifacts','reports','logs','fusion'].includes(screen)&&button.dataset.workflowScreen==='results';
+      button.classList.toggle('active',active||parentActive);button.setAttribute('aria-current',active?(button.classList.contains('stage-nav')?'step':'page'):'false');
     }
   }
-  function showSpecialPanel(title,subtitle){
+  function showSpecialPanel(title,subtitle,resultPane=null){
     const panel=$('workflow-screen-panel');panel.replaceChildren();
     if(document.documentElement.dataset.language==='en'){
       const titles={'Артефакти':'Artifacts','Звіти й експорт':'Reports and exports','Про SARVEX':'About SARVEX',
@@ -541,8 +553,9 @@
       title=titles[title]||title;subtitle=subtitles[subtitle]||subtitle;
     }
     const header=make('div','screen-panel-heading');header.append(make('p','eyebrow','SARVEX · ЛОКАЛЬНИЙ ПРОЄКТ'),make('h1','',title),make('p','hint',subtitle));
-    panel.append(header);$('asf-stack-panel').hidden=true;document.querySelector('.workspace').hidden=true;
-    document.querySelector('.intro').hidden=true;panel.hidden=false;
+    panel.append(header);$('asf-stack-panel').hidden=true;document.querySelector('.intro').hidden=true;panel.hidden=false;
+    if(resultPane){const target=$(`results-${resultPane}-pane`);if(target)target.append(panel);window.sarvexWorkspaceSetPane?.(resultPane);$('results-bottom-panel').hidden=false;}
+    else {const home=$('home');home.insertBefore(panel,$('asf-stack-panel'));document.querySelector('.workspace').hidden=true;window.sarvexWorkspaceSetStage?.('about');}
   }
   async function renderArtifacts(){
     const panel=$('workflow-screen-panel');panel.append(make('p','hint','Локальні записи черги та перевірені вихідні артефакти. Список формується з фактичних job records; елементи не змінюються.'));
@@ -574,7 +587,7 @@
   async function renderReports(){
     const panel=$('workflow-screen-panel');panel.append(make('p','hint','Доступні лише експорти, які має чинний backend. Невбудовані PDF, GeoTIFF і GeoJSON тут не імітуються.'));
     const csv=make('section','report-action');csv.append(make('h2','', 'CSV часового ряду вибраної точки'),make('p','fine','Доступний після вибору точки в реальному результаті; файл містить дані та одиниці з відповідного observation endpoint.'));
-    const exportButton=make('button','secondary','Відкрити результат і вибрати точку');exportButton.type='button';exportButton.onclick=()=>setStage('results');csv.append(exportButton);panel.append(csv);
+    const exportButton=make('button','secondary','Відкрити результат і вибрати точку');exportButton.type='button';exportButton.onclick=()=>showScreen('result-map');csv.append(exportButton);panel.append(csv);
     const comparison=make('section','report-action');comparison.append(make('h2','', 'Звіт числового порівняння'),make('p','fine','Реальний JSON report створюється для завершеної comparison job і не встановлює наукове приймання.'));
     const open=make('button','secondary','Перейти до контролю якості');open.type='button';open.onclick=()=>showScreen('comparison');comparison.append(open);panel.append(comparison);
     try{
@@ -599,24 +612,23 @@
   async function showScreen(screen){
     if(!state.project)return;
     if(STAGES.includes(screen)){await setStage(screen);return;}
-    if(screen==='comparison'){
-      await setStage('results');setWorkflowNavActive('comparison');$('comparison-panel').scrollIntoView({behavior:'smooth',block:'start'});return;
-    }
-    if(screen==='logs'){
-      await setStage('processing');setWorkflowNavActive('logs');$('log').scrollIntoView({behavior:'smooth',block:'center'});return;
+    if(['result-map','analysis','comparison','artifacts','reports','logs','fusion'].includes(screen)){
+      await setStage('results');state.screen=screen;setWorkflowNavActive(screen);
+      if(['result-map','analysis'].includes(screen)){window.sarvexWorkspaceSetPane?.('table');return;}
+      if(screen==='comparison'){window.sarvexWorkspaceSetPane?.('quality');return;}
+      if(screen==='logs'){window.sarvexWorkspaceSetPane?.('log');return;}
+      if(screen==='artifacts'){showSpecialPanel('Файли результату','Файли, перевірені метадані та походження запусків.','artifacts');await renderArtifacts();return;}
+      if(screen==='reports'){showSpecialPanel('Звіти й експорт','Перегляд доступних локальних звітів та наявних форматів експорту.','reports');await renderReports();return;}
+      if(screen==='fusion'){
+        showSpecialPanel('Комбінація геометрій LOS → E/U','Сторінка доступна для перегляду; розрахунок Fusion у цій збірці заблоковано.','fusion');
+        $('workflow-screen-panel').append(make('div','capability-blocked','Цей Desktop build не надає інтегрованого backend endpoint і контракту результату для об’єднання ASC/DESC LOS у E/U. Тому SARVEX не рахує й не показує синтетичний Fusion результат. Потрібні узгодження геометрії, часу, опорного нуля, невизначеності, rank/condition checks і окремий приймальний контракт.'));
+        return;
+      }
     }
     state.screen=screen;setWorkflowNavActive(screen);$('asf-stack-panel').hidden=true;
     document.querySelector('.workspace').hidden=true;document.querySelector('.intro').hidden=true;
     const panel=$('workflow-screen-panel');panel.hidden=false;
-    if(screen==='artifacts'){showSpecialPanel('Артефакти','Файли, перевірені метадані та походження запусків.');await renderArtifacts();}
-    else if(screen==='reports'){showSpecialPanel('Звіти й експорт','Перегляд доступних локальних звітів та наявних форматів експорту.');await renderReports();}
-    else if(screen==='about'){showSpecialPanel('Про SARVEX','Версія, профіль і доступність компонентів із фактичного API.');await renderAbout();}
-    else if(screen==='fusion'){
-      showSpecialPanel('Комбінація геометрій LOS → E/U','Сторінка доступна для перегляду; розрахунок Fusion у цій збірці заблоковано.');
-      panel.append(make('div','capability-blocked',
-        'Цей Desktop build не надає інтегрованого backend endpoint і контракту результату для об’єднання ASC/DESC LOS у E/U. Тому SARVEX не рахує й не показує синтетичний Fusion результат. Потрібні узгодження геометрії, часу, опорного нуля, невизначеності, rank/condition checks і окремий приймальний контракт.'));
-      const back=make('button','secondary','До карти результатів');back.type='button';back.onclick=()=>setStage('results');panel.append(back);
-    }
+    if(screen==='about'){showSpecialPanel('Про SARVEX','Версія, профіль і доступність компонентів із фактичного API.');await renderAbout();}
   }
   function resumeStage(payload) {
     const project=payload?.project||{},runs=Array.isArray(payload?.runs)?payload.runs:[];
@@ -901,7 +913,7 @@
       return;
     }
     ++state.generation;
-    state.project=null;state.pending={};window.sarvexActiveProjectId=null;
+    state.project=null;state.pending={};window.sarvexActiveProjectId=null;window.sarvexWorkspaceSetProject?.(null);
     $('active-project-header').hidden=true;document.querySelector('.app-shell').hidden=true;$('project-home').hidden=false;
     loadProjects();
   }

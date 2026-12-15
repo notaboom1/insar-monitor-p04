@@ -124,7 +124,7 @@ def test_project_api_round_trips_view_search_and_user_mode(tmp_path):
             created = client.post("/api/projects", headers=headers,
                                   json={"name": "Київський проєкт", "parent_directory": str(parent)})
             assert created.status_code == 201, created.text
-            assert created.json()["project"]["map_view"]["basemap"] == "satellite"
+            assert created.json()["project"]["map_view"]["basemap"] == "satellite-labels"
             project_id = created.json()["project"]["id"]
             updated = client.put(f"/api/projects/{project_id}", headers=headers, json={
                 "revision": 1,

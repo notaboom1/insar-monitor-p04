@@ -1,6 +1,6 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const state = {jobs:[], viewedJobId:null, viewedProduct:0, viewSnapshot:null, viewGeneration:0, productRequest:0, pixelRequest:0, mapSnapshot:null, map:null, mapTransform:null, selectedObservation:null, logJobId:null, logRequest:0, acquisitions:[], browserSelect:null, directory:'', stopped:false, queueFailed:false, asfStackPreview:null, asfBurstPreview:null, asfSearchQueryKey:null, generatedAsfPlan:false, asfRuntime:null, guidance:null, guidanceApplied:{}, psGuidance:null, psGuidanceApplied:{}, safeGuidance:null, safeGuidanceApplied:{}, decisionTouched:new Set(), guidanceInputSignature:null, psGuidanceSignature:null, safeGuidanceSignature:null};
+const state = {jobs:[], viewedJobId:null, viewedProduct:0, viewSnapshot:null, viewGeneration:0, productRequest:0, pixelRequest:0, mapSnapshot:null, map:null, mapTransform:null, selectedObservation:null,selectedPoint:null,chartLayout:null, logJobId:null, logRequest:0, acquisitions:[], browserSelect:null, directory:'', stopped:false, queueFailed:false, asfStackPreview:null, asfBurstPreview:null, asfSearchQueryKey:null, generatedAsfPlan:false, asfRuntime:null, guidance:null, guidanceApplied:{}, psGuidance:null, psGuidanceApplied:{}, safeGuidance:null, safeGuidanceApplied:{}, decisionTouched:new Set(), guidanceInputSignature:null, psGuidanceSignature:null, safeGuidanceSignature:null};
 const GUIDANCE_POLICY_VERSION='sarvex-user-guidance/1.0.0';
 const labels = {QUEUED:'У черзі',RUNNING:'Виконується',CANCELLING:'Зупиняється',COMPLETED:'Завершено',FAILED:'Помилка',CANCELLED:'Скасовано',INTERRUPTED:'Перервано'};
 const appText=(uk,en)=>window.sarvexT?.(uk,en)??uk;
@@ -417,22 +417,196 @@ $('comparison-candidate').onchange=updateComparisonSelections;$('comparison-refe
 $('comparison-reference-descriptor').oninput=updateComparisonSelections;$('comparison-sbas-reference-descriptor').oninput=updateComparisonSelections;
 $('validation-plan-input').oninput=()=>{$('validation-plan-input').dataset.autofill='';};$('refresh-validation-plan').onclick=()=>refreshValidationPlan(true);
 $('submit-comparison').onclick=async()=>{const button=$('submit-comparison');button.disabled=true;try{const selected=value=>{const [job_id,index]=value.split(':');return {job_id,product_index:Number(index)};};if(!$('comparison-candidate').value||!$('comparison-reference').value)throw new Error('Оберіть completed candidate та reference.');const referenceValue=$('comparison-reference').value;const reference=referenceValue==='independent_ps_reference'?JSON.parse($('comparison-reference-descriptor').value):referenceValue==='external_sbas_reference'?JSON.parse($('comparison-sbas-reference-descriptor').value):selected(referenceValue);const policy=JSON.parse($('comparison-policy').value),plan=JSON.parse($('comparison-plan').value);await api('/api/comparisons',{candidate:selected($('comparison-candidate').value),reference,policy,plan,project_id:window.sarvexActiveProjectId||undefined});message('Порівняння додано до локальної черги.');await refresh();}catch(e){message(e.message,true);}finally{updateComparisonSelections();}};
-async function selectLog(jobId){state.logJobId=jobId;await refreshLog();}
+async function selectLog(jobId){state.logJobId=jobId;if(window.sarvexWorkspaceGetStage?.()==='results')window.sarvexWorkspaceSetPane?.('log');else window.dispatchEvent(new CustomEvent('sarvex-open-results-pane',{detail:{pane:'log'}}));await refreshLog();}
 async function refreshLog(){const jobId=state.logJobId;if(!jobId)return;const request=++state.logRequest;const data=await api(`/api/jobs/${jobId}/log`);if(state.logJobId!==jobId||state.logRequest!==request)return;$('log').textContent=data.text||'Повідомлень у журналі поки немає.';}
-async function selectJob(job){const products=job.result.products;const snapshot={jobId:job.id,productIndex:0,generation:++state.viewGeneration};state.viewedJobId=job.id;state.viewedProduct=0;state.viewSnapshot=snapshot;state.pixelRequest++;state.mapSnapshot=null;state.map=null;state.mapTransform=null;state.selectedObservation=null;$('export-observation').hidden=true;$('product-select').hidden=products.length<=1;$('product-select').replaceChildren(...products.map((p,i)=>{const e=element('option',`${p.kind.toUpperCase()} · ${p.directory}`);e.value=i;return e;}));$('viewer-empty').hidden=true;$('viewer-content').hidden=false;$('result-metadata').textContent='Завантаження перевіреного результату…';$('pixel-summary').textContent='Виберіть точку на карті.';drawMap();drawChart(null);await loadProduct(snapshot);}
-window.sarvexShowJob=async jobId=>{const job=state.jobs.find(item=>item.id===jobId);if(!job)throw new Error('Запуск проєкту ще не завантажений у чергу.');if(job.kind==='asf_stack'&&job.result?.asf_stack_report)return viewAsfStackReport(jobId);if(job.kind==='asf_burst'&&job.result?.asf_burst_report)return viewAsfBurstReport(jobId);if(job.kind==='comparison'&&job.result?.comparison_report)return viewComparisonReport(jobId);if(job.state==='COMPLETED'&&job.result?.products?.length)return selectJob(job);throw new Error('Вибраний запуск не має готового результату для перегляду.');};
-$('product-select').onchange=()=>{if(!state.viewSnapshot)return;const snapshot={jobId:state.viewSnapshot.jobId,productIndex:Number($('product-select').value),generation:++state.viewGeneration};state.viewedJobId=snapshot.jobId;state.viewedProduct=snapshot.productIndex;state.viewSnapshot=snapshot;state.pixelRequest++;state.mapSnapshot=null;state.map=null;state.mapTransform=null;state.selectedObservation=null;$('export-observation').hidden=true;$('result-metadata').textContent='Завантаження перевіреного результату…';$('pixel-summary').textContent='Виберіть точку на карті.';drawMap();drawChart(null);loadProduct(snapshot).catch(e=>message(e.message,true));};
-async function loadProduct(snapshot=state.viewSnapshot){if(!snapshot)return;const request=++state.productRequest;const data=await api(`/api/jobs/${snapshot.jobId}/map?product_index=${snapshot.productIndex}`);if(state.viewSnapshot!==snapshot||state.productRequest!==request)return;state.map=data;state.mapSnapshot=snapshot;$('viewer-empty').hidden=true;$('viewer-content').hidden=false;$('result-title').textContent=data.kind==='raster'?(data.coordinates==='geographic_grid'?'Швидкість LOS · зведена географічна сітка':'Швидкість LOS на радарній сітці'):'Швидкість LOS у вибраних PS-точках';$('result-subtitle').textContent=data.kind==='raster'?`${data.full_shape[0]} × ${data.full_shape[1]} · ${data.coordinate_reference||'radar grid'} · крок попереднього перегляду ${data.step}`:`${data.total_points} точок · крок попереднього перегляду ${data.step}`;$('result-metadata').textContent=JSON.stringify(data.metadata,null,2);$('pixel-summary').textContent='Виберіть точку на карті.';drawMap();drawChart(null);}
-function color(value,limit){const t=Math.max(-1,Math.min(1,value/limit));const a=t<0?[42,120,154]:[244,245,220];const b=t<0?[244,245,220]:[185,78,55];const f=t<0?t+1:t;return a.map((v,i)=>Math.round(v+(b[i]-v)*f));}
-function drawMap(){const canvas=$('map'),ctx=canvas.getContext('2d');const d=state.map;const geo=window.sarvexResultMap?.setProduct(d);ctx.clearRect(0,0,canvas.width,canvas.height);if(!d){state.mapTransform=null;return;}const values=d.kind==='raster'?d.values_mm_year.flat():d.values_mm_year;const finite=values.filter(x=>typeof x==='number'&&Number.isFinite(x)).map(Math.abs).sort((a,b)=>a-b);const limit=finite.length?Math.max(1e-6,finite[Math.min(finite.length-1,Math.floor(finite.length*.98))]):1;$('scale-low').textContent=format(-limit);$('scale-high').textContent=format(limit);
- if(d.kind==='raster'&&geo&&d.grid_transform){const g=d.grid_transform,step=d.step||1,rows=d.values_mm_year.length,columns=rows?d.values_mm_year[0].length:0;state.mapTransform={kind:'geographic',rows,columns,step};if(window.sarvexResultMap?.layerVisible?.()!==false){ctx.globalAlpha=window.sarvexResultMap?.opacity?.()??1;for(let row=0;row<rows;row++)for(let column=0;column<columns;column++){const value=d.values_mm_year[row][column];if(value===null||!Number.isFinite(value))continue;const lon0=g.west+column*step*g.x_step,lon1=lon0+step*g.x_step,lat0=g.north+row*step*g.y_step,lat1=lat0+step*g.y_step;const points=[[lon0,lat0],[lon1,lat0],[lon1,lat1],[lon0,lat1]].map(([lon,lat])=>window.sarvexResultMap.project(lon,lat));if(points.some(point=>!point))continue;ctx.fillStyle=`rgb(${color(value,limit).join(',')})`;ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);for(const point of points.slice(1))ctx.lineTo(point.x,point.y);ctx.closePath();ctx.fill();}ctx.globalAlpha=1;}return;}
-ctx.fillStyle='#192a26';ctx.fillRect(0,0,canvas.width,canvas.height);if(d.kind==='raster'){const h=d.values_mm_year.length,w=d.values_mm_year[0].length;const scale=Math.min((canvas.width-30)/w,(canvas.height-30)/h);const ox=(canvas.width-w*scale)/2,oy=(canvas.height-h*scale)/2;const image=ctx.createImageData(w,h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const value=d.values_mm_year[y][x],i=(y*w+x)*4;const c=value===null?[25,42,38]:color(value,limit);image.data.set([...c,255],i);}const off=document.createElement('canvas');off.width=w;off.height=h;off.getContext('2d').putImageData(image,0,0);ctx.imageSmoothingEnabled=false;ctx.drawImage(off,ox,oy,w*scale,h*scale);state.mapTransform={kind:'raster',ox,oy,scale,w,h};}
- else {const xs=d.xy_m.map(x=>x[0]),ys=d.xy_m.map(x=>x[1]);const xmin=Math.min(...xs),xmax=Math.max(...xs),ymin=Math.min(...ys),ymax=Math.max(...ys);const scale=Math.min((canvas.width-40)/Math.max(1,xmax-xmin),(canvas.height-40)/Math.max(1,ymax-ymin));const points=d.xy_m.map(p=>[20+(p[0]-xmin)*scale,canvas.height-20-(p[1]-ymin)*scale]);points.forEach((p,i)=>{if(d.values_mm_year[i]===null)return;ctx.fillStyle=`rgb(${color(d.values_mm_year[i],limit).join(',')})`;ctx.beginPath();ctx.arc(p[0],p[1],2.5,0,Math.PI*2);ctx.fill();});state.mapTransform={kind:'points',points};}
+function dispatchResultSelection(){
+ const snapshot=state.viewSnapshot,selected=state.selectedObservation;
+ window.dispatchEvent(new CustomEvent('sarvex-result-selection',{detail:{jobId:snapshot?.jobId||null,productIndex:snapshot?.productIndex??0,query:selected?.query||null}}));
 }
- window.sarvexAppRedrawMap=drawMap;
-$('map').onclick=async event=>{try{const snapshot=state.viewSnapshot,d=state.map,t=state.mapTransform;if(!snapshot||snapshot!==state.mapSnapshot||!d||!t)return;const request=++state.pixelRequest;const rect=$('map').getBoundingClientRect();const x=(event.clientX-rect.left)*$('map').width/rect.width,y=(event.clientY-rect.top)*$('map').height/rect.height;let query=`product_index=${snapshot.productIndex}`;if(t.kind==='geographic'){const cell=window.sarvexResultMap?.hitTest(x,y);if(!cell)return;query+=`&row=${cell.row}&column=${cell.column}`;}else if(t.kind==='raster'){const column=Math.floor((x-t.ox)/t.scale),row=Math.floor((y-t.oy)/t.scale);if(column<0||row<0||column>=t.w||row>=t.h)return;query+=`&row=${row*d.step}&column=${column*d.step}`;}else{let nearest=-1,best=400;t.points.forEach((p,i)=>{const distance=(p[0]-x)**2+(p[1]-y)**2;if(distance<best){best=distance;nearest=i;}});if(nearest<0)return;query+=`&point_index=${d.point_indices[nearest]}`;}const point=await api(`/api/jobs/${snapshot.jobId}/pixel?${query}`);if(state.viewSnapshot!==snapshot||state.mapSnapshot!==snapshot||state.pixelRequest!==request)return;state.selectedObservation={jobId:snapshot.jobId,query};$('export-observation').hidden=false;$('pixel-summary').textContent=(point.point_id!==undefined?`PS ${point.point_id}`:`Рядок ${point.row}, стовпець ${point.column}`)+` · ${format(point.velocity_mm_year,3)} мм/рік · σ: ${format(point.velocity_std_mm_year,3)}`;drawChart(point);}catch(e){message(e.message,true);}};
-function drawChart(point){const canvas=$('chart'),ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);if(!point)return;const data=point.displacement_mm.map((v,i)=>({x:new Date(point.dates[i]).getTime(),y:v,s:point.std_mm?point.std_mm[i]:null}));const finite=data.filter(p=>typeof p.y==='number'&&Number.isFinite(p.y));if(!finite.length){ctx.fillStyle='#829086';ctx.font='12px Segoe UI';ctx.fillText('У цій точці немає визначеного часового ряду.',30,100);return;}const left=56,right=canvas.width-20,top=18,bottom=canvas.height-34;const minX=Math.min(...data.map(p=>p.x)),maxX=Math.max(...data.map(p=>p.x));let minY=Math.min(0,...finite.map(p=>p.y-(p.s??0))),maxY=Math.max(0,...finite.map(p=>p.y+(p.s??0)));const margin=Math.max(.01,(maxY-minY)*.12);minY-=margin;maxY+=margin;const px=x=>left+(x-minX)/Math.max(1,maxX-minX)*(right-left),py=y=>bottom-(y-minY)/(maxY-minY)*(bottom-top);ctx.font='10px Segoe UI';ctx.lineWidth=1;for(let i=0;i<=4;i++){const value=minY+(maxY-minY)*i/4;ctx.strokeStyle='#e8eeea';ctx.beginPath();ctx.moveTo(left,py(value));ctx.lineTo(right,py(value));ctx.stroke();ctx.fillStyle='#778a7e';ctx.fillText(value.toFixed(2),5,py(value)+3);}ctx.fillText('LOS, мм',5,12);for(const i of [0,Math.floor(data.length/2),data.length-1]){ctx.fillStyle='#778a7e';ctx.fillText(point.dates[i].slice(0,10),Math.min(right-55,Math.max(left-15,px(data[i].x)-25)),bottom+22);}ctx.strokeStyle='#176a4b';ctx.lineWidth=1.5;ctx.beginPath();let drawing=false;for(const p of data){if(p.y===null){drawing=false;continue;}if(drawing)ctx.lineTo(px(p.x),py(p.y));else ctx.moveTo(px(p.x),py(p.y));drawing=true;}ctx.stroke();for(const p of finite){if(p.s!==null&&p.s>0){ctx.strokeStyle='#9fbdaa';ctx.beginPath();ctx.moveTo(px(p.x),py(p.y-p.s));ctx.lineTo(px(p.x),py(p.y+p.s));ctx.stroke();}ctx.fillStyle='#176a4b';ctx.beginPath();ctx.arc(px(p.x),py(p.y),2.4,0,Math.PI*2);ctx.fill();}}
-$('export-observation').onclick=()=>{const selection=state.selectedObservation;if(selection&&state.viewSnapshot?.jobId===selection.jobId)window.location.href=`/api/jobs/${selection.jobId}/observations.csv?${selection.query}`;};
+function clearPointView(){
+ state.selectedObservation=null;state.selectedPoint=null;state.chartLayout=null;
+ $('export-observation').hidden=true;$('export-observation').disabled=true;
+ $('pixel-summary').textContent='Виберіть точку на карті. Значення наведено лише для вибраного продукту.';
+ $('selected-point-heading').textContent='Вимірювання';$('selected-point-details').replaceChildren();
+ $('selected-series-count').textContent='Немає вибору';$('results-table-empty').hidden=false;
+ $('results-series-table-container').hidden=true;$('results-series-table').querySelector('tbody').replaceChildren();
+ const tooltip=$('chart-tooltip');if(tooltip)tooltip.hidden=true;
+ drawChart(null);dispatchResultSelection();
+}
+function addPointDetail(label,value){
+ const row=document.createElement('div'),term=document.createElement('dt'),description=document.createElement('dd');
+ term.textContent=label;description.textContent=value;row.append(term,description);$('selected-point-details').append(row);
+}
+function renderPoint(point){
+ state.selectedPoint=point;
+ const isPoint=point.point_id!==undefined;
+ $('selected-point-heading').textContent=isPoint?'PS '+point.point_id:'Рядок '+point.row+', стовпець '+point.column;
+ $('pixel-summary').textContent='Швидкість: '+format(point.velocity_mm_year,3)+' мм/рік · σ: '+format(point.velocity_std_mm_year,3)+' мм/рік';
+ $('selected-point-details').replaceChildren();
+ if(isPoint){
+  const pointIndex=state.map?.point_ids?.findIndex(value=>String(value)===String(point.point_id))??-1;
+  const xy=pointIndex>=0?state.map?.xy_m?.[pointIndex]:null;
+  if(Array.isArray(xy))addPointDetail('Локальна X / Y',format(xy[0],2)+' / '+format(xy[1],2)+' м');
+  addPointDetail('ID точки',String(point.point_id));
+ }else{
+  addPointDetail('Рядок / стовпець',point.row+' / '+point.column);
+  const grid=state.map?.grid_transform;
+  if(grid&&state.map?.coordinate_reference==='EPSG:4326'&&[grid.west,grid.north,grid.x_step,grid.y_step].every(Number.isFinite)){
+   addPointDetail('Довгота / широта',format(grid.west+(point.column+0.5)*grid.x_step,6)+'° / '+format(grid.north+(point.row+0.5)*grid.y_step,6)+'°');
+  }
+  if(Number.isInteger(point.status))addPointDetail('Код стану продукту',String(point.status));
+ }
+ addPointDetail('Швидкість LOS',format(point.velocity_mm_year,3)+' мм/рік');
+ addPointDetail('Невизначеність швидкості',format(point.velocity_std_mm_year,3)+' мм/рік');
+ addPointDetail('Наукова готовність',point.scientific_readiness||'NOT_VALIDATED');
+ const dates=Array.isArray(point.dates)?point.dates:[],values=Array.isArray(point.displacement_mm)?point.displacement_mm:[],errors=Array.isArray(point.std_mm)?point.std_mm:[];
+ const body=$('results-series-table').querySelector('tbody');body.replaceChildren();
+ for(let i=0;i<Math.min(dates.length,values.length);i++){
+  const row=document.createElement('tr'),date=document.createElement('td'),value=document.createElement('td'),error=document.createElement('td');
+  date.textContent=String(dates[i]).slice(0,10);value.textContent=typeof values[i]==='number'&&Number.isFinite(values[i])?format(values[i],3):'Немає даних';
+  error.textContent=typeof errors[i]==='number'&&Number.isFinite(errors[i])?format(errors[i],3):'—';
+  row.append(date,value,error);body.append(row);
+ }
+ $('selected-series-count').textContent=values.length+' епох · LOS';
+ $('results-table-empty').hidden=values.length>0;$('results-series-table-container').hidden=values.length===0;
+ $('export-observation').hidden=false;$('export-observation').disabled=false;drawChart(point);
+}
+async function fetchObservation(query,snapshot=state.viewSnapshot){
+ if(!snapshot||snapshot!==state.mapSnapshot)return;
+ const request=++state.pixelRequest,point=await api('/api/jobs/'+snapshot.jobId+'/pixel?'+query);
+ if(state.viewSnapshot!==snapshot||state.mapSnapshot!==snapshot||state.pixelRequest!==request)return;
+ state.selectedObservation={jobId:snapshot.jobId,query:query};renderPoint(point);dispatchResultSelection();
+}
+async function selectJob(job,productIndex=0){
+ const products=job.result.products,index=Math.max(0,Math.min(products.length-1,Number(productIndex)||0)),snapshot={jobId:job.id,productIndex:index,generation:++state.viewGeneration};
+ state.viewedJobId=job.id;state.viewedProduct=index;state.viewSnapshot=snapshot;state.pixelRequest++;
+ state.mapSnapshot=null;state.map=null;state.mapTransform=null;clearPointView();
+ $('product-select').hidden=products.length<=1;
+ $('product-select').replaceChildren(...products.map((product,i)=>{const option=element('option',product.kind.toUpperCase()+' · '+product.directory);option.value=i;return option;}));
+ $('product-select').value=String(index);
+ $('viewer-empty').hidden=true;$('viewer-content').hidden=false;$('result-metadata').textContent='Завантаження перевіреного результату…';
+ drawMap();await loadProduct(snapshot);dispatchResultSelection();
+ if(window.sarvexWorkspaceGetStage?.()!=='results')window.dispatchEvent(new CustomEvent('sarvex-open-results-pane',{detail:{pane:'table'}}));
+}
+window.sarvexShowJob=async jobId=>{
+ const job=state.jobs.find(item=>item.id===jobId);
+ if(!job)throw new Error('Запуск проєкту ще не завантажений у чергу.');
+ if(job.kind==='asf_stack'&&job.result?.asf_stack_report){if(window.sarvexWorkspaceGetStage?.()==='results')window.sarvexWorkspaceSetPane?.('quality');else window.dispatchEvent(new CustomEvent('sarvex-open-results-pane',{detail:{pane:'quality'}}));return viewAsfStackReport(jobId);}
+ if(job.kind==='asf_burst'&&job.result?.asf_burst_report){if(window.sarvexWorkspaceGetStage?.()==='results')window.sarvexWorkspaceSetPane?.('quality');else window.dispatchEvent(new CustomEvent('sarvex-open-results-pane',{detail:{pane:'quality'}}));return viewAsfBurstReport(jobId);}
+ if(job.kind==='comparison'&&job.result?.comparison_report){if(window.sarvexWorkspaceGetStage?.()==='results')window.sarvexWorkspaceSetPane?.('quality');else window.dispatchEvent(new CustomEvent('sarvex-open-results-pane',{detail:{pane:'quality'}}));return viewComparisonReport(jobId);}
+ if(job.state==='COMPLETED'&&job.result?.products?.length)return selectJob(job);
+ throw new Error('Вибраний запуск не має готового результату для перегляду.');
+};
+window.sarvexViewedJobId=()=>state.viewSnapshot?.jobId||null;
+window.sarvexCurrentObservationQuery=()=>state.selectedObservation?.query||null;
+window.sarvexRestoreResultSelection=async query=>{
+ const params=new URLSearchParams(query),index=Number(params.get('product_index')||0);
+ if(!state.viewSnapshot)return;
+ if(Number(state.viewSnapshot.productIndex)!==index){const job=state.jobs.find(item=>item.id===state.viewSnapshot.jobId);if(!job?.result?.products?.[index])return;await selectJob(job,index);}
+ return fetchObservation(params.toString(),state.viewSnapshot);
+};
+$('product-select').onchange=()=>{
+ if(!state.viewSnapshot)return;
+ const snapshot={jobId:state.viewSnapshot.jobId,productIndex:Number($('product-select').value),generation:++state.viewGeneration};
+ state.viewedJobId=snapshot.jobId;state.viewedProduct=snapshot.productIndex;state.viewSnapshot=snapshot;
+ state.pixelRequest++;state.mapSnapshot=null;state.map=null;state.mapTransform=null;clearPointView();
+ $('result-metadata').textContent='Завантаження перевіреного результату…';drawMap();
+ loadProduct(snapshot).catch(error=>message(error.message,true));
+};
+async function loadProduct(snapshot=state.viewSnapshot){
+ if(!snapshot)return;
+ const request=++state.productRequest,data=await api('/api/jobs/'+snapshot.jobId+'/map?product_index='+snapshot.productIndex);
+ if(state.viewSnapshot!==snapshot||state.productRequest!==request)return;
+ state.map=data;state.mapSnapshot=snapshot;$('viewer-empty').hidden=true;$('viewer-content').hidden=false;
+ $('result-title').textContent=data.kind==='raster'?(data.coordinates==='geographic_grid'?'Швидкість LOS · географічна сітка':'Швидкість LOS · радарна сітка'):'Швидкість LOS · PS-точки';
+ $('result-subtitle').textContent=data.kind==='raster'?data.full_shape[0]+' × '+data.full_shape[1]+' · '+(data.coordinate_reference||'радарна сітка')+' · крок '+data.step:data.total_points+' точок · крок '+data.step;
+ $('result-metadata').textContent=JSON.stringify(data.metadata,null,2);clearPointView();drawMap();requestAnimationFrame(()=>window.sarvexAppResize?.());
+}
+function color(value,limit){const t=Math.max(-1,Math.min(1,value/limit)),a=t<0?[42,120,154]:[244,245,220],b=t<0?[244,245,220]:[185,78,55],f=t<0?t+1:t;return a.map((value,index)=>Math.round(value+(b[index]-value)*f));}
+function drawMap(){
+ const canvas=$('map'),ctx=canvas.getContext('2d'),data=state.map,geo=window.sarvexResultMap?.setProduct(data);
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ if(!data){state.mapTransform=null;return;}
+ const values=data.kind==='raster'?data.values_mm_year.flat():data.values_mm_year;
+ const finite=values.filter(value=>typeof value==='number'&&Number.isFinite(value)).map(Math.abs).sort((a,b)=>a-b);
+ const limit=finite.length?Math.max(1e-6,finite[Math.min(finite.length-1,Math.floor(finite.length*.98))]):1;
+ $('scale-low').textContent=format(-limit);$('scale-high').textContent=format(limit);
+ if(data.kind==='raster'&&geo&&data.grid_transform){
+  const grid=data.grid_transform,step=data.step||1,rows=data.values_mm_year.length,columns=rows?data.values_mm_year[0].length:0;
+  state.mapTransform={kind:'geographic',rows,columns,step};
+  if(window.sarvexResultMap?.layerVisible?.()!==false){ctx.globalAlpha=window.sarvexResultMap?.opacity?.()??1;
+   for(let row=0;row<rows;row++)for(let column=0;column<columns;column++){
+    const value=data.values_mm_year[row][column];if(value===null||!Number.isFinite(value))continue;
+    const lon0=grid.west+column*step*grid.x_step,lon1=lon0+step*grid.x_step,lat0=grid.north+row*step*grid.y_step,lat1=lat0+step*grid.y_step;
+    const points=[[lon0,lat0],[lon1,lat0],[lon1,lat1],[lon0,lat1]].map(([lon,lat])=>window.sarvexResultMap.project(lon,lat));
+    if(points.some(point=>!point))continue;ctx.fillStyle='rgb('+color(value,limit).join(',')+')';ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);
+    for(const point of points.slice(1))ctx.lineTo(point.x,point.y);ctx.closePath();ctx.fill();
+   }ctx.globalAlpha=1;
+  }return;
+ }
+ ctx.fillStyle='#192a26';ctx.fillRect(0,0,canvas.width,canvas.height);
+ if(data.kind==='raster'){
+  const height=data.values_mm_year.length,width=data.values_mm_year[0].length,scale=Math.min((canvas.width-30)/width,(canvas.height-30)/height);
+  const ox=(canvas.width-width*scale)/2,oy=(canvas.height-height*scale)/2,image=ctx.createImageData(width,height);
+  for(let row=0;row<height;row++)for(let column=0;column<width;column++){const value=data.values_mm_year[row][column],index=(row*width+column)*4,c=value===null?[25,42,38]:color(value,limit);image.data.set([...c,255],index);}
+  const off=document.createElement('canvas');off.width=width;off.height=height;off.getContext('2d').putImageData(image,0,0);ctx.imageSmoothingEnabled=false;ctx.drawImage(off,ox,oy,width*scale,height*scale);
+  state.mapTransform={kind:'raster',ox,oy,scale,w:width,h:height};
+ }else{
+  const xs=data.xy_m.map(point=>point[0]),ys=data.xy_m.map(point=>point[1]),xmin=Math.min(...xs),xmax=Math.max(...xs),ymin=Math.min(...ys),ymax=Math.max(...ys);
+  const scale=Math.min((canvas.width-40)/Math.max(1,xmax-xmin),(canvas.height-40)/Math.max(1,ymax-ymin)),points=data.xy_m.map(point=>[20+(point[0]-xmin)*scale,canvas.height-20-(point[1]-ymin)*scale]);
+  points.forEach((point,index)=>{if(data.values_mm_year[index]===null)return;ctx.fillStyle='rgb('+color(data.values_mm_year[index],limit).join(',')+')';ctx.beginPath();ctx.arc(point[0],point[1],2.5,0,Math.PI*2);ctx.fill();});
+  state.mapTransform={kind:'points',points};
+ }
+}
+window.sarvexAppRedrawMap=drawMap;
+$('map').onclick=async event=>{
+ try{
+  const snapshot=state.viewSnapshot,data=state.map,transform=state.mapTransform;
+  if(!snapshot||snapshot!==state.mapSnapshot||!data||!transform)return;
+  const rect=$('map').getBoundingClientRect(),x=(event.clientX-rect.left)*$('map').width/rect.width,y=(event.clientY-rect.top)*$('map').height/rect.height;
+  let query='product_index='+snapshot.productIndex;
+  if(transform.kind==='geographic'){const cell=window.sarvexResultMap?.hitTest(x,y);if(!cell)return;query+='&row='+cell.row+'&column='+cell.column;}
+  else if(transform.kind==='raster'){const column=Math.floor((x-transform.ox)/transform.scale),row=Math.floor((y-transform.oy)/transform.scale);if(column<0||row<0||column>=transform.w||row>=transform.h)return;query+='&row='+(row*data.step)+'&column='+(column*data.step);}
+  else{let nearest=-1,best=400;transform.points.forEach((point,i)=>{const distance=(point[0]-x)**2+(point[1]-y)**2;if(distance<best){best=distance;nearest=i;}});if(nearest<0)return;query+='&point_index='+data.point_indices[nearest];}
+  await fetchObservation(query,snapshot);
+ }catch(error){message(error.message,true);}
+};
+function drawChart(point){
+ const canvas=$('chart'),ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);state.chartLayout=null;state.selectedPoint=point||null;
+ if(!point)return;
+ const data=point.displacement_mm.map((value,i)=>({x:new Date(point.dates[i]).getTime(),y:value,s:point.std_mm?point.std_mm[i]:null}));
+ const finite=data.filter(item=>typeof item.y==='number'&&Number.isFinite(item.y));
+ if(!finite.length){ctx.fillStyle='#829086';ctx.font='12px Segoe UI';ctx.fillText('У цій точці немає визначеного часового ряду.',16,Math.min(100,canvas.height/2));return;}
+ const left=54,right=canvas.width-12,top=16,bottom=canvas.height-30,minX=Math.min(...data.map(item=>item.x)),maxX=Math.max(...data.map(item=>item.x));
+ let minY=Math.min(0,...finite.map(item=>item.y-(item.s??0))),maxY=Math.max(0,...finite.map(item=>item.y+(item.s??0)));
+ const margin=Math.max(.01,(maxY-minY)*.12);minY-=margin;maxY+=margin;
+ const px=x=>left+(x-minX)/Math.max(1,maxX-minX)*(right-left),py=y=>bottom-(y-minY)/(maxY-minY)*(bottom-top);
+ ctx.font='10px Segoe UI';ctx.lineWidth=1;
+ for(let i=0;i<=4;i++){const value=minY+(maxY-minY)*i/4;ctx.strokeStyle='#44535b';ctx.beginPath();ctx.moveTo(left,py(value));ctx.lineTo(right,py(value));ctx.stroke();ctx.fillStyle='#aab5bc';ctx.fillText(value.toFixed(2),2,py(value)+3);}
+ ctx.fillText('LOS, мм',3,11);
+ for(const i of [0,Math.floor(data.length/2),data.length-1]){ctx.fillStyle='#aab5bc';ctx.fillText(String(point.dates[i]).slice(0,10),Math.min(right-52,Math.max(left-8,px(data[i].x)-24)),canvas.height-7);}
+ ctx.strokeStyle='#55c89a';ctx.lineWidth=1.6;ctx.beginPath();let drawing=false;
+ for(const item of data){if(typeof item.y!=='number'||!Number.isFinite(item.y)){drawing=false;continue;}if(drawing)ctx.lineTo(px(item.x),py(item.y));else ctx.moveTo(px(item.x),py(item.y));drawing=true;}ctx.stroke();
+ const plotted=[];
+ for(const item of finite){if(typeof item.s==='number'&&Number.isFinite(item.s)&&item.s>0){ctx.strokeStyle='#8b9c96';ctx.beginPath();ctx.moveTo(px(item.x),py(item.y-item.s));ctx.lineTo(px(item.x),py(item.y+item.s));ctx.stroke();}ctx.fillStyle='#55c89a';ctx.beginPath();ctx.arc(px(item.x),py(item.y),2.6,0,Math.PI*2);ctx.fill();plotted.push({...item,cx:px(item.x),cy:py(item.y)});}
+ state.chartLayout={points:plotted};
+}
+$('chart').addEventListener('pointermove',event=>{
+ const layout=state.chartLayout,tooltip=$('chart-tooltip');if(!layout?.points?.length||!tooltip)return;
+ const rect=$('chart').getBoundingClientRect(),x=(event.clientX-rect.left)*$('chart').width/rect.width,y=(event.clientY-rect.top)*$('chart').height/rect.height;
+ let nearest=null,distance=Infinity;for(const point of layout.points){const candidate=Math.abs(point.cx-x)+Math.abs(point.cy-y);if(candidate<distance){distance=candidate;nearest=point;}}
+ if(!nearest||distance>40){tooltip.hidden=true;return;}
+ tooltip.textContent=String(nearest.date||'').slice(0,10)+' · '+format(nearest.y,3)+' мм'+(typeof nearest.s==='number'&&Number.isFinite(nearest.s)?' · σ '+format(nearest.s,3)+' мм':'');
+ tooltip.hidden=false;tooltip.style.left=Math.min(rect.width-210,Math.max(2,event.clientX-rect.left+9))+'px';tooltip.style.top=Math.max(2,event.clientY-rect.top-28)+'px';
+});
+$('chart').addEventListener('pointerleave',()=>{const tooltip=$('chart-tooltip');if(tooltip)tooltip.hidden=true;});
+window.sarvexAppResize=()=>{
+ for(const canvas of [$('map'),$('chart')]){if(!canvas||canvas.clientWidth<1||canvas.clientHeight<1)continue;const width=Math.max(1,Math.round(canvas.clientWidth)),height=Math.max(1,Math.round(canvas.clientHeight));if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}}
+ window.sarvexResultMap?.resize?.();drawMap();drawChart(state.selectedPoint);
+};
+window.sarvexAppResizeObserver=new ResizeObserver(()=>window.sarvexAppResize?.());
+for(const target of [$('result-map'),$('chart-holder')])if(target)window.sarvexAppResizeObserver.observe(target);
+$('export-observation').onclick=()=>{const selection=state.selectedObservation;if(selection&&state.viewSnapshot?.jobId===selection.jobId)window.location.href='/api/jobs/'+selection.jobId+'/observations.csv?'+selection.query;};
 $('shutdown').onclick=async()=>{try{await api('/api/shutdown',{});state.stopped=true;$('engine-state').textContent=window.sarvexT?.('Застосунок завершено','Application closed')??'Застосунок завершено';message('Роботу завершено. Цю вкладку можна закрити.');}catch(e){message(e.message,true);}};
 updateAsfBurstOptions();
 (async()=>{try{const info=await api('/api/capabilities');$('engine-state').textContent=window.sarvexT?.('Рушії готові · локальний режим','Engines ready · local mode')??'Рушії готові · локальний режим';$('storage-path').textContent=info.jobs_directory;state.asfRuntime=info.asf_stack_assembly?.runtime;if(info.examples?.length){const example=info.examples[0];$('load-example').hidden=false;$('load-example').onclick=()=>{clearSbasGuidance();$('kind').value='sbas';updateKind();$('use-json').checked=false;$('preregister-validation').checked=false;$('specification').value='';$('validation-protocol-id').value='';$('input').value=example.input;$('format').value=example.input_format;$('ref-y').value=example.reference_pixel[0];$('ref-x').value=example.reference_pixel[1];$('uncertainty').value=example.uncertainty_mode;$('coherence').value=example.coherence_min;$('label').value=example.label;$('component-policy').value='same_reference';$('mask-policy').value='auto';$('corrections').value='';const option=element('option',example.reference_epoch);option.value=example.reference_epoch;$('ref-epoch').replaceChildren(option);message('Обрано фактичний фрагмент Fernandina, 36 епох і 102 IFG. Натисніть «Додати до черги», щоб обчислити результат.');window.sarvexProjectConfigurationChanged?.();};}await refresh();window.sarvexAppLanguageChanged?.();}catch(e){$('engine-state').textContent=window.sarvexT?.('Помилка запуску','Startup error')??'Помилка запуску';message(e.message,true);}setInterval(refresh,1500);})();

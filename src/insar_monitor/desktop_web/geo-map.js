@@ -2,6 +2,7 @@
 (() => {
   const map = document.getElementById('asf-map');
   if (!map) return;
+  map.tabIndex = 0;
   const tiles = document.getElementById('asf-map-tiles');
   const overlay = document.getElementById('asf-map-overlay');
   const status = document.getElementById('asf-map-status');
@@ -11,8 +12,8 @@
   const WORLD_METERS = 40075016.68557849;
   const state = {
     center: [24, 49], zoom: 5, tool: 'pan', geometry: null, points: [],
-    products: [], pending: [], drag: null, tilesLoaded: 0, tilesFailed: 0,
-    basemap: 'street', requestedBasemap:'satellite', basemapAvailable: false,
+    products: [], pending: [], rectAnchor: null, suppressClick: false, drag: null, tilesLoaded: 0, tilesFailed: 0,
+    basemap: 'street', requestedBasemap:'satellite-labels', basemapAvailable: false,
     basemapMetadata: {}, highlightedProduct: -1,
   };
 
@@ -113,7 +114,7 @@
     });
   };
   const updateAreaLabel = () => {
-    const output=document.getElementById('asf-aoi-area');const geometry=state.geometry||closeRing(state.pending);
+    const output=document.getElementById('asf-aoi-area');const geometry=closeRing(state.pending)||state.geometry;
     if(state.points.length)output.textContent=`${window.sarvexT?.('Контрольних точок','Control points') ?? 'Контрольних точок'}: ${state.points.length} · ${window.sarvexT?.('буфер','buffer') ?? 'буфер'} ${document.getElementById('asf-stack-buffer').value||'—'} ${window.sarvexT?.('м','m') ?? 'м'}`;
     else if(geometry){const area=areaKm2(geometry);output.textContent=Number.isFinite(area)&&area>0?`${window.sarvexT?.('Орієнтовна площа AOI','Approximate AOI area') ?? 'Орієнтовна площа AOI'}: ≈ ${area.toLocaleString(document.documentElement.lang==='en'?'en-US':'uk-UA',{maximumFractionDigits:1})} ${document.documentElement.lang==='en'?'km²':'км²'}`:(window.sarvexT?.('Площа AOI: перевірте геометрію') ?? 'Площа AOI: перевірте геометрію');}
     else output.textContent=window.sarvexT?.('Орієнтовна площа: —','Approximate area: —') ?? 'Орієнтовна площа: —';
@@ -131,19 +132,16 @@
       node.setAttribute('aria-label', `${product.platform} ${product.granule_id}`);
       overlay.append(node);
     }
-    const active = state.geometry || closeRing(state.pending);
-    if (active) {
-      const path = xml('path', {d: pathForRings(polygonRings(active)),
-        class: state.pending.length ? 'draft-shape' : 'aoi-shape', 'data-aoi': '1'});
+    if (state.geometry) {
+      const path = xml('path', {d: pathForRings(polygonRings(state.geometry)), class: 'aoi-shape', 'data-aoi': '1'});
       overlay.append(path);
-      if (state.geometry?.type === 'Polygon' && state.geometry.coordinates?.[0]) {
+      if (state.geometry.type === 'Polygon' && state.geometry.coordinates?.[0]) {
         const ring = state.geometry.coordinates[0].slice(0, -1);
-        ring.forEach((point, index) => {
-          const p = screen(point);
-          overlay.append(xml('circle', {cx: p.x, cy: p.y, r: 5, class: 'vertex', 'data-vertex': index}));
-        });
+        ring.forEach((point, index) => { const p = screen(point); overlay.append(xml('circle', {cx:p.x,cy:p.y,r:5,class:'vertex','data-vertex':index})); });
       }
     }
+    const draft = closeRing(state.pending);
+    if (draft) overlay.append(xml('path', {d:pathForRings(polygonRings(draft)),class:'draft-shape'}));
     const buffer = Number(document.getElementById('asf-stack-buffer').value);
     if (state.points.length && Number.isFinite(buffer) && buffer > 0) {
       for (const point of state.points) {
@@ -216,9 +214,9 @@
       button.setAttribute('aria-pressed', String(name === tool));
     }
     map.classList.toggle('drawing', tool !== 'pan');
-    setStatus(tool === 'polygon' ? 'Клацайте, щоб додавати вершини; потім натисніть «Завершити».' :
-      tool === 'rectangle' ? 'Протягніть курсор, щоб намалювати прямокутний AOI.' :
-      tool === 'points' ? 'Клацайте, щоб додати контрольні точки; буфер заданий у метрах.' :
+    setStatus(tool === 'polygon' ? 'Клацайте, щоб додавати вершини; натисніть Enter або першу вершину для завершення. Esc скасовує чернетку.' :
+      tool === 'rectangle' ? 'Клацніть перший кут, наведіть курсор і клацніть другий. Esc скасовує чернетку.' :
+      tool === 'points' ? 'Двічі клацніть, щоб додати одну контрольну точку. Буфер заданий у метрах.' :
       'Переміщуйте карту, масштабуйте або редагуйте вершини AOI.');
   };
   const fitPoints = (points, zoomLimit = 11) => {
@@ -268,25 +266,31 @@
     renderTiles();
   };
 
-  document.getElementById('map-tool-pan').onclick = () => setTool('pan');
+  document.getElementById('map-tool-pan').onclick = () => { if(state.pending.length||state.rectAnchor)cancelDraft();else setTool('pan'); };
   document.getElementById('map-tool-rectangle').onclick = () => {
-    state.geometry = null; state.points = []; state.pending = []; syncSelection(); setTool('rectangle');
+    state.pending = []; state.rectAnchor = null; document.getElementById('map-finish-polygon').disabled = true; setTool('rectangle'); drawOverlay();
   };
   document.getElementById('map-tool-polygon').onclick = () => {
-    state.geometry = null; state.points = []; state.pending = []; syncSelection(); setTool('polygon');
+    state.pending = []; state.rectAnchor = null; document.getElementById('map-finish-polygon').disabled = true; setTool('polygon'); drawOverlay();
   };
-  document.getElementById('map-tool-points').onclick = () => { state.geometry = null; state.pending = []; setTool('points'); syncSelection(); };
-  document.getElementById('map-finish-polygon').onclick = () => {
+  document.getElementById('map-tool-points').onclick = () => { state.pending = []; state.rectAnchor = null; setTool('points'); drawOverlay(); };
+  const finishPolygon = () => {
     const result = closeRing(state.pending);
     if (!result) { setStatus('Полігон має містити щонайменше три вершини.'); return; }
     state.geometry = result;
-    state.pending = [];
+    state.pending = []; state.rectAnchor = null;
     document.getElementById('map-finish-polygon').disabled = true;
     setTool('pan');
     syncSelection();
   };
+  document.getElementById('map-finish-polygon').onclick = finishPolygon;
+  const cancelDraft = () => {
+    if (!state.pending.length && !state.rectAnchor) return;
+    state.pending = []; state.rectAnchor = null; document.getElementById('map-finish-polygon').disabled = true;
+    setTool('pan'); drawOverlay(); setStatus('Чернетку скасовано. Попередню територію збережено.');
+  };
   document.getElementById('map-clear-area').onclick = () => {
-    state.geometry = null; state.points = []; state.pending = [];
+    state.geometry = null; state.points = []; state.pending = []; state.rectAnchor = null;
     document.getElementById('map-finish-polygon').disabled = true;
     syncSelection(); setTool('pan'); setStatus('AOI очищено. Намалюйте нову територію або вставте її вручну.');
   };
@@ -331,79 +335,105 @@
     event.preventDefault();
     zoomBy(event.deltaY < 0 ? 1 : -1, eventPoint(event));
   }, {passive: false});
+  const rectangleDraft = (first, last) => {
+    const a=pointAt(first),b=pointAt(last);
+    return [[a[0],a[1]],[b[0],a[1]],[b[0],b[1]],[a[0],b[1]]];
+  };
   map.addEventListener('pointerdown', event => {
-    const vertex = event.target.closest?.('[data-vertex]');
-    const pointMarker = event.target.closest?.('[data-point-index]');
-    const aoiPath = event.target.closest?.('[data-aoi]');
-    const point = eventPoint(event);
-    if (pointMarker) {
-      state.drag = {kind: 'control-point', index: Number(pointMarker.getAttribute('data-point-index'))};
+    if(event.button!==0)return;
+    const vertex=event.target.closest?.('[data-vertex]');
+    const pointMarker=event.target.closest?.('[data-point-index]');
+    const aoiPath=event.target.closest?.('[data-aoi]');
+    const point=eventPoint(event);
+    if(pointMarker){
+      state.drag={kind:'control-point',index:Number(pointMarker.getAttribute('data-point-index')),moved:false};
       event.preventDefault();
-    } else if (vertex) {
-      state.drag = {kind: 'vertex', index: Number(vertex.getAttribute('data-vertex'))};
-    } else if (aoiPath && state.tool === 'pan' && state.geometry?.type === 'Polygon') {
-      state.drag = {kind: 'shape', start: point, original: state.geometry.coordinates[0].map(p => [...p])};
-    } else if (state.tool === 'rectangle') {
-      state.drag = {kind: 'rectangle', start: point, current: point};
-    } else if (state.tool === 'pan') {
-      state.drag = {kind: 'pan', start: point, center: centerWorld()};
+    }else if(vertex&&state.tool==='pan'){
+      state.drag={kind:'vertex',index:Number(vertex.getAttribute('data-vertex')),moved:false};
+    }else if(aoiPath&&state.tool==='pan'&&state.geometry?.type==='Polygon'){
+      state.drag={kind:'shape',start:point,original:state.geometry.coordinates[0].map(value=>[...value]),moved:false};
+    }else if(state.tool==='pan'){
+      state.drag={kind:'pan',start:point,center:centerWorld(),moved:false};
       map.classList.add('dragging');
-    } else if (state.tool === 'points') {
-      state.points.push(pointAt(point)); syncSelection();
     }
-    if (state.drag) map.setPointerCapture(event.pointerId);
-    if (state.tool === 'polygon' && event.target === overlay) {
-      state.pending.push(pointAt(point));
-      document.getElementById('map-finish-polygon').disabled = state.pending.length < 3;
-      drawOverlay();
-    }
+    if(state.drag)map.setPointerCapture(event.pointerId);
   });
   map.addEventListener('pointermove', event => {
-    if (!state.drag) return;
-    const point = eventPoint(event);
-    if (state.drag.kind === 'pan') {
-      const deltaX = point.x - state.drag.start.x;
-      const deltaY = point.y - state.drag.start.y;
-      state.center = unproject({x: state.drag.center.x - deltaX, y: state.drag.center.y - deltaY});
-      renderTiles();
-    } else if (state.drag.kind === 'rectangle') {
-      state.drag.current = point;
-      const a = pointAt(state.drag.start), b = pointAt(point);
-      state.pending = [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]];
-      drawOverlay();
-    } else if (state.drag.kind === 'vertex') {
-      const ring = state.geometry?.coordinates?.[0];
-      if (ring && state.drag.index < ring.length - 1) {
-        const coordinate = pointAt(point);
-        ring[state.drag.index] = coordinate;
-        if (state.drag.index === 0) ring[ring.length - 1] = [...coordinate];
-        drawOverlay();
+    const point=eventPoint(event);
+    if(!state.drag){
+      if(state.tool==='rectangle'&&state.rectAnchor){
+        state.pending=rectangleDraft(state.rectAnchor,point);drawOverlay();
       }
-    } else if (state.drag.kind === 'control-point') {
-      if(state.points[state.drag.index]){state.points[state.drag.index]=pointAt(point);drawOverlay();renderControlPointList();}
-    } else if (state.drag.kind === 'shape') {
-      const before = pointAt(state.drag.start), after = pointAt(point);
-      const dx = after[0] - before[0], dy = after[1] - before[1];
-      state.geometry.coordinates[0] = state.drag.original.map(([lon, lat]) => [lon + dx, lat + dy]);
-      drawOverlay();
+      return;
+    }
+    if(state.drag.kind==='pan'){
+      const dx=point.x-state.drag.start.x,dy=point.y-state.drag.start.y;
+      if(Math.abs(dx)+Math.abs(dy)>2)state.drag.moved=true;
+      state.center=unproject({x:state.drag.center.x-dx,y:state.drag.center.y-dy});renderTiles();
+    }else if(state.drag.kind==='vertex'){
+      const ring=state.geometry?.coordinates?.[0];
+      if(ring&&state.drag.index<ring.length-1){
+        const coordinate=pointAt(point);ring[state.drag.index]=coordinate;
+        if(state.drag.index===0)ring[ring.length-1]=[...coordinate];state.drag.moved=true;drawOverlay();
+      }
+    }else if(state.drag.kind==='control-point'){
+      if(state.points[state.drag.index]){state.points[state.drag.index]=pointAt(point);state.drag.moved=true;drawOverlay();renderControlPointList();}
+    }else if(state.drag.kind==='shape'){
+      const before=pointAt(state.drag.start),after=pointAt(point),dx=after[0]-before[0],dy=after[1]-before[1];
+      state.geometry.coordinates[0]=state.drag.original.map(([lon,lat])=>[lon+dx,lat+dy]);state.drag.moved=true;drawOverlay();
     }
   });
   const endDrag = event => {
-    if (!state.drag) return;
-    const dragKind = state.drag.kind;
-    const wasRectangle = dragKind === 'rectangle';
-    state.drag = null;
-    map.classList.remove('dragging');
-    if (wasRectangle && state.pending.length >= 3) {
-      state.geometry = closeRing(state.pending);
-      state.pending = [];
-      setTool('pan');
-      syncSelection();
-    } else if (state.geometry||dragKind==='control-point') syncSelection();
-    if (map.hasPointerCapture?.(event.pointerId)) map.releasePointerCapture(event.pointerId);
+    if(!state.drag)return;
+    const drag=state.drag;state.drag=null;map.classList.remove('dragging');
+    if(drag.kind==='pan')state.suppressClick=Boolean(drag.moved);
+    else if(drag.kind==='control-point'&&drag.moved)syncSelection();
+    else if((drag.kind==='vertex'||drag.kind==='shape')&&drag.moved)syncSelection();
+    if(map.hasPointerCapture?.(event.pointerId))map.releasePointerCapture(event.pointerId);
   };
-  map.addEventListener('pointerup', endDrag);
-  map.addEventListener('pointercancel', endDrag);
+  map.addEventListener('pointerup',endDrag);
+  map.addEventListener('pointercancel',endDrag);
+  map.addEventListener('click',event=>{
+    if(state.suppressClick){state.suppressClick=false;return;}
+    const point=eventPoint(event);
+    if(state.tool==='rectangle'){
+      if(!state.rectAnchor){
+        state.rectAnchor=point;state.pending=rectangleDraft(point,point);drawOverlay();
+        setStatus('Перший кут задано. Наведіть курсор і клацніть другий кут.');
+        return;
+      }
+      const vertices=rectangleDraft(state.rectAnchor,point),screenA=state.rectAnchor,dx=Math.abs(point.x-screenA.x),dy=Math.abs(point.y-screenA.y);
+      if(dx<3||dy<3){setStatus('Прямокутник замалий. Задайте другий кут ще раз або натисніть Esc.');return;}
+      const result=closeRing(vertices);
+      if(!result){setStatus('Не вдалося побудувати AOI. Попередню територію збережено.');return;}
+      state.geometry=result;state.points=[];state.pending=[];state.rectAnchor=null;
+      setTool('pan');syncSelection();return;
+    }
+    if(state.tool==='polygon'){
+      const first=state.pending[0];
+      if(first&&state.pending.length>=3){
+        const start=screen(first);
+        if(Math.hypot(start.x-point.x,start.y-point.y)<=12){finishPolygon();return;}
+      }
+      state.pending.push(pointAt(point));
+      document.getElementById('map-finish-polygon').disabled=state.pending.length<3;
+      drawOverlay();setStatus('Вершин: '+state.pending.length+'. Натисніть Enter або клацніть першу вершину для завершення.');
+      return;
+    }
+    if(state.tool==='points'&&event.detail===2){
+      state.points.push(pointAt(point));state.geometry=null;state.pending=[];syncSelection();
+      setStatus('Контрольну точку додано. Для наступної точки двічі клацніть на мапі.');
+    }
+  });
+  map.addEventListener('dblclick',event=>event.preventDefault());
+  map.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&(state.pending.length||state.rectAnchor)){event.preventDefault();cancelDraft();}
+    else if(event.key==='Enter'&&state.tool==='polygon'){event.preventDefault();finishPolygon();}
+  });
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&(state.pending.length||state.rectAnchor)&&!map.contains(document.activeElement)){cancelDraft();}
+    else if(event.key==='Enter'&&state.tool==='polygon'&&!['INPUT','TEXTAREA','SELECT','BUTTON'].includes(event.target?.tagName)){event.preventDefault();finishPolygon();}
+  });
 
   aoiInput.addEventListener('input', () => {
     if (aoiInput.value.trim()) { state.points = []; pointsInput.value = ''; renderControlPointList(); }

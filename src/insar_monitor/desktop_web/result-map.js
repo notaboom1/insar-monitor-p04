@@ -6,7 +6,7 @@
   const status=document.getElementById('result-map-status');
   const attribution=document.getElementById('result-map-attribution');
   if(!canvas||!tileRoot||!toolbar)return;
-  const state={data:null,grid:null,center:[0,20],zoom:2,style:'street',requestedStyle:'satellite',available:false,
+  const state={data:null,grid:null,center:[0,20],zoom:2,style:'street',requestedStyle:'satellite-labels',available:false,
     metadata:{},preferredView:null,drag:null,suppressClick:false,layerVisible:true,opacity:1,transform:null};
   const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
   const basePixel=(lon,lat)=>{
@@ -154,7 +154,7 @@
     if(!state.grid)return;event.preventDefault();state.zoom=clamp(state.zoom+(event.deltaY<0?1:-1),0,19);renderTiles();redraw();
   },{passive:false});
   canvas.addEventListener('pointerdown',event=>{
-    if(!state.grid||!(event.button===1||event.shiftKey))return;
+    if(!state.grid||event.button!==0)return;
     state.drag={x:event.clientX,y:event.clientY,center:worldPixel(state.center[0],state.center[1],state.zoom),moved:false};canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener('pointermove',event=>{
@@ -165,7 +165,9 @@
   canvas.addEventListener('pointerup',()=>{
     if(!state.drag)return;state.suppressClick=state.drag.moved;state.drag=null;
   });
+  canvas.addEventListener('dblclick',event=>event.preventDefault());
   window.sarvexResultMap={setProduct,project,hitTest,setBasemap,setView,setLayerVisible,setOpacity,
+    resize:()=>{if(state.grid)renderTiles();},
     layerVisible:()=>state.layerVisible,opacity:()=>state.opacity};
   window.sarvexResultMapRefreshBasemap=refreshBasemap;
   refreshBasemap();

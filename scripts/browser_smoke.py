@@ -76,6 +76,34 @@ try:
                     page.locator('#create-project-submit').click()
                     page.locator('#asf-stack-panel').wait_for(state='visible')
                     assert dialog.is_hidden()
+                    map_grid_height=page.locator('.discovery-grid').bounding_box()['height']
+                    assert map_grid_height>=330,map_grid_height
+                    assert page.locator('#map-basemap-satellite').is_hidden()
+                    assert page.locator('#map-basemap-satellite-labels').is_hidden()
+                    assert page.locator('#map-basemap-street').get_attribute('aria-pressed')=='true'
+                    page.locator('#map-basemap-street').click()
+                    assert page.locator('#map-basemap-street').get_attribute('aria-pressed')=='true'
+                    splitter=page.locator('#workspace-data-splitter')
+                    search_side=page.locator('.search-side')
+                    before_width=search_side.bounding_box()['width']
+                    handle=splitter.bounding_box()
+                    assert handle and handle['width']>0,handle
+                    start_x=handle['x']+handle['width']/2
+                    start_y=handle['y']+handle['height']/2
+                    page.mouse.move(start_x,start_y)
+                    page.mouse.down()
+                    page.mouse.move(start_x+56,start_y,steps=8)
+                    page.mouse.up()
+                    after_width=search_side.bounding_box()['width']
+                    assert after_width<before_width-35,(before_width,after_width)
+                    assert abs(int(splitter.get_attribute('aria-valuenow'))-round(after_width))<=2
+                    page.wait_for_timeout(180)
+                    saved_layout=page.evaluate("""() => {
+                      const key=Object.keys(localStorage).find(item=>item.startsWith('sarvex-workspace-v1:'));
+                      return key ? JSON.parse(localStorage.getItem(key)) : null;
+                    }""")
+                    assert saved_layout and abs(saved_layout['search']-round(after_width))<=2,saved_layout
+                    panel_width=round(after_width)
                     page.locator('#asf-stack-start').fill('2020-01-01')
                     page.locator('#asf-stack-end').fill('2020-01-13')
                     page.locator('#project-list-nav').click()
@@ -87,12 +115,25 @@ try:
                     page.locator('#asf-stack-panel').wait_for(state='visible')
                     assert page.locator('#asf-stack-start').input_value()=='2020-01-01'
                     assert page.locator('#asf-stack-end').input_value()=='2020-01-13'
+                    reopened_width=search_side.bounding_box()['width']
+                    assert abs(reopened_width-panel_width)<=2,(panel_width,reopened_width)
+                    before_stage=len(requests)
+                    page.locator('[data-project-stage="results"]').click()
+                    page.locator('#results-bottom-panel').wait_for(state='visible')
+                    assert page.locator('#viewer-empty').is_visible()
+                    page.locator('[data-results-pane="quality"]').click()
+                    assert page.locator('#results-quality-pane').is_visible()
+                    page.locator('[data-results-pane="artifacts"]').click()
+                    assert page.locator('#results-artifacts-pane').is_visible()
+                    no_action_requests=requests[before_stage:]
+                    assert not any(method=='POST' and any(path in request for path in (
+                        '/api/jobs','/api/asf-stacks','/api/asf-bursts')) for method,request in no_action_requests),no_action_requests
                     reopened=requests[before_open:]
                     assert not any(method=='POST' and any(path in request for path in (
                         '/api/jobs','/api/asf-stacks','/api/asf-bursts')) for method,request in reopened),reopened
                     assert not errors,errors
                     page.screenshot(path=str(report/'ui_smoke.png'),full_page=True)
-                    (report/'browser_smoke.json').write_text(json.dumps({'status':'PASSED','checks':['SARVEX desktop bootstrap','project-first home renders','empty project list renders','English preference applies','project dialog renders English placeholders','project created in temporary folder','project dates persist across home/reopen','reopening submits no search/download/processing jobs','no JavaScript exceptions'], 'scope':'LOCAL_PROJECT_INTEGRATION_NO_ASF_OR_PROCESSING'},indent=2))
+                    (report/'browser_smoke.json').write_text(json.dumps({'status':'PASSED','checks':['SARVEX desktop bootstrap','project-first home renders','empty project list renders','English preference applies','project dialog renders English placeholders','project created in temporary folder','data map retains a usable viewport; without a provider it stays on the labeled street map and controls accept a normal click','project dates persist across home/reopen','workspace splitter drags and persists its width across reopening','results stage shows empty state and existing quality/artifacts panes','reopening and stage navigation submit no search/download/processing jobs','no JavaScript exceptions'], 'scope':'LOCAL_PROJECT_INTEGRATION_NO_ASF_OR_PROCESSING'},indent=2))
                     browser.close()
         finally:
             # Release the queue lock before TemporaryDirectory removes its files;
