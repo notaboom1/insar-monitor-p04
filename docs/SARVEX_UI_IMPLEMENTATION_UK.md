@@ -84,7 +84,7 @@ USER режим надає версійовані рекомендації `sarv
 - `tests/test_desktop_web_contract.py`, `tests/test_native_desktop.py` та інші `tests/test_*desktop*` — UI, проєкти, queue та launcher contracts.
 - `scripts/browser_smoke.py` — локальна браузерна перевірка проектного home без мережі ASF.
 
-Для запуску й налаштування див. `docs/QUICKSTART_UK.md` та `docs/NATIVE_DESKTOP_WINDOWS_BUILD_UK.md`.
+Для запуску проєктного Desktop checkout див. [SARVEX_DESKTOP_QUICKSTART_UK.md](SARVEX_DESKTOP_QUICKSTART_UK.md); історичні CLI-кроки M0.2 — у [QUICKSTART_UK.md](QUICKSTART_UK.md). Відтворення Portable/Setup описано в `docs/NATIVE_DESKTOP_WINDOWS_BUILD_UK.md`.
 
 ## 8. Перевірка продовження 2026-12-15
 
