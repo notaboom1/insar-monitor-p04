@@ -8,8 +8,8 @@ import httpx
 
 
 ARCGIS_BASE = "https://static-map-tiles-api.arcgis.com/arcgis/rest/services/static-basemap-tiles-service/v1"
-ARCGIS_HYBRID_METADATA = ARCGIS_BASE + "/open/hybrid/detail/static"
-ARCGIS_HYBRID_TILE = ARCGIS_BASE + "/open/hybrid/detail/static/tile"
+ARCGIS_HYBRID_METADATA = ARCGIS_BASE + "/open/hybrid-detail/static"
+ARCGIS_HYBRID_TILE = ARCGIS_BASE + "/open/hybrid-detail/static/tile"
 ARCGIS_IMAGERY_METADATA = "https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer"
 ARCGIS_IMAGERY_TILE = ARCGIS_IMAGERY_METADATA + "/tile"
 MAX_TILE_BYTES = 2 * 1024**2
@@ -84,7 +84,7 @@ def basemap_metadata(api_key: str) -> dict[str, object]:
     styles = {}
     for name, response, expected_size, style_name in (
         ("satellite", imagery_response, 256, "World_Imagery"),
-        ("satellite-labels", hybrid_response, 512, "open/hybrid/detail"),
+        ("satellite-labels", hybrid_response, 512, "open/hybrid-detail"),
     ):
         if response.status_code in (401, 403):
             raise UpstreamServiceError("ARCGIS_KEY_REJECTED",

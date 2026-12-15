@@ -127,14 +127,14 @@ def test_arcgis_metadata_and_tile_use_bearer_header(monkeypatch):
     assert metadata["status"] == "ARCGIS_BASEMAP_AVAILABLE"
     assert metadata["styles"]["satellite"]["attribution"] == "World imagery providers"
     assert metadata["styles"]["satellite"]["tile_size"] == 256
-    assert metadata["styles"]["satellite-labels"]["style"] == "open/hybrid/detail"
+    assert metadata["styles"]["satellite-labels"]["style"] == "open/hybrid-detail"
     assert metadata["styles"]["satellite-labels"]["tile_size"] == 512
     assert imagery_tile == labels_tile == b"image-bytes"
     assert all("arcgis-test-key" not in url for url, _ in calls)
     assert all(kwargs["headers"]["Authorization"] == "Bearer arcgis-test-key" for _, kwargs in calls)
     assert calls[0][1]["params"] == {"f": "json"}
     assert any("World_Imagery/MapServer/tile/5/9/13" in url for url, _ in calls)
-    assert any("open/hybrid/detail/static/tile/4/4/4" in url for url, _ in calls)
+    assert any("open/hybrid-detail/static/tile/4/4/4" in url for url, _ in calls)
 
 
 def test_arcgis_tile_bounds_are_checked_before_network():
