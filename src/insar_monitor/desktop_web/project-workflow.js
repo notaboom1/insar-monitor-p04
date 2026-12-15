@@ -30,14 +30,14 @@
   };
   const copyText = {
     '.project-home-brand>span':['ЛОКАЛЬНИЙ INSAR WORKSPACE','LOCAL INSAR WORKSPACE'],
-    '#project-home .project-home-hero>div>p:not(.eyebrow)':['Оберіть проєкт або створіть новий. Дані, налаштування, запуски й результати зберігаються разом.','Choose a project or create one. Data, settings, runs, and results stay together.'],
+    '#project-home .project-home-hero>div>p:not(.eyebrow)':['Оберіть проект або створіть новий. Дані, налаштування, запуски й результати зберігаються разом.','Choose a project or create one. Data, settings, runs, and results stay together.'],
     '#project-home .recent-projects-panel .step':['RECENT','RECENT'],
     '#create-project-dialog .eyebrow':['НОВИЙ WORKSPACE','NEW WORKSPACE'],
-    '#create-project-dialog label:first-of-type':['Назва проєкту','Project name'],
+    '#create-project-dialog label:first-of-type':['Назва проекту','Project name'],
     '#create-project-dialog label:nth-of-type(2)':['Зберегти в','Save in'],
-    '#create-project-dialog .fine':['SARVEX створить окрему теку проєкту й версійований файл стану. Earthdata та картографічні ключі до нього не потраплять.','SARVEX creates a separate project folder and a versioned state file. Earthdata and map keys are never stored in the project.'],
+    '#create-project-dialog .fine':['SARVEX створить окрему теку проекту й версійований файл стану. Earthdata та картографічні ключі до нього не потраплять.','SARVEX creates a separate project folder and a versioned state file. Earthdata and map keys are never stored in the project.'],
     '#settings-eyebrow':['НАЛАШТУВАННЯ · ДЖЕРЕЛА ДАНИХ','SETTINGS · DATA SOURCES'],
-    '#earthdata-explanation':['Токен використовується локально лише для авторизації ASF. Він не зберігається у проєкті чи черзі.','The token is used locally to authenticate with ASF. It is not stored in the project or queue.'],
+    '#earthdata-explanation':['Токен використовується локально лише для авторизації ASF. Він не зберігається у проекті чи черзі.','The token is used locally to authenticate with ASF. It is not stored in the project or queue.'],
     '#earthdata-token-label':['Токен NASA Earthdata для ASF','NASA Earthdata token for ASF'],
     '#earthdata-session-label':['Лише на поточний сеанс','For this session only'],
     '#earthdata-computer-label':['Зберегти у Windows Credential Manager','Save in Windows Credential Manager'],
@@ -49,27 +49,43 @@
     '#basemap-help-link':['Документація та умови ArcGIS Static Basemap Tiles','ArcGIS Static Basemap Tiles documentation and terms'],
     '#browser-login-explanation':['Повернення через OAuth потребує реєстрації застосунку Earthdata з узгодженим redirect URI. SARVEX не вбудовує client secret; додавання кнопки відкриття сторінки без callback не вважатиметься входом.','OAuth sign-in requires an Earthdata application registered with a matching redirect URI. SARVEX does not embed a client secret; opening a page without handling its callback does not count as sign-in.'],
     '.sidebar>nav[aria-label]':['Основна навігація','Primary navigation'],
-    '.project-stepper[aria-label]':['Етапи проєкту','Project stages'],
-    '.sidebar-caption':['НАУКОВА ГОТОВНІСТЬ','SCIENTIFIC READINESS'],
-    '#scientific-readiness-note':['Технічне завершення не означає наукове приймання.','Technical completion does not mean scientific acceptance.'],
+    '.project-stepper[aria-label]':['Етапи проекту','Project stages'],
+    '#alpha-testing-status':['РЕЖИМ АЛЬФА-ТЕСТУВАННЯ','ALPHA TESTING MODE'],
     '.topbar-title>span:nth-child(2)':['Локальне середовище','Local environment'],
     '#asf-stack-panel .panel-heading .eyebrow':['ПРОСТОРОВИЙ ПОШУК','SPATIAL SEARCH'],
     '.map-tools[aria-label]':['Інструменти карти','Map tools'],
     '.map-basemap-toggle[aria-label]':['Підкладка карти','Map basemap'],
-    '#asf-map-status':['Завантаження карти OpenStreetMap…','Loading OpenStreetMap…'],
     '.map-crs-note':['AOI та контрольні точки: WGS84 longitude/latitude · EPSG:4326. Підкладка відображається в Web Mercator · EPSG:3857.','AOI and control points: WGS84 longitude/latitude · EPSG:4326. The basemap uses Web Mercator · EPSG:3857.'],
     '#asf-product-count':['Каталог ще не запитували','Catalogue not queried yet'],
     '#place-search-title>span:first-child':['ПОШУК МІСЦЯ','PLACE SEARCH'],
     '#place-search-title .fine':['Явний запит · Nominatim','Explicit request · Nominatim'],
     '#catalogue-filter-title>span:first-child':['ПАРАМЕТРИ КАТАЛОГУ','CATALOGUE FILTERS'],
     '.filter-group .filter-label':['Супутники','Satellites'],
-    '#project-home h1':['Проєкти','Projects'], '#project-home .project-home-hero .eyebrow':['ПОЧНІТЬ ІЗ ПРОЄКТУ','START WITH A PROJECT'],
-    '#create-project-open':['Створити проєкт','New project'], '#open-project-browse':['Відкрити проєкт','Open project'],
+    '#project-home h1':['Проекти','Projects'], '#project-home .project-home-hero .eyebrow':['ПОЧНІТЬ ІЗ ПРОЕКТУ','START WITH A PROJECT'],
+    '.screen-panel-heading .eyebrow':['SARVEX · ЛОКАЛЬНИЙ ПРОЕКТ','SARVEX · LOCAL PROJECT'],
+    '.result-product-picker':['Запуск / шар','Run / layer'],'#storage-panel span:first-child':['Усі результати й числові продукти зберігаються локально.','All results and numerical products are stored locally.'],
+    '#create-project-open':['Створити проект','New project'], '#open-project-browse':['Відкрити проект','Open project'],
     '#settings-open':['Налаштування','Settings'], '#project-home .recent-projects-panel h2':['Нещодавні та доступні','Recent projects'],
-    '#project-list-nav':['Проєкти','Projects'], '[data-project-stage="data"]':['Знімки','SAR data'],
+    '#project-list-nav':['Проекти','Projects'], '[data-project-stage="data"]':['Знімки','SAR data'],
     '[data-project-stage="method"]':['Метод і параметри','Method and settings'],
     '[data-project-stage="processing"]':['Обробка','Processing'], '[data-project-stage="results"]':['Результати','Results'],
     '#settings-sidebar-open':['Налаштування','Settings'], '#settings-topbar-open':['Налаштування','Settings'],
+    '#workspace-export-action':['Експорт CSV','Export CSV'], '#workspace-export-xlsx-action':['Експорт XLSX','Export XLSX'],
+    '#workspace-report-action':['Створити звіт','Create report'],
+    '#result-status-badge':['Стан запуску','Run state'],
+    '#viewer-empty h3':['Карта та часовий ряд','Map and time series'],
+    '#viewer-empty p':['Після завершення відкрийте результат у черзі. Натисніть на карті, щоб побачити вимірювання точки.','After a run completes, open its result from the queue. Select a map location to inspect its measurement.'],
+    '#results-table-empty':['Виберіть точку результату, щоб переглянути фактичні спостереження.','Select a result point to inspect its observed measurements.'],
+    '#results-series-table th:nth-child(1)':['Дата','Date'], '#results-series-table th:nth-child(2)':['Зміщення LOS, мм','LOS displacement, mm'],
+    '#results-series-table th:nth-child(3)':['Невизначеність, мм','Uncertainty, mm'],
+    '#result-provenance summary':['Деталі обробки та походження','Processing details and provenance'],
+    '.series-heading h3':['Часовий ряд','Time series'],
+    '[data-results-pane="table"]':['Часовий ряд','Time series'], '[data-results-pane="quality"]':['Перевірки','Quality checks'],
+    '[data-results-pane="log"]':['Журнал','Log'], '[data-results-pane="artifacts"]':['Файли','Files'],
+    '[data-results-pane="reports"]':['Звіти й експорт','Reports and exports'], '[data-results-pane="fusion"]':['Комбінація','Fusion'],
+    '.legend>span:last-child':['мм/рік · LOS до супутника +','mm/year · LOS positive toward satellite'],
+    '#series-start-label':['Від','From'], '#series-end-label':['До','To'], '#series-zoom-label-text':['Масштаб','Zoom'],
+    '#series-reset':['Повний період','Full period'],
     '#shutdown':['Завершити роботу','Exit'], '#home .intro h1':['Огляд територій і обчислень','Area and processing overview'],
     '#home .intro p:not(.eyebrow)':['Знайдіть дані, перевірте план і переглядайте результати локально.','Find data, review the plan, and inspect results locally.'],
     '#inspect-ps':['Перевірити заголовки PS','Inspect PS headers'],
@@ -80,13 +96,19 @@
     '#asf-stack-panel h2':['Територія та дані Sentinel-1','Area and Sentinel-1 data'],
     '#asf-stack-panel>.hint':['Оберіть територію на карті або введіть GeoJSON. Пошук звертається до ASF лише за метаданими; завантаження починається тільки після окремого preflight і підтвердження.','Select an area on the map or enter GeoJSON. Search requests ASF metadata only; download starts only after a separate preflight and confirmation.'],
     '#asf-single-burst-heading':['Завантажити один burst SAFE','Download one burst SAFE'],
-    '#asf-single-burst-panel>p.hint':['Це окрема операція для одного структурно перевіреного burst SAFE. Вона не створює повну епоху чи стек, не передає результат до PS/SBAS і не підтверджує наукову готовність.','This separate operation downloads and structurally validates one burst SAFE. It does not create a complete epoch or stack, pass the result to PS/SBAS, or establish scientific readiness.'],
+    '#asf-single-burst-panel>p.hint':['Це окрема операція для одного burst SAFE. Вона не створює повну епоху чи стек і не передає результат до PS/SBAS автоматично.','This separate operation downloads one burst SAFE. It does not create a complete epoch or stack, or automatically pass the result to PS/SBAS.'],
     '#asf-single-burst-panel>.check':['Підтверджую завантаження лише вибраного burst після перевірки квот','I confirm downloading only the selected burst after reviewing the limits'],
     '#asf-burst-preflight':['Перевірити один burst і квоти · без мережі','Preflight one burst and limits · offline'],
     '#asf-burst-submit':['Завантажити один burst SAFE','Download one burst SAFE'],
-    '#map-tool-pan':['Переміщення','Pan'], '#map-tool-rectangle':['Прямокутник','Rectangle'],
-    '#map-tool-polygon':['Полігон','Polygon'], '#map-finish-polygon':['Завершити','Finish'],
-    '#map-tool-points':['Контрольні точки','Control points'], '#map-clear-area':['Очистити','Clear AOI'],
+    '#map-tool-pan .map-tool-label':['Переміщення','Pan'], '#map-tool-rectangle .map-tool-label':['Прямокутник','Rectangle'],
+    '#map-tool-polygon .map-tool-label':['Полігон','Polygon'], '#map-finish-polygon .map-tool-label':['Завершити малювання','Finish drawing'],
+    '#map-tool-points .map-tool-label':['Контрольні точки','Control points'], '#map-clear-area .map-tool-label':['Очистити територію','Clear area'],
+    '#map-fit-selection .map-tool-label':['Вмістити територію','Fit selection'], '#map-help-open .map-tool-label':['Довідка карти','Map help'],
+    '#map-help-title':['Керування картою','Map controls'], '#map-help-close':['Закрити','Close'],
+    '#map-help-pan':['Переміщення: перетягніть карту; колесо миші масштабує під курсором.','Pan: drag the map; the mouse wheel zooms at the cursor.'],
+    '#map-help-rectangle':['Прямокутник: виберіть інструмент і клацніть два кути.','Rectangle: choose the tool and click two corners.'],
+    '#map-help-polygon':['Полігон: додайте вершини; Enter або перша вершина завершує, Esc скасовує чернетку.','Polygon: add vertices; Enter or the first vertex finishes, Esc cancels the draft.'],
+    '#map-help-points':['Точки: двічі клацніть, щоб додати точку; перетягніть маркер, щоб змінити координати.','Points: double-click to add one; drag a marker to edit its coordinates.'],
     '#map-basemap-street':['Схематична карта','Schematic map'], '#map-basemap-satellite':['Супутник','Satellite'],
     '#map-basemap-satellite-labels':['Супутник із підписами','Satellite with labels'],
     '#result-basemap-street':['Схематична карта','Schematic map'], '#result-basemap-satellite':['Супутник','Satellite'],
@@ -96,7 +118,7 @@
     '[data-workflow-screen="data"]':['Територія та SAR','Area and SAR'],
     '[data-workflow-screen="method"]':['Метод і параметри','Method and settings'],
     '[data-workflow-screen="processing"]':['Обробка й черга','Processing and queue'],
-    '[data-workflow-screen="results"]':['Карта й аналіз','Map and analysis'],
+    '[data-workflow-screen="results"]':['Результати','Results'],
     '[data-workflow-screen="comparison"]':['Контроль якості','Quality control'],
     '[data-workflow-screen="artifacts"]':['Артефакти','Artifacts'],
     '[data-workflow-screen="reports"]':['Звіти й експорт','Reports and exports'],
@@ -107,14 +129,14 @@
     '#compose-panel h2':['Нове обчислення','New processing job'], '#jobs-panel h2':['Черга задач','Job queue'],
     '#comparison-panel h2':['Порівняти завершені продукти','Compare completed products'],
     '#viewer-panel h2':['Результат','Result'], '#comparison-report-title':['Звіт порівняння','Comparison report'],
-    '#back-to-projects':['← Проєкти','← Projects'], '#create-project-dialog h2':['Створити проєкт','Create project'],
+    '#back-to-projects':['← Проекти','← Projects'], '#create-project-dialog h2':['Створити проект','Create project'],
     '#create-project-close':['Закрити','Close'], '#choose-project-parent':['Вибрати папку','Choose folder'],
     '#create-project-submit':['Створити й перейти до знімків','Create and continue to SAR data'],
     '#settings-close':['Закрити','Close'], '#appearance-title':['Вигляд','Appearance'],
     '.appearance-settings label[for="theme-select"]':['Тема','Theme'],
     '.appearance-settings label[for="language-select"]':['Мова інтерфейсу','Interface language'],
     '.appearance-settings .fine':['Тема й мова зберігаються лише в локальних налаштуваннях браузера. Паролі й ключі тут не зберігаються.','Theme and language are stored only in local browser preferences. Passwords and keys are not stored here.'],
-    '#theme-select option[value="system"]':['Як у Windows','Use system setting'], '#theme-select option[value="dark"]':['Темна','Dark'],
+    '#theme-select option[value="dark"]':['Темна','Dark'],
     '#theme-select option[value="light"]':['Світла','Light'], '#language-select option[value="uk"]':['Українська','Ukrainian'],
     '#language-select option[value="en"]':['English','English'], '#source-settings-dialog h2':['Підключення сервісів','Connect services'],
     '#earthdata-heading':['ASF / NASA Earthdata','ASF / NASA Earthdata'],
@@ -129,25 +151,39 @@
     '#basemap-clear':['Видалити ключ','Remove key'], '#browser-login-info':['Перевірити готовність входу','Check browser sign-in readiness'],
   };
   const dynamicText={
-    'Завантаження проєктів…':'Loading projects…','Проєкт':'Project','Шлях не зареєстрований':'Path is not registered',
+    'Завантаження проектів…':'Loading projects…','Проект':'Project','Шлях не зареєстрований':'Path is not registered',
     'Територія':'Area','Територію не вибрано':'No area selected','Період':'Period','Дати не задані':'No dates set',
     'Метадані недоступні':'Metadata unavailable',
     'Метод · етап':'Method · stage','Обробка':'Processing','Стан невідомий':'Unknown status','Чернетка':'Draft',
     'Метод не вибрано':'No method selected','Знімки':'SAR data','Знайти теку':'Locate folder','Відкрити результати':'Open results','Відкрити':'Open',
-    'Поки немає збережених проєктів.':'No saved projects yet.',
-    'Створіть проєкт у вибраній теці або відкрийте наявний SARVEX-проєкт. Запуски та результати не запускаються автоматично при відкритті.':'Create a project in a selected folder or open an existing SARVEX project. Runs and results are never started automatically when a project opens.',
+    'Поки немає збережених проектів.':'No saved projects yet.',
+    'У цього проекту ще немає запусків.':'This project has no runs yet.',
+    'Створіть проект у вибраній теці або відкрийте наявний SARVEX-проект. Запуски та результати не запускаються автоматично при відкритті.':'Create a project in a selected folder or open an existing SARVEX project. Runs and results are never started automatically when a project opens.',
     'Локальний клієнт SARVEX InSAR Deformation Monitoring. Обчислення й файли залишаються на цьому комп’ютері.':'SARVEX InSAR Deformation Monitoring local client. Processing and files stay on this computer.',
-    'Завантаження…':'Loading…','Наукова готовність':'Scientific readiness','Артефакти':'Artifacts','Звіти й експорт':'Reports and exports','Про SARVEX':'About SARVEX',
+    'Завантаження…':'Loading…','Режим роботи':'Product mode','Альфа-тестування':'Alpha testing','Артефакти':'Artifacts','Звіти й експорт':'Reports and exports','Про SARVEX':'About SARVEX',
+    'Чернетка':'Draft','Не запускали':'Not started','Не вдалося оновити стан запусків:':'Could not refresh run status:',
     'Локальні записи черги та перевірені вихідні артефакти. Список формується з фактичних job records; елементи не змінюються.':'Local queue records and verified output artifacts. This list comes from actual job records; items are not modified.',
     'Завантаження записів…':'Loading records…','У черзі поки немає запусків і артефактів.':'The queue has no runs or artifacts yet.',
     'Хеш відсутній у записі':'Hash is not present in the record','Запис завершений, але опис продуктів у відповіді відсутній.':'The run completed, but the response has no product description.',
     'Доступні лише експорти, які має чинний backend. Невбудовані PDF, GeoTIFF і GeoJSON тут не імітуються.':'Only exports supported by the current backend are available. PDF, GeoTIFF, and GeoJSON exports that are not implemented are not simulated here.',
+    'Файли результату':'Result files','Файли, перевірені метадані та походження запусків.':'Files, verified metadata, and run provenance.',
+    'Доступні фактичні експорти та звіти поточного проекту.':'Available exports and reports for the current project.',
+    'У цьому checkout доступні CSV і справжній XLSX для однієї вибраної точки. Груповий, відфільтрований і повний експорт поки не підключені. Перемикання вкладки не запускає обробку.':'This checkout supports CSV and genuine XLSX export for one selected point. Group, filtered, and full-product exports are not connected yet. Changing tabs does not start processing.',
+    'Експорт вибраної точки':'Export selected point','CSV та XLSX містять фактичний часовий ряд, одиниці, референсування й перевірені метадані поточного запуску та шару.':'CSV and XLSX contain the observed time series, units, reference information, and verified metadata for the current run and layer.',
+    'Повернутися до карти й вибрати точку':'Return to the map and select a point','Створити HTML-звіт точки':'Create point HTML report',
     'CSV часового ряду вибраної точки':'CSV time series for the selected point','Доступний після вибору точки в реальному результаті; файл містить дані та одиниці з відповідного observation endpoint.':'Available after selecting a point in an actual result; the file contains data and units from the corresponding observation endpoint.',
     'Відкрити результат і вибрати точку':'Open a result and select a point','Звіт числового порівняння':'Numerical comparison report',
-    'Реальний JSON report створюється для завершеної comparison job і не встановлює наукове приймання.':'An actual JSON report is created for a completed comparison job and does not establish scientific acceptance.',
+    'Реальний JSON-звіт створюється для завершеного числового порівняння та містить його результати.':'A JSON report is created for a completed numerical comparison and contains its results.',
     'Перейти до контролю якості':'Go to quality control','Переглянути':'View','До карти результатів':'Back to results map',
+    'Метод / рушій':'Method / engine','Період спостережень':'Observed period','Епохи зі значеннями':'Epochs with values',
+    'Швидкість зміщення LOS':'LOS velocity','Невизначеність швидкості':'Velocity uncertainty','Невизначеність часового ряду':'Time series uncertainty',
+    'Компонента':'Component','Додатний знак':'Positive sign','Опорна епоха':'Reference epoch',
+    'Висота / залишкова висота':'Height / residual height','Часова когерентність':'Temporal coherence',
+    'Когерентність окремої інтерферограми':'Single interferogram coherence','Агрегована когерентність':'Aggregated coherence',
+    'Локальна X / Y':'Local X / Y','ID точки':'Point ID','Рядок / стовпець':'Row / column',
+    'Довгота / широта':'Longitude / latitude','Код стану продукту':'Product status code',
     'Профіль':'Profile','Не вдалося прочитати capabilities:':'Could not read capabilities:','Жоден пошук, завантаження чи обчислення не було повторено.':'No search, download, or processing was repeated.',
-    'Проєкт відкрито. Жоден пошук, завантаження чи обчислення не було повторено.':'Project opened. No search, download, or processing was repeated.',
+    'Проект відкрито. Жоден пошук, завантаження чи обчислення не було повторено.':'Project opened. No search, download, or processing was repeated.',
     'Облікові дані не налаштовані':'Credentials are not configured','Токен збережено лише до завершення цього сеансу.':'Token is stored for this session only.',
     'Діє токен цього сеансу; також є захищений токен Windows.':'This session token is active; a protected Windows token is also stored.',
     'Токен є у Windows Credential Manager.':'Token is stored in Windows Credential Manager.',
@@ -203,7 +239,7 @@
     'ASF stack report має неповний або неупорядкований inventory SAFE.':'The ASF stack report has an incomplete or unordered SAFE inventory.',
     'Чергу недоступна':'Queue is unavailable','Передзапускова перевірка пройдена.':'Preflight passed.',
     'Оберіть completed candidate та reference.':'Select a completed candidate and reference.',
-    'Запуск проєкту ще не завантажений у чергу.':'The project run has not been loaded into the queue yet.',
+    'Запуск проекту ще не завантажений у чергу.':'The project run has not been loaded into the queue yet.',
     'Вибраний запуск не має готового результату для перегляду.':'The selected run has no completed result to view.',
     'Швидкість LOS · зведена географічна сітка':'LOS velocity · merged geographic grid','Швидкість LOS на радарній сітці':'LOS velocity on radar grid',
     'Швидкість LOS у вибраних PS-точках':'LOS velocity at selected PS points','У цій точці немає визначеного часового ряду.':'No time series is defined at this point.',
@@ -224,6 +260,11 @@
     for(const [selector,values] of Object.entries(copyText)){
       document.querySelectorAll(selector).forEach(element=>writeElementText(element,values[language==='en'?1:0]));
     }
+    const emptyCopy=language==='en'
+      ?['After a run completes, open its result from the queue.','Select a map location to inspect its measurement.']
+      :['Після завершення відкрийте результат у черзі.','Натисніть на карті, щоб побачити вимірювання точки.'];
+    const emptyParagraph=$('viewer-empty')?.querySelector('p');
+    if(emptyParagraph)emptyParagraph.replaceChildren(document.createTextNode(emptyCopy[0]),document.createElement('br'),document.createTextNode(emptyCopy[1]));
     const placeholders={
       '#new-project-name':['Наприклад, Київ · Sentinel-1','e.g., Kyiv · Sentinel-1'],
       '#new-project-parent':['Виберіть папку на цьому комп’ютері','Choose a folder on this computer'],
@@ -244,15 +285,22 @@
     };
     for(const [selector,values] of Object.entries(placeholders))document.querySelector(selector).placeholder=values[language==='en'?1:0];
     const accessible={
-      '.sidebar>nav':['Основна навігація','Primary navigation'],'.project-stepper':['Етапи проєкту','Project stages'],
+      '.sidebar>nav':['Основна навігація','Primary navigation'],'.project-stepper':['Етапи проекту','Project stages'],
       '.map-tools':['Інструменти карти','Map tools'],'.map-basemap-toggle':['Підкладка карти','Map basemap'],
       '#asf-map':['Карта для вибору території','Map for selecting an area'],
+      '#map':['Карта швидкості зміщень LOS','LOS displacement velocity map'], '#chart':['Часовий ряд зміщень LOS','LOS displacement time series'],
+      '.result-inspector':['Відомості вибраної точки','Selected point details'],
       '#map-place-query':['Місце для переходу на карті','Place to locate on the map'],
       '#map-zoom-in':['Збільшити масштаб','Zoom in'],'#map-zoom-out':['Зменшити масштаб','Zoom out']
     };
     for(const [selector,values] of Object.entries(accessible))document.querySelectorAll(selector).forEach(element=>element.setAttribute('aria-label',values[language==='en'?1:0]));
+    for(const [id,values] of Object.entries({
+      'map-tool-pan':['Переміщення','Pan'],'map-tool-rectangle':['Прямокутник','Rectangle'],
+      'map-tool-polygon':['Полігон','Polygon'],'map-finish-polygon':['Завершити малювання','Finish drawing'],
+      'map-tool-points':['Контрольні точки','Control points'],'map-clear-area':['Очистити територію','Clear area']
+    })){const button=$(id),label=values[language==='en'?1:0];if(button){button.setAttribute('aria-label',label);button.title=label;}}
     const labels={
-      'new-project-name':['Назва проєкту','Project name'],'new-project-parent':['Зберегти в','Save in'],
+      'new-project-name':['Назва проекту','Project name'],'new-project-parent':['Зберегти в','Save in'],
       'earthdata-token':['Токен NASA Earthdata для ASF','NASA Earthdata token for ASF'],
       'basemap-api-key':['ArcGIS basemap API key','ArcGIS basemap API key'],
       'map-place-query':['Місто, адреса або широта,довгота','Place, address or latitude,longitude'],
@@ -286,19 +334,20 @@
     for(const [id,values] of Object.entries(labels)){
       const element=$(id),label=element?.closest('label');if(label)writeElementText(label,values[language==='en'?1:0]);
     }
-    $('theme-select').value=document.documentElement.dataset.themeChoice||'system';
+    $('theme-select').value=document.documentElement.dataset.themeChoice||'dark';
     $('language-select').value=language;
     window.sarvexMapLanguageChanged?.();
+    window.sarvexResultMapLanguageChanged?.();
+    window.sarvexWorkspaceRefreshLabels?.();
     window.sarvexAppLanguageChanged?.();
     window.sarvexRefresh?.();
     if($('source-settings-dialog').open)loadCredentialSettings();
     if(changed&&state.project)setTimeout(()=>{if(state.project)showScreen(state.screen);},0);
   }
   function setTheme(choice){
-    const selected=['system','dark','light'].includes(choice)?choice:'system';
+    const selected=['dark','light'].includes(choice)?choice:'dark';
     document.documentElement.dataset.themeChoice=selected;
-    const systemDark=window.matchMedia?.('(prefers-color-scheme: dark)').matches??true;
-    document.documentElement.dataset.theme=selected==='system'?(systemDark?'dark':'light'):selected;
+    document.documentElement.dataset.theme=selected;
     try{localStorage.setItem('sarvex-theme',selected);}catch{}
   }
   function setLocalePreference(language){
@@ -308,9 +357,6 @@
   $('theme-select').onchange=event=>setTheme(event.target.value);
   $('language-select').onchange=event=>setLocalePreference(event.target.value);
   setLanguage(document.documentElement.dataset.language==='en'?'en':'uk');
-  if(window.matchMedia){window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>{
-    if(document.documentElement.dataset.themeChoice==='system')setTheme('system');
-  });}
   const methodLabel = value => value === 'ps' ? 'PS-InSAR' : value === 'sbas' ? 'SBAS' : translate('Метод не вибрано');
   const stageLabel = value => translate(({data:'Знімки',method:'Метод і параметри',processing:'Обробка',results:'Результати'}[value] || 'Знімки'));
   const make = (tag, cls, text) => { const node=document.createElement(tag); if(cls)node.className=cls; if(text!==undefined)node.textContent=translate(text); return node; };
@@ -319,7 +365,7 @@
     const unavailable=item.availability!=='AVAILABLE';
     const card = make('article', 'project-card' + (unavailable ? ' project-unavailable' : ''));
     const main = make('div','project-card-main');
-    main.append(make('strong','',item.name || (unavailable?'Проєкт недоступний':'Проєкт')),make('span','',item.path || 'Шлях не зареєстрований'));
+    main.append(make('strong','',item.name || (unavailable?'Проект недоступний':'Проект')),make('span','',item.path || 'Шлях не зареєстрований'));
     main.append(make('span','project-card-meta',unavailable
       ?window.sarvexT('Останні відомі метадані; теку не знайдено або диск недоступний.','Last known metadata; the folder is missing or its drive is unavailable.')
       :`${window.sarvexT('Оновлено','Updated')}: ${dateLabel(item.updated_utc)}`));
@@ -348,22 +394,22 @@
     action.type='button';
     action.onclick=()=> item.availability === 'AVAILABLE' ? openProject(item.id) : relinkProject();
     card.append(action);
-    if (unavailable) card.title='Проєкт переміщено або його диск зараз недоступний. Дані не змінювалися.';
+    if (unavailable) card.title='Проект переміщено або його диск зараз недоступний. Дані не змінювалися.';
     return card;
   }
 
   async function loadProjects() {
     const root=$('project-list'); if(!root)return;
-    root.replaceChildren(make('p','hint','Завантаження проєктів…'));
+    root.replaceChildren(make('p','hint','Завантаження проектів…'));
     try {
       const data=await api('/api/projects'); root.replaceChildren();
       if (!Array.isArray(data.projects) || !data.projects.length) {
         const empty=make('div','project-empty');
-        empty.append(make('strong','', 'Поки немає збережених проєктів.'), make('p','', 'Створіть проєкт у вибраній теці або відкрийте наявний SARVEX-проєкт. Запуски та результати не запускаються автоматично при відкритті.'));
+        empty.append(make('strong','', 'Поки немає збережених проектів.'), make('p','', 'Створіть проект у вибраній теці або відкрийте наявний SARVEX-проект. Запуски та результати не запускаються автоматично при відкритті.'));
         root.append(empty); return;
       }
       for(const item of data.projects) root.append(projectCard(item));
-    } catch(error) { root.replaceChildren(make('p','message error',`Не вдалося прочитати локальні проєкти: ${error.message}`)); }
+    } catch(error) { root.replaceChildren(make('p','message error',`Не вдалося прочитати локальні проекти: ${error.message}`)); }
   }
 
   function searchDraft() {
@@ -499,9 +545,10 @@
   }
   function updateHeader() {
     const project=state.project?.project; if(!project)return;
+    window.sarvexActiveProjectName=project.name;
     $('active-project-name').textContent=project.name;
-    $('active-project-location').textContent=state.project.summary?.aoi_label || project.aoi_label || 'Територію не вибрано';
-    $('active-project-status').textContent=STATUS[state.project.summary?.processing_state] || 'Чернетка';
+    $('active-project-location').textContent=translate(state.project.summary?.aoi_label || project.aoi_label || 'Територію не вибрано');
+    $('active-project-status').textContent=translate(STATUS[state.project.summary?.processing_state] || 'Чернетка');
   }
   async function setStage(stage,persist=true) {
     if(!STAGES.includes(stage)||!state.project)return;
@@ -530,7 +577,7 @@
         if(existingId!==targetId)await window.sarvexShowJob?.(targetId);
         if(saved?.jobId===targetId&&saved.query&&window.sarvexCurrentObservationQuery?.()!==saved.query)await window.sarvexRestoreResultSelection?.(saved.query);
       }catch(error){appNotice(`Завершений запуск є, але його результат не вдалося відкрити: ${error.message}`,true);}
-      if(state.project.summary?.results_freshness==='STALE')appNotice('Входи проєкту змінилися після збережених результатів. Їх відкрито для перегляду; повторний запуск не створювався.');
+      if(state.project.summary?.results_freshness==='STALE')appNotice('Входи проекту змінилися після збережених результатів. Їх відкрито для перегляду; повторний запуск не створювався.');
       else if(state.project.summary?.results_freshness==='UNKNOWN')appNotice('Є завершені результати без збереженого знімка входів, тому їхню актуальність визначити неможливо.');
     }
   }
@@ -552,17 +599,23 @@
         'Сторінка доступна для перегляду; розрахунок Fusion у цій збірці заблоковано.':'This page is available for review; Fusion calculation is blocked in this build.'};
       title=titles[title]||title;subtitle=subtitles[subtitle]||subtitle;
     }
-    const header=make('div','screen-panel-heading');header.append(make('p','eyebrow','SARVEX · ЛОКАЛЬНИЙ ПРОЄКТ'),make('h1','',title),make('p','hint',subtitle));
+    const header=make('div','screen-panel-heading');header.append(make('p','eyebrow','SARVEX · ЛОКАЛЬНИЙ ПРОЕКТ'),make('h1','',title),make('p','hint',subtitle));
     panel.append(header);$('asf-stack-panel').hidden=true;document.querySelector('.intro').hidden=true;panel.hidden=false;
-    if(resultPane){const target=$(`results-${resultPane}-pane`);if(target)target.append(panel);window.sarvexWorkspaceSetPane?.(resultPane);$('results-bottom-panel').hidden=false;}
+    if(resultPane){const target=$(`results-${resultPane}-pane`);if(target)target.append(panel);$('results-bottom-panel').hidden=false;}
     else {const home=$('home');home.insertBefore(panel,$('asf-stack-panel'));document.querySelector('.workspace').hidden=true;window.sarvexWorkspaceSetStage?.('about');}
+  }
+  function restrictJobsToProject(jobs){
+    const projectId=state.project?.project?.id;
+    if(!projectId)return jobs;
+    const runIds=new Set((state.project?.runs||[]).map(item=>item.id));
+    return jobs.filter(item=>item.project_id===projectId||runIds.has(item.id));
   }
   async function renderArtifacts(){
     const panel=$('workflow-screen-panel');panel.append(make('p','hint','Локальні записи черги та перевірені вихідні артефакти. Список формується з фактичних job records; елементи не змінюються.'));
     const list=make('div','artifact-list');list.append(make('p','hint','Завантаження записів…'));panel.append(list);
     try{
       const response=await api('/api/jobs');list.replaceChildren();
-      const jobs=Array.isArray(response.jobs)?response.jobs:[];
+      const jobs=restrictJobsToProject(Array.isArray(response.jobs)?response.jobs:[]);
       if(!jobs.length){list.append(make('div','project-empty','У черзі поки немає запусків і артефактів.'));return;}
       for(const job of jobs){
         const card=make('article','artifact-card');
@@ -585,13 +638,14 @@
     }catch(error){list.replaceChildren(make('p','message error',`Не вдалося прочитати артефакти: ${error.message}`));}
   }
   async function renderReports(){
-    const panel=$('workflow-screen-panel');panel.append(make('p','hint','Доступні лише експорти, які має чинний backend. Невбудовані PDF, GeoTIFF і GeoJSON тут не імітуються.'));
-    const csv=make('section','report-action');csv.append(make('h2','', 'CSV часового ряду вибраної точки'),make('p','fine','Доступний після вибору точки в реальному результаті; файл містить дані та одиниці з відповідного observation endpoint.'));
-    const exportButton=make('button','secondary','Відкрити результат і вибрати точку');exportButton.type='button';exportButton.onclick=()=>showScreen('result-map');csv.append(exportButton);panel.append(csv);
-    const comparison=make('section','report-action');comparison.append(make('h2','', 'Звіт числового порівняння'),make('p','fine','Реальний JSON report створюється для завершеної comparison job і не встановлює наукове приймання.'));
+    const panel=$('workflow-screen-panel');panel.append(make('p','hint','У цьому checkout доступні CSV і справжній XLSX для однієї вибраної точки. Груповий, відфільтрований і повний експорт поки не підключені. Перемикання вкладки не запускає обробку.'));
+    const csv=make('section','report-action');csv.append(make('h2','', 'Експорт вибраної точки'),make('p','fine','CSV та XLSX містять фактичний часовий ряд, одиниці, референсування й перевірені метадані поточного запуску та шару.'));
+    const exportButton=make('button','secondary','Повернутися до карти й вибрати точку');exportButton.type='button';exportButton.onclick=()=>showScreen('result-map');csv.append(exportButton);
+    const createReport=make('button','secondary','Створити HTML-звіт точки');createReport.type='button';createReport.disabled=!window.sarvexCurrentObservationQuery?.();createReport.onclick=()=>window.sarvexCreateObservationReport?.();csv.append(createReport);panel.append(csv);
+    const comparison=make('section','report-action');comparison.append(make('h2','', 'Звіт числового порівняння'),make('p','fine','Реальний JSON-звіт створюється для завершеного числового порівняння та містить його результати.'));
     const open=make('button','secondary','Перейти до контролю якості');open.type='button';open.onclick=()=>showScreen('comparison');comparison.append(open);panel.append(comparison);
     try{
-      const response=await api('/api/jobs');const jobs=(response.jobs||[]).filter(job=>job.kind==='comparison'&&job.state==='COMPLETED');
+      const response=await api('/api/jobs');const jobs=restrictJobsToProject(response.jobs||[]).filter(job=>job.kind==='comparison'&&job.state==='COMPLETED');
       if(jobs.length){const records=make('div','report-list');for(const job of jobs.slice(0,20)){
         const row=make('div','report-record');row.append(make('span','',`${job.label||job.id} · ${job.result?.comparison_report?.decision||'report доступний'}`));
         const button=make('button','quiet','Переглянути');button.type='button';button.onclick=()=>window.sarvexShowJob?.(job.id);row.append(button);records.append(row);
@@ -600,12 +654,12 @@
   }
   async function renderAbout(){
     const panel=$('workflow-screen-panel');panel.append(make('p','hint','Локальний клієнт SARVEX InSAR Deformation Monitoring. Обчислення й файли залишаються на цьому комп’ютері.'));
-    const facts=make('dl','about-facts');facts.append(make('dt','','Профіль'),make('dd','','Завантаження…'),make('dt','','Наукова готовність'),make('dd','','NOT_VALIDATED'));panel.append(facts);
+    const facts=make('dl','about-facts');facts.append(make('dt','','Профіль'),make('dd','','Завантаження…'),make('dt','','Режим роботи'),make('dd','','Альфа-тестування'));panel.append(facts);
     const values=facts.querySelectorAll('dd');
     try{
       const data=await api('/api/capabilities');
       values[0].textContent=`${data.profile||'local_desktop'} · ${data.version||'версія невідома'}`;
-      values[1].textContent='NOT_VALIDATED · фактичну acceptance окремо не підтверджено';
+      values[1].textContent=window.sarvexT('Альфа-тестування','Alpha testing');
       panel.append(make('p','fine',`Локальна черга: ${data.queue_status?.state||'невідомо'} · ASF assembly runtime: ${data.asf_stack_assembly?.runtime?.available?'доступний':data.asf_stack_assembly?.runtime?.reason||'не виявлений'}`));
     }catch(error){values[0].textContent=`Не вдалося прочитати capabilities: ${error.message}`;}
   }
@@ -613,23 +667,30 @@
     if(!state.project)return;
     if(STAGES.includes(screen)){await setStage(screen);return;}
     if(['result-map','analysis','comparison','artifacts','reports','logs','fusion'].includes(screen)){
-      await setStage('results');state.screen=screen;setWorkflowNavActive(screen);
-      if(['result-map','analysis'].includes(screen)){window.sarvexWorkspaceSetPane?.('table');return;}
-      if(screen==='comparison'){window.sarvexWorkspaceSetPane?.('quality');return;}
-      if(screen==='logs'){window.sarvexWorkspaceSetPane?.('log');return;}
-      if(screen==='artifacts'){showSpecialPanel('Файли результату','Файли, перевірені метадані та походження запусків.','artifacts');await renderArtifacts();return;}
-      if(screen==='reports'){showSpecialPanel('Звіти й експорт','Перегляд доступних локальних звітів та наявних форматів експорту.','reports');await renderReports();return;}
-      if(screen==='fusion'){
-        showSpecialPanel('Комбінація геометрій LOS → E/U','Сторінка доступна для перегляду; розрахунок Fusion у цій збірці заблоковано.','fusion');
-        $('workflow-screen-panel').append(make('div','capability-blocked','Цей Desktop build не надає інтегрованого backend endpoint і контракту результату для об’єднання ASC/DESC LOS у E/U. Тому SARVEX не рахує й не показує синтетичний Fusion результат. Потрібні узгодження геометрії, часу, опорного нуля, невизначеності, rank/condition checks і окремий приймальний контракт.'));
-        return;
-      }
+      const pane={ 'result-map':'table',analysis:'table',comparison:'quality',artifacts:'artifacts',reports:'reports',logs:'log',fusion:'fusion'}[screen];
+      await setStage('results');state.screen='results';setWorkflowNavActive('results');window.sarvexWorkspaceSetPane?.(pane);return;
     }
     state.screen=screen;setWorkflowNavActive(screen);$('asf-stack-panel').hidden=true;
     document.querySelector('.workspace').hidden=true;document.querySelector('.intro').hidden=true;
     const panel=$('workflow-screen-panel');panel.hidden=false;
     if(screen==='about'){showSpecialPanel('Про SARVEX','Версія, профіль і доступність компонентів із фактичного API.');await renderAbout();}
   }
+  function renderResultsPane(pane){
+    if(pane==='artifacts'){
+      showSpecialPanel('Файли результату','Файли, перевірені метадані та походження запусків.','artifacts');
+      void renderArtifacts();
+    }else if(pane==='reports'){
+      showSpecialPanel('Звіти й експорт','Доступні фактичні експорти та звіти поточного проекту.','reports');
+      void renderReports();
+    }else if(pane==='fusion'){
+      showSpecialPanel('Комбінація геометрій LOS → E/U','Перегляд доступний; обчислення Fusion у цій збірці заблоковано.','fusion');
+      $('workflow-screen-panel').append(make('div','capability-blocked','Цей Desktop build не надає інтегрованого backend endpoint і контракту результату для об’єднання ASC/DESC LOS у E/U. SARVEX не рахує й не показує синтетичний Fusion результат.'));
+    }
+  }
+  window.addEventListener('sarvex-results-pane-change',event=>{
+    if(!state.project||window.sarvexWorkspaceGetStage?.()!=='results')return;
+    renderResultsPane(event.detail?.pane);
+  });
   function resumeStage(payload) {
     const project=payload?.project||{},runs=Array.isArray(payload?.runs)?payload.runs:[];
     if(runs.some(item=>['QUEUED','RUNNING','CANCELLING'].includes(item.state)))return 'processing';
@@ -648,7 +709,7 @@
   async function loadProject(projectId) {
     clearTimeout(state.saveTimer);
     if(state.project&&!(await flushSave())){
-      projectNotice('Чернетку не вдалося зберегти. Залишився у поточному проєкті; перевірте повідомлення та повторіть дію.',true);
+      projectNotice('Чернетку не вдалося зберегти. Залишився у поточному проекті; перевірте повідомлення та повторіть дію.',true);
       return;
     }
     const generation=++state.generation;
@@ -656,18 +717,19 @@
       const payload=await api(`/api/projects/${encodeURIComponent(projectId)}`);
       if(generation!==state.generation)return;
       state.restoring=true; resetProjectControls(); state.project=payload; window.sarvexActiveProjectId=payload.project.id;
+      window.sarvexSetProjectContext?.(payload.project.id,(payload.runs||[]).map(item=>item.id));
       $('project-home').hidden=true; document.querySelector('.app-shell').hidden=false; $('active-project-header').hidden=false;
       restoreConfiguration(payload.project.configuration); restoreSearch(payload.project);
       updateHeader();
       const stage=resumeStage(payload);
       state.restoring=false;
       await setStage(stage,stage!==payload.project.active_stage);
-      projectNotice(''); appNotice('Проєкт відкрито. Жоден пошук, завантаження чи обчислення не було повторено.');
+      projectNotice(''); appNotice('Проект відкрито. Жоден пошук, завантаження чи обчислення не було повторено.');
     } catch(error) {
       if(/moved or inaccessible|inaccessible|moved/i.test(error.message)){
-        projectNotice('Проєкт переміщено або його диск недоступний. Його файли залишено без змін. Виберіть нову теку проєкту.',true);
+        projectNotice('Проект переміщено або його диск недоступний. Його файли залишено без змін. Виберіть нову теку проекту.',true);
         await relinkProject();
-      } else projectNotice(`Не вдалося відкрити проєкт: ${error.message}`,true);
+      } else projectNotice(`Не вдалося відкрити проект: ${error.message}`,true);
     } finally { state.restoring=false; }
   }
   async function openProject(id) { await loadProject(id); }
@@ -677,7 +739,7 @@
       window.sarvexBrowseDirectory(async path=>{
         if(!path)return;
         try { const payload=await api('/api/projects/open',{path}); await loadProject(payload.project.id); await loadProjects(); }
-        catch(error){projectNotice(`Не вдалося повторно прив’язати проєкт: ${error.message}. Дані не змінено.`,true);}
+        catch(error){projectNotice(`Не вдалося повторно прив’язати проект: ${error.message}. Дані не змінено.`,true);}
       });
     } catch(error){projectNotice(error.message,true);}
   }
@@ -702,7 +764,7 @@
         catch(error){
           if(!/changed in another window/i.test(error.message)){
             state.pending={...updates,...state.pending};
-            appNotice(`Стан проєкту не збережено: ${error.message}`,true);
+            appNotice(`Стан проекту не збережено: ${error.message}`,true);
             return false;
           }
           const fresh=await api(`/api/projects/${projectId}`); state.project.project.revision=fresh.project.revision;
@@ -870,10 +932,10 @@
   $('choose-project-parent').onclick=()=>window.sarvexBrowseDirectory?.(path=>{$('new-project-parent').value=path;});
   $('create-project-submit').onclick=async()=>{
     const name=$('new-project-name').value.trim(), parent_directory=$('new-project-parent').value.trim();
-    if(!name||!parent_directory){projectNotice('Вкажіть назву проєкту й теку збереження.',true);return;}
+    if(!name||!parent_directory){projectNotice('Вкажіть назву проекту й теку збереження.',true);return;}
     const button=$('create-project-submit');button.disabled=true;
     try {const payload=await api('/api/projects',{name,parent_directory});$('create-project-dialog').close();await loadProject(payload.project.id);await loadProjects();}
-    catch(error){projectNotice(`Не вдалося створити проєкт: ${error.message}`,true);}
+    catch(error){projectNotice(`Не вдалося створити проект: ${error.message}`,true);}
     finally{button.disabled=false;}
   };
   $('open-project-browse').onclick=relinkProject;
@@ -898,6 +960,7 @@
     loadProjects();
   });
   const openSettings=async()=>{await loadCredentialSettings();$('source-settings-dialog').showModal();};
+  window.sarvexOpenSettings=openSettings;
   $('settings-open').onclick=openSettings;
   $('settings-sidebar-open').onclick=openSettings;
   $('settings-topbar-open').onclick=openSettings;
@@ -909,11 +972,11 @@
   async function showHome() {
     clearTimeout(state.saveTimer);
     if(state.project&&!(await flushSave())){
-      projectNotice('Чернетку не вдалося зберегти. Залишився у поточному проєкті; перевірте повідомлення та повторіть дію.',true);
+      projectNotice('Чернетку не вдалося зберегти. Залишився у поточному проекті; перевірте повідомлення та повторіть дію.',true);
       return;
     }
     ++state.generation;
-    state.project=null;state.pending={};window.sarvexActiveProjectId=null;window.sarvexWorkspaceSetProject?.(null);
+    state.project=null;state.pending={};window.sarvexActiveProjectId=null;window.sarvexActiveProjectName='';window.sarvexSetProjectContext?.(null,[]);window.sarvexWorkspaceSetProject?.(null);
     $('active-project-header').hidden=true;document.querySelector('.app-shell').hidden=true;$('project-home').hidden=false;
     loadProjects();
   }

@@ -417,6 +417,9 @@ def assert_observation_bundle_parity(client, job_id, headers, selector, *, date_
     for row, epoch in zip(rows, bundle["epochs"]):
         assert row["date_label"] == epoch["date_label"]
         assert row["acquisition_time_utc"] == (epoch["acquisition_time_utc"] or "")
+        assert row["scientific_readiness"] == bundle["scientific_readiness"]
+        assert row["scientific_acceptance"] == "FALSE"
+        assert row["application_mode"] == "alpha_testing"
         if epoch["valid"]:
             assert float(row["displacement_mm"]) == pytest.approx(epoch["displacement_mm"], abs=1e-10)
         else:
@@ -437,6 +440,40 @@ def assert_observation_bundle_parity(client, job_id, headers, selector, *, date_
         uncertainty = bundle["measurement"]["displacement_uncertainty"]
         assert ("displacement_standard_deviation_mm" in handle) == (uncertainty["availability"] == "AVAILABLE")
         assert ("displacement_covariance_mm2" in handle) == (uncertainty["covariance_availability"] == "AVAILABLE")
+
+    import zipfile
+    from xml.etree import ElementTree as ET
+    xlsx_response = client.get(root + ".xlsx", params=params, headers=headers)
+    assert xlsx_response.status_code == 200, xlsx_response.text
+    assert xlsx_response.headers["x-insar-bundle-sha256"] == digest
+    assert "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" in xlsx_response.headers["content-type"]
+    with zipfile.ZipFile(io.BytesIO(xlsx_response.content)) as workbook:
+        assert workbook.testzip() is None
+        namespace = {"main": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+        description = ET.fromstring(workbook.read("xl/workbook.xml"))
+        assert [item.attrib["name"] for item in description.findall(".//main:sheet", namespace)] == [
+            "Точки", "Часові ряди", "Метадані"]
+        metadata_sheet = ET.fromstring(workbook.read("xl/worksheets/sheet3.xml"))
+        metadata_rows = metadata_sheet.findall(".//main:row", namespace)
+        metadata_values = {}
+        for row in metadata_rows[1:]:
+            cells = row.findall("main:c", namespace)
+            field = cells[0].find("main:is/main:t", namespace).text
+            value_node = cells[1].find("main:is/main:t", namespace)
+            metadata_values[field] = value_node.text if value_node is not None else None
+        assert metadata_values["scientific_readiness"] == '"' + bundle["scientific_readiness"] + '"'
+        assert metadata_values["scientific_acceptance"] == "false"
+        assert metadata_values["application_mode"] == "\"alpha_testing\""
+        series = ET.fromstring(workbook.read("xl/worksheets/sheet2.xml"))
+        rows = series.findall(".//main:row", namespace)
+        assert len(rows) == len(bundle["epochs"]) + 1
+        first_epoch = bundle["epochs"][0]
+        first_value = rows[1].find("main:c[@r='C2']/main:v", namespace)
+        if first_epoch["valid"]:
+            assert first_value is not None
+            assert float(first_value.text) == pytest.approx(first_epoch["displacement_mm"], abs=1e-10)
+        else:
+            assert rows[1].find("main:c[@r='C2']", namespace) is None
     return bundle
 
 

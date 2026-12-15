@@ -4,9 +4,9 @@
 :root{color-scheme:dark;background:#0b1117;color:#e4edf2;font:15px/1.55 "Segoe UI",sans-serif}body{max-width:1180px;margin:auto;padding:28px 20px 70px}h1,h2,h3{line-height:1.2}h1{font-size:30px}h2{margin-top:42px;border-bottom:1px solid #2e414e;padding-bottom:8px}h3{margin-top:28px;color:#8be4cb}p,li{color:#bdcbd3}code{color:#8be4cb;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse;margin:14px 0 28px;font-size:13px}th,td{padding:8px 9px;border:1px solid #2e414e;text-align:left;vertical-align:top}th{background:#14212b;color:#9cb2bf}td:nth-child(1){white-space:nowrap;color:#dce9ee}a{color:#71d9c0}.note{padding:13px 16px;border-left:3px solid #42a78e;background:#10221f}.warning{border-color:#d19a43;background:#251e12}.small{font-size:12px;color:#8fa4af}
 </style></head><body>
 <h1>Довідник параметрів SARVEX</h1>
-<p>Довідник описує поля, які приймає ця збірка у <code>insar-native-job/1</code>. Межі походять із валідаторів і коду рушіїв у поточному checkout. Для не вказаних у JSON необов’язкових полів використовуються показані backend defaults; їх наявність не є науковою рекомендацією.</p>
+<p>Довідник описує поля, які приймає ця збірка у <code>insar-native-job/1</code>. Межі походять із валідаторів і коду рушіїв у поточному checkout. Для не вказаних у JSON необов’язкових полів використовуються показані backend defaults.</p>
 <div class="note"><strong>Походження параметрів.</strong> Параметри з форми надходять від користувача або із застосованої ним підказки. Підказки записуються як <code>accepted_recommendation</code>, зміни після підказки — як <code>manual_override</code>, інші зміни у формі — як <code>manual_input</code>, а повний JSON — як <code>advanced_json</code>. Запис задачі зберігає код підказки, безпечне значення й SHA-256 цього запису. Сам JSON з параметрами має окремий SHA-256. Шляхи до файлів і секрети не копіюються до provenance.</div>
-<div class="note warning"><strong>Наукове рішення.</strong> Підказки SBAS аналізують лише заголовок HDF5. Вони не визначають стабільність reference-пікселя, поріг когерентності чи відсутню модель похибок. Preflight і результати не змінюють статус <code>NOT_VALIDATED</code> та не підвищують scientific acceptance.</div>
+<div class="note warning">Режим роботи: альфа-тестування.</div>
 
 <h2>SBAS · підготовлений HDF5</h2>
 <p>Форма показує reference pixel/epoch, невизначеність, coherence threshold, component declaration, mask policy, corrections, tile memory і timeout. Решту можна задати у повному JSON.</p>
@@ -15,7 +15,7 @@
 <tr><td><code>reference_epoch</code></td><td>Індекс ≥ 0 або точна дата з inventory.</td><td>Часовий відносний нуль. USER підказка пропонує першу дату лише як конвенцію; protocol або користувач може задати іншу.</td></tr>
 <tr><td><code>uncertainty_mode</code></td><td><code>none</code>, <code>residual_iid</code>, <code>provided</code>; обов’язкове.</td><td>Визначає подальший uncertainty output. Підказка <code>provided</code> з’являється лише якщо заголовок декларує variance/covariance; інакше вибір лишається ручним.</td></tr>
 <tr><td><code>mask_policy</code></td><td><code>auto</code> (default), <code>explicit</code>, <code>components</code>, <code>finite_declared</code>.</td><td>Джерело валідності пікселів. <code>auto</code> використовує оголошену mask/component support. <code>finite_declared</code> є явним твердженням користувача, що скінченні значення валідні.</td></tr>
-<tr><td><code>component_policy</code></td><td><code>same_reference</code> (default), <code>unavailable_declared</code>.</td><td>Зіставляє компоненти розгортання з компонентом reference або оголошує їх недоступними. Другий режим діагностичний; він не є науковим підтвердженням.</td></tr>
+<tr><td><code>component_policy</code></td><td><code>same_reference</code> (default), <code>unavailable_declared</code>.</td><td>Зіставляє компоненти розгортання з компонентом reference або оголошує їх недоступними. Другий режим призначений для діагностичного перегляду без міток компонентів.</td></tr>
 <tr><td><code>coherence_min</code></td><td>Необов’язкове число [0,1]; default <code>null</code>.</td><td>Додатковий поріг coherence. Заголовок не містить розподілу значень; підказка поріг не підбирає.</td></tr>
 <tr><td><code>max_condition</code></td><td>(1, 10¹⁴], default 10⁸.</td><td>Межа числової обумовленості inversion.</td></tr>
 <tr><td><code>tile_rows</code>, <code>tile_columns</code></td><td>Цілі ≥ 1; defaults 8 і 128.</td><td>Розмір блоків raster при читанні й обробці.</td></tr>
@@ -92,7 +92,7 @@
 <tr><td><code>tile_size_m</code>, <code>halo_m</code></td><td>&gt; 0 m; 2000 m. Halo ≥ 0 m; 400 m.</td><td>Розмір ядра тайла і просторове перекриття. Form показує ці значення для tiled mode.</td></tr>
 <tr><td><code>max_tile_points</code></td><td>Ціле ≥ 3; 20000.</td><td>Максимум точок в одному тайлі.</td></tr>
 <tr><td><code>max_tiles</code>, <code>max_split_depth</code></td><td>Цілі ≥ 1; 4096 і 32.</td><td>Ліміти кількості тайлів і поділів.</td></tr>
-<tr><td><code>min_shared_points</code></td><td>Ціле ≥ 3; 6.</td><td>Мінімум спільних точок для злиття; це не незалежна наукова валідація.</td></tr>
+<tr><td><code>min_shared_points</code></td><td>Ціле ≥ 3; 6.</td><td>Мінімум спільних точок для злиття.</td></tr>
 <tr><td><code>max_overlap_residual_mm</code>, <code>max_overlap_velocity_residual_mm_year</code></td><td>≥ 0 mm і mm/year; 1.0 та 0.5.</td><td>Ліміти стику за зміщенням і швидкістю.</td></tr>
 <tr><td><code>max_overlap_phase_residual_rad</code></td><td>≥ 0 rad; 0.25.</td><td>Ліміт фазового залишку стику.</td></tr>
 <tr><td><code>max_loop_residual_mm</code>, <code>max_loop_velocity_residual_mm_year</code>, <code>max_loop_phase_residual_rad</code></td><td>≥ 0; 0.5 mm, 0.25 mm/year, 0.1 rad.</td><td>Ліміти loop-consistency.</td></tr>
@@ -160,5 +160,5 @@
 </tbody></table>
 
 <h2>Обмеження підказок та джерела реалізації</h2>
-<ul><li>SBAS підказки формуються зі списку дат, uncertainty metadata, наявності components/mask/coherence. Raster-wide coherence статистика не сканується.</li><li>PS і SAFE не отримують наукові parameter recommendations. Для них UI покаже межі підтриманих полів та просить явного вибору.</li><li>Після прийняття підказки зміна поля фіксується як ручне перевизначення. Формат і схема job specification та backend preflight залишаються тими самими.</li><li>Параметрні обмеження визначаються validators у <code>src/insar_monitor/processing/native_sbas_workflow.py</code>, <code>src/psinsar/</code> та <code>src/isce2_s1/</code>. При оновленні коду перевіряйте цей довідник проти їх поточного вмісту.</li></ul>
+<ul><li>SBAS підказки формуються зі списку дат, uncertainty metadata, наявності components/mask/coherence. Raster-wide coherence статистика не сканується.</li><li>PS і SAFE не отримують автоматичних підказок параметрів. Для них UI покаже межі підтриманих полів та просить явного вибору.</li><li>Після прийняття підказки зміна поля фіксується як ручне перевизначення. Формат і схема job specification та backend preflight залишаються тими самими.</li><li>Параметрні обмеження визначаються validators у <code>src/insar_monitor/processing/native_sbas_workflow.py</code>, <code>src/psinsar/</code> та <code>src/isce2_s1/</code>. При оновленні коду перевіряйте цей довідник проти їх поточного вмісту.</li></ul>
 </body></html>

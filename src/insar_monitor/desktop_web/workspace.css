@@ -52,6 +52,7 @@
 .active-project-title strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .active-project-title .fine { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workspace-actionbar { display: flex; align-items: center; gap: 5px; margin-left: auto; }
+.active-project-title > .workspace-actionbar { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .workspace-actionbar button { min-height: 32px; padding: 5px 9px; }
 .workspace-actionbar .icon-button { min-width: 34px; padding: 3px; font-size: 18px; }
 .project-stepper { display: flex; gap: 5px; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
@@ -128,7 +129,7 @@
 .asf-stack-panel > .hint { margin: 0 0 7px; }
 .discovery-grid {
   display: grid;
-  flex: 1 0 clamp(330px, calc(100dvh - 430px), 620px);
+  flex: 1 0 clamp(330px, calc(100dvh - 300px), 620px);
   min-width: 0;
   min-height: 0;
   grid-template-columns: minmax(0, 1fr) var(--workspace-splitter) minmax(245px, var(--workspace-search-width));
@@ -208,6 +209,13 @@
 .selected-point-details dd { overflow-wrap: anywhere; margin: 1px 0 0; font-variant-numeric: tabular-nums; }
 .series-card { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 118px; }
 .series-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 7px; padding: 2px 4px 4px; }
+.series-controls { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: end; gap: 5px 7px; padding: 0 4px 3px; }
+.series-controls label { display: flex; min-width: 0; flex-direction: column; gap: 2px; color: var(--muted); font-size: 9px; }
+.series-controls input[type="date"] { width: 126px; max-width: 100%; min-height: 25px; padding: 3px 4px; font-size: 10px; font-variant-numeric: tabular-nums; }
+.series-controls .series-zoom-label { flex: 1 1 86px; }
+.series-controls input[type="range"] { width: 100%; min-width: 72px; margin: 3px 0 0; }
+.series-controls button { min-height: 25px; padding: 3px 6px; font-size: 9px; }
+#series-period-summary { flex: 0 0 auto; min-height: 13px; margin: 0 4px 3px; overflow-wrap: anywhere; font-size: 9px; font-variant-numeric: tabular-nums; }
 .chart-holder { position: relative; flex: 1 1 auto; min-height: 110px; }
 #chart { display: block; width: 100%; height: 100%; min-height: 110px; }
 .chart-tooltip { position: absolute; z-index: 4; max-width: 210px; padding: 5px 7px; border: 1px solid var(--border); border-radius: 5px; color: var(--text); background: var(--surface); box-shadow: var(--shadow); pointer-events: none; font-size: 10px; }
@@ -217,6 +225,8 @@
 .result-inspector pre { max-height: 90px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .result-map-status { grid-area: 2 / 1 / 3 / 2; min-height: 14px; margin: 0; overflow: hidden; font-size: 10px; }
 .legend { grid-area: 3 / 1 / 4 / 2; margin: 0; }
+
+#result-status-badge { max-width: min(48%, 440px); overflow-wrap: anywhere; font-size: 9px; line-height: 1.4; }
 
 .results-bottom-panel { display: flex; flex-direction: column; }
 .results-bottom-tabs { display: flex; flex: 0 0 auto; align-items: center; gap: 5px; min-height: 28px; margin-bottom: 4px; overflow-x: auto; }
@@ -306,6 +316,8 @@ body:not(:has(#active-project-header:not([hidden]))) #home { height: auto; overf
   #workspace-right-splitter { display: none; }
   .result-inspector { grid-area: 3 / 1 / 4 / 2; }
   .result-map-status { grid-area: 2 / 1 / 3 / 2; }
+  #result-status-badge { max-width: 100%; }
+  .series-controls input[type="date"] { width: 118px; }
   .legend { display: none; }
   .result-module-toolbar .badge { display: none; }
   .result-product-picker { max-width: 42vw; }

@@ -69,14 +69,15 @@ def test_sarvex_project_workspace_contract():
     workflow = (web / "project-workflow.js").read_text(encoding="utf-8")
     workspace = (web / "workspace.js").read_text(encoding="utf-8")
 
-    for text in ("Проєкти", "Створити проєкт", "Відкрити проєкт"):
+    for text in ("Проекти", "Створити проект", "Відкрити проект"):
         assert text in index
-    assert "Проєкт відкрито." in workflow
+    assert "Проект відкрито." in workflow
     assert '/assets/workspace.css' in index
     assert '/assets/workspace.js' in index
     layout_css = (web / "workspace.css").read_text(encoding="utf-8")
     assert "overflow: auto;" in layout_css
-    assert "flex: 1 0 clamp(330px" in layout_css
+    assert "flex: 1 0 clamp(330px, calc(100dvh - 300px), 620px);" in layout_css
+    assert ".active-project-title > .workspace-actionbar { display: flex;" in layout_css
     assert ".asf-stack-panel > :not(.discovery-grid) { flex-shrink: 0; }" in layout_css
     for stage in ("data", "method", "processing", "results"):
         assert f'data-project-stage="{stage}"' in index
@@ -84,6 +85,7 @@ def test_sarvex_project_workspace_contract():
                      "workspace-right-splitter", "workspace-bottom-splitter"):
         assert f'id="{splitter}"' in index
     assert 'id="results-bottom-panel"' in index
+    assert 'id="workspace-reset-layout"' in index
     for pane in ("table", "quality", "log", "artifacts", "reports", "fusion"):
         assert f'data-results-pane="{pane}"' in index
         assert f'data-results-pane-body="{pane}"' in index
@@ -96,3 +98,41 @@ def test_sarvex_project_workspace_contract():
         tag = index[index.index(f'id="{splitter}"'):].split(">", 1)[0]
         assert f'data-resize="{kind}"' in tag
     assert 'moveResultsPanels();' in workspace
+    assert 'workspace-reset-layout' in workspace and 'function resetLayout()' in workspace
+
+
+def test_map_controls_hide_idle_status_and_explain_scale_and_fallbacks():
+    web = ROOT / "src" / "insar_monitor" / "desktop_web"
+    index = (web / "index.html").read_text(encoding="utf-8")
+    workflow = (web / "project-workflow.js").read_text(encoding="utf-8")
+    map_js = (web / "geo-map.js").read_text(encoding="utf-8")
+    result_map = (web / "result-map.js").read_text(encoding="utf-8")
+    style = (web / "style.css").read_text(encoding="utf-8")
+    workflow_style = (web / "workflow.css").read_text(encoding="utf-8")
+
+    assert 'id="map-fit-selection"' in index and 'id="map-help-dialog"' in index
+    assert 'id="asf-map-scale"' in index and 'id="result-map-scale"' in index
+    assert 'id="asf-map-status" class="map-live-status" aria-live="polite" role="status" hidden' in index
+    assert 'id="result-map-status" class="result-map-status" role="status" hidden' in index
+    assert "[data-aoi],[data-vertex],[data-point-index],.product-footprint" in map_js
+    assert "setStatus(tool ===" not in map_js and "setStatus(`${label}" not in result_map
+    assert "Satellite imagery is not configured" in map_js and "Satellite imagery is not configured" in result_map
+    assert "map-scale-line" in style and "result-map-scale" in workflow_style
+    assert '[data-workflow-screen="results"]' in workflow and 'Map and analysis' not in workflow
+
+
+def test_alpha_mode_and_two_theme_preferences_are_explicit():
+    web = ROOT / "src" / "insar_monitor" / "desktop_web"
+    index = (web / "index.html").read_text(encoding="utf-8")
+    workflow = (web / "project-workflow.js").read_text(encoding="utf-8")
+    theme_init = (web / "theme-init.js").read_text(encoding="utf-8")
+    app = (web / "app.js").read_text(encoding="utf-8")
+
+    assert '<strong id="alpha-testing-status">РЕЖИМ АЛЬФА-ТЕСТУВАННЯ</strong>' in index
+    assert "alpha-testing-note" not in index + workflow
+    assert 'let theme=\'dark\'' in theme_init
+    assert '<option value="dark">Темна</option><option value="light">Світла</option>' in index
+    assert 'selected===\'system\'' in theme_init and "localStorage.setItem('sarvex-theme','light')" in theme_init
+    assert 'Стан запуску' in app and 'режим альфа-тестування' not in app
+    assert "delete visibleMetadata.scientific_readiness" not in app
+    assert "delete value.scientific_readiness" not in app

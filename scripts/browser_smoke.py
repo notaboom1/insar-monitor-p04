@@ -50,12 +50,12 @@ try:
                     if browser_executable:
                         launch_options['executable_path']=str(browser_executable)
                     browser=p.chromium.launch(**launch_options)
-                    page=browser.new_page(viewport={'width':1440,'height':1100},device_scale_factor=1)
+                    page=browser.new_page(viewport={'width':1366,'height':768},device_scale_factor=1)
                     errors=[]
                     requests=[]
                     page.on('pageerror',lambda error:errors.append(str(error)))
                     page.on('request',lambda request:requests.append((request.method,request.url)))
-                    page.add_init_script("localStorage.setItem('sarvex-language','en'); localStorage.setItem('sarvex-theme','light');")
+                    page.add_init_script("localStorage.setItem('sarvex-language','en');")
                     page.route('**/api/basemap/metadata',lambda route:route.fulfill(
                         status=503,content_type='application/json',body='{}'))
                     page.route('https://tile.openstreetmap.org/**',lambda route:route.abort())
@@ -76,6 +76,17 @@ try:
                     page.locator('#create-project-submit').click()
                     page.locator('#asf-stack-panel').wait_for(state='visible')
                     assert dialog.is_hidden()
+                    assert page.locator('#alpha-testing-status').inner_text()=='ALPHA TESTING MODE'
+                    assert page.locator('html').get_attribute('data-theme')=='dark'
+                    assert page.locator('#theme-select option').evaluate_all('(items)=>items.map(item=>item.value)')==['dark','light']
+                    page.locator('#settings-sidebar-open').click()
+                    settings=page.locator('#source-settings-dialog')
+                    settings.wait_for(state='visible')
+                    page.locator('#theme-select').select_option('light')
+                    assert page.locator('html').get_attribute('data-theme')=='light'
+                    page.locator('#theme-select').select_option('dark')
+                    assert page.locator('html').get_attribute('data-theme')=='dark'
+                    page.locator('#settings-close').click()
                     map_grid_height=page.locator('.discovery-grid').bounding_box()['height']
                     assert map_grid_height>=330,map_grid_height
                     assert page.locator('#map-basemap-satellite').is_hidden()
@@ -83,6 +94,34 @@ try:
                     assert page.locator('#map-basemap-street').get_attribute('aria-pressed')=='true'
                     page.locator('#map-basemap-street').click()
                     assert page.locator('#map-basemap-street').get_attribute('aria-pressed')=='true'
+                    assert page.locator('#asf-map-status').get_attribute('aria-live')=='polite'
+                    assert page.locator('#asf-map-scale').is_visible()
+                    assert page.locator('#map-attribution a[href*="openstreetmap.org"]').is_visible()
+                    data_map_box=page.locator('.geo-map').bounding_box()
+                    assert data_map_box and data_map_box['height']>=320,data_map_box
+                    data_layout=page.evaluate("""() => Object.fromEntries(['#home','.workspace','.right-column','#asf-stack-panel','.discovery-grid','.geo-map','.map-tools','.map-footnote'].map(selector=>{const el=document.querySelector(selector);if(!el)return [selector,null];const r=el.getBoundingClientRect();return [selector,{x:r.x,y:r.y,width:r.width,height:r.height}]}))""")
+                    (report/'layout_data_1366x768.json').write_text(json.dumps(data_layout,indent=2))
+                    page.screenshot(path=str(report/'ui_data_1366x768.png'),full_page=True)
+                    tools=page.locator('.map-tools > .map-tool')
+                    assert tools.count()==8
+                    for tool in tools.all():
+                        assert tool.locator('svg').count()==1
+                        assert tool.get_attribute('aria-label') and tool.get_attribute('title')
+                    assert page.locator('#map-fit-selection').is_disabled()
+                    page.locator('#map-help-open').click()
+                    assert page.locator('#map-help-dialog').is_visible()
+                    page.locator('#map-help-close').click()
+                    page.locator('#map-tool-rectangle').click()
+                    assert page.locator('#map-tool-rectangle').get_attribute('aria-pressed')=='true'
+                    map_box=page.locator('#asf-map').bounding_box()
+                    page.mouse.click(map_box['x']+50,map_box['y']+50)
+                    page.mouse.click(map_box['x']+170,map_box['y']+140)
+                    aoi=json.loads(page.locator('#asf-stack-aoi').input_value())
+                    assert aoi['type']=='Polygon' and len(aoi['coordinates'][0])>=4,aoi
+                    assert page.locator('#map-fit-selection').is_enabled()
+                    page.locator('#map-fit-selection').click()
+                    page.locator('#map-tool-pan').click()
+                    page.locator('#map-zoom-in').click()
                     splitter=page.locator('#workspace-data-splitter')
                     search_side=page.locator('.search-side')
                     before_width=search_side.bounding_box()['width']
@@ -115,8 +154,21 @@ try:
                     page.locator('#asf-stack-panel').wait_for(state='visible')
                     assert page.locator('#asf-stack-start').input_value()=='2020-01-01'
                     assert page.locator('#asf-stack-end').input_value()=='2020-01-13'
+                    assert json.loads(page.locator('#asf-stack-aoi').input_value())['type']=='Polygon'
                     reopened_width=search_side.bounding_box()['width']
                     assert abs(reopened_width-panel_width)<=2,(panel_width,reopened_width)
+                    assert page.locator('#workspace-reset-layout').get_attribute('aria-label')=='Restore default layout'
+                    page.locator('#workspace-focus-toggle').click()
+                    assert 'focus-layout' in page.locator('.app-shell').get_attribute('class').split()
+                    page.locator('#workspace-reset-layout').click()
+                    page.wait_for_timeout(180)
+                    reset_layout=page.evaluate("""() => {
+                      const key=Object.keys(localStorage).find(item=>item.startsWith('sarvex-workspace-v1:'));
+                      return key ? JSON.parse(localStorage.getItem(key)) : null;
+                    }""")
+                    assert reset_layout and reset_layout['pane']=='table' and reset_layout['left']==264
+                    assert reset_layout['search']==316 and reset_layout['inspector']==316 and reset_layout['bottom']==184
+                    assert reset_layout['collapsed']=={'left':False,'right':False,'bottom':False} and reset_layout['focus'] is False
                     before_stage=len(requests)
                     page.locator('[data-project-stage="results"]').click()
                     page.locator('#results-bottom-panel').wait_for(state='visible')
@@ -125,6 +177,34 @@ try:
                     assert page.locator('#results-quality-pane').is_visible()
                     page.locator('[data-results-pane="artifacts"]').click()
                     assert page.locator('#results-artifacts-pane').is_visible()
+                    assert 'This project has no runs yet.' in page.locator('#jobs').inner_text()
+                    for width,height in [(1366,768),(1920,1080),(1280,720),(1024,768)]:
+                        page.set_viewport_size({'width':width,'height':height})
+                        page.wait_for_timeout(120)
+                        overflow=page.evaluate('document.documentElement.scrollWidth>window.innerWidth')
+                        assert not overflow,(width,height,'horizontal page overflow')
+                        layout=page.evaluate("""() => Object.fromEntries(['.topbar','#active-project-header','.active-project-title','.workspace-actionbar','.project-stepper','#home','.workspace','#asf-stack-panel','.discovery-grid','.geo-map','#viewer-panel','#results-bottom-panel'].map(selector=>{const el=document.querySelector(selector);if(!el)return [selector,null];const rect=el.getBoundingClientRect(),style=getComputedStyle(el);return [selector,{x:rect.x,y:rect.y,width:rect.width,height:rect.height,display:style.display,position:style.position,flexDirection:style.flexDirection,gap:style.gap,padding:style.padding,margin:style.margin}]}))""")
+                        (report/f'layout_{width}x{height}.json').write_text(json.dumps(layout,indent=2))
+                        view=page.locator('#viewer-panel').bounding_box()
+                        assert view and view['width']>500 and view['height']>250,(width,height,view)
+                        page.screenshot(path=str(report/f'ui_results_{width}x{height}.png'),full_page=True)
+                    page.set_viewport_size({'width':1366,'height':768})
+                    for scale in ['125%','150%','200%']:
+                        page.evaluate('(value)=>{document.body.style.zoom=value}',scale)
+                        page.wait_for_timeout(160)
+                        assert not page.evaluate('document.documentElement.scrollWidth>window.innerWidth'),(scale,'horizontal page overflow')
+                        assert page.locator('[data-results-pane="reports"]').is_visible()
+                        view=page.locator('#viewer-panel').bounding_box()
+                        assert view and view['width']>300 and view['height']>200,(scale,view)
+                        page.screenshot(path=str(report/f'ui_results_zoom_{scale.replace("%","p")}.png'),full_page=True)
+                    page.evaluate("document.body.style.zoom=''")
+                    page.locator('[data-project-stage="method"]').click()
+                    page.locator('#display-mode-advanced').click()
+                    assert page.locator('#specification-details').is_visible()
+                    page.locator('#specification-details summary').click()
+                    assert page.locator('#specification').is_visible()
+                    assert page.locator('#validation-protocol-fields').is_visible()
+                    assert page.locator('.compose').evaluate('(el)=>el.scrollHeight>=el.clientHeight')
                     no_action_requests=requests[before_stage:]
                     assert not any(method=='POST' and any(path in request for path in (
                         '/api/jobs','/api/asf-stacks','/api/asf-bursts')) for method,request in no_action_requests),no_action_requests
@@ -133,7 +213,7 @@ try:
                         '/api/jobs','/api/asf-stacks','/api/asf-bursts')) for method,request in reopened),reopened
                     assert not errors,errors
                     page.screenshot(path=str(report/'ui_smoke.png'),full_page=True)
-                    (report/'browser_smoke.json').write_text(json.dumps({'status':'PASSED','checks':['SARVEX desktop bootstrap','project-first home renders','empty project list renders','English preference applies','project dialog renders English placeholders','project created in temporary folder','data map retains a usable viewport; without a provider it stays on the labeled street map and controls accept a normal click','project dates persist across home/reopen','workspace splitter drags and persists its width across reopening','results stage shows empty state and existing quality/artifacts panes','reopening and stage navigation submit no search/download/processing jobs','no JavaScript exceptions'], 'scope':'LOCAL_PROJECT_INTEGRATION_NO_ASF_OR_PROCESSING'},indent=2))
+                    (report/'browser_smoke.json').write_text(json.dumps({'status':'PASSED','checks':['SARVEX desktop bootstrap','project-first home renders','empty project list renders','English preference applies','dark theme is default; light/dark settings apply and only those options are offered','alpha testing mode is visible without repetitive validation warnings','project dialog renders English placeholders','project created in temporary folder','map tool icons expose translated labels and accessible status','rectangle drawing and map zoom respond; AOI persists on reopen','OpenStreetMap attribution and provider-free fallback are visible','project dates and AOI persist across home/reopen','workspace splitter drags and persists its width across reopening','focus mode restores the prior view; reset layout returns the default pane sizes and remains keyboard accessible','results stage shows empty state and existing quality/artifacts panes','results workspace fits 1366x768, 1920x1080, 1280x720, and 1024x768 without horizontal page overflow; captured screenshots','CSS zoom layout proxies at 125%, 150%, and 200% stay visible without horizontal page overflow; captured screenshots (does not verify native browser zoom)','advanced settings and long specification panel open and scroll','reopening and stage navigation submit no search/download/processing jobs','no JavaScript exceptions'], 'scope':'LOCAL_PROJECT_INTEGRATION_NO_ASF_OR_PROCESSING','real_result_point_selection':'NOT_EXERCISED_NO_COMPLETED_PRODUCT_AVAILABLE'},indent=2))
                     browser.close()
         finally:
             # Release the queue lock before TemporaryDirectory removes its files;

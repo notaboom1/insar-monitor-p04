@@ -15,6 +15,12 @@
     resultSelection: null,
     saveTimer: 0,
   };
+  const resetLayoutState = () => {
+    state.pane = 'table';
+    state.left = 264; state.search = 316; state.inspector = 316; state.bottom = 184;
+    state.collapsed = {left: false, right: false, bottom: false};
+    state.focus = false;
+  };
   const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || 0));
   const storageKey = id => `sarvex-workspace-v1:${encodeURIComponent(id)}`;
 
@@ -51,12 +57,31 @@
       const button = $(id);
       if (!button) continue;
       const pressed = side === 'focus' ? state.focus : state.collapsed[side];
+      const labels = side === 'focus'
+        ? (pressed ? ['Відновити панелі', 'Restore panels'] : ['Розгорнути робочу область', 'Expand workspace'])
+        : side === 'left'
+          ? (pressed ? ['Розгорнути ліву панель', 'Expand left panel'] : ['Згорнути ліву панель', 'Collapse left panel'])
+          : side === 'right'
+            ? (pressed ? ['Розгорнути праву панель', 'Expand right panel'] : ['Згорнути праву панель', 'Collapse right panel'])
+            : (pressed ? ['Розгорнути нижню панель', 'Expand bottom panel'] : ['Згорнути нижню панель', 'Collapse bottom panel']);
+      const label = window.sarvexT?.(...labels) || labels[0];
       button.setAttribute('aria-pressed', String(pressed));
-      button.setAttribute('aria-label', side === 'focus'
-        ? (state.focus ? 'Відновити панелі' : 'Розгорнути робочу область')
-        : `${pressed ? 'Розгорнути' : 'Згорнути'} ${side === 'left' ? 'ліву' : side === 'right' ? 'праву' : 'нижню'} панель`);
+      button.setAttribute('aria-label', label);
+      button.title = label;
+    }
+    const resetButton = $('workspace-reset-layout');
+    if (resetButton) {
+      const label = window.sarvexT?.('Відновити типовий макет', 'Restore default layout') || 'Відновити типовий макет';
+      resetButton.setAttribute('aria-label', label); resetButton.title = label;
     }
     requestAnimationFrame(() => window.sarvexAppResize?.());
+  }
+
+  function resetLayout() {
+    resetLayoutState();
+    applyLayout();
+    setPane('table', false);
+    persist();
   }
 
   function setPane(name, save = true) {
@@ -72,6 +97,7 @@
       body.hidden = body.dataset.resultsPaneBody !== pane;
     }
     if (save) persist();
+    window.dispatchEvent(new CustomEvent('sarvex-results-pane-change', {detail: {pane}}));
     requestAnimationFrame(() => window.sarvexAppResize?.());
   }
 
@@ -80,10 +106,7 @@
     if (state.projectId === nextProjectId) return;
     state.projectId = nextProjectId;
     state.resultSelection = null;
-    state.pane = 'table';
-    state.left = 264; state.search = 316; state.inspector = 316; state.bottom = 184;
-    state.collapsed = {left: false, right: false, bottom: false};
-    state.focus = false;
+    resetLayoutState();
     if (state.projectId) {
       try {
         const saved = JSON.parse(localStorage.getItem(storageKey(state.projectId)) || 'null');
@@ -108,6 +131,7 @@
   function syncActions() {
     const action = $('workspace-primary-action');
     const exportButton = $('workspace-export-action');
+    const exportXlsxButton = $('workspace-export-xlsx-action');
     const stage = currentStage();
     if (action) {
       const labels = {
@@ -121,8 +145,17 @@
       exportButton.hidden = stage !== 'results' || !selected;
       exportButton.disabled = !selected;
     }
+    if (exportXlsxButton) {
+      const selected = Boolean(state.resultSelection?.query && state.resultSelection?.jobId);
+      exportXlsxButton.hidden = stage !== 'results' || !selected;
+      exportXlsxButton.disabled = !selected;
+    }
     const report = $('workspace-report-action');
-    if (report) report.hidden = stage !== 'results';
+    if (report) {
+      const selected = Boolean(state.resultSelection?.query && state.resultSelection?.jobId);
+      report.hidden = stage !== 'results';
+      report.disabled = !selected;
+    }
   }
 
   function moveResultsPanels() {
@@ -200,12 +233,15 @@
   $('workspace-right-toggle')?.addEventListener('click', () => { state.collapsed.right = !state.collapsed.right; applyLayout(); persist(); });
   $('workspace-bottom-toggle')?.addEventListener('click', () => { state.collapsed.bottom = !state.collapsed.bottom; applyLayout(); persist(); });
   $('workspace-focus-toggle')?.addEventListener('click', () => { state.focus = !state.focus; applyLayout(); persist(); });
+  $('workspace-reset-layout')?.addEventListener('click', resetLayout);
   $('workspace-primary-action')?.addEventListener('click', () => {
     const next = {data: 'method', method: 'processing', processing: 'results'}[currentStage()];
     if (next) document.querySelector(`[data-project-stage="${next}"]`)?.click();
     else setPane('table');
   });
   $('workspace-export-action')?.addEventListener('click', () => $('export-observation')?.click());
+  $('workspace-export-xlsx-action')?.addEventListener('click', () => window.sarvexExportObservationXlsx?.());
+  $('workspace-report-action')?.addEventListener('click', () => window.sarvexCreateObservationReport?.());
   window.addEventListener('sarvex-result-selection', event => {
     state.resultSelection = event.detail && typeof event.detail === 'object' ? event.detail : null;
     syncActions(); persist();
@@ -230,10 +266,11 @@
   });
   window.addEventListener('sarvex-open-results-pane', event => {
     const pane = event.detail?.pane || 'table';
-    const screen = {table: 'result-map', quality: 'comparison', log: 'logs', artifacts: 'artifacts', reports: 'reports', fusion: 'fusion'}[pane] || 'result-map';
-    document.querySelector('[data-workflow-screen="' + screen + '"]')?.click();
+    if (currentStage() !== 'results') document.querySelector('[data-project-stage="results"]')?.click();
+    setPane(pane);
   });
   window.sarvexWorkspaceSetProject = setProject;
+  window.sarvexWorkspaceRefreshLabels = applyLayout;
   window.sarvexWorkspaceGetResultSelection = () => state.resultSelection;
   window.sarvexWorkspaceSetPane = setPane;
   window.sarvexWorkspaceGetPane = () => state.pane;

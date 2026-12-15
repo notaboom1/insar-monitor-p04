@@ -31,7 +31,7 @@ from .desktop_jobs import (LocalJobQueue, QueueUnavailableError, atomic_json, fi
                            owned_product_directory, parse_json, read_json, sha256_file, utc_now)
 from .local_projects import LocalProjectStore, project_input_fingerprint, project_summary
 from .observation_bundle import (MAX_BUNDLE_EPOCHS, encode_csv, encode_hdf5, encode_json,
-                                 make_bundle)
+                                 encode_xlsx, make_bundle)
 
 
 def _secure_equal(left, right):
@@ -1128,6 +1128,7 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         return _json_safe(payload)
 
     @app.get("/api/jobs/{job_id}/observations.csv")
+    @app.get("/api/jobs/{job_id}/observations.xlsx")
     @app.get("/api/jobs/{job_id}/observations.bundle.json")
     @app.get("/api/jobs/{job_id}/observations.bundle.h5")
     def export_observation(job_id: str, request: Request, product_index: int = 0,
@@ -1558,6 +1559,9 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
             payload, media_type, suffix = encode_json(bundle), "application/json; charset=utf-8", "bundle.json"
         elif request.url.path.endswith(".bundle.h5"):
             payload, media_type, suffix = encode_hdf5(bundle), "application/x-hdf5", "bundle.h5"
+        elif request.url.path.endswith(".xlsx"):
+            payload, media_type, suffix = (encode_xlsx(bundle),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx")
         else:
             payload, media_type, suffix = encode_csv(bundle), "text/csv; charset=utf-8", "csv"
         return Response(payload, media_type=media_type, headers={

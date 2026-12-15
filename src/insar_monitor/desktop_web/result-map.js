@@ -7,7 +7,7 @@
   const attribution=document.getElementById('result-map-attribution');
   if(!canvas||!tileRoot||!toolbar)return;
   const state={data:null,grid:null,center:[0,20],zoom:2,style:'street',requestedStyle:'satellite-labels',available:false,
-    metadata:{},preferredView:null,drag:null,suppressClick:false,layerVisible:true,opacity:1,transform:null};
+    metadata:{},preferredView:null,drag:null,suppressClick:false,layerVisible:true,opacity:1,transform:null,tileRenderId:0,tilesLoaded:0,tilesFailed:0};
   const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
   const basePixel=(lon,lat)=>{
     const bounded=clamp(lat,-85.05112878,85.05112878),sine=Math.sin(bounded*Math.PI/180);
@@ -47,7 +47,10 @@
     const center=worldPixel(state.center[0],state.center[1],state.zoom);
     state.transform={zoom:state.zoom,worldSize:256*2**state.zoom,cx:center.x,cy:center.y,grid};
   }
-  function setStatus(text,english=text){status.textContent=window.sarvexT?.(text,english)||text;}
+  let lastStatus=['','',false];
+  const statusText=document.getElementById('result-map-status-text'),statusSettings=document.getElementById('result-map-status-settings');
+  function setStatus(text='',english=text,showSettings=false){lastStatus=[text,english,showSettings];statusText.textContent=window.sarvexT?.(text,english)||text;status.hidden=!text;statusSettings.hidden=!showSettings;if(showSettings)statusSettings.textContent=window.sarvexT?.('Налаштування','Settings')||'Налаштування';}
+  statusSettings.onclick=()=>window.sarvexOpenSettings?.();
   function publishView(){window.sarvexProjectMapViewChanged?.({center:[...state.center],zoom:state.zoom,basemap:state.requestedStyle});}
   function updateButtons(){
     for(const [style,id] of [['satellite','result-basemap-satellite'],['satellite-labels','result-basemap-satellite-labels'],['street','result-basemap-street']]){
@@ -65,6 +68,7 @@
     attribution.textContent=state.metadata[state.style]?.attribution||'ArcGIS World Imagery';
   }
   function renderTiles(){
+    const renderId=++state.tileRenderId;state.tilesLoaded=0;state.tilesFailed=0;
     if(!state.grid||!state.transform){tileRoot.replaceChildren();tileRoot.hidden=true;updateButtons();return;}
     tileRoot.hidden=false;
     const width=canvas.width,height=canvas.height,ratio=canvas.clientWidth/Math.max(1,width);
@@ -82,13 +86,22 @@
       image.style.left=`${(canvas.clientWidth/2+(x*size-center.x)*ratio)}px`;
       image.style.top=`${(canvas.clientHeight/2+(y*size-center.y)*ratio)}px`;
       image.src=satellite?`/api/basemap/tile/${state.style}/${level}/${y}/${wrapped}`:`https://tile.openstreetmap.org/${state.zoom}/${wrapped}/${y}.png`;
-      image.onerror=()=>setStatus('Базова карта недоступна. Геоприв’язаний шар результату залишається видимим.','Basemap unavailable. The georeferenced results layer remains visible.');
+      image.onload=()=>{if(renderId!==state.tileRenderId)return;state.tilesLoaded++;if(state.tilesFailed===0)setStatus('');};
+      image.onerror=()=>{if(renderId!==state.tileRenderId)return;state.tilesFailed++;setStatus('Базова карта недоступна. Геоприв’язаний шар результату залишається видимим.','Basemap unavailable. The georeferenced results layer remains visible.',satellite);};
       fragment.append(image);
     }
     tileRoot.replaceChildren(fragment);updateAttribution();updateButtons();
-    const label=state.style==='satellite-labels'?'Супутник із підписами ArcGIS':state.style==='satellite'?'Супутник ArcGIS World Imagery':'Схематична карта OpenStreetMap';
-    const english=state.style==='satellite-labels'?'ArcGIS satellite with labels':state.style==='satellite'?'ArcGIS World Imagery':'OpenStreetMap schematic map';
-    setStatus(`${label} · дата базової мапи не надається провайдером`,`${english} · basemap imagery date is not provided`);publishView();
+    const unavailable=!state.available&&state.requestedStyle!=='street';
+    if(unavailable)setStatus('Супутник не підключено. Доступна схематична карта; налаштуйте ArcGIS у параметрах.','Satellite imagery is not configured. The schematic map is available; configure ArcGIS in settings.',true);
+    else setStatus('');
+    updateScale();publishView();
+  }
+  function updateScale(){
+    if(!state.grid||!state.transform)return;
+    const line=document.getElementById('result-map-scale-line'),label=document.getElementById('result-map-scale-label'),scale=document.getElementById('result-map-scale');
+    const lat=state.center[1],metersPerPixel=Math.max(1e-6,Math.cos(lat*Math.PI/180)*40075016.68557849/(256*2**state.zoom));
+    const target=metersPerPixel*112,power=10**Math.floor(Math.log10(target)),fraction=target/power,nice=(fraction>=5?5:fraction>=2?2:1)*power;
+    line.style.width=`${Math.max(24,Math.min(150,nice/metersPerPixel))}px`;label.textContent=nice>=1000?`${Number((nice/1000).toPrecision(2))} ${document.documentElement.lang==='en'?'km':'км'}`:`${Math.round(nice)} ${document.documentElement.lang==='en'?'m':'м'}`;scale.hidden=false;
   }
   function setBasemap(value){
     state.requestedStyle=['satellite','satellite-labels'].includes(value)?value:'street';
@@ -113,10 +126,10 @@
     }
   }
   function setProduct(data){
-    if(!data){state.data=null;state.grid=null;state.transform=null;tileRoot.replaceChildren();tileRoot.hidden=true;return null;}
+    if(!data){state.data=null;state.grid=null;state.transform=null;tileRoot.replaceChildren();tileRoot.hidden=true;setStatus('');document.getElementById('result-map-scale').hidden=true;return null;}
     if(state.data!==data){state.data=data;state.grid=gridFor(data);state.transform=null;
-      if(state.grid){state.style=state.requestedStyle!=='street'&&state.available?state.requestedStyle:'street';fit(state.grid);setStatus('Геоприв’язаний шар LOS · EPSG:4326','Georeferenced LOS layer · EPSG:4326');renderTiles();}
-      else{tileRoot.replaceChildren();tileRoot.hidden=true;state.transform=null;
+      if(state.grid){state.style=state.requestedStyle!=='street'&&state.available?state.requestedStyle:'street';fit(state.grid);setStatus('');renderTiles();}
+      else{tileRoot.replaceChildren();tileRoot.hidden=true;state.transform=null;document.getElementById('result-map-scale').hidden=true;
         state.style='street';
         setStatus(data.kind==='raster'?'Радарна сітка без карти WGS84 affine transform; базова карта вимкнена.':'PS точки збережено в локальній ENU сітці; карта не геоприв’язана.',data.kind==='raster'?'Radar grid has no WGS84 affine transform; basemap disabled.':'PS points are in a local ENU grid; no geographic map is available.');updateButtons();}
     }
@@ -138,20 +151,29 @@
     if(row<0||col<0||row>=Math.ceil(g.height/g.step)||col>=Math.ceil(g.width/g.step))return null;
     return {row:row*g.step,column:col*g.step};
   }
-  function redraw(){window.sarvexAppRedrawMap?.();}
+  function redraw(){window.sarvexAppRedrawMap?.();updateScale();}
   function setLayerVisible(value){state.layerVisible=Boolean(value);canvas.style.visibility=state.layerVisible?'visible':'hidden';}
   function setOpacity(value){state.opacity=clamp(Number(value)/100,0,1);canvas.style.opacity=String(state.opacity);}
   function setView(view){
     if(view&&Array.isArray(view.center)&&view.center.length===2&&view.center.every(Number.isFinite))state.preferredView={center:[...view.center],zoom:view.zoom,basemap:view.basemap};
     if(view?.basemap)setBasemap(view.basemap);
   }
+  window.sarvexResultMapLanguageChanged=()=>{const [uk,en,action]=lastStatus;setStatus(uk,en,action);updateScale();};
   document.getElementById('result-basemap-satellite').onclick=()=>setBasemap('satellite');
   document.getElementById('result-basemap-satellite-labels').onclick=()=>setBasemap('satellite-labels');
   document.getElementById('result-basemap-street').onclick=()=>setBasemap('street');
   document.getElementById('result-layer-velocity').onchange=event=>setLayerVisible(event.target.checked);
   document.getElementById('result-opacity').oninput=event=>setOpacity(event.target.value);
   canvas.addEventListener('wheel',event=>{
-    if(!state.grid)return;event.preventDefault();state.zoom=clamp(state.zoom+(event.deltaY<0?1:-1),0,19);renderTiles();redraw();
+    if(!state.grid)return;event.preventDefault();
+    const rect=canvas.getBoundingClientRect(),ratio=canvas.width/Math.max(1,rect.width);
+    const x=(event.clientX-rect.left)*ratio,y=(event.clientY-rect.top)*ratio;
+    const oldCenter=worldPixel(state.center[0],state.center[1],state.zoom);
+    const anchor=inverseWorld(oldCenter.x+(x-canvas.width/2),oldCenter.y+(y-canvas.height/2),state.zoom);
+    const nextZoom=clamp(state.zoom+(event.deltaY<0?1:-1),0,19);if(nextZoom===state.zoom)return;
+    const anchored=worldPixel(anchor[0],anchor[1],nextZoom);state.zoom=nextZoom;
+    state.center=inverseWorld(anchored.x-(x-canvas.width/2),anchored.y-(y-canvas.height/2),nextZoom);
+    renderTiles();redraw();
   },{passive:false});
   canvas.addEventListener('pointerdown',event=>{
     if(!state.grid||event.button!==0)return;

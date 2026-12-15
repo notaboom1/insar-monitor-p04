@@ -69,8 +69,23 @@
     const pts = ring.map(screen);
     return `M${pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join('L')}Z`;
   }).filter(Boolean).join(' ');
-  let lastStatus='';
-  const setStatus = text => { lastStatus=text; status.textContent = window.sarvexT?.(text) ?? text; };
+  let lastStatus=['','',false];
+  const statusText=document.getElementById('asf-map-status-text');
+  const statusSettings=document.getElementById('asf-map-status-settings');
+  const setStatus = (uk='',english=uk,showSettings=false) => {
+    lastStatus=[uk,english,showSettings];
+    statusText.textContent=window.sarvexT?.(uk,english)??uk;
+    status.hidden=!uk;statusSettings.hidden=!showSettings;
+    if(showSettings)statusSettings.textContent=window.sarvexT?.('Налаштування','Settings')??'Налаштування';
+  };
+  statusSettings.onclick=()=>window.sarvexOpenSettings?.();
+  const updateScale=()=>{
+    const scale=document.getElementById('asf-map-scale'),line=document.getElementById('asf-map-scale-line'),label=document.getElementById('asf-map-scale-label');
+    const metersPerPixel=Math.max(1e-6,Math.cos(state.center[1]*Math.PI/180)*WORLD_METERS/(256*2**state.zoom));
+    const target=metersPerPixel*112,power=10**Math.floor(Math.log10(target)),fraction=target/power;
+    const nice=(fraction>=5?5:fraction>=2?2:1)*power,width=Math.max(24,Math.min(150,nice/metersPerPixel));
+    line.style.width=`${width}px`;label.textContent=nice>=1000?`${Number((nice/1000).toPrecision(2))} ${document.documentElement.lang==='en'?'km':'км'}`:`${Math.round(nice)} ${document.documentElement.lang==='en'?'m':'м'}`;scale.hidden=false;
+  };
   const syncSelection = () => {
     if (state.points.length) {
       aoiInput.value = '';
@@ -156,6 +171,7 @@
         'data-point-index': index, 'aria-label': `Видалити контрольну точку ${index + 1}`}));
     });
     updateAreaLabel();
+    document.getElementById('map-fit-selection').disabled=!(state.geometry||state.points.length);
   };
   const renderTiles = () => {
     const d = dimensions();
@@ -186,15 +202,14 @@
       image.style.left = `${Math.round(d.width / 2 + x * tileSize - center.x)}px`;
       image.style.top = `${Math.round(d.height / 2 + y * tileSize - center.y)}px`;
       image.src = satellite?`/api/basemap/tile/${state.basemap}/${level}/${y}/${wrappedX}`:`https://tile.openstreetmap.org/${z}/${wrappedX}/${y}.png`;
-      image.onload = () => {
-        state.tilesLoaded++;
-        setStatus(imageryLabels?'Супутник із підписами ArcGIS · переміщуйте мапу або намалюйте AOI':
-          satellite?'Супутник ArcGIS World Imagery · переміщуйте мапу або намалюйте AOI':
-            'Схематична карта OpenStreetMap · переміщуйте мапу або намалюйте AOI');
-      };
+      image.onload = () => { state.tilesLoaded++; if(state.tilesFailed===0)setStatus(''); };
       image.onerror = () => {
+        image.remove();
         state.tilesFailed++;
-        if (!state.tilesLoaded) setStatus('Базова карта недоступна. AOI можна намалювати або вставити вручну.');
+        if(!state.tilesLoaded){
+          if(!state.basemapAvailable&&state.requestedBasemap!=='street')setStatus('Супутник не підключено, а схематична підкладка недоступна. AOI можна намалювати або вставити вручну.','Satellite imagery is not configured and the schematic basemap is unavailable. You can still draw or paste an AOI.',true);
+          else setStatus('Базова карта недоступна. AOI можна намалювати або вставити вручну.','Basemap unavailable. Draw the AOI or paste it manually.');
+        }
       };
       fragment.append(image);
     }
@@ -202,6 +217,9 @@
     const attribution=document.getElementById('map-attribution');
     if(satellite)attribution.textContent=state.basemapMetadata[state.basemap]?.attribution||'ArcGIS imagery attribution unavailable';
     else attribution.innerHTML='© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>';
+    updateScale();
+    if(!state.basemapAvailable&&state.requestedBasemap!=='street')setStatus('Супутник не підключено. Доступна схематична карта; налаштуйте ArcGIS у параметрах.','Satellite imagery is not configured. The schematic map is available; configure ArcGIS in settings.',true);
+    else if(state.tilesLoaded||state.requestedBasemap==='street')setStatus('');
     drawOverlay();
     publishView();
   };
@@ -214,20 +232,24 @@
       button.setAttribute('aria-pressed', String(name === tool));
     }
     map.classList.toggle('drawing', tool !== 'pan');
-    setStatus(tool === 'polygon' ? 'Клацайте, щоб додавати вершини; натисніть Enter або першу вершину для завершення. Esc скасовує чернетку.' :
-      tool === 'rectangle' ? 'Клацніть перший кут, наведіть курсор і клацніть другий. Esc скасовує чернетку.' :
-      tool === 'points' ? 'Двічі клацніть, щоб додати одну контрольну точку. Буфер заданий у метрах.' :
-      'Переміщуйте карту, масштабуйте або редагуйте вершини AOI.');
+    if(!state.basemapAvailable&&state.requestedBasemap!=='street')setStatus('Супутник не підключено. Доступна схематична карта; налаштуйте ArcGIS у параметрах.','Satellite imagery is not configured. The schematic map is available; configure ArcGIS in settings.',true);
+    else setStatus('');
   };
-  const fitPoints = (points, zoomLimit = 11) => {
-    if (!points.length) return;
-    const meanLon = points.reduce((sum, p) => sum + p[0], 0) / points.length;
-    const meanLat = points.reduce((sum, p) => sum + p[1], 0) / points.length;
-    state.center = [meanLon, meanLat];
-    state.zoom = Math.min(zoomLimit, 10);
-    renderTiles();
+  const fitPoints = (points, zoomLimit = 16) => {
+    const valid=points.filter(point=>Array.isArray(point)&&point.length===2&&point.every(Number.isFinite));
+    if(!valid.length)return;
+    const base=valid.map(point=>project(point,0)),anchor=base[0].x;
+    const xs=base.map(point=>{let x=point.x;while(x-anchor>128)x-=256;while(x-anchor< -128)x+=256;return x;});
+    const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...base.map(point=>point.y)),maxY=Math.max(...base.map(point=>point.y));
+    const dims=dimensions(),spanX=Math.max(1,maxX-minX),spanY=Math.max(1,maxY-minY);
+    const zoom=Math.max(2,Math.min(zoomLimit,Math.floor(Math.log2(Math.min(Math.max(1,dims.width-96)/spanX,Math.max(1,dims.height-96)/spanY)))));
+    const factor=2**zoom;state.zoom=zoom;state.center=unproject({x:(minX+maxX)*factor/2,y:(minY+maxY)*factor/2},zoom);renderTiles();
   };
   const geometryPoints = geometry => polygonRings(geometry).flat();
+  const fitSelection=()=>{const points=state.geometry?geometryPoints(state.geometry):state.points;if(points.length)fitPoints(points,16);};
+  document.getElementById('map-fit-selection').onclick=fitSelection;
+  document.getElementById('map-help-open').onclick=()=>document.getElementById('map-help-dialog').showModal();
+  document.getElementById('map-help-close').onclick=()=>document.getElementById('map-help-dialog').close();
   const setProducts = products => {
     state.products = Array.isArray(products) ? products : [];
     state.highlightedProduct=-1;
@@ -395,6 +417,7 @@
   map.addEventListener('pointercancel',endDrag);
   map.addEventListener('click',event=>{
     if(state.suppressClick){state.suppressClick=false;return;}
+    if(event.target.closest?.('[data-aoi],[data-vertex],[data-point-index],.product-footprint'))return;
     const point=eventPoint(event);
     if(state.tool==='rectangle'){
       if(!state.rectAnchor){
@@ -455,6 +478,16 @@
   document.getElementById('asf-map-tiles').addEventListener('click', event => {
     if (event.target.classList.contains('product-footprint')) return;
   });
+  window.sarvexMapLanguageChanged=()=>{
+    const labels=[['map-fit-selection','Вмістити територію','Fit selection'],['map-help-open','Довідка карти','Map help']];
+    for(const [id,uk,en] of labels){const button=document.getElementById(id);button.setAttribute('aria-label',window.sarvexT?.(uk,en)??uk);button.title=window.sarvexT?.(uk,en)??uk;button.querySelector('.map-tool-label').textContent=window.sarvexT?.(uk,en)??uk;}
+    statusSettings.textContent=window.sarvexT?.('Налаштування','Settings')??'Налаштування';
+    const [uk,en,action]=lastStatus;statusText.textContent=window.sarvexT?.(uk,en)??uk;status.hidden=!uk;statusSettings.hidden=!action;updateScale();
+    const translations=[['map-help-pan','Переміщення: перетягніть карту; колесо миші масштабує під курсором.','Pan: drag the map; the mouse wheel zooms at the cursor.'],['map-help-rectangle','Прямокутник: виберіть інструмент і клацніть два кути.','Rectangle: choose the tool and click two corners.'],['map-help-polygon','Полігон: додайте вершини; Enter або перша вершина завершує, Esc скасовує чернетку.','Polygon: add vertices; Enter or the first vertex finishes, Esc cancels the draft.'],['map-help-points','Точки: двічі клацніть, щоб додати точку; перетягніть маркер, щоб змінити координати.','Points: double-click to add one; drag a marker to edit its coordinates.']];
+    for(const [id,ukText,enText] of translations){const item=document.getElementById(id);const [lead,body]=ukText.split(': '),[enLead,enBody]=enText.split(': ');item.replaceChildren();const strong=document.createElement('strong');strong.textContent=`${window.sarvexT?.(lead,enLead)??lead}: `;item.append(strong,document.createTextNode(window.sarvexT?.(body,enBody)??body));}
+    document.getElementById('map-help-title').textContent=window.sarvexT?.('Керування картою','Map controls')??'Керування картою';
+    document.getElementById('map-help-close').textContent=window.sarvexT?.('Закрити','Close')??'Закрити';
+  };
   window.sarvexMapSetProducts = setProducts;
   window.sarvexMapCenterOn = (lon, lat, zoom = 11) => {
     if (!Number.isFinite(lon) || !Number.isFinite(lat)) return;
@@ -483,6 +516,7 @@
   window.sarvexMapSetProducts([]);
   setTool('pan');
   renderTiles();
+  window.sarvexMapLanguageChanged();
   window.sarvexMapRefreshBasemap();
   if ('ResizeObserver' in window) new ResizeObserver(renderTiles).observe(map);
   else window.addEventListener('resize', renderTiles);
@@ -516,8 +550,9 @@
   document.getElementById('map-place-query').addEventListener('keydown', event => {
     if (event.key === 'Enter') { event.preventDefault(); document.getElementById('map-place-search').click(); }
   });
+  const refreshMapLabels=window.sarvexMapLanguageChanged;
   window.sarvexMapLanguageChanged=()=>{
-    renderControlPointList();updateAreaLabel();setStatus(lastStatus);
+    renderControlPointList();updateAreaLabel();refreshMapLabels();
     window.sarvexMapSetProducts(state.products||[]);
   };
 })();
