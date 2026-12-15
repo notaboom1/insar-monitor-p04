@@ -24,9 +24,11 @@ Desktop server прив’язаний до loopback і зазвичай від�
 
 ## Підключення сервісів
 
-- Для супутникових підкладок відкрийте **Налаштування → Карта та підкладки** й додайте власний ArcGIS Location Platform key. Він зберігається окремо від Earthdata. Без ключа програма показує позначену схематичну OpenStreetMap карту; координати й проєктний стан лишаються доступними.
+- Для супутникових підкладок відкрийте **Налаштування → Карта та підкладки** й додайте власний ArcGIS Location Platform key з доступом до World Imagery і Static Basemap Tiles. Див. [офіційну інструкцію створення ключа](https://developers.arcgis.com/documentation/security-and-authentication/api-key-authentication/tutorials/create-an-api-key/) та [опис сервісу підкладок](https://developers.arcgis.com/documentation/mapping-and-location-services/mapping/basemaps/introduction-static-basemap-tiles-service/). SARVEX передає ключ через Authorization header і зберігає його окремо від Earthdata. Esri може рахувати використання за запитаними тайлами. Без ключа програма показує позначену схематичну OpenStreetMap карту; координати й проєктний стан лишаються доступними.
 - Для ASF відкрийте **Налаштування → Джерела даних → ASF / NASA Earthdata**, вставте власний NASA Earthdata Bearer token, перевірте його й натисніть **Підключити**. Оберіть поточний сеанс або захищене збереження Windows Credential Manager. Токен не належить проєкту. Локальне від’єднання видаляє його із SARVEX, але не відкликає на сайті NASA.
 - Browser OAuth не налаштований: для справжнього входу через системний браузер потрібні зареєстрований NASA Earthdata client і redirect URI. Використовуйте token flow.
+
+Щоб отримати токен, [створіть обліковий запис Earthdata Login](https://urs.earthdata.nasa.gov/users/new), увійдіть на сайт і на сторінці профілю оберіть **Generate Token**. Скопіюйте його до SARVEX; NASA вказує, що user token діє 60 днів і дозволяє мати до двох активних токенів одночасно. Детальна [офіційна інструкція керування токенами](https://urs.earthdata.nasa.gov/documentation/for_users/user_token). Якщо токен завершився, створіть новий і замініть його в SARVEX.
 
 Наявність підключень не запускає пошук, завантаження або обробку автоматично. Метадані ASF запитуються після явного пошуку, а дані завантажуються після preflight і підтвердження.
 
