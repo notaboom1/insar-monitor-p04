@@ -72,6 +72,11 @@
     '#settings-sidebar-open':['Налаштування','Settings'], '#settings-topbar-open':['Налаштування','Settings'],
     '#shutdown':['Завершити роботу','Exit'], '#home .intro h1':['Огляд територій і обчислень','Area and processing overview'],
     '#home .intro p:not(.eyebrow)':['Знайдіть дані, перевірте план і переглядайте результати локально.','Find data, review the plan, and inspect results locally.'],
+    '#inspect-ps':['Перевірити заголовки PS','Inspect PS headers'],
+    '#ps-input-summary':['Фаза не сканується; аналізуються лише масиви й вісь дат.','Phase values are not scanned; only array metadata and the date axis are inspected.'],
+    '#ps-guidance .side-title strong':['PS: ресурсна рекомендація','PS: resource recommendation'],
+    '#safe-guidance .side-title strong':['Підказки за ASF stack report','Guidance from ASF stack report'],
+    '#sbas-connections-field':['Кількість хронологічних зв’язків SBAS','Number of chronological SBAS connections'],
     '#asf-stack-panel h2':['Територія та дані Sentinel-1','Area and Sentinel-1 data'],
     '#asf-stack-panel>.hint':['Оберіть територію на карті або введіть GeoJSON. Пошук звертається до ASF лише за метаданими; завантаження починається тільки після окремого preflight і підтвердження.','Select an area on the map or enter GeoJSON. Search requests ASF metadata only; download starts only after a separate preflight and confirmation.'],
     '#asf-single-burst-heading':['Завантажити один burst SAFE','Download one burst SAFE'],
@@ -126,6 +131,7 @@
   const dynamicText={
     'Завантаження проєктів…':'Loading projects…','Проєкт':'Project','Шлях не зареєстрований':'Path is not registered',
     'Територія':'Area','Територію не вибрано':'No area selected','Період':'Period','Дати не задані':'No dates set',
+    'Метадані недоступні':'Metadata unavailable',
     'Метод · етап':'Method · stage','Обробка':'Processing','Стан невідомий':'Unknown status','Чернетка':'Draft',
     'Метод не вибрано':'No method selected','Знімки':'SAR data','Знайти теку':'Locate folder','Відкрити результати':'Open results','Відкрити':'Open',
     'Поки немає збережених проєктів.':'No saved projects yet.',
@@ -268,6 +274,7 @@
       'tile-points':['Макс. точок у тайлі','Maximum points per tile'],'merge-memory':['Ліміт злиття, MiB','Merge memory limit, MiB'],
       'dem':['DEM','DEM'],'reference-date':['Опорна дата, YYYYMMDD','Reference date, YYYYMMDD'],
       'swath':['Підсмуга','Subswath'],'safe-polarization':['Поляризація','Polarization'],
+      'sbas-connections':['Кількість хронологічних зв’язків SBAS','Number of chronological SBAS connections'],
       'coregistration':['Coregistration','Coregistration'],'esd-residual-tolerance':['ESD residual tolerance, pixels','ESD residual tolerance, pixels'],
       'esd-prior':['ESD prior, JSON','ESD prior, JSON'],'qualification-policy':['Qualification policy, локальний JSON path','Qualification policy, local JSON path'],
       'bursts':['Reference для кожного burst, JSON','Reference for each burst, JSON'],
@@ -309,21 +316,31 @@
   const make = (tag, cls, text) => { const node=document.createElement(tag); if(cls)node.className=cls; if(text!==undefined)node.textContent=translate(text); return node; };
 
   function projectCard(item) {
-    const card = make('article', 'project-card' + (item.availability !== 'AVAILABLE' ? ' project-unavailable' : ''));
+    const unavailable=item.availability!=='AVAILABLE';
+    const card = make('article', 'project-card' + (unavailable ? ' project-unavailable' : ''));
     const main = make('div','project-card-main');
-    main.append(make('strong','',item.name || 'Проєкт'),make('span','',item.path || 'Шлях не зареєстрований'));
-    main.append(make('span','project-card-meta',`${window.sarvexT('Оновлено','Updated')}: ${dateLabel(item.updated_utc)}`));
-    const freshness = item.results_freshness === 'CURRENT' ? window.sarvexT('актуальні','current')
+    main.append(make('strong','',item.name || (unavailable?'Проєкт недоступний':'Проєкт')),make('span','',item.path || 'Шлях не зареєстрований'));
+    main.append(make('span','project-card-meta',unavailable
+      ?window.sarvexT('Останні відомі метадані; теку не знайдено або диск недоступний.','Last known metadata; the folder is missing or its drive is unavailable.')
+      :`${window.sarvexT('Оновлено','Updated')}: ${dateLabel(item.updated_utc)}`));
+    const freshness = unavailable
+      ?item.summary_source==='LAST_KNOWN'
+        ?(item.has_results
+          ?window.sarvexT('Остання перевірка: результати були; тепер файли недоступні','Last checked: results were present; files are unavailable now')
+          :window.sarvexT('Остання перевірка: результатів не було; поточний стан невідомий','Last checked: no results were found; current state is unknown'))
+        :window.sarvexT('Дані про результати недоступні','Result information is unavailable')
+      :item.results_freshness === 'CURRENT' ? window.sarvexT('актуальні','current')
       : item.results_freshness === 'STALE' ? window.sarvexT('застарілі після зміни входів','stale after input changes')
       : item.results_freshness === 'UNKNOWN' ? window.sarvexT('є, але актуальність не підтверджено','present, freshness unknown')
       : window.sarvexT('немає','none');
     main.append(make('span','project-card-meta',`${window.sarvexT('Результати','Results')}: ${freshness}`));
     const period = item.period || {};
     const values = [
-      ['Територія',item.aoi_label || 'Територію не вибрано'],
-      ['Період',period.start || period.end ? `${dateLabel(period.start)} — ${dateLabel(period.end)}` : 'Дати не задані'],
+      ['Територія',item.aoi_label || (unavailable?'Метадані недоступні':'Територію не вибрано')],
+      ['Період',period.start || period.end ? `${dateLabel(period.start)} — ${dateLabel(period.end)}` : unavailable?'Метадані недоступні':'Дати не задані'],
       ['Метод · етап',`${methodLabel(item.method)} · ${stageLabel(item.active_stage)}`],
-      ['Обробка',STATUS[item.processing_state] || item.processing_state || 'Стан невідомий']
+      ['Обробка',unavailable?window.sarvexT('Стан невідомий · тека недоступна','Unknown · folder unavailable')
+        :STATUS[item.processing_state] || item.processing_state || 'Стан невідомий']
     ];
     card.append(main);
     for (const [label,value] of values) { const cell=make('div','project-card-cell'); cell.append(make('b','',label),make('span','',value)); card.append(cell); }
@@ -331,7 +348,7 @@
     action.type='button';
     action.onclick=()=> item.availability === 'AVAILABLE' ? openProject(item.id) : relinkProject();
     card.append(action);
-    if (item.availability !== 'AVAILABLE') card.title='Проєкт переміщено або його диск зараз недоступний. Дані не змінювалися.';
+    if (unavailable) card.title='Проєкт переміщено або його диск зараз недоступний. Дані не змінювалися.';
     return card;
   }
 

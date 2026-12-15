@@ -554,10 +554,19 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
 
     @app.post("/api/inspect")
     def inspect(body: dict):
-        if body.get("kind", "sbas") != "sbas":
-            raise ValueError("Header inspection accepts native or MintPy SBAS inputs")
         if not isinstance(body.get("input"), str) or not body["input"]:
             raise ValueError("A local input file path is required")
+        kind = body.get("kind", "sbas")
+        if kind == "ps":
+            from .processing.native_pipeline import _input_path
+            from .desktop_guidance import ps_parameter_guidance
+            input_path = _input_path(body["input"])
+            guidance = ps_parameter_guidance(input_path)
+            facts = guidance["facts"]
+            return {"shape": [facts["point_count"], facts["epoch_count"]],
+                    "dates": [], "time_basis": "UTC_DATE", "guidance": guidance}
+        if kind != "sbas":
+            raise ValueError("Header inspection accepts prepared PS or native/MintPy SBAS inputs")
         from .processing.native_sbas_io import StackReader
         with StackReader(body["input"], input_format=body.get("input_format", "native")) as reader:
             from .desktop_guidance import sbas_parameter_guidance
@@ -826,6 +835,12 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         if sha256_file(report_path) != descriptor["report_sha256"]:
             raise ValueError("ASF stack report does not match the completed job inventory")
         return _json_safe(report)
+
+    @app.get("/api/asf-stacks/{job_id}/guidance")
+    def asf_stack_guidance(job_id: str, method: str = Query(...)):
+        report = asf_stack_report(job_id)
+        from .desktop_guidance import safe_stack_parameter_guidance
+        return safe_stack_parameter_guidance(report, method)
 
     @app.get("/api/asf-bursts/{job_id}/report")
     def asf_burst_report(job_id: str):

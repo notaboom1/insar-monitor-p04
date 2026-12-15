@@ -1,6 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const state = {jobs:[], viewedJobId:null, viewedProduct:0, viewSnapshot:null, viewGeneration:0, productRequest:0, pixelRequest:0, mapSnapshot:null, map:null, mapTransform:null, selectedObservation:null, logJobId:null, logRequest:0, acquisitions:[], browserSelect:null, directory:'', stopped:false, queueFailed:false, asfStackPreview:null, asfBurstPreview:null, asfSearchQueryKey:null, generatedAsfPlan:false, asfRuntime:null, guidance:null, guidanceApplied:{}, decisionTouched:new Set(), guidanceInputSignature:null};
+const state = {jobs:[], viewedJobId:null, viewedProduct:0, viewSnapshot:null, viewGeneration:0, productRequest:0, pixelRequest:0, mapSnapshot:null, map:null, mapTransform:null, selectedObservation:null, logJobId:null, logRequest:0, acquisitions:[], browserSelect:null, directory:'', stopped:false, queueFailed:false, asfStackPreview:null, asfBurstPreview:null, asfSearchQueryKey:null, generatedAsfPlan:false, asfRuntime:null, guidance:null, guidanceApplied:{}, psGuidance:null, psGuidanceApplied:{}, safeGuidance:null, safeGuidanceApplied:{}, decisionTouched:new Set(), guidanceInputSignature:null, psGuidanceSignature:null, safeGuidanceSignature:null};
+const GUIDANCE_POLICY_VERSION='sarvex-user-guidance/1.0.0';
 const labels = {QUEUED:'У черзі',RUNNING:'Виконується',CANCELLING:'Зупиняється',COMPLETED:'Завершено',FAILED:'Помилка',CANCELLED:'Скасовано',INTERRUPTED:'Перервано'};
 const appText=(uk,en)=>window.sarvexT?.(uk,en)??uk;
 function formatAsfRuntime(runtime){
@@ -14,6 +15,9 @@ function formatAsfRuntime(runtime){
 window.sarvexAppLanguageChanged=()=>{
  $('engine-state').textContent=state.queueFailed?appText('Чергу зупинено через помилку','Queue stopped due to an error'):appText('Рушії готові · локальний режим','Engines ready · local mode');
  if(state.asfRuntime)$('asf-stack-runtime').textContent=formatAsfRuntime(state.asfRuntime);
+ if(state.guidance)renderSbasGuidance(state.guidance);
+ if(state.psGuidance)renderPsGuidance(state.psGuidance);
+ if(state.safeGuidance)renderSafeGuidance(state.safeGuidance);
 };
 function element(tag, text, cls){ const e=document.createElement(tag); if(text!==undefined)e.textContent=window.sarvexT?.(text)??text; if(cls)e.className=cls; return e; }
 function message(text,error=false){$('message').textContent=window.sarvexT?.(text)??text;$('message').classList.toggle('error',error);$('message').hidden=!text;}
@@ -37,6 +41,10 @@ const manualGuidanceCopy={
 function parameterValue(parameter,spec){
  const value=spec?.parameters?.[parameter];
  if(parameter==='reference_epoch')return Math.max(0,$('ref-epoch').selectedIndex-1);
+ if(parameter==='ps_execution_mode')return spec?.ps_execution?.mode||'standard';
+ if(parameter==='reference_date')return spec?.reference_date;
+ if(parameter==='swath'||parameter==='polarization'||parameter==='coregistration')return spec?.pair_config?.[parameter];
+ if(parameter==='connections')return spec?.connections;
  if(value===undefined)return null;
  if(typeof value==='string'&&value.length>96)return null;
  return value;
@@ -52,7 +60,7 @@ function renderSbasGuidance(guidance){
  const panel=$('sbas-guidance'),items=$('guidance-items');if(!panel||!items)return;
  state.guidance=guidance||null;items.replaceChildren();panel.hidden=!guidance;
  if(!guidance)return;
- $('guidance-scope').textContent=appText('лише заголовок, без сканування пікселів','header only; no pixel scan');
+ $('guidance-scope').textContent=appText('лише заголовок, без сканування пікселів','header only; no pixel scan')+' · '+(guidance.policy_version||GUIDANCE_POLICY_VERSION);
  for(const recommendation of guidance.recommendations||[]){
   const copy=guidanceCopy[recommendation.id];if(!copy)continue;
   const card=document.createElement('article');card.className='guidance-item';
@@ -74,22 +82,103 @@ function clearSbasGuidance(){
  state.guidance=null;state.guidanceApplied={};state.decisionTouched.clear();state.guidanceInputSignature=null;
  renderSbasGuidance(null);
 }
+function applyPsGuidanceRecommendation(recommendation){
+ if(recommendation.parameter==='ps_execution_mode')$('ps-mode').value=String(recommendation.value);
+ $('ps-tile-fields').hidden=$('ps-mode').value!=='tiled';
+ state.psGuidanceApplied[recommendation.id]={value:recommendation.value,basis_code:recommendation.basis_code};
+ renderPsGuidance(state.psGuidance);window.sarvexProjectConfigurationChanged?.();
+}
+function renderPsGuidance(guidance){
+ const panel=$('ps-guidance'),items=$('ps-guidance-items');if(!panel||!items)return;
+ state.psGuidance=guidance||null;items.replaceChildren();panel.hidden=!guidance;if(!guidance)return;
+ $('ps-guidance-scope').textContent=guidance.analysis_scope+' · '+(guidance.policy_version||GUIDANCE_POLICY_VERSION);
+ $('ps-input-summary').textContent=guidance.facts.point_count+' '+appText('PS-точок','PS points')+' · '+guidance.facts.epoch_count+' '+appText('епох','epochs')+' · '+appText('оцінка','estimate')+' '+format(guidance.facts.estimated_standard_working_bytes/1024/1024,1)+' MiB · '+appText('бюджет','budget')+' '+format(guidance.facts.standard_budget_bytes/1024/1024,0)+' MiB';
+ for(const recommendation of guidance.recommendations||[]){
+  const card=document.createElement('article');card.className='guidance-item';
+  card.append(element('strong',appText('Ресурсний профіль PS за формою масивів','PS resource profile from array shapes')),
+   element('p',appText('Рекомендація стосується лише способу виконання. Вона не визначає фізично стабільну точку.','This recommendation covers execution mode only. It does not identify a physically stable point.')));
+  const value=document.createElement('code');value.textContent=recommendation.parameter+' = '+recommendation.value;card.append(value);
+  if(state.psGuidanceApplied[recommendation.id])card.append(element('span',appText('Застосовано до форми','Applied to form'),'guidance-applied'));
+  else {const applyButton=element('button',appText('Застосувати рекомендацію','Apply recommendation'),'quiet');applyButton.type='button';applyButton.onclick=()=>applyPsGuidanceRecommendation(recommendation);card.append(applyButton);}
+  items.append(card);
+ }
+ for(const decision of guidance.manual_decisions||[]){
+  const card=document.createElement('article');card.className='guidance-item guidance-manual';
+  card.append(element('strong',decision.parameter),element('p',appText('Із заголовків масивів фізичну стабільність reference-точки визначити неможливо. Оберіть точку за незалежними даними.','Array headers cannot establish a physically stable reference point. Choose the point using independent evidence.')));
+  items.append(card);
+ }
+ for(const limitation of guidance.limitations||[])items.append(element('p',limitation,'hint'));
+}
+function applySafeGuidanceRecommendation(recommendation,{silent=false}={}){
+ if(recommendation.parameter==='swath')$('swath').value=String(recommendation.value);
+ else if(recommendation.parameter==='polarization')$('safe-polarization').value=String(recommendation.value);
+ else if(recommendation.parameter==='reference_date')$('reference-date').value=String(recommendation.value);
+ else if(recommendation.parameter==='coregistration')$('coregistration').value=String(recommendation.value);
+ else if(recommendation.parameter==='connections')$('sbas-connections').value=String(recommendation.value);
+ state.safeGuidanceApplied[recommendation.id]={value:recommendation.value,basis_code:recommendation.basis_code};
+ renderSafeGuidance(state.safeGuidance);if(!silent)window.sarvexProjectConfigurationChanged?.();
+}
+function renderSafeGuidance(guidance){
+ const panel=$('safe-guidance'),items=$('safe-guidance-items');if(!panel||!items)return;
+ state.safeGuidance=guidance||null;items.replaceChildren();panel.hidden=!guidance;if(!guidance)return;
+ $('safe-guidance-scope').textContent=guidance.analysis_scope+' · '+(guidance.policy_version||GUIDANCE_POLICY_VERSION);
+ for(const issue of guidance.blocking_issues||[]){
+  items.append(element('p',appText('Недостатньо епох: потрібно ','Insufficient epochs: required ')+issue.required+appText(', у стеку ',', in stack ')+issue.observed+'.','error'));
+ }
+ for(const recommendation of guidance.recommendations||[]){
+  const card=document.createElement('article');card.className='guidance-item';
+  const value=document.createElement('code');value.textContent=recommendation.parameter+' = '+JSON.stringify(recommendation.value);
+  card.append(element('strong',recommendation.parameter),value,
+   element('p',recommendation.basis_code+' · '+JSON.stringify(recommendation.evidence),'hint'));
+  if(state.safeGuidanceApplied[recommendation.id])card.append(element('span',appText('Застосовано до форми','Applied to form'),'guidance-applied'));
+  else {const applyButton=element('button',appText('Застосувати рекомендацію','Apply recommendation'),'quiet');applyButton.type='button';applyButton.onclick=()=>applySafeGuidanceRecommendation(recommendation);card.append(applyButton);}
+  items.append(card);
+ }
+ const copy={
+  DEM_NOT_PRESENT_IN_STACK_REPORT:appText('Оберіть і перевірте DEM з еліпсоїдальною висотою.','Select and verify an ellipsoidal-height DEM.'),
+  EXACT_POEORB_NOT_PRESENT_IN_STACK_REPORT:appText('Перевірте точні POEORB для всіх епох або зафіксуйте дозволений орбітальний шлях.','Verify exact POEORB files for every epoch or record the permitted orbit path.'),
+  BURST_SUPPORT_REQUIRES_DOWNSTREAM_PREFLIGHT:appText('Склад burst support треба перевірити downstream preflight.','Check burst support in the downstream preflight.'),
+  SPATIAL_REFERENCE_NOT_INFERABLE_FROM_STACK_METADATA:appText('Оберіть опорний піксель для кожного burst за незалежним обґрунтуванням.','Choose a reference pixel for each burst using independent evidence.'),
+  ESD_PRIOR_REQUIRED_IF_ESD_SELECTED:appText('Якщо обрано ESD, потрібен незалежний prior, прив’язаний до точних acquisition ID.','If ESD is selected, provide an independent prior tied to the exact acquisition IDs.'),
+  PS_REFERENCE_NOT_INFERABLE_FROM_STACK_METADATA:appText('Оберіть PS reference ID за незалежними даними.','Choose the PS reference ID using independent evidence.'),
+  PS_POINT_WINDOW_AND_STRIDE_REQUIRE_USER_SCOPE:appText('Визначте область та крок відбору PS-точок.','Define the PS point window and sampling stride.')
+ };
+ for(const decision of guidance.manual_decisions||[]){
+  const card=document.createElement('article');card.className='guidance-item guidance-manual';
+  card.append(element('strong',decision.parameter),element('p',copy[decision.reason_code]||decision.reason_code));items.append(card);
+ }
+ items.append(element('p',appText('Структурна перевірка SAFE не є оцінкою якості coregistration або геодезичною валідацією; стан залишається NOT_VALIDATED.','SAFE structural checks do not assess coregistration quality or geodetic accuracy; readiness remains NOT_VALIDATED.'),'hint'));
+}
+function clearPreparedGuidance(){
+ state.psGuidance=null;state.psGuidanceApplied={};state.psGuidanceSignature=null;renderPsGuidance(null);
+}
 function markDecisionTouched(parameter){if(parameter)state.decisionTouched.add(parameter);}
 function decisionProvenance(spec){
  const entries=[];
- if($('use-json').checked)return {schema_version:'sarvex-parameter-decisions/1',mode:window.sarvexGetDisplayMode?.()||'user',entries:[{parameter:'job_specification',selected_value:null,source:'advanced_json',basis_code:'ADVANCED_JSON_SPEC'}]};
+ const mode=window.sarvexGetDisplayMode?.()||'user';
+ if($('use-json').checked)return {schema_version:'sarvex-parameter-decisions/2',policy_version:GUIDANCE_POLICY_VERSION,mode,entries:[{parameter:'job_specification',selected_value:null,source:'advanced_json',basis_code:'ADVANCED_JSON_SPEC'}]};
  const parameters=spec?.parameters||{};
- for(const recommendation of state.guidance?.recommendations||[]){
-  if(!state.guidanceApplied[recommendation.id])continue;
-  const value=parameterValue(recommendation.parameter,spec);
-  const appliedValue=recommendation.parameter==='reference_epoch'
+ const accepted=(recommendations,appliedState)=>{
+  for(const recommendation of recommendations||[]){
+   if(!appliedState[recommendation.id])continue;
+   const value=parameterValue(recommendation.parameter,spec);
+   const appliedValue=recommendation.parameter==='reference_epoch'
     ?Math.max(0,[...$('ref-epoch').options].findIndex(option=>option.value===recommendation.value)-1)
-    :state.guidanceApplied[recommendation.id]?.value;
-  const overridden=state.decisionTouched.has(recommendation.parameter)
-    && JSON.stringify(value)!==JSON.stringify(appliedValue);
-  entries.push({parameter:recommendation.parameter,selected_value:value,
+    :appliedState[recommendation.id]?.value;
+   const overridden=state.decisionTouched.has(recommendation.parameter)
+    &&JSON.stringify(value)!==JSON.stringify(appliedValue);
+   entries.push({parameter:recommendation.parameter,selected_value:value??null,
     source:overridden?'manual_override':'accepted_recommendation',
     basis_code:overridden?'USER_CHANGED_RECOMMENDATION':recommendation.basis_code});
+  }
+ };
+ accepted(state.guidance?.recommendations,state.guidanceApplied);
+ accepted(state.psGuidance?.recommendations,state.psGuidanceApplied);
+ accepted(state.safeGuidance?.recommendations,state.safeGuidanceApplied);
+ if(state.psGuidance&&!state.psGuidanceApplied.prepared_ps_resource_profile
+    &&state.decisionTouched.has('ps_execution_mode')){
+  entries.push({parameter:'ps_execution_mode',selected_value:parameterValue('ps_execution_mode',spec),
+   source:'manual_input',basis_code:'USER_INPUT'});
  }
  const existing=new Set(entries.map(item=>item.parameter));
  for(const parameter of new Set(state.decisionTouched.values())){
@@ -107,30 +196,45 @@ function decisionProvenance(spec){
   else if(parameter==='auto_fetch_precise_orbits')value=$('auto-precise-orbits').checked;
   else if(parameter==='coherence_min'&&$('coherence').value==='')value=null;
   else if(parameter==='reference_point_id')value=parameters.reference_point_id;
+  else if(parameter==='reference_date')value=spec?.reference_date;
+  else if(parameter==='connections')value=spec?.connections;
   else if(parameter==='timeout_seconds')value=spec?.timeout_seconds;
   else if(parameter==='max_tile_bytes')value=parameters.max_tile_bytes;
   if(typeof value==='number'&&!Number.isFinite(value))value=null;
   if(typeof value==='string'&&value.length>96)value=null;
   entries.push({parameter,selected_value:value??null,source:'manual_input',basis_code:'USER_INPUT'});
  }
- return {schema_version:'sarvex-parameter-decisions/1',mode:window.sarvexGetDisplayMode?.()||'user',entries};
+ return {schema_version:'sarvex-parameter-decisions/2',policy_version:GUIDANCE_POLICY_VERSION,mode,entries};
 }
 window.sarvexCollectDecisionProvenance=decisionProvenance;
-window.sarvexGetDecisionSnapshot=()=>({schema_version:'sarvex-ui-guidance-state/1',guidance:state.guidance,applied:{...state.guidanceApplied},touched:[...state.decisionTouched],input_signature:state.guidanceInputSignature});
+window.sarvexGetDecisionSnapshot=()=>({schema_version:'sarvex-ui-guidance-state/2',policy_version:GUIDANCE_POLICY_VERSION,guidance:state.guidance,applied:{...state.guidanceApplied},ps_guidance:state.psGuidance,ps_applied:{...state.psGuidanceApplied},safe_guidance:state.safeGuidance,safe_applied:{...state.safeGuidanceApplied},touched:[...state.decisionTouched],input_signature:state.guidanceInputSignature,ps_signature:state.psGuidanceSignature,safe_signature:state.safeGuidanceSignature});
 window.sarvexRestoreDecisionSnapshot=snapshot=>{
- if(!snapshot||snapshot.schema_version!=='sarvex-ui-guidance-state/1')return;
+ if(!snapshot||!['sarvex-ui-guidance-state/1','sarvex-ui-guidance-state/2'].includes(snapshot.schema_version))return;
+ if(snapshot.policy_version&&snapshot.policy_version!==GUIDANCE_POLICY_VERSION){
+  state.guidance=null;state.guidanceApplied={};state.psGuidance=null;state.psGuidanceApplied={};
+  state.safeGuidance=null;state.safeGuidanceApplied={};state.decisionTouched=new Set();
+  state.guidanceInputSignature=null;state.psGuidanceSignature=null;state.safeGuidanceSignature=null;
+  renderSbasGuidance(null);renderPsGuidance(null);renderSafeGuidance(null);return;
+ }
  const currentSignature=JSON.stringify({input:$('input').value.trim(),format:$('format').value});
- if(snapshot.input_signature&&snapshot.input_signature!==currentSignature){clearSbasGuidance();return;}
- const dates=snapshot.guidance?.facts?.dates,epochSelect=$('ref-epoch'),currentEpoch=epochSelect.value;
+ const sbasGuidanceMatches=!snapshot.input_signature||snapshot.input_signature===currentSignature;
+ const sbasGuidance=sbasGuidanceMatches?snapshot.guidance:null;
+ const dates=sbasGuidance?.facts?.dates,epochSelect=$('ref-epoch'),currentEpoch=epochSelect.value;
  if(Array.isArray(dates)&&dates.length<=100000&&dates.every(date=>typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date))){
   const placeholder=element('option','Оберіть епоху');placeholder.value='';placeholder.disabled=true;
   epochSelect.replaceChildren(placeholder,...dates.map(date=>{const option=element('option',date);option.value=date;return option;}));
   epochSelect.value=dates.includes(currentEpoch)?currentEpoch:'';
  }
- state.guidanceApplied=snapshot.applied&&typeof snapshot.applied==='object'?{...snapshot.applied}:{};
+ state.guidanceApplied=sbasGuidanceMatches&&snapshot.applied&&typeof snapshot.applied==='object'?{...snapshot.applied}:{};
+ const currentPsSignature=JSON.stringify({input:$('input').value.trim(),kind:'ps'});
+ if(snapshot.ps_signature&&snapshot.ps_signature!==currentPsSignature){state.psGuidance=null;state.psGuidanceApplied={};state.psGuidanceSignature=null;renderPsGuidance(null);}
+ else {state.psGuidance=snapshot.ps_guidance||null;state.psGuidanceApplied=snapshot.ps_applied&&typeof snapshot.ps_applied==='object'?{...snapshot.ps_applied}:{};state.psGuidanceSignature=snapshot.ps_signature||null;renderPsGuidance(state.psGuidance);}
+ const currentSafeSignature=JSON.stringify({method:$('kind').value,acquisitions:state.acquisitions});
+ if(snapshot.safe_signature&&snapshot.safe_signature!==currentSafeSignature){state.safeGuidance=null;state.safeGuidanceApplied={};state.safeGuidanceSignature=null;renderSafeGuidance(null);}
+ else {state.safeGuidance=snapshot.safe_guidance||null;state.safeGuidanceApplied=snapshot.safe_applied&&typeof snapshot.safe_applied==='object'?{...snapshot.safe_applied}:{};state.safeGuidanceSignature=snapshot.safe_signature||null;renderSafeGuidance(state.safeGuidance);}
  state.decisionTouched=new Set(Array.isArray(snapshot.touched)?snapshot.touched.filter(value=>typeof value==='string'):[]);
- state.guidanceInputSignature=typeof snapshot.input_signature==='string'?snapshot.input_signature:null;
- renderSbasGuidance(snapshot.guidance||null);
+ state.guidanceInputSignature=sbasGuidanceMatches&&typeof snapshot.input_signature==='string'?snapshot.input_signature:null;
+ renderSbasGuidance(sbasGuidance||null);
 };
 function exactPointId(value){
  let id;
@@ -161,16 +265,16 @@ function buildSpec(){
   spec.parameters={reference_pixel:[Number($('ref-y').value),Number($('ref-x').value)],reference_epoch:epoch==='0'?0:epoch,uncertainty_mode:$('uncertainty').value,component_policy:$('component-policy').value,mask_policy:$('mask-policy').value,max_tile_bytes:Number($('tile-memory').value)*1024*1024,timeout_seconds:spec.timeout_seconds,correction_files:$('corrections').value.split('\n').map(x=>x.trim()).filter(Boolean)};
   if($('coherence').value!=='')spec.parameters.coherence_min=Number($('coherence').value);
  } else if(kind==='ps') {spec.input=$('input').value.trim();spec.parameters={reference_point_id:exactPointId($('ref-point').value)};spec.ps_execution=psExecution();}
- else {if(!$('swath').value||!$('safe-polarization').value||!$('coregistration').value)throw new Error('Оберіть IW, поляризацію та спосіб coregistration явно.');spec.acquisitions=state.acquisitions.map(x=>x.orbit?{safe:x.safe,orbit:x.orbit}:{safe:x.safe});spec.dem=$('dem').value.trim();spec.reference_date=$('reference-date').value.trim();spec.bursts=JSON.parse($('bursts').value||'{}');spec.pair_config={swath:$('swath').value,polarization:$('safe-polarization').value,coregistration:$('coregistration').value,selected_bursts:Object.keys(spec.bursts).map(Number).sort((a,b)=>a-b),backend:'auto',unwrap:kind==='safe_sbas',timeout_seconds:spec.timeout_seconds};if($('auto-precise-orbits').checked)spec.auto_fetch_precise_orbits=true;const priorText=$('esd-prior').value.trim();const prior=priorText?JSON.parse(priorText):null;if(prior)spec.pair_config.esd_prior=prior;if(spec.pair_config.coregistration==='esd')spec.pair_config.esd_residual_tolerance_pixels=validateEsdResidualTolerance(prior,$('esd-residual-tolerance').value);const policy=$('qualification-policy').value.trim();if(policy)spec.qualification_policy=policy;if(kind==='safe_ps')spec.ps_execution=psExecution();}
+ else {if(!$('swath').value||!$('safe-polarization').value||!$('coregistration').value)throw new Error('Оберіть IW, поляризацію та спосіб coregistration явно.');spec.acquisitions=state.acquisitions.map(x=>x.orbit?{safe:x.safe,orbit:x.orbit}:{safe:x.safe});spec.dem=$('dem').value.trim();spec.reference_date=$('reference-date').value.trim();spec.bursts=JSON.parse($('bursts').value||'{}');spec.pair_config={swath:$('swath').value,polarization:$('safe-polarization').value,coregistration:$('coregistration').value,selected_bursts:Object.keys(spec.bursts).map(Number).sort((a,b)=>a-b),backend:'auto',unwrap:kind==='safe_sbas',timeout_seconds:spec.timeout_seconds};if(kind==='safe_sbas'&&$('sbas-connections').value.trim())spec.connections=Number($('sbas-connections').value);if($('auto-precise-orbits').checked)spec.auto_fetch_precise_orbits=true;const priorText=$('esd-prior').value.trim();const prior=priorText?JSON.parse(priorText):null;if(prior)spec.pair_config.esd_prior=prior;if(spec.pair_config.coregistration==='esd')spec.pair_config.esd_residual_tolerance_pixels=validateEsdResidualTolerance(prior,$('esd-residual-tolerance').value);const policy=$('qualification-policy').value.trim();if(policy)spec.qualification_policy=policy;if(kind==='safe_ps')spec.ps_execution=psExecution();}
  return spec;
 }
-function updateKind(){const kind=$('kind').value;const safe=kind.startsWith('safe_'),scene=kind.startsWith('scene_');$('prepared-fields').hidden=safe||scene;$('safe-fields').hidden=!safe;$('scene-fields').hidden=!scene;$('sbas-fields').hidden=kind!=='sbas';$('ps-fields').hidden=kind!=='ps';$('ps-execution-fields').hidden=kind!=='ps'&&kind!=='safe_ps'&&kind!=='scene_ps';$('ps-tile-fields').hidden=$('ps-mode').value!=='tiled';$('use-json').checked=scene;$('specification-details').open=scene;if(kind!=='sbas'&&state.guidance)clearSbasGuidance();refreshValidationPlan();}
+function updateKind(){const kind=$('kind').value;const safe=kind.startsWith('safe_'),scene=kind.startsWith('scene_');$('prepared-fields').hidden=safe||scene;$('safe-fields').hidden=!safe;$('scene-fields').hidden=!scene;$('sbas-fields').hidden=kind!=='sbas';$('ps-fields').hidden=kind!=='ps';$('sbas-connections-field').hidden=kind!=='safe_sbas';$('ps-execution-fields').hidden=kind!=='ps'&&kind!=='safe_ps'&&kind!=='scene_ps';$('ps-tile-fields').hidden=$('ps-mode').value!=='tiled';$('use-json').checked=scene;$('specification-details').open=scene;if(kind!=='sbas'&&state.guidance)clearSbasGuidance();if(kind!=='ps'&&state.psGuidance)clearPreparedGuidance();if(state.safeGuidance&&state.safeGuidance.facts?.method!==kind){state.safeGuidance=null;state.safeGuidanceApplied={};state.safeGuidanceSignature=null;renderSafeGuidance(null);}refreshValidationPlan();}
 $('kind').onchange=updateKind;$('ps-mode').onchange=()=>{$('ps-tile-fields').hidden=$('ps-mode').value!=='tiled';};
-const decisionFields={'ref-y':'reference_pixel','ref-x':'reference_pixel','ref-epoch':'reference_epoch','uncertainty':'uncertainty_mode','component-policy':'component_policy','mask-policy':'mask_policy','coherence':'coherence_min','tile-memory':'max_tile_bytes','timeout':'timeout_seconds','ref-point':'reference_point_id','ps-mode':'ps_execution_mode','tile-size':'tile_size_m','tile-halo':'halo_m','tile-points':'max_tile_points','merge-memory':'max_merge_memory_mb','swath':'swath','safe-polarization':'polarization','coregistration':'coregistration','esd-residual-tolerance':'esd_residual_tolerance_pixels','auto-precise-orbits':'auto_fetch_precise_orbits'};
+const decisionFields={'ref-y':'reference_pixel','ref-x':'reference_pixel','ref-epoch':'reference_epoch','uncertainty':'uncertainty_mode','component-policy':'component_policy','mask-policy':'mask_policy','coherence':'coherence_min','tile-memory':'max_tile_bytes','timeout':'timeout_seconds','ref-point':'reference_point_id','ps-mode':'ps_execution_mode','tile-size':'tile_size_m','tile-halo':'halo_m','tile-points':'max_tile_points','merge-memory':'max_merge_memory_mb','swath':'swath','safe-polarization':'polarization','coregistration':'coregistration','reference-date':'reference_date','sbas-connections':'connections','esd-residual-tolerance':'esd_residual_tolerance_pixels','auto-precise-orbits':'auto_fetch_precise_orbits'};
 for(const [id,parameter] of Object.entries(decisionFields)){const field=$(id);if(field){field.addEventListener('input',()=>markDecisionTouched(parameter));field.addEventListener('change',()=>markDecisionTouched(parameter));}}
-$('input').addEventListener('input',clearSbasGuidance);$('format').addEventListener('change',clearSbasGuidance);
+$('input').addEventListener('input',()=>{clearSbasGuidance();clearPreparedGuidance();});$('format').addEventListener('change',clearSbasGuidance);
 $('generate-json').onclick=()=>{try{$('specification').value=JSON.stringify(buildSpec(),null,2);}catch(e){message(e.message,true);}};
-$('reset-form').onclick=()=>{$('job-form').reset();state.acquisitions=[];clearSbasGuidance();renderAcquisitions();$('preflight-summary').hidden=true;$('preflight-summary').textContent='';updateKind();refreshValidationPlan(true);message('Форму скинуто. Усі режими й чернетки повернуто до початкового стану.');window.sarvexProjectConfigurationChanged?.();};
+$('reset-form').onclick=()=>{$('job-form').reset();state.acquisitions=[];clearSbasGuidance();clearPreparedGuidance();invalidateSafeGuidance();renderAcquisitions();$('preflight-summary').hidden=true;$('preflight-summary').textContent='';updateKind();refreshValidationPlan(true);message('Форму скинуто. Усі режими й чернетки повернуто до початкового стану.');window.sarvexProjectConfigurationChanged?.();};
 async function preflightSpecification(specification){const plan=await api('/api/preflight',{specification});$('preflight-summary').hidden=false;$('preflight-summary').textContent=JSON.stringify({ready:plan.ready,blocking_issues:plan.blocking_issues,warnings:plan.warnings,inventory:plan.inventory,resource_estimate:plan.resource_estimate,qualification_request:plan.qualification_request},null,2);return plan;}
 function asfStackPayload(){return {plan:JSON.parse($('asf-stack-plan').value),stack_index:Number($('asf-stack-index').value)};}
 function asfBurstSelectionKey(){return JSON.stringify({plan:$('asf-stack-plan').value.trim(),stack:$('asf-stack-index').value,epoch:$('asf-burst-epoch').value,burst:$('asf-burst-index').value});}
@@ -215,8 +319,9 @@ $('asf-stack-submit').onclick=async()=>{const button=$('asf-stack-submit');butto
 $('asf-burst-preflight').onclick=async()=>{try{if(window.sarvexFlushProjectSave&&!await window.sarvexFlushProjectSave())throw new Error('Чернетку проєкту не збережено. Перевірте повідомлення перед запуском.');const payload=asfBurstPayload(),selection=asfBurstSelectionKey();const result=await api('/api/asf-bursts/preflight',payload);if(selection!==asfBurstSelectionKey())throw new Error('Вибір burst змінився під час перевірки. Повторіть preflight.');const summary={status:result.status,granule_id:result.granule_id,source_url:result.source_url,scope:result.scope,catalogued_sample_bytes_hint:result.catalogued_sample_bytes_hint,same_filesystem:result.same_filesystem,disk_checks:result.disk_checks,limits:result.limits,auth_checked:result.auth_checked,network_access_checked:result.network_access_checked,network_started:result.network_started,single_burst_safe:result.single_burst_safe,full_stack_assembly_runtime:result.full_stack_assembly_runtime};$('asf-burst-preview').hidden=false;$('asf-burst-preview').textContent=JSON.stringify(summary,null,2);state.asfBurstPreview={selection,projectRevision:window.sarvexGetProjectRevision?.(),granuleId:result.granule_id};updateAsfBurstSubmit();message(appText(`Перевірено ${result.granule_id}. Мережевий запит ще не починався; підтвердіть лише цей burst.`,`Validated ${result.granule_id}. No network request has started; confirm this burst only.`));}catch(e){clearAsfBurstPreview();message(e.message,true);}};
 $('asf-burst-submit').onclick=async()=>{const button=$('asf-burst-submit');button.disabled=true;try{if(!$('asf-burst-confirm').checked)throw new Error('Підтвердьте завантаження вибраного burst.');if(window.sarvexFlushProjectSave&&!await window.sarvexFlushProjectSave())throw new Error('Чернетку проєкту не збережено. Перевірте повідомлення перед запуском.');const current=asfBurstSelectionKey();if(!state.asfBurstPreview||state.asfBurstPreview.selection!==current)throw new Error('Спершу повторіть preflight для поточного burst.');const payload=asfBurstPayload();await api('/api/asf-bursts',{...payload,confirm_download:true,label:$('asf-burst-label').value,project_id:window.sarvexActiveProjectId||undefined,project_revision:state.asfBurstPreview.projectRevision});clearAsfBurstPreview();message(appText('Підтверджений один burst SAFE додано до локальної черги. Він не є повною епохою або стеком.','The confirmed single-burst SAFE download was added to the local queue. It is not a complete epoch or stack.'));await refresh();}catch(e){message(e.message,true);}finally{updateAsfBurstSubmit();}};
 $('preflight').onclick=async()=>{try{const specification=normalizePointIds($('use-json').checked?JSON.parse($('specification').value):buildSpec());const plan=await preflightSpecification(specification);message(plan.ready?'Передзапускова перевірка пройдена.':`План заблоковано: ${plan.blocking_issues.map(x=>x.code).join(', ')}`,!plan.ready);}catch(e){message(e.message,true);}};
-$('job-form').onsubmit=async event=>{event.preventDefault();$('submit').disabled=true;message('');try{if(window.sarvexFlushProjectSave&&!await window.sarvexFlushProjectSave())throw new Error('Чернетку проєкту не збережено. Перевірте повідомлення перед запуском.');const projectRevision=window.sarvexGetProjectRevision?.();let specification=normalizePointIds($('use-json').checked?JSON.parse($('specification').value):buildSpec());let decisionRecord=window.sarvexCollectDecisionProvenance?.(specification);const plan=await preflightSpecification(specification);if(!plan.ready)throw new Error('Передзапускова перевірка заблокувала задачу: '+plan.blocking_issues.map(x=>x.code).join(', '));specification=plan.normalized_specification;const protocolId=$('validation-protocol-id').value.trim(),policyText=$('validation-policy-input').value.trim(),planText=$('validation-plan-input').value.trim(),bindRequested=$('preregister-validation').checked;if(bindRequested){if(!protocolId||!policyText||!planText)throw new Error('Для preregistration заповніть Protocol ID, policy та observation plan.');if(specification.validation_protocol)throw new Error('Цей JSON уже має validation protocol; повторне прив’язування заборонене.');const bound=await api('/api/validation-protocol/bind',{specification,protocol_id:protocolId,policy:JSON.parse(policyText),plan:JSON.parse(planText)});specification=bound.normalized_specification;$('specification').value=JSON.stringify(specification,null,2);$('use-json').checked=true;$('preregister-validation').checked=false;decisionRecord={schema_version:'sarvex-parameter-decisions/1',mode:'advanced',entries:[{parameter:'job_specification',selected_value:null,source:'advanced_json',basis_code:'PREREGISTERED_JSON_SPEC'}]};$('preflight-summary').textContent=JSON.stringify({ready:true,validation_protocol:bound.validation_protocol,inventory:plan.inventory,resource_estimate:plan.resource_estimate},null,2);}await api('/api/jobs',{specification,label:$('label').value,project_id:window.sarvexActiveProjectId||undefined,project_revision:projectRevision,decision_provenance:decisionRecord});message(specification.validation_protocol?'Candidate із preregistered protocol додано до локальної черги.':'Exploratory candidate додано до черги; для numerical comparison його потрібно запустити з protocol, прив’язаним наперед.');await refresh();}catch(e){message(e.message,true);}finally{$('submit').disabled=state.queueFailed;}};
+$('job-form').onsubmit=async event=>{event.preventDefault();$('submit').disabled=true;message('');try{if(window.sarvexFlushProjectSave&&!await window.sarvexFlushProjectSave())throw new Error('Чернетку проєкту не збережено. Перевірте повідомлення перед запуском.');const projectRevision=window.sarvexGetProjectRevision?.();let specification=normalizePointIds($('use-json').checked?JSON.parse($('specification').value):buildSpec());let decisionRecord=window.sarvexCollectDecisionProvenance?.(specification);const plan=await preflightSpecification(specification);if(!plan.ready)throw new Error('Передзапускова перевірка заблокувала задачу: '+plan.blocking_issues.map(x=>x.code).join(', '));specification=plan.normalized_specification;const protocolId=$('validation-protocol-id').value.trim(),policyText=$('validation-policy-input').value.trim(),planText=$('validation-plan-input').value.trim(),bindRequested=$('preregister-validation').checked;if(bindRequested){if(!protocolId||!policyText||!planText)throw new Error('Для preregistration заповніть Protocol ID, policy та observation plan.');if(specification.validation_protocol)throw new Error('Цей JSON уже має validation protocol; повторне прив’язування заборонене.');const bound=await api('/api/validation-protocol/bind',{specification,protocol_id:protocolId,policy:JSON.parse(policyText),plan:JSON.parse(planText)});specification=bound.normalized_specification;$('specification').value=JSON.stringify(specification,null,2);$('use-json').checked=true;$('preregister-validation').checked=false;decisionRecord={schema_version:'sarvex-parameter-decisions/2',policy_version:GUIDANCE_POLICY_VERSION,mode:'advanced',entries:[{parameter:'job_specification',selected_value:null,source:'advanced_json',basis_code:'PREREGISTERED_JSON_SPEC'}]};$('preflight-summary').textContent=JSON.stringify({ready:true,validation_protocol:bound.validation_protocol,inventory:plan.inventory,resource_estimate:plan.resource_estimate},null,2);}await api('/api/jobs',{specification,label:$('label').value,project_id:window.sarvexActiveProjectId||undefined,project_revision:projectRevision,decision_provenance:decisionRecord});message(specification.validation_protocol?'Candidate із preregistered protocol додано до локальної черги.':'Exploratory candidate додано до черги; для numerical comparison його потрібно запустити з protocol, прив’язаним наперед.');await refresh();}catch(e){message(e.message,true);}finally{$('submit').disabled=state.queueFailed;}};
 $('inspect').onclick=async()=>{try{const input=$('input').value.trim(),format=$('format').value,data=await api('/api/inspect',{input,input_format:format});$('input-summary').textContent=`${data.dates.length} епох · ${data.shape[0]} інтерферограм · ${data.shape[1]} × ${data.shape[2]} пікселів · ${data.time_basis}`;const previous=$('ref-epoch').value,placeholder=element('option','Оберіть епоху');placeholder.value='';placeholder.disabled=true;placeholder.selected=true;$('ref-epoch').replaceChildren(placeholder,...data.dates.map(date=>{const option=element('option',date);option.value=date;return option;}));$('ref-epoch').value=data.dates.includes(previous)?previous:'';state.guidanceInputSignature=JSON.stringify({input,format});state.guidanceApplied={};state.decisionTouched.clear();renderSbasGuidance(data.guidance);message('Заголовок прочитано. Перегляньте джерела підказок і оберіть параметри явно.');window.sarvexProjectConfigurationChanged?.();}catch(e){message(e.message,true);}};
+$('inspect-ps').onclick=async()=>{try{const input=$('input').value.trim(),data=await api('/api/inspect',{input,kind:'ps'});state.psGuidanceSignature=JSON.stringify({input,kind:'ps'});state.psGuidanceApplied={};state.decisionTouched.clear();renderPsGuidance(data.guidance);message('Заголовки PS прочитано без сканування фазових значень. Перегляньте ресурсну рекомендацію та виберіть reference ID незалежно.');window.sarvexProjectConfigurationChanged?.();}catch(e){message(e.message,true);}};
 async function browse(callback,{directory=false}={}){state.browserSelect=callback;$('select-directory').hidden=!directory;$('file-dialog').showModal();await openDirectory(state.directory);}
 window.sarvexBrowseDirectory=callback=>browse(callback,{directory:true});
 async function openDirectory(directory){const data=await api('/api/files?directory='+encodeURIComponent(directory));state.directory=data.directory;$('directory').value=data.directory;$('parent-directory').onclick=()=>openDirectory(data.parent).catch(e=>message(e.message,true));const list=$('file-list');list.replaceChildren();for(const item of data.entries){const row=element('div',undefined,'file');const choose=()=>{state.browserSelect(item.path);$('file-dialog').close();};row.append(button((item.directory?'▸  ':'·  ')+item.name,item.directory?()=>openDirectory(item.path):choose));if(item.directory&&!$('select-directory').hidden)row.append(button('Вибрати',choose));else if(!item.directory)row.append(element('span',format(item.bytes/1024/1024,1)+' MB','hint'));list.append(row);}if(data.drives.length){$('drives').hidden=false;$('drives').replaceChildren(...data.drives.map(d=>{const e=element('option',d);e.value=d;return e;}));}}
@@ -225,10 +330,11 @@ $('choose-dem').onclick=()=>browse(path=>{$('dem').value=path;}).catch(e=>messag
 $('add-correction').onclick=()=>browse(path=>{$('corrections').value+=($('corrections').value?'\n':'')+path;}).catch(e=>message(e.message,true));
 $('open-directory').onclick=()=>openDirectory($('directory').value).catch(e=>message(e.message,true));$('directory').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('open-directory').click();}};
 $('select-directory').onclick=()=>{state.browserSelect(state.directory);$('file-dialog').close();};$('close-dialog').onclick=()=>$('file-dialog').close();$('drives').onchange=()=>openDirectory($('drives').value).catch(e=>message(e.message,true));
-function renderAcquisitions(){$('acquisitions').replaceChildren();state.acquisitions.forEach((item,index)=>{const row=element('div',undefined,'acquisition');row.append(element('p',item.safe),element('p',item.orbit?'Орбіта: '+item.orbit:'Орбіта з SAFE або окремий EOF'));const actions=element('div',undefined,'acquisition-actions');actions.append(button('Вибрати EOF',()=>browse(path=>{item.orbit=path;renderAcquisitions();})),button('Прибрати',()=>{state.acquisitions.splice(index,1);renderAcquisitions();}));row.append(actions);$('acquisitions').append(row);});}
+ function renderAcquisitions(){$('acquisitions').replaceChildren();state.acquisitions.forEach((item,index)=>{const row=element('div',undefined,'acquisition');row.append(element('p',item.safe),element('p',item.orbit?'Орбіта: '+item.orbit:'Орбіта з SAFE або окремий EOF'));const actions=element('div',undefined,'acquisition-actions');actions.append(button('Вибрати EOF',()=>browse(path=>{item.orbit=path;invalidateSafeGuidance();renderAcquisitions();})),button('Прибрати',()=>{state.acquisitions.splice(index,1);invalidateSafeGuidance();renderAcquisitions();}));row.append(actions);$('acquisitions').append(row);});}
+function invalidateSafeGuidance(){if(!state.safeGuidance)return;state.safeGuidance=null;state.safeGuidanceApplied={};state.safeGuidanceSignature=null;renderSafeGuidance(null);}
 window.sarvexGetAcquisitions=()=>state.acquisitions.map(item=>({safe:item.safe,orbit:item.orbit||''}));
 window.sarvexSetAcquisitions=items=>{state.acquisitions=Array.isArray(items)?items.map(item=>({safe:item.safe,orbit:item.orbit||''})):[];renderAcquisitions();};
-$('add-safe').onclick=()=>browse(path=>{if(!state.acquisitions.some(x=>x.safe===path)){state.acquisitions.push({safe:path});renderAcquisitions();}},{directory:true}).catch(e=>message(e.message,true));
+$('add-safe').onclick=()=>browse(path=>{if(!state.acquisitions.some(x=>x.safe===path)){state.acquisitions.push({safe:path});invalidateSafeGuidance();renderAcquisitions();}},{directory:true}).catch(e=>message(e.message,true));
 function productOptions(kind){const values=[];for(const job of state.jobs){if(job.state!=='COMPLETED'||!['ps','sbas','safe_ps','safe_sbas','scene_ps','scene_sbas'].includes(job.kind))continue;for(const [index,product] of (job.result?.products||[]).entries()){if(product.kind!==kind)continue;values.push({value:`${job.id}:${index}`,label:`${job.label} · ${job.kind.toUpperCase()} → ${kind.toUpperCase()} #${index} · ${new Date(job.created_utc).toLocaleString('uk-UA')}`});}}return values;}
 function planTemplate(kind){return kind==='sbas'?{schema_version:'insar-sbas-observation-plan/1',plan_id:'frozen-sbas-plan',grid_id:'PASTE_GRID_SHA256',pixels:[[0,0],[0,1]],reference_pixel:[0,0],reference_date:'YYYY-MM-DD'}:{schema_version:'insar-observation-plan/1',plan_id:'frozen-ps-plan',point_ids:['100','101'],reference_point_id:'100',reference_date:'YYYY-MM-DD'};}
 function validationProductKind(){const kind=$('kind').value;return kind.endsWith('_ps')||kind==='ps'?'ps':'sbas';}
@@ -264,7 +370,26 @@ function updateComparisonSelections(){
  const descriptorMissing=candidateKind==='ps'&&!$('comparison-reference-descriptor').value.trim()||externalSbas&&!$('comparison-sbas-reference-descriptor').value.trim();
  $('submit-comparison').disabled=state.queueFailed||!candidate.value||!reference.value||!protocol||descriptorMissing;
 }
-async function loadAsfStackIntoSafeForm(jobId){const method=$('asf-stack-engine').value;if(!['safe_ps','safe_sbas'].includes(method))throw new Error('Спершу явно оберіть SAFE → PS або SAFE → SBAS.');const report=await api('/api/asf-stacks/'+jobId+'/report');if(report.status!=='MULTIBURST_STACK_ASSEMBLED_STRUCTURALLY_VALIDATED'||!Array.isArray(report.epochs)||report.epochs.length<2)throw new Error('Задача не містить повного структурно перевіреного багатодатного SAFE стека.');if(!['IW1','IW2','IW3'].includes(report.subswath)||!['VV','VH','HH','HV'].includes(report.polarization))throw new Error('ASF stack report has invalid swath/polarization.');const epochs=[...report.epochs].sort((a,b)=>a.epoch_index-b.epoch_index);if(epochs.some((item,index)=>item.epoch_index!==index||typeof item.acquired_at!=='string'||typeof item.safe_path!=='string'||!item.safe_path.toUpperCase().endsWith('.SAFE')))throw new Error('ASF stack report має неповний або неупорядкований inventory SAFE.');state.acquisitions=epochs.map(item=>({safe:item.safe_path,orbit:''}));renderAcquisitions();$('swath').value=report.subswath;$('safe-polarization').value=report.polarization;$('kind').value=method;updateKind();$('use-json').checked=false;$('specification').value='';$('label').value=(state.jobs.find(item=>item.id===jobId)?.label||'ASF стек')+' · '+(method==='safe_sbas'?'SAFE SBAS':'SAFE PS');$('reference-date').value='';$('bursts').value='{}';$('preflight-summary').hidden=true;$('job-form').scrollIntoView({behavior:'smooth',block:'start'});message('SAFE шляхи передано у форму '+(method==='safe_sbas'?'SBAS':'PS')+' без копіювання даних. Вкажіть/перевірте точні POEORB, DEM, опорну дату/master, burst support та ESD prior, якщо обрано ESD; потім виконайте preflight. Наукова готовність лишається NOT_VALIDATED.');window.sarvexProjectConfigurationChanged?.();}
+async function loadAsfStackIntoSafeForm(jobId){
+ const method=$('asf-stack-engine').value;
+ if(!['safe_ps','safe_sbas'].includes(method))throw new Error('Спершу явно оберіть SAFE → PS або SAFE → SBAS.');
+ const report=await api('/api/asf-stacks/'+jobId+'/report');
+ const guidance=await api('/api/asf-stacks/'+jobId+'/guidance?method='+encodeURIComponent(method));
+ if(report.status!=='MULTIBURST_STACK_ASSEMBLED_STRUCTURALLY_VALIDATED'||!Array.isArray(report.epochs)||report.epochs.length<2)throw new Error('Задача не містить повного структурно перевіреного багатодатного SAFE стека.');
+ if(!['IW1','IW2','IW3'].includes(report.subswath)||!['VV','VH','HH','HV'].includes(report.polarization))throw new Error('ASF stack report has invalid swath/polarization.');
+ const epochs=[...report.epochs].sort((a,b)=>a.epoch_index-b.epoch_index);
+ if(epochs.some((item,index)=>item.epoch_index!==index||typeof item.acquired_at!=='string'||typeof item.safe_path!=='string'||!item.safe_path.toUpperCase().endsWith('.SAFE')))throw new Error('ASF stack report має неповний або неупорядкований inventory SAFE.');
+ state.acquisitions=epochs.map(item=>({safe:item.safe_path,orbit:''}));renderAcquisitions();
+ $('kind').value=method;updateKind();$('use-json').checked=false;$('specification').value='';
+ $('label').value=(state.jobs.find(item=>item.id===jobId)?.label||'ASF стек')+' · '+(method==='safe_sbas'?'SAFE SBAS':'SAFE PS');
+ $('reference-date').value='';$('sbas-connections').value='';$('coregistration').value='';$('bursts').value='{}';
+ state.safeGuidanceApplied={};state.safeGuidance=guidance;
+ for(const recommendation of guidance.recommendations||[])if(recommendation.auto_apply)applySafeGuidanceRecommendation(recommendation,{silent:true});
+ state.safeGuidanceSignature=JSON.stringify({method,acquisitions:state.acquisitions});
+ renderSafeGuidance(guidance);$('preflight-summary').hidden=true;$('job-form').scrollIntoView({behavior:'smooth',block:'start'});
+ message('SAFE шляхи передано у форму без копіювання. Перегляньте версійовані рекомендації; DEM, точні орбіти, burst references і ESD prior потребують окремих рішень. Наукова готовність лишається NOT_VALIDATED.');
+ window.sarvexProjectConfigurationChanged?.();
+}
 function renderJobs(){
  const root=$('jobs');$('job-count').textContent=state.jobs.length;
  if(!state.jobs.length){root.replaceChildren();return;}

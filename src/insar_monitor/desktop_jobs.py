@@ -157,11 +157,22 @@ def validate_decision_provenance(value):
     """Validate small, secret-free UI decision metadata stored beside a job."""
     if value is None:
         return None
-    if (not isinstance(value, dict) or set(value) != {"schema_version", "mode", "entries"}
-            or value.get("schema_version") != "sarvex-parameter-decisions/1"
+    if not isinstance(value, dict):
+        raise ValueError("JOB_DECISION_PROVENANCE_INVALID: unsupported decision record")
+    schema = value.get("schema_version")
+    expected_keys = ({"schema_version", "mode", "entries"}
+                     if schema == "sarvex-parameter-decisions/1" else
+                     {"schema_version", "policy_version", "mode", "entries"}
+                     if schema == "sarvex-parameter-decisions/2" else set())
+    policy_version = value.get("policy_version")
+    if (not expected_keys or set(value) != expected_keys
             or not isinstance(value.get("mode"), str) or value["mode"] not in {"user", "advanced"}
             or not isinstance(value.get("entries"), list) or len(value["entries"]) > 64):
         raise ValueError("JOB_DECISION_PROVENANCE_INVALID: unsupported decision record")
+    if schema == "sarvex-parameter-decisions/2" and (
+            not isinstance(policy_version, str)
+            or not re.fullmatch(r"sarvex-user-guidance/[0-9]+\.[0-9]+\.[0-9]+", policy_version)):
+        raise ValueError("JOB_DECISION_PROVENANCE_INVALID: unsupported policy version")
     entries = []
     for item in value["entries"]:
         if (not isinstance(item, dict)
@@ -193,6 +204,8 @@ def validate_decision_provenance(value):
         entries.append({"parameter": item["parameter"], "selected_value": selected,
                         "source": item["source"], "basis_code": item["basis_code"]})
     result = {"schema_version": value["schema_version"], "mode": value["mode"], "entries": entries}
+    if schema == "sarvex-parameter-decisions/2":
+        result["policy_version"] = policy_version
     encoded = json.dumps(result, ensure_ascii=True, allow_nan=False, sort_keys=True,
                          separators=(",", ":")).encode("ascii")
     if len(encoded) > 64 * 1024:

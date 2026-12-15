@@ -50,7 +50,14 @@ def test_desktop_asf_handoff_and_esd_form_contracts():
     assert 'id="asf-single-burst-panel"' in html
     assert 'id="asf-burst-preflight"' in html
     assert 'id="asf-burst-confirm"' in html
+    assert 'id="inspect-ps"' in html
+    assert 'id="ps-guidance"' in html
+    assert 'id="safe-guidance"' in html
+    assert 'id="sbas-connections"' in html
     app = (ROOT / "src" / "insar_monitor" / "desktop_web" / "app.js").read_text(encoding="utf-8")
     assert "'/api/asf-bursts/preflight'" in app
     assert "'/api/asf-bursts'" in app
     assert "не є повною епохою або стеком" in app
+    assert "'/api/asf-stacks/'+jobId+'/guidance?method='" in app
+    assert "sarvex-parameter-decisions/2" in app
+    assert "sarvex-user-guidance/1.0.0" in app

@@ -5,7 +5,7 @@ const vm=require('node:vm');
 const source=fs.readFileSync(process.argv[2],'utf8');
 const line=prefix=>{const value=source.split(/\r?\n/).find(item=>item.startsWith(prefix));assert.ok(value,`missing application function: ${prefix}`);return value;};
 const fields=new Map();
-const field=id=>{if(!fields.has(id))fields.set(id,{value:'',checked:false,hidden:false,disabled:false,dataset:{},options:[],scrollIntoView(){},replaceChildren(...children){this.options=children;if(children.length&&!children.some(option=>option.value===this.value))this.value=children[0].value??'';}});return fields.get(id);};
+const field=id=>{if(!fields.has(id))fields.set(id,{value:'',checked:false,hidden:false,disabled:false,dataset:{},options:[],children:[],scrollIntoView(){},append(...children){this.children.push(...children);},replaceChildren(...children){this.options=children;this.children=children;if(children.length&&!children.some(option=>option.value===this.value))this.value=children[0].value??'';}});return fields.get(id);};
 Object.assign(field('kind'),{value:'safe_sbas'});
 Object.assign(field('timeout'),{value:'60'});
 Object.assign(field('asf-stack-engine'),{value:'safe_sbas'});
@@ -15,25 +15,59 @@ Object.assign(field('coregistration'),{value:'geometry'});
 Object.assign(field('bursts'),{value:'{}'});
 Object.assign(field('ps-mode'),{value:'standard'});
 let report=null;
-const state={acquisitions:[{safe:'/old/stack.SAFE'}],jobs:[{id:'job-1',label:'synthetic handoff'}]};
-const context={console,$:field,state,api:async()=>report,renderAcquisitions(){},message(){},refreshValidationPlan(){},element:(tag,text)=>({tag,textContent:text,value:'',disabled:false}),appText:(uk)=>uk,window:{sarvexProjectConfigurationChanged(){}}};
+let guidance=null;
+const state={acquisitions:[{safe:'/old/stack.SAFE'}],jobs:[{id:'job-1',label:'synthetic handoff'}],decisionTouched:new Set()};
+const document={createElement:tag=>({tag,className:'',textContent:'',value:'',disabled:false,children:[],append(...children){this.children.push(...children);}})};
+const context={console,$:field,state,api:async path=>path.includes('/guidance')?guidance:report,renderAcquisitions(){},message(){},refreshValidationPlan(){},document,element:(tag,text)=>({tag,textContent:text,value:'',disabled:false}),appText:(uk)=>uk,format:value=>String(value),GUIDANCE_POLICY_VERSION:'sarvex-user-guidance/1.0.0',window:{sarvexProjectConfigurationChanged(){},sarvexGetDisplayMode:()=> 'user'}};
 vm.createContext(context);
 const buildStart=source.indexOf('function buildSpec(){');
 const buildEnd=source.indexOf('function updateKind(){',buildStart);
 assert.ok(buildStart>=0&&buildEnd>buildStart,'buildSpec and updateKind are present');
-vm.runInContext(line('function validateEsdResidualTolerance(')+'\n'+source.slice(buildStart,buildEnd)+'\n'+line('function updateKind(){')+'\n'+line('async function loadAsfStackIntoSafeForm('),context);
+const loadStart=source.indexOf('async function loadAsfStackIntoSafeForm(');
+const loadEnd=source.indexOf('\nfunction renderJobs()',loadStart);
+assert.ok(loadStart>=0&&loadEnd>loadStart,'SAFE stack handoff function is present');
+vm.runInContext(line('function validateEsdResidualTolerance(')+'\n'+source.slice(buildStart,buildEnd)+'\n'+line('function updateKind(){')+'\n'+source.slice(loadStart,loadEnd),context);
+const safeGuidanceStart=source.indexOf('function applySafeGuidanceRecommendation(');
+const safeGuidanceEnd=source.indexOf('function clearPreparedGuidance()',safeGuidanceStart);
+assert.ok(safeGuidanceStart>=0&&safeGuidanceEnd>safeGuidanceStart,'SAFE guidance form functions are present');
+vm.runInContext(source.slice(safeGuidanceStart,safeGuidanceEnd),context);
+const decisionsStart=source.indexOf('function parameterValue(');
+const decisionsEnd=source.indexOf('function exactPointId(',decisionsStart);
+assert.ok(decisionsStart>=0&&decisionsEnd>decisionsStart,'decision provenance and project snapshot functions are present');
+vm.runInContext(source.slice(decisionsStart,decisionsEnd),context);
 const burstStart=source.indexOf('function asfBurstSelectionKey(){');
 const burstEnd=source.indexOf('function asfStackSearchSignature(){',burstStart);
 assert.ok(burstStart>=0&&burstEnd>burstStart,'ASF single-burst selection functions are present');
 vm.runInContext(source.slice(burstStart,burstEnd),context);
 async function main(){
+  state.safeGuidance={policy_version:'sarvex-user-guidance/1.0.0',recommendations:[
+    {id:'first_stack_epoch_datum',parameter:'reference_date',value:'20200101',basis_code:'FIRST_STACK_EPOCH_TEMPORAL_DATUM'}
+  ]};
+  state.safeGuidanceApplied={first_stack_epoch_datum:{value:'20200101',basis_code:'FIRST_STACK_EPOCH_TEMPORAL_DATUM'}};
+  const accepted=context.window.sarvexCollectDecisionProvenance({reference_date:'20200101'});
+  assert.equal(accepted.schema_version,'sarvex-parameter-decisions/2');
+  assert.equal(accepted.policy_version,'sarvex-user-guidance/1.0.0');
+  assert.equal(accepted.entries[0].source,'accepted_recommendation');
+  state.decisionTouched=new Set(['reference_date']);
+  const overridden=context.window.sarvexCollectDecisionProvenance({reference_date:'20200113'});
+  assert.equal(overridden.entries[0].source,'manual_override');
+  state.decisionTouched=new Set();
+  const snapshot=context.window.sarvexGetDecisionSnapshot();
+  assert.equal(snapshot.safe_guidance.policy_version,'sarvex-user-guidance/1.0.0');
   for(const [subswath,polarization] of [['IW1','VH'],['IW2','VV'],['IW3','HH']]){
-    report={status:'MULTIBURST_STACK_ASSEMBLED_STRUCTURALLY_VALIDATED',subswath,polarization,epochs:[
-      {epoch_index:0,acquired_at:'2020-01-01T00:00:00Z',safe_path:`/${subswath}-${polarization}-a.SAFE`},
-      {epoch_index:1,acquired_at:'2020-01-13T00:00:00Z',safe_path:`/${subswath}-${polarization}-b.SAFE`}
+    report={status:'MULTIBURST_STACK_ASSEMBLED_STRUCTURALLY_VALIDATED',epoch_count:2,subswath,polarization,epochs:[
+      {epoch_index:0,acquisition_id:'20200101T000000',acquired_at:'2020-01-01T00:00:00Z',safe_path:`/${subswath}-${polarization}-a.SAFE`},
+      {epoch_index:1,acquisition_id:'20200113T000000',acquired_at:'2020-01-13T00:00:00Z',safe_path:`/${subswath}-${polarization}-b.SAFE`}
     ]};
+    guidance={policy_version:'sarvex-user-guidance/1.0.0',analysis_scope:'verified_asf_stack_report_metadata_only',
+      facts:{method:'safe_sbas'},recommendations:[
+        {id:'stack_subswath',parameter:'swath',value:subswath,basis_code:'EXACT_VERIFIED_STACK_SUBSWATH',evidence:{subswath},auto_apply:true},
+        {id:'stack_polarization',parameter:'polarization',value:polarization,basis_code:'EXACT_VERIFIED_STACK_POLARIZATION',evidence:{polarization},auto_apply:true},
+        {id:'first_stack_epoch_datum',parameter:'reference_date',value:'20200101',basis_code:'FIRST_STACK_EPOCH_TEMPORAL_DATUM',evidence:{},auto_apply:false}
+      ],manual_decisions:[],blocking_issues:[]};
     state.acquisitions=[{safe:'/old/previous-stack.SAFE'}];
     await context.loadAsfStackIntoSafeForm('job-1');
+    field('coregistration').value='geometry';
     const spec=JSON.parse(JSON.stringify(context.buildSpec()));
     assert.equal(spec.pair_config.swath,subswath);
     assert.equal(spec.pair_config.polarization,polarization);

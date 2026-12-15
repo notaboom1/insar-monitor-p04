@@ -95,6 +95,28 @@ def _safe_directory_name(name: str) -> str:
     return value
 
 
+def _last_known_project_summary(summary: dict[str, Any]) -> dict[str, Any]:
+    """Keep a small, non-secret fallback summary beside each recent project path."""
+    period = summary.get("period") if isinstance(summary.get("period"), dict) else {}
+    name = summary.get("name")
+    aoi_label = summary.get("aoi_label")
+    updated_utc = summary.get("updated_utc")
+    method = summary.get("method")
+    active_stage = summary.get("active_stage")
+    return _clone_json({
+        "name": name[:120] if isinstance(name, str) else "",
+        "aoi_label": aoi_label[:240] if isinstance(aoi_label, str) else "",
+        "period": {
+            "start": period.get("start")[:32] if isinstance(period.get("start"), str) else None,
+            "end": period.get("end")[:32] if isinstance(period.get("end"), str) else None,
+        },
+        "method": method if method is None or isinstance(method, str) and method in _METHODS else None,
+        "active_stage": active_stage if isinstance(active_stage, str) and active_stage in _STAGES else "data",
+        "updated_utc": updated_utc[:40] if isinstance(updated_utc, str) else None,
+        "has_results": summary.get("has_results") is True,
+    }, limit=16 * 1024)
+
+
 def _new_manifest(name: str, project_id: str) -> dict[str, Any]:
     now = utc_now()
     return {
@@ -142,8 +164,14 @@ class LocalProjectStore:
             if (not isinstance(item, dict) or not isinstance(item.get("id"), str)
                     or not _ID.fullmatch(item["id"]) or not isinstance(item.get("path"), str)):
                 raise ValueError("Local project index contains an invalid entry")
-            entries.append({"id": item["id"], "path": item["path"],
-                            "last_opened_utc": item.get("last_opened_utc")})
+            entry = {"id": item["id"], "path": item["path"],
+                     "last_opened_utc": item.get("last_opened_utc")}
+            if "last_known" in item:
+                cached = _clone_json(item["last_known"], limit=16 * 1024)
+                if not isinstance(cached, dict):
+                    raise ValueError("Local project index has an invalid last-known summary")
+                entry["last_known"] = _last_known_project_summary(cached)
+            entries.append(entry)
         return {"schema_version": REGISTRY_SCHEMA, "projects": entries}
 
     def _write_index(self, index: dict[str, Any]) -> None:
@@ -154,11 +182,38 @@ class LocalProjectStore:
     def _register(self, manifest: dict[str, Any], directory: Path) -> None:
         with self._lock:
             index = self._read_index()
-            entry = {"id": manifest["id"], "path": str(directory), "last_opened_utc": utc_now()}
+            previous = next((item for item in index["projects"] if item["id"] == manifest["id"]), None)
+            known = _last_known_project_summary(project_summary(manifest, []))
+            if previous and previous.get("last_known", {}).get("has_results"):
+                known["has_results"] = True
+            entry = {"id": manifest["id"], "path": str(directory),
+                     "last_opened_utc": utc_now(), "last_known": known}
             index["projects"] = [item for item in index["projects"] if item["id"] != manifest["id"]]
             index["projects"].insert(0, entry)
             index["projects"] = index["projects"][:500]
             self._write_index(index)
+
+    def _remember_summary(self, project_id: str, summary: dict[str, Any]) -> None:
+        # The project manifest is authoritative. This secondary snapshot only
+        # improves the recent-project card if its folder later becomes unavailable.
+        with self._lock:
+            try:
+                index = self._read_index()
+                entry = next((item for item in index["projects"] if item["id"] == project_id), None)
+                if entry is None:
+                    return
+                known = _last_known_project_summary(summary)
+                previous = entry.get("last_known") or {}
+                # A manifest update does not carry queue results. Keep a prior
+                # positive observation as historical information; list() can
+                # still show the live result state while the folder is available.
+                known["has_results"] = known["has_results"] or previous.get("has_results") is True
+                entry["last_known"] = known
+                self._write_index(index)
+            except (OSError, ValueError):
+                # This cache is advisory and must not turn a durable manifest
+                # update into an apparent failure.
+                pass
 
     def _load_directory(self, directory: Path) -> dict[str, Any]:
         _reject_link(directory, "Project directory")
@@ -271,6 +326,7 @@ class LocalProjectStore:
             current["updated_utc"] = utc_now()
             self._validate_manifest(current)
             atomic_json(directory / PROJECT_FILENAME, current)
+            self._remember_summary(project_id, project_summary(current, []))
             return current
 
     def add_run(self, project_id: str, job_id: str, input_fingerprint: str | None = None) -> dict[str, Any]:
@@ -290,25 +346,55 @@ class LocalProjectStore:
             current["revision"] += 1
             current["updated_utc"] = utc_now()
             atomic_json(directory / PROJECT_FILENAME, current)
+            self._remember_summary(project_id, project_summary(current, []))
             return current
 
     def list(self, queue_jobs: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
-        jobs = {item.get("id"): item for item in (queue_jobs or []) if isinstance(item, dict)}
-        result = []
-        for entry in self._read_index()["projects"]:
-            try:
-                manifest = self._load_directory(Path(entry["path"]))
-                if manifest["id"] != entry["id"]:
-                    raise ValueError("Project index points to a different project")
-                summary = project_summary(manifest, jobs.values())
-                summary["path"] = entry["path"]
-                summary["last_opened_utc"] = entry.get("last_opened_utc")
-                result.append(summary)
-            except (OSError, ValueError):
-                result.append({"id": entry["id"], "name": "Проєкт недоступний",
-                    "path": entry["path"], "availability": "MOVED_OR_INACCESSIBLE",
-                    "last_opened_utc": entry.get("last_opened_utc"), "has_results": False,
-                    "processing_state": "UNKNOWN", "active_stage": "data"})
+        with self._lock:
+            index = self._read_index()
+            jobs = {item.get("id"): item for item in (queue_jobs or []) if isinstance(item, dict)}
+            result = []
+            changed = False
+            for entry in index["projects"]:
+                try:
+                    manifest = self._load_directory(Path(entry["path"]))
+                    if manifest["id"] != entry["id"]:
+                        raise ValueError("Project index points to a different project")
+                    summary = project_summary(manifest, jobs.values())
+                    summary["path"] = entry["path"]
+                    summary["last_opened_utc"] = entry.get("last_opened_utc")
+                    known = _last_known_project_summary(summary)
+                    previous = entry.get("last_known") or {}
+                    known["has_results"] = known["has_results"] or previous.get("has_results") is True
+                    if entry.get("last_known") != known:
+                        entry["last_known"] = known
+                        changed = True
+                    result.append(summary)
+                except (OSError, ValueError):
+                    known = entry.get("last_known") or {}
+                    has_results = known.get("has_results") is True
+                    result.append({
+                        "id": entry["id"],
+                        "name": known.get("name") or "Проєкт недоступний",
+                        "path": entry["path"],
+                        "aoi_label": known.get("aoi_label") or "Метадані недоступні",
+                        "period": known.get("period") or {"start": None, "end": None},
+                        "method": known.get("method"),
+                        "active_stage": known.get("active_stage") or "data",
+                        "updated_utc": known.get("updated_utc"),
+                        "availability": "MOVED_OR_INACCESSIBLE",
+                        "summary_source": "LAST_KNOWN" if known else "UNAVAILABLE",
+                        "last_opened_utc": entry.get("last_opened_utc"),
+                        "has_results": has_results,
+                        "results_freshness": "UNKNOWN",
+                        "processing_state": "UNKNOWN",
+                        "user_state": "NEEDS_ATTENTION",
+                    })
+            if changed:
+                try:
+                    self._write_index(index)
+                except OSError:
+                    pass
         return result
 
 

@@ -55,6 +55,13 @@ def test_missing_or_moved_project_is_retained_and_can_be_relinked(tmp_path):
     parent.mkdir()
     store = LocalProjectStore(tmp_path / "app-data")
     project = store.create("Move me", parent)
+    store.update(project["id"], project["revision"], {
+        "aoi": [30.4, 50.3, 30.6, 50.5],
+        "aoi_label": "Київ",
+        "search_request": {"start": "2025-01-01", "end": "2025-06-30"},
+        "method": "ps",
+        "active_stage": "method",
+    })
     _, original_path = store.get(project["id"])
     moved_path = tmp_path / "moved-project"
     original_path.rename(moved_path)
@@ -62,6 +69,13 @@ def test_missing_or_moved_project_is_retained_and_can_be_relinked(tmp_path):
     listed = store.list()
     assert listed[0]["availability"] == "MOVED_OR_INACCESSIBLE"
     assert listed[0]["path"] == str(original_path)
+    assert listed[0]["name"] == "Move me"
+    assert listed[0]["aoi_label"] == "Київ"
+    assert listed[0]["period"] == {"start": "2025-01-01", "end": "2025-06-30"}
+    assert listed[0]["method"] == "ps"
+    assert listed[0]["active_stage"] == "method"
+    assert listed[0]["processing_state"] == "UNKNOWN"
+    assert listed[0]["summary_source"] == "LAST_KNOWN"
     with pytest.raises(FileNotFoundError):
         store.get(project["id"])
 
@@ -69,6 +83,34 @@ def test_missing_or_moved_project_is_retained_and_can_be_relinked(tmp_path):
     assert reopened["id"] == project["id"]
     assert store.list()[0]["availability"] == "AVAILABLE"
     assert store.get(project["id"])[1] == moved_path
+
+
+def test_moved_project_retains_last_known_results_after_manifest_update(tmp_path):
+    parent = tmp_path / "work"
+    parent.mkdir()
+    store = LocalProjectStore(tmp_path / "app-data")
+    project = store.create("Results remembered", parent)
+    job_id = "e" * 32
+    store.add_run(project["id"], job_id)
+    completed_job = {
+        "id": job_id,
+        "project_id": project["id"],
+        "state": "COMPLETED",
+        "created_utc": "2026-01-01T00:00:00Z",
+        "result": {"products": [{"kind": "sbas"}]},
+    }
+    store.list([completed_job])
+
+    manifest, original_path = store.get(project["id"])
+    store.update(project["id"], manifest["revision"], {"aoi_label": "Оновлена територія"})
+    moved_path = tmp_path / "moved-results-project"
+    original_path.rename(moved_path)
+
+    listed = store.list()[0]
+    assert listed["availability"] == "MOVED_OR_INACCESSIBLE"
+    assert listed["has_results"] is True
+    assert listed["results_freshness"] == "UNKNOWN"
+    assert listed["processing_state"] == "UNKNOWN"
 
 
 def test_opening_non_project_folder_does_not_create_or_delete_data(tmp_path):

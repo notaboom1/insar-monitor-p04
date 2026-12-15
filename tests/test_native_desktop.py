@@ -154,6 +154,65 @@ def test_asf_stack_preflight_reports_runtime_without_network(monkeypatch, tmp_pa
     assert response.json()["network_started"] is False
 
 
+def test_verified_asf_stack_report_exposes_method_guidance(tmp_path, monkeypatch):
+    report = {
+        "status": "MULTIBURST_STACK_ASSEMBLED_STRUCTURALLY_VALIDATED",
+        "epoch_count": 5, "subswath": "IW2", "polarization": "VV",
+        "selected_asset_bytes": 123456,
+        "epochs": [{
+            "epoch_index": index, "acquisition_id": f"202501{index + 1:02d}T050000",
+            "acquired_at": f"2025-01-{index + 1:02d}T05:00:00Z",
+        } for index in range(5)],
+    }
+    with client_for(tmp_path) as client:
+        headers = authenticate(client)
+        queue = client.app.state.queue
+        job_id = "a" * 32
+        job_directory = queue.root / job_id
+        output_directory = job_directory / "output"
+        output_directory.mkdir(parents=True)
+        report_path = output_directory / "asf-stack-report.json"
+        atomic_json(report_path, report)
+        record = {"id": job_id, "kind": "asf_stack", "state": "COMPLETED",
+                  "result": {"asf_stack_report": {
+                      "filename": report_path.name, "report_sha256": sha256_file(report_path)}}}
+        monkeypatch.setattr(queue, "get", lambda requested: record if requested == job_id else None)
+        response = client.get(f"/api/asf-stacks/{job_id}/guidance",
+                              params={"method": "safe_sbas"}, headers=headers)
+        assert response.status_code == 200, response.text
+        guidance = response.json()
+        assert guidance["facts"]["epoch_count"] == 5
+        assert guidance["policy_version"] == "sarvex-user-guidance/1.0.0"
+        by_parameter = {item["parameter"]: item for item in guidance["recommendations"]}
+        assert by_parameter["swath"]["value"] == "IW2"
+        assert by_parameter["connections"]["value"] == 2
+        assert any(item["parameter"] == "per_burst_reference"
+                   for item in guidance["manual_decisions"])
+
+        report_path.write_text(report_path.read_text(encoding="utf-8") + " ", encoding="utf-8")
+        tampered = client.get(f"/api/asf-stacks/{job_id}/guidance",
+                              params={"method": "safe_sbas"}, headers=headers)
+        assert tampered.status_code == 400
+
+
+def test_prepared_ps_inspection_returns_resource_guidance_without_science_claims(tmp_path):
+    specification, _ = _ps_input(tmp_path, epochs=20)
+    with client_for(tmp_path) as client:
+        response = client.post("/api/inspect", headers=authenticate(client),
+                               json={"kind": "ps", "input": specification["input"]})
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["shape"] == [16, 20]
+    guidance = payload["guidance"]
+    assert guidance["schema_version"] == "sarvex-ps-guidance/1"
+    assert guidance["analysis_scope"] == "bounded_array_headers_and_date_axis_no_phase_scan"
+    assert guidance["facts"]["point_count"] == 16
+    assert guidance["recommendations"][0]["parameter"] == "ps_execution_mode"
+    assert guidance["recommendations"][0]["value"] == "standard"
+    assert guidance["manual_decisions"][0]["parameter"] == "reference_point_id"
+    assert guidance["scientific_readiness"] == "NOT_VALIDATED"
+
+
 def test_asf_stack_preflight_rejects_invalid_plan_before_runtime_probe(monkeypatch, tmp_path):
     from insar_monitor import multiburst_runner
 
