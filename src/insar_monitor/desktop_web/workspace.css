@@ -47,13 +47,13 @@
 
 .topbar { flex: 0 0 42px; height: 42px; min-height: 42px; padding: 0 14px; }
 .active-project-header { flex: 0 0 auto; display: grid; gap: 5px; padding: 6px 14px 7px; }
-.active-project-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.active-project-title { display: grid; grid-template-columns: auto minmax(0, 1fr) auto max-content; align-items: center; gap: 10px; min-width: 0; }
 .active-project-title > div:not(.workspace-actionbar) { display: grid; min-width: 0; }
 .active-project-title strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .active-project-title .fine { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.workspace-actionbar { display: flex; align-items: center; gap: 5px; margin-left: auto; }
-.active-project-title > .workspace-actionbar { display: flex; align-items: center; gap: 5px; min-width: 0; }
-.workspace-actionbar button { min-height: 32px; padding: 5px 9px; }
+.workspace-actionbar { display: flex; flex-flow: row nowrap; align-items: center; gap: 5px; margin-left: 0; min-width: max-content; }
+.active-project-title > .workspace-actionbar { display: flex; flex-flow: row nowrap; align-items: center; gap: 5px; min-width: max-content; }
+.workspace-actionbar button { flex: 0 0 auto; min-height: 32px; padding: 5px 9px; }
 .workspace-actionbar .icon-button { min-width: 34px; padding: 3px; font-size: 18px; }
 .project-stepper { display: flex; gap: 5px; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
 .project-stepper button { flex: 1 0 auto; min-height: 30px; padding: 4px 9px; }
@@ -129,7 +129,7 @@
 .asf-stack-panel > .hint { margin: 0 0 7px; }
 .discovery-grid {
   display: grid;
-  flex: 1 0 clamp(330px, calc(100dvh - 300px), 620px);
+  flex: 1 1 clamp(360px, calc(100dvh - 220px), 720px);
   min-width: 0;
   min-height: 0;
   grid-template-columns: minmax(0, 1fr) var(--workspace-splitter) minmax(245px, var(--workspace-search-width));
@@ -138,7 +138,7 @@
   align-items: stretch;
 }
 .map-column { grid-column: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; gap: 5px; }
-.geo-map { flex: 1 1 auto; min-height: 220px; height: auto; }
+.geo-map { flex: 1 1 auto; min-height: clamp(280px, calc(100dvh - 470px), 360px); height: auto; }
 .map-footnote, .map-crs-note { flex: 0 0 auto; margin: 0; }
 .search-side { grid-column: 3; min-width: 0; min-height: 0; max-height: 100%; overflow: auto; padding-right: 5px; scrollbar-width: thin; }
 #workspace-data-splitter { grid-column: 2; grid-row: 1; }
@@ -290,7 +290,7 @@ body:not(:has(#active-project-header:not([hidden]))) #home { height: auto; overf
   .topbar-title { max-width: 46vw; overflow: hidden; white-space: nowrap; }
   .header-right #engine-state, .header-right #shutdown { display: none; }
   .active-project-header { padding: 5px 7px; }
-  .active-project-title { flex-wrap: wrap; gap: 4px 7px; }
+  .active-project-title { display: flex; flex-wrap: wrap; gap: 4px 7px; }
   .active-project-title > div:not(.workspace-actionbar) { flex: 1 1 120px; }
   .workspace-actionbar { flex: 1 1 100%; justify-content: flex-end; }
   .workspace-actionbar #workspace-left-toggle,
