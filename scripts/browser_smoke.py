@@ -297,12 +297,19 @@ try:
                         page.wait_for_timeout(1000)
                         chart=page.locator('#chart').bounding_box();inspector=page.locator('.result-inspector').bounding_box()
                         assert chart and inspector and chart['y']+chart['height']<=inspector['y']+inspector['height']+2,(chart,inspector)
+                        metrics=page.evaluate("""async () => {
+                          const job=window.sarvexViewedJobId(),query=window.sarvexCurrentObservationQuery();
+                          return (await (await fetch('/api/jobs/'+job+'/pixel?'+query)).json()).metrics;
+                        }""")
+                        assert isinstance(metrics.get('temporal_coherence'),(int,float)),metrics
+                        assert isinstance(metrics.get('residual_rms_mm'),(int,float)),metrics
                         page.screenshot(path=str(report/'ui_result_fernandina_selected.png'),full_page=True)
                         (report/'result_evidence.json').write_text(json.dumps({
                             'source':'bundled real Fernandina radar-grid crop, CC BY 4.0',
                             'scope':'one explicit local SBAS job; no scientific acceptance claimed',
                             'selected_point':page.locator('#pixel-summary').inner_text(),
-                            'series':page.locator('#selected-series-count').inner_text()},indent=2))
+                            'series':page.locator('#selected-series-count').inner_text(),
+                            'metrics':metrics},indent=2))
                         page.locator('#map').click(modifiers=['Shift'])
                         page.locator('[data-results-pane="reports"]').click()
                         page.locator('#selection-export-panel').wait_for(state='visible')
@@ -324,21 +331,26 @@ try:
                                     assert archive.read('xl/worksheets/sheet2.xml').count(b'<row ')==37
                                     exports.append({'scope':scope,'format':fmt,'status':'workbook opened'})
                         (report/'selection_export_evidence.json').write_text(json.dumps(exports,indent=2))
+                        page.locator('.export-monitor').last.wait_for(state='detached',timeout=15000)
                         page.locator('#settings-sidebar-open').click()
                         page.locator('#language-select').select_option('uk')
                         page.locator('#settings-close').click()
                         page.locator('[data-project-stage="data"]').click()
+                        page.wait_for_timeout(1000)
                         page.screenshot(path=str(report/'ui_data_uk.png'),full_page=True)
                         page.locator('[data-project-stage="method"]').click()
                         page.locator('#display-mode-advanced').click()
                         page.locator('#compose-panel').evaluate('(el)=>{el.scrollTop=0;}')
+                        page.wait_for_timeout(1000)
                         page.screenshot(path=str(report/'ui_advanced_uk.png'),full_page=True)
                         page.locator('[data-project-stage="results"]').click()
-                        if page.locator('#workspace-bottom-toggle').get_attribute('aria-pressed')=='true':
+                        page.locator('[data-results-pane="table"]').click()
+                        if page.locator('#workspace-bottom-toggle').get_attribute('aria-pressed')!='true':
                             page.locator('#workspace-bottom-toggle').click()
                         page.locator('#map').click()
                         page.locator('#selected-point-details > div').first.wait_for(state='visible',timeout=30000)
                         page.locator('.result-inspector').evaluate('(el)=>{el.scrollTop=0;}')
+                        page.wait_for_timeout(500)
                         page.screenshot(path=str(report/'ui_results_uk.png'),full_page=True)
                     (report/'browser_smoke.json').write_text(json.dumps({'status':'PASSED','checks':['SARVEX desktop bootstrap','project-first home renders','empty project list renders','English preference applies','dark theme is default; light/dark settings apply and only those options are offered','alpha testing mode is visible without repetitive validation warnings','project dialog renders English placeholders','project created in temporary folder','map tool icons expose translated labels and accessible status','rectangle drawing and map zoom respond; AOI persists on reopen','OpenStreetMap attribution and provider-free fallback are visible','project dates and AOI persist across home/reopen','workspace splitter drags and persists its width across reopening','focus mode restores the prior view; reset layout returns the default pane sizes and remains keyboard accessible','results stage shows empty state and existing quality/artifacts panes','results workspace fits 1366x768, 1920x1080, 1280x720, and 1024x768 without horizontal page overflow; captured screenshots','CSS zoom layout proxies at 125%, 150%, and 200% stay visible without horizontal page overflow; captured screenshots (does not verify native browser zoom)','advanced settings and long specification panel open and scroll','reopening and stage navigation submit no search/download/processing jobs','no JavaScript exceptions'], 'scope':'LOCAL_PROJECT_INTEGRATION_WITH_BUNDLED_SBAS' if args.run_bundled_example else 'LOCAL_PROJECT_INTEGRATION_NO_ASF_OR_PROCESSING','real_result_point_selection':'PASSED_BUNDLED_SBAS' if args.run_bundled_example else 'NOT_EXERCISED_NO_COMPLETED_PRODUCT_AVAILABLE'},indent=2))
                     browser.close()

@@ -1,0 +1,27 @@
+{
+  "status": "PASSED",
+  "checks": [
+    "SARVEX desktop bootstrap",
+    "project-first home renders",
+    "empty project list renders",
+    "English preference applies",
+    "dark theme is default; light/dark settings apply and only those options are offered",
+    "alpha testing mode is visible without repetitive validation warnings",
+    "project dialog renders English placeholders",
+    "project created in temporary folder",
+    "map tool icons expose translated labels and accessible status",
+    "rectangle drawing and map zoom respond; AOI persists on reopen",
+    "OpenStreetMap attribution and provider-free fallback are visible",
+    "project dates and AOI persist across home/reopen",
+    "workspace splitter drags and persists its width across reopening",
+    "focus mode restores the prior view; reset layout returns the default pane sizes and remains keyboard accessible",
+    "results stage shows empty state and existing quality/artifacts panes",
+    "results workspace fits 1366x768, 1920x1080, 1280x720, and 1024x768 without horizontal page overflow; captured screenshots",
+    "CSS zoom layout proxies at 125%, 150%, and 200% stay visible without horizontal page overflow; captured screenshots (does not verify native browser zoom)",
+    "advanced settings and long specification panel open and scroll",
+    "reopening and stage navigation submit no search/download/processing jobs",
+    "no JavaScript exceptions"
+  ],
+  "scope": "LOCAL_PROJECT_INTEGRATION_WITH_BUNDLED_SBAS",
+  "real_result_point_selection": "PASSED_BUNDLED_SBAS"
+}

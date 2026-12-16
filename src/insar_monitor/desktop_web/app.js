@@ -19,10 +19,12 @@ window.sarvexAppLanguageChanged=()=>{
  if(state.psGuidance)renderPsGuidance(state.psGuidance);
  if(state.safeGuidance)renderSafeGuidance(state.safeGuidance);
  updateResultRunStatus();
+ if(state.map)renderResultTitle(state.map);
  if(state.selectedPoint)renderPoint(state.selectedPoint);
 };
 function element(tag, text, cls){ const e=document.createElement(tag); if(text!==undefined)e.textContent=window.sarvexT?.(text)??text; if(cls)e.className=cls; return e; }
 function message(text,error=false){$('message').textContent=window.sarvexT?.(text)??text;$('message').classList.toggle('error',error);$('message').hidden=!text;}
+window.sarvexClearTransientMessage=()=>{if(!$('message').classList.contains('error'))message('');};
 async function api(path, body, method){const requestMethod=method||(body===undefined?'GET':'POST');const response=await fetch(path,{method:requestMethod,credentials:'same-origin',headers:body===undefined?{}:{'Content-Type':'application/json','X-Insar-Request':'1'},body:body===undefined?undefined:JSON.stringify(body)});const data=await response.json();if(!response.ok)throw new Error(typeof data.detail==='string'?data.detail:JSON.stringify(data.detail??data));return data;}
 window.sarvexPlaceSearch=query=>api('/api/geo/search',{query});
 function button(text,action,cls='quiet'){const b=element('button',text,cls);b.type='button';b.onclick=()=>Promise.resolve().then(action).catch(e=>message(e.message,true));return b;}
@@ -409,7 +411,7 @@ function renderJobs(){
   if(job.kind==='asf_stack'&&job.result?.asf_stack_report){const report=job.result.asf_stack_report;row.append(element('div','ASF · '+report.epoch_count+' епох · '+report.status,'job-info'));}
   if(job.kind==='asf_burst'&&job.result?.asf_burst_report){const report=job.result.asf_burst_report;row.append(element('div',`ASF · ${report.granule_id} · ${report.scope}`,'job-info'));}
   if(job.decision_provenance?.entries?.length){const details=document.createElement('details'),summary=document.createElement('summary'),pre=document.createElement('pre');details.className='job-decisions';summary.textContent=appText('Походження параметрів','Parameter provenance');pre.textContent=JSON.stringify({sha256:job.decision_provenance_sha256,...job.decision_provenance},null,2);details.append(summary,pre);row.append(details);}
-  if(job.progress){const p=job.progress;let fraction=p.total_pixels?p.completed_pixels/p.total_pixels:(p.fraction??null);row.append(element('div',p.stage??'','job-info'));if(typeof fraction==='number'){fraction=Math.max(0,Math.min(1,fraction));const progress=element('div',undefined,'progress'),fill=element('div');fill.style.width=100*fraction+'%';progress.append(fill);row.append(progress);}}
+  if(job.progress&&job.state!=='COMPLETED'){const p=job.progress;let fraction=p.total_pixels?p.completed_pixels/p.total_pixels:(p.fraction??null);row.append(element('div',p.stage??'','job-info'));if(typeof fraction==='number'){fraction=Math.max(0,Math.min(1,fraction));const progress=element('div',undefined,'progress'),fill=element('div');fill.style.width=100*fraction+'%';progress.append(fill);row.append(progress);}}
   if(job.error)row.append(element('p',job.error.message||job.error.code,'job-error'));
   const actions=element('div',undefined,'job-actions');actions.append(button('Журнал',()=>selectLog(job.id)));
   if(job.state==='COMPLETED'){if(job.kind==='comparison')actions.append(button('Відкрити звіт',()=>viewComparisonReport(job.id),'secondary'));else if(job.kind==='asf_stack'){actions.append(button('Відкрити ASF звіт',()=>viewAsfStackReport(job.id),'secondary'));actions.append(button('Передати SAFE у PS/SBAS',()=>loadAsfStackIntoSafeForm(job.id),'secondary'));}else if(job.kind==='asf_burst')actions.append(button('Відкрити звіт одного burst',()=>viewAsfBurstReport(job.id),'secondary'));else actions.append(button('Відкрити результат',()=>selectJob(job),'secondary'));}
@@ -461,7 +463,15 @@ function ensurePointExtras(){
 }
 function addPointDetail(label,value,extra=false){
  const row=document.createElement('div'),term=document.createElement('dt'),description=document.createElement('dd');
- term.textContent=appText(label);description.textContent=value;row.append(term,description);(extra?pointExtrasList:$('selected-point-details')).append(row);
+ const english={'Локальна X / Y':'Local X / Y','ID точки':'Point ID','Рядок / стовпець':'Row / column',
+  'Довгота / широта':'Longitude / latitude','Код стану продукту':'Product status code','Метод / рушій':'Method / engine',
+  'Період спостережень':'Observed period','Епохи зі значеннями':'Epochs with values','Швидкість зміщення LOS':'LOS velocity',
+  'Невизначеність швидкості':'Velocity uncertainty','Невизначеність часового ряду':'Time series uncertainty',
+  'Компонента':'Component','Додатний знак':'Positive sign','Опорна епоха':'Reference epoch','Опорна область / точка':'Reference area / point',
+  'Залишкова висота':'Residual height','Часова когерентність':'Temporal coherence','Когерентність відбору PS':'PS selection coherence',
+  'RMS нев’язки LOS':'LOS residual RMS','RMS фазової нев’язки':'Phase residual RMS',
+  'Когерентність окремої інтерферограми':'Individual interferogram coherence','Агрегована когерентність':'Aggregate coherence'};
+ term.textContent=appText(label,english[label]);description.textContent=value;row.append(term,description);(extra?pointExtrasList:$('selected-point-details')).append(row);
 }
 function metadataValue(value){
  if(value===null||value===undefined||value==='')return appText('Немає даних','No data');
@@ -538,8 +548,12 @@ function renderPoint(point){
  const reference=contract.spatial_reference||metadata.reference||{};
  addPointDetail('Опорна епоха',metadataValue(reference.epoch_date||reference.epoch||contract.time?.temporal_reference),true);
  addPointDetail('Опорна область / точка',metadataValue(reference.pixel||reference.point_id||reference.area),true);
- addPointDetail('Висота / залишкова висота',metadataValue(null),true);
- addPointDetail('Часова когерентність',metadataValue(null),true);
+ const metric=(value,unit='')=>typeof value==='number'&&Number.isFinite(value)?format(value,3)+(unit?' '+unit:''):null;
+ addPointDetail('Залишкова висота',metadataValue(metric(point.metrics?.dem_error_m,'m')),true);
+ addPointDetail('Часова когерентність',metadataValue(metric(point.metrics?.temporal_coherence)),true);
+ addPointDetail('Когерентність відбору PS',metadataValue(metric(point.metrics?.selection_coherence)),true);
+ addPointDetail('RMS нев’язки LOS',metadataValue(metric(point.metrics?.residual_rms_mm,'mm')),true);
+ addPointDetail('RMS фазової нев’язки',metadataValue(metric(point.metrics?.residual_rms_rad,'rad')),true);
  addPointDetail('Когерентність окремої інтерферограми',metadataValue(null),true);
  addPointDetail('Агрегована когерентність',metadataValue(null),true);
  const allDates=dates.map(dateKey);$('series-start').value=allDates[0]||'';$('series-end').value=allDates[allDates.length-1]||'';$('series-zoom').value='1';
@@ -601,10 +615,13 @@ async function loadProduct(snapshot=state.viewSnapshot){
  const request=++state.productRequest,data=await api('/api/jobs/'+snapshot.jobId+'/map?product_index='+snapshot.productIndex);
  if(state.viewSnapshot!==snapshot||state.productRequest!==request)return;
  state.map=data;state.mapSnapshot=snapshot;$('viewer-empty').hidden=true;$('viewer-content').hidden=false;
- $('result-title').textContent=data.kind==='raster'?(data.coordinates==='geographic_grid'?appText('Швидкість LOS · географічна сітка','LOS velocity · geographic grid'):appText('Швидкість LOS · радарна сітка','LOS velocity · radar grid')):appText('Швидкість LOS · PS-точки','LOS velocity · PS points');
- $('result-subtitle').textContent=data.kind==='raster'?data.full_shape[0]+' × '+data.full_shape[1]+' · '+(data.coordinate_reference||appText('радарна сітка','radar grid'))+' · '+appText('крок','step')+' '+data.step:data.total_points+' '+appText('точок','points')+' · '+appText('крок','step')+' '+data.step;
+ renderResultTitle(data);
  const visibleMetadata={...(data.metadata&&typeof data.metadata==='object'?data.metadata:{}),application_mode:'alpha_testing'};
  $('result-metadata').textContent=JSON.stringify(visibleMetadata,null,2);clearPointView();drawMap();requestAnimationFrame(()=>window.sarvexAppResize?.());
+}
+function renderResultTitle(data){
+ $('result-title').textContent=data.kind==='raster'?(data.coordinates==='geographic_grid'?appText('Швидкість LOS · географічна сітка','LOS velocity · geographic grid'):appText('Швидкість LOS · радарна сітка','LOS velocity · radar grid')):appText('Швидкість LOS · PS-точки','LOS velocity · PS points');
+ $('result-subtitle').textContent=data.kind==='raster'?data.full_shape[0]+' × '+data.full_shape[1]+' · '+(data.coordinate_reference||appText('радарна сітка','radar grid'))+' · '+appText('крок','step')+' '+data.step:data.total_points+' '+appText('точок','points')+' · '+appText('крок','step')+' '+data.step;
 }
 function color(value,limit){const t=Math.max(-1,Math.min(1,value/limit)),a=t<0?[42,120,154]:[244,245,220],b=t<0?[244,245,220]:[185,78,55],f=t<0?t+1:t;return a.map((value,index)=>Math.round(value+(b[index]-value)*f));}
 function drawSelectedMapMarker(ctx,data,geographic=false){

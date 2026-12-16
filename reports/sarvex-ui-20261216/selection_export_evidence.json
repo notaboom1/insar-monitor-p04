@@ -1,0 +1,19 @@
+[
+  {
+    "scope": "group",
+    "format": "xlsx",
+    "status": "workbook opened"
+  },
+  {
+    "scope": "filtered",
+    "format": "csv",
+    "points": 1023,
+    "rows": 36828
+  },
+  {
+    "scope": "all",
+    "format": "csv",
+    "points": 1024,
+    "rows": 36864
+  }
+]

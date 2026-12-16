@@ -17,7 +17,8 @@ from xml.sax.saxutils import quoteattr
 
 POINT_COLUMNS = ("job_id", "product_index", "point_id", "row", "column", "x_m", "y_m",
                  "latitude_deg", "longitude_deg", "velocity_mm_year", "velocity_std_mm_year",
-                 "component_label", "product_status", "point_valid")
+                 "component_label", "product_status", "point_valid", "temporal_coherence",
+                 "residual_height_m", "ps_selection_coherence", "los_residual_rms_mm", "phase_residual_rms_rad")
 SERIES_COLUMNS = ("job_id", "product_index", "point_id", "row", "column", "date_label",
                   "acquisition_time_utc", "displacement_mm", "standard_deviation_mm", "valid")
 CSV_COLUMNS = POINT_COLUMNS + SERIES_COLUMNS[5:]
@@ -148,6 +149,7 @@ def write_selection(path, source, template, selection, fmt, progress, cancelled,
                         raise ValueError("Export cancelled")
                     progress(phase, scanned, total)
                 point_id = row = column = x = y = lat = lon = component = None
+                coherence = height_error = selection_coherence = los_rms = phase_rms = None
                 if kind == "sbas":
                     row, column = location
                     status = int(handle["status"][row, column])
@@ -156,6 +158,10 @@ def write_selection(path, source, template, selection, fmt, progress, cancelled,
                     velocity_std = _number(handle["velocityStd"][row, column] * vscale)
                     if "component_labels" in handle:
                         component = int(handle["component_labels"][row, column])
+                    if "temporalCoherence" in handle:
+                        coherence = _number(handle["temporalCoherence"][row, column])
+                    if "residualRMS" in handle:
+                        los_rms = _number(handle["residualRMS"][row, column] * 1000)
                     if latitude is not None:
                         lat, lon = _number(latitude[row, column]), _number(longitude[row, column])
                     elif (grid.get("coordinate_reference") == "EPSG:4326"
@@ -173,6 +179,9 @@ def write_selection(path, source, template, selection, fmt, progress, cancelled,
                     component = int(handle["component_labels"][index]) if "component_labels" in handle else None
                     velocity = _number(handle["velocity_mm_year"][index] * vscale)
                     velocity_std = _number(handle["velocity_std_mm_year"][index] * vscale)
+                    coherence, height_error, selection_coherence, phase_rms = (
+                        _number(handle[key][index]) if key in handle else None
+                        for key in ("temporal_coherence", "dem_error_m", "selection_coherence", "residual_rms_rad"))
                 if scope == "filtered":
                     if bounds.get("valid_only") and not valid:
                         continue
@@ -181,7 +190,8 @@ def write_selection(path, source, template, selection, fmt, progress, cancelled,
                         or velocity > bounds.get("velocity_max", math.inf)):
                         continue
                 point = [template["product"]["job_id"], template["product"]["product_index"], point_id,
-                         row, column, x, y, lat, lon, velocity, velocity_std, component, status, valid]
+                         row, column, x, y, lat, lon, velocity, velocity_std, component, status, valid,
+                         coherence, height_error, selection_coherence, los_rms, phase_rms]
                 if kind == "sbas":
                     values = handle["timeseries"][:, row, column] * dscale
                     errors = (handle["timeseriesStd"][:, row, column] * dscale

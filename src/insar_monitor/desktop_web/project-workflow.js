@@ -614,6 +614,7 @@
   }
   async function setStage(stage,persist=true) {
     if(!STAGES.includes(stage)||!state.project)return;
+    if(state.screen!==stage)window.sarvexClearTransientMessage?.();
     state.screen=stage;
     $('workflow-screen-panel').hidden=true;
     setVisibility(stage); state.project.project.active_stage=stage; updateHeader();

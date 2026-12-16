@@ -1125,6 +1125,9 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                     "velocity_mm_year": float(handle["velocity"][row,column])*1000,
                     "velocity_std_mm_year": float(handle["velocityStd"][row,column])*1000,
                     "status": int(handle["status"][row,column]), "row": row, "column": column}
+                payload["metrics"] = {
+                    "temporal_coherence": float(handle["temporalCoherence"][row, column]) if "temporalCoherence" in handle else None,
+                    "residual_rms_mm": float(handle["residualRMS"][row, column]) * 1000 if "residualRMS" in handle else None}
             else:
                 if not 0 <= point_index < len(handle["point_ids"]):
                     raise ValueError("Point is outside the product")
@@ -1133,6 +1136,8 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                     "std_mm": None, "point_id": str(int(handle["point_ids"][point_index])),
                     "velocity_mm_year": float(handle["velocity_mm_year"][point_index]),
                     "velocity_std_mm_year": float(handle["velocity_std_mm_year"][point_index])}
+                payload["metrics"] = {key: float(handle[key][point_index]) if key in handle else None
+                    for key in ("temporal_coherence", "dem_error_m", "residual_rms_rad", "selection_coherence")}
         payload["scientific_readiness"] = "NOT_VALIDATED"
         unchanged_product(selected, directory, path, identity)
         unchanged_contract(contract_identity)
