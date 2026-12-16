@@ -18,6 +18,7 @@ import re
 import secrets
 import socket
 import sys
+import tempfile
 import threading
 import time
 import webbrowser
@@ -258,6 +259,9 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
     queue.credential_provider = lambda: credentials.get("earthdata")
     verified_cache = {}
     cache_lock = threading.Lock()
+    export_lock = threading.Lock()
+    export_tasks = {}
+    export_directory = tempfile.TemporaryDirectory(prefix="sarvex-export-")
 
     @asynccontextmanager
     async def lifespan(app):
@@ -265,6 +269,13 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         try:
             yield
         finally:
+            with export_lock:
+                tasks = list(export_tasks.values())
+            for task in tasks:
+                task["cancel"].set()
+            for task in tasks:
+                task["thread"].join()
+            export_directory.cleanup()
             queue.close()
 
     app = FastAPI(title="SARVEX InSAR Desktop", version="0.3.0", lifespan=lifespan,
@@ -1127,16 +1138,11 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         unchanged_contract(contract_identity)
         return _json_safe(payload)
 
-    @app.get("/api/jobs/{job_id}/observations.csv")
-    @app.get("/api/jobs/{job_id}/observations.xlsx")
-    @app.get("/api/jobs/{job_id}/observations.bundle.json")
-    @app.get("/api/jobs/{job_id}/observations.bundle.h5")
-    def export_observation(job_id: str, request: Request, product_index: int = 0,
+    def observation_bundle(job_id: str, product_index: int = 0,
                            row: int | None = None, column: int | None = None,
                            point_index: int | None = None, point_id: str | None = None,
-                           date_label: list[str] | None = Query(default=None)):
-        """Export one verified native-product observation bundle or its CSV view."""
-        bundle_route = request.url.path.endswith((".bundle.json", ".bundle.h5"))
+                           date_label: list[str] | None = None, bundle_route: bool = True):
+        """Read one observation from the verified completed product."""
         selected, directory, path, metadata, identity, contract_identity = product(job_id, product_index)
         if (selected["kind"] == "sbas" and (row is None or column is None or point_index is not None)
                 or selected["kind"] == "sbas" and point_id is not None
@@ -1555,6 +1561,18 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         for _, geometry_path, asset_identity in geometry_identity:
             if file_identity(geometry_path) != asset_identity:
                 raise ValueError("Geometry asset changed while exporting the observation")
+        return bundle
+
+    @app.get("/api/jobs/{job_id}/observations.csv")
+    @app.get("/api/jobs/{job_id}/observations.xlsx")
+    @app.get("/api/jobs/{job_id}/observations.bundle.json")
+    @app.get("/api/jobs/{job_id}/observations.bundle.h5")
+    def export_observation(job_id: str, request: Request, product_index: int = 0,
+                           row: int | None = None, column: int | None = None,
+                           point_index: int | None = None, point_id: str | None = None,
+                           date_label: list[str] | None = Query(default=None)):
+        bundle = observation_bundle(job_id, product_index, row, column, point_index, point_id,
+            date_label, request.url.path.endswith((".bundle.json", ".bundle.h5")))
         if request.url.path.endswith(".bundle.json"):
             payload, media_type, suffix = encode_json(bundle), "application/json; charset=utf-8", "bundle.json"
         elif request.url.path.endswith(".bundle.h5"):
@@ -1567,6 +1585,128 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         return Response(payload, media_type=media_type, headers={
             "content-disposition": f'attachment; filename="insar-observation-{job_id}.{suffix}"',
             "x-insar-bundle-sha256": bundle["bundle_sha256"]})
+
+    @app.post("/api/jobs/{job_id}/selection-exports")
+    def start_selection_export(job_id: str, body: dict):
+        from .bulk_observations import validate_selection, write_selection
+        index, fmt, selection = body.get("product_index"), body.get("format"), body.get("selection")
+        if type(index) is not int or fmt not in {"csv", "xlsx"}:
+            raise ValueError("Choose a product and CSV or XLSX")
+        selected, directory, path, metadata, identity, contract_identity = product(job_id, index)
+        validate_selection(selection, selected["kind"])
+        project_id = body.get("project_id")
+        if not isinstance(project_id, str):
+            raise ValueError("Select a project")
+        try:
+            manifest, _ = project_store.get(project_id)
+        except KeyError as exc:
+            raise ValueError("Unknown project") from exc
+        record = get_job(job_id)
+        if job_id not in manifest.get("run_ids", []) and record.get("project_id") != project_id:
+            raise ValueError("The selected run does not belong to this project")
+        project = {"id": project_id, "name": manifest.get("name")}
+        token = secrets.token_hex(16)
+        destination = Path(export_directory.name) / (token + (".zip" if fmt == "csv" else ".xlsx"))
+        cancel = threading.Event()
+        task = {"state": "RUNNING", "phase": 0, "scanned": 0, "total": None,
+                "points": None, "error": None, "cancel": cancel, "path": destination}
+
+        def progress(phase, scanned, total):
+            with export_lock:
+                task.update(phase=phase, scanned=scanned, total=total)
+
+        def run():
+            try:
+                import h5py
+                with h5py.File(path, "r") as source:
+                    labels = (list(metadata["dates"]) if selected["kind"] == "sbas" else
+                              [value.decode("ascii") for value in source["dates"][:]])
+                if not labels:
+                    raise ValueError("Product has no acquisition dates")
+                chunks = [labels[i:i + MAX_BUNDLE_EPOCHS] for i in range(0, len(labels), MAX_BUNDLE_EPOCHS)]
+                if selected["kind"] == "sbas":
+                    selector = {"row": 0, "column": 0}
+                else:
+                    selector = {"point_index": 0, "bundle_route": False}
+                template = observation_bundle(job_id, index, date_label=chunks[0], **selector)
+                for chunk in chunks[1:]:
+                    part = observation_bundle(job_id, index, date_label=chunk, **selector)
+                    for key in ("date_labels", "acquisition_instants_utc"):
+                        template["time"][key].extend(part["time"][key])
+                template["export_project"] = project
+                uncertainty = metadata.get("uncertainty", {})
+                template["export_uncertainty_available"] = (isinstance(uncertainty, dict)
+                    and uncertainty.get("formal_standard_deviations_available") is True)
+                geometry_source = geometry_identity = None
+                contract = metadata.get("geometry_time_contract")
+                if selected["kind"] == "sbas" and isinstance(contract, dict) and contract.get("geometry_asset"):
+                    assets = verified_geometry_assets(record, selected, contract)
+                    matches = [(p, ident) for asset, p, ident in assets if asset is contract["geometry_asset"]]
+                    if len(matches) != 1:
+                        raise ValueError("Verified geometry grid is missing or ambiguous")
+                    geometry_source, geometry_identity = matches[0]
+                count = write_selection(destination, path, template, selection, fmt, progress, cancel.is_set,
+                                        geometry_source=geometry_source)
+                if geometry_source is not None and file_identity(geometry_source) != geometry_identity:
+                    raise ValueError("Geometry grid changed while exporting")
+                if cancel.is_set():
+                    raise ValueError("Export cancelled")
+                unchanged_product(selected, directory, path, identity)
+                unchanged_contract(contract_identity)
+                with export_lock:
+                    task.update(state="COMPLETED", points=count)
+            except Exception as exc:
+                destination.unlink(missing_ok=True)
+                with export_lock:
+                    task.update(state="CANCELLED" if cancel.is_set() else "FAILED", error=str(exc))
+
+        thread = threading.Thread(target=run, name="sarvex-selection-export", daemon=True)
+        task["thread"] = thread
+        with export_lock:
+            if any(item["state"] == "RUNNING" for item in export_tasks.values()):
+                raise HTTPException(409, "An export is already running")
+            for old_token, old in list(export_tasks.items()):
+                if len(export_tasks) < 8:
+                    break
+                try:
+                    old["path"].unlink(missing_ok=True)
+                except OSError:
+                    continue
+                del export_tasks[old_token]
+            if len(export_tasks) >= 8:
+                raise HTTPException(409, "Export storage is busy")
+            export_tasks[token] = task
+            thread.start()
+        return {"id": token, "state": "RUNNING"}
+
+    def selection_export_task(token):
+        task = export_tasks.get(token)
+        if task is None:
+            raise HTTPException(404, "Unknown export")
+        return task
+
+    @app.get("/api/selection-exports/{token}")
+    def selection_export_status(token: str):
+        with export_lock:
+            task = selection_export_task(token)
+            return {key: task[key] for key in ("state", "phase", "scanned", "total", "points", "error")}
+
+    @app.post("/api/selection-exports/{token}/cancel")
+    def cancel_selection_export(token: str):
+        with export_lock:
+            task = selection_export_task(token)
+            if task["state"] == "RUNNING":
+                task["cancel"].set()
+            return {"state": task["state"]}
+
+    @app.get("/api/selection-exports/{token}/download")
+    def download_selection_export(token: str):
+        with export_lock:
+            task = selection_export_task(token)
+            if task["state"] != "COMPLETED":
+                raise HTTPException(409, "Export is not ready")
+            path = task["path"]
+        return FileResponse(path, filename="sarvex-selection" + path.suffix)
 
     @app.get("/api/jobs/{job_id}/log")
     def log_tail(job_id: str):

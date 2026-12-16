@@ -76,11 +76,16 @@ def test_sarvex_project_workspace_contract():
     assert '/assets/workspace.js' in index
     layout_css = (web / "workspace.css").read_text(encoding="utf-8")
     assert "overflow: auto;" in layout_css
-    assert "flex: 1 1 clamp(360px, calc(100dvh - 220px), 720px);" in layout_css
+    assert "flex: 1 1 0;" in layout_css
     assert ".active-project-title { display: grid;" in layout_css
     assert ".workspace-actionbar { display: flex; flex-flow: row nowrap;" in layout_css
-    assert ".geo-map { flex: 1 1 auto; min-height: clamp(280px, calc(100dvh - 470px), 360px);" in layout_css
+    assert ".geo-map { flex: 1 1 0; min-height: 100px;" in layout_css
     assert ".asf-stack-panel > :not(.discovery-grid) { flex-shrink: 0; }" in layout_css
+    assert '.asf-panel-body {' in layout_css and 'overflow: auto;' in layout_css
+    for heading in ('place', 'filters', 'geometry', 'results', 'stack', 'single-burst'):
+        assert f'id="asf-{heading}-heading"' in index
+    assert index.count('class="asf-side-panel"') == 6
+    assert 'asfPanels:' in workspace and 'setAsfPanels(savedPanels)' in workspace
     for stage in ("data", "method", "processing", "results"):
         assert f'data-project-stage="{stage}"' in index
     for splitter in ("workspace-stage-splitter", "workspace-data-splitter",
@@ -136,8 +141,7 @@ def test_alpha_mode_and_two_theme_preferences_are_explicit():
     assert '<option value="dark">Темна</option><option value="light">Світла</option>' in index
     assert 'selected===\'system\'' in theme_init and "localStorage.setItem('sarvex-theme','light')" in theme_init
     assert 'Стан запуску' in app and 'режим альфа-тестування' not in app
-    assert "function withoutScientificStatus(value)" in app
-    assert "visibleMetadata=withoutScientificStatus(" in app
-    assert "application_mode='alpha_testing'" in app
-    assert "scientific_readiness:bundle.scientific_readiness" not in app
-    assert "scientific_acceptance:bundle.scientific_acceptance" not in app
+    assert "withoutScientificStatus" not in app
+    assert "metadata:bundle.metadata" in app
+    assert "application_mode:'alpha_testing'" in app
+    assert "...(data.metadata" in app

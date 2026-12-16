@@ -1,9 +1,12 @@
-"""Local browser smoke test for project creation, persistence, and safe reopening.
-No ASF access, credential entry, catalogue search, or processing occurs.
+"""Local browser smoke test for project creation, persistence, and result export.
+No ASF access, credential entry, or catalogue search occurs. The optional bundled
+example runs one local SBAS job; live map tiles are separately opt-in.
 Requires optional Playwright + installed Chromium (not a runtime dependency).
 """
 from pathlib import Path
 import argparse
+import csv
+import io
 from datetime import datetime, timezone
 import json
 import os
@@ -11,6 +14,9 @@ import subprocess
 import sys
 import tempfile
 import time
+import zipfile
+from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
 from playwright.sync_api import sync_playwright
 
 root=Path(__file__).resolve().parents[1]
@@ -19,6 +25,10 @@ parser.add_argument('--output-dir', type=Path,
                     help='directory for fresh smoke-test evidence (default: unique work/ path)')
 parser.add_argument('--browser-executable', type=Path,
                     help='optional browser binary override; defaults to Playwright Chromium')
+parser.add_argument('--live-basemap', action='store_true',
+                    help='allow live map tiles and configured ArcGIS metadata; never contacts ASF')
+parser.add_argument('--run-bundled-example', action='store_true',
+                    help='explicitly run one local SBAS job on the bundled real Fernandina crop for result UI evidence')
 args=parser.parse_args()
 report=(args.output_dir.resolve() if args.output_dir else
         root/'work'/f"browser-smoke-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}")
@@ -28,6 +38,7 @@ if browser_executable and not browser_executable.is_file():
     parser.error(f'browser executable does not exist: {browser_executable}')
 env=os.environ|{'PYTHONPATH':str(root/'src')}
 process=None
+shutdown_request=None
 try:
     with tempfile.TemporaryDirectory(prefix='sarvex-browser-smoke-') as temporary:
         temporary=Path(temporary)
@@ -56,10 +67,15 @@ try:
                     page.on('pageerror',lambda error:errors.append(str(error)))
                     page.on('request',lambda request:requests.append((request.method,request.url)))
                     page.add_init_script("localStorage.setItem('sarvex-language','en');")
-                    page.route('**/api/basemap/metadata',lambda route:route.fulfill(
-                        status=503,content_type='application/json',body='{}'))
-                    page.route('https://tile.openstreetmap.org/**',lambda route:route.abort())
+                    if not args.live_basemap:
+                        page.route('**/api/basemap/metadata',lambda route:route.fulfill(
+                            status=503,content_type='application/json',body='{}'))
+                        page.route('https://tile.openstreetmap.org/**',lambda route:route.abort())
                     page.goto(url,wait_until='domcontentloaded')
+                    session=next(cookie['value'] for cookie in page.context.cookies() if cookie['name']=='insar_session')
+                    origin=urlsplit(url)
+                    shutdown_request=Request(f'{origin.scheme}://{origin.netloc}/api/shutdown',data=b'',
+                        headers={'Cookie':f'insar_session={session}','X-InSAR-Request':'1'},method='POST')
                     page.locator('#project-home h1').wait_for(state='visible')
                     page.locator('#project-list .project-empty').wait_for(state='visible')
                     assert page.locator('html').get_attribute('lang')=='en'
@@ -89,16 +105,36 @@ try:
                     page.locator('#settings-close').click()
                     map_grid_height=page.locator('.discovery-grid').bounding_box()['height']
                     assert map_grid_height>=330,map_grid_height
-                    assert page.locator('#map-basemap-satellite').is_hidden()
-                    assert page.locator('#map-basemap-satellite-labels').is_hidden()
-                    assert page.locator('#map-basemap-street').get_attribute('aria-pressed')=='true'
-                    page.locator('#map-basemap-street').click()
-                    assert page.locator('#map-basemap-street').get_attribute('aria-pressed')=='true'
+                    if args.live_basemap:
+                        deadline=time.monotonic()+20
+                        while time.monotonic()<deadline:
+                            if page.locator('#asf-map-tiles img').evaluate_all('(imgs)=>imgs.some(i=>i.complete&&i.naturalWidth>0)'): break
+                            page.wait_for_timeout(250)
+                    else:
+                        assert page.locator('#map-basemap-satellite').is_hidden()
+                        assert page.locator('#map-basemap-satellite-labels').is_hidden()
+                        assert page.locator('#map-basemap-street').get_attribute('aria-pressed')=='true'
+                        page.locator('#map-basemap-street').click()
+                    basemap_evidence={'live_requested':args.live_basemap,
+                        'satellite_labels_active':page.locator('#map-basemap-satellite-labels').get_attribute('aria-pressed')=='true',
+                        'loaded_tiles':page.locator('#asf-map-tiles img').evaluate_all('(imgs)=>imgs.filter(i=>i.complete&&i.naturalWidth>0).length')}
+                    (report/'basemap_evidence.json').write_text(json.dumps(basemap_evidence,indent=2))
                     assert page.locator('#asf-map-status').get_attribute('aria-live')=='polite'
                     assert page.locator('#asf-map-scale').is_visible()
                     assert page.locator('#map-attribution a[href*="openstreetmap.org"]').is_visible()
                     data_map_box=page.locator('.geo-map').bounding_box()
                     assert data_map_box and data_map_box['height']>=320,data_map_box
+                    side=page.locator('.search-side')
+                    assert side.bounding_box()['x']>data_map_box['x']+data_map_box['width']
+                    assert page.locator('.asf-side-panel').count()==6
+                    assert page.locator('.asf-side-panel').last.bounding_box()['y'] < side.bounding_box()['y']+side.bounding_box()['height']
+                    filters=page.locator('#asf-filters-heading').locator('..')
+                    assert filters.get_attribute('open') is not None
+                    assert filters.locator('.asf-panel-body').evaluate('(el)=>el.scrollHeight>el.clientHeight')
+                    page.locator('#asf-filters-heading').click()
+                    assert filters.get_attribute('open') is None
+                    page.locator('#asf-filters-heading').click()
+                    assert page.locator('#asf-map').evaluate("(el)=>getComputedStyle(el).userSelect")=='none'
                     data_layout=page.evaluate("""() => Object.fromEntries(['#home','.workspace','.right-column','#asf-stack-panel','.discovery-grid','.geo-map','.map-tools','.map-footnote'].map(selector=>{const el=document.querySelector(selector);if(!el)return [selector,null];const r=el.getBoundingClientRect();return [selector,{x:r.x,y:r.y,width:r.width,height:r.height}]}))""")
                     (report/'layout_data_1366x768.json').write_text(json.dumps(data_layout,indent=2))
                     page.screenshot(path=str(report/'ui_data_1366x768.png'),full_page=True)
@@ -111,16 +147,37 @@ try:
                     page.locator('#map-help-open').click()
                     assert page.locator('#map-help-dialog').is_visible()
                     page.locator('#map-help-close').click()
-                    page.locator('#map-tool-rectangle').click()
-                    assert page.locator('#map-tool-rectangle').get_attribute('aria-pressed')=='true'
                     map_box=page.locator('#asf-map').bounding_box()
                     page.mouse.click(map_box['x']+50,map_box['y']+50)
                     page.mouse.click(map_box['x']+170,map_box['y']+140)
+                    page.wait_for_timeout(600)
                     aoi=json.loads(page.locator('#asf-stack-aoi').input_value())
                     assert aoi['type']=='Polygon' and len(aoi['coordinates'][0])>=4,aoi
+                    page.mouse.dblclick(map_box['x']+25,map_box['y']+25)
+                    page.wait_for_timeout(550)
+                    assert len(page.locator('#asf-stack-points').input_value().splitlines())==1
+                    assert page.locator('#map-restore-selection').is_visible()
+                    page.locator('#map-restore-selection').click()
+                    assert json.loads(page.locator('#asf-stack-aoi').input_value())==aoi
+                    page.mouse.click(map_box['x']+25,map_box['y']+25)
+                    page.keyboard.press('Escape')
+                    assert json.loads(page.locator('#asf-stack-aoi').input_value())==aoi
+                    page.mouse.click(map_box['x']+25,map_box['y']+25)
+                    before_view=page.evaluate('window.sarvexMapGetView()')
+                    page.mouse.move(map_box['x']+30,map_box['y']+30)
+                    page.mouse.down()
+                    page.mouse.move(map_box['x']+65,map_box['y']+45,steps=6)
+                    page.mouse.up()
+                    assert page.evaluate('window.sarvexMapGetView()')['center']!=before_view['center']
+                    assert json.loads(page.locator('#asf-stack-aoi').input_value())==aoi
+                    before_zoom=page.evaluate('window.sarvexMapGetView()')['zoom']
+                    page.mouse.move(map_box['x']+25,map_box['y']+25)
+                    page.mouse.wheel(0,-120)
+                    page.wait_for_timeout(200)
+                    assert page.evaluate('window.sarvexMapGetView()')['zoom']>before_zoom
+                    assert json.loads(page.locator('#asf-stack-aoi').input_value())==aoi
                     assert page.locator('#map-fit-selection').is_enabled()
                     page.locator('#map-fit-selection').click()
-                    page.locator('#map-tool-pan').click()
                     page.locator('#map-zoom-in').click()
                     splitter=page.locator('#workspace-data-splitter')
                     search_side=page.locator('.search-side')
@@ -168,7 +225,7 @@ try:
                     }""")
                     assert reset_layout and reset_layout['pane']=='table' and reset_layout['left']==264
                     assert reset_layout['search']==316 and reset_layout['inspector']==316 and reset_layout['bottom']==184
-                    assert reset_layout['collapsed']=={'left':False,'right':False,'bottom':False} and reset_layout['focus'] is False
+                    assert reset_layout['collapsed']=={'left':False,'right':False,'bottom':True} and reset_layout['focus'] is False
                     before_stage=len(requests)
                     page.locator('[data-project-stage="results"]').click()
                     page.locator('#results-bottom-panel').wait_for(state='visible')
@@ -199,11 +256,20 @@ try:
                         page.screenshot(path=str(report/f'ui_results_zoom_{scale.replace("%","p")}.png'),full_page=True)
                     page.evaluate("document.body.style.zoom=''")
                     page.locator('[data-project-stage="method"]').click()
+                    assert page.locator('#method-map-panel .geo-map').is_visible()
+                    method_map=page.locator('#method-map-panel .geo-map').bounding_box()
+                    parameters=page.locator('#compose-panel').bounding_box()
+                    assert method_map and parameters and parameters['x']>method_map['x']+method_map['width']
+                    page.mouse.dblclick(method_map['x']+20,method_map['y']+20)
+                    assert json.loads(page.locator('#asf-stack-aoi').input_value())==aoi
                     page.locator('#display-mode-advanced').click()
                     assert page.locator('#specification-details').is_visible()
+                    page.locator('#compose-panel').evaluate('(el)=>{el.scrollTop=0;}')
+                    page.screenshot(path=str(report/'ui_advanced_1366x768.png'),full_page=True)
                     page.locator('#specification-details summary').click()
                     assert page.locator('#specification').is_visible()
                     assert page.locator('#validation-protocol-fields').is_visible()
+                    page.screenshot(path=str(report/'ui_advanced_details_1366x768.png'),full_page=True)
                     assert page.locator('.compose').evaluate('(el)=>el.scrollHeight>=el.clientHeight')
                     no_action_requests=requests[before_stage:]
                     assert not any(method=='POST' and any(path in request for path in (
@@ -213,11 +279,77 @@ try:
                         '/api/jobs','/api/asf-stacks','/api/asf-bursts')) for method,request in reopened),reopened
                     assert not errors,errors
                     page.screenshot(path=str(report/'ui_smoke.png'),full_page=True)
-                    (report/'browser_smoke.json').write_text(json.dumps({'status':'PASSED','checks':['SARVEX desktop bootstrap','project-first home renders','empty project list renders','English preference applies','dark theme is default; light/dark settings apply and only those options are offered','alpha testing mode is visible without repetitive validation warnings','project dialog renders English placeholders','project created in temporary folder','map tool icons expose translated labels and accessible status','rectangle drawing and map zoom respond; AOI persists on reopen','OpenStreetMap attribution and provider-free fallback are visible','project dates and AOI persist across home/reopen','workspace splitter drags and persists its width across reopening','focus mode restores the prior view; reset layout returns the default pane sizes and remains keyboard accessible','results stage shows empty state and existing quality/artifacts panes','results workspace fits 1366x768, 1920x1080, 1280x720, and 1024x768 without horizontal page overflow; captured screenshots','CSS zoom layout proxies at 125%, 150%, and 200% stay visible without horizontal page overflow; captured screenshots (does not verify native browser zoom)','advanced settings and long specification panel open and scroll','reopening and stage navigation submit no search/download/processing jobs','no JavaScript exceptions'], 'scope':'LOCAL_PROJECT_INTEGRATION_NO_ASF_OR_PROCESSING','real_result_point_selection':'NOT_EXERCISED_NO_COMPLETED_PRODUCT_AVAILABLE'},indent=2))
+                    if args.run_bundled_example:
+                        page.locator('#display-mode-user').click()
+                        page.locator('#load-example').click()
+                        page.locator('#submit').click()
+                        page.locator('[data-project-stage="processing"]').click()
+                        completed=page.locator('.job').filter(has=page.locator('.job-state.COMPLETED'))
+                        completed.wait_for(state='visible',timeout=180000)
+                        completed.locator('.job-actions button').last.click()
+                        page.locator('#viewer-content').wait_for(state='visible')
+                        if page.locator('#workspace-bottom-toggle').get_attribute('aria-pressed')!='true':
+                            page.locator('#workspace-bottom-toggle').click()
+                        canvas=page.locator('#map').bounding_box()
+                        page.mouse.click(canvas['x']+canvas['width']/2,canvas['y']+canvas['height']/2)
+                        page.locator('#selected-point-details > div').first.wait_for(state='visible',timeout=30000)
+                        page.locator('.result-inspector').evaluate('(el)=>{el.scrollTop=0;}')
+                        page.wait_for_timeout(1000)
+                        chart=page.locator('#chart').bounding_box();inspector=page.locator('.result-inspector').bounding_box()
+                        assert chart and inspector and chart['y']+chart['height']<=inspector['y']+inspector['height']+2,(chart,inspector)
+                        page.screenshot(path=str(report/'ui_result_fernandina_selected.png'),full_page=True)
+                        (report/'result_evidence.json').write_text(json.dumps({
+                            'source':'bundled real Fernandina radar-grid crop, CC BY 4.0',
+                            'scope':'one explicit local SBAS job; no scientific acceptance claimed',
+                            'selected_point':page.locator('#pixel-summary').inner_text(),
+                            'series':page.locator('#selected-series-count').inner_text()},indent=2))
+                        page.locator('#map').click(modifiers=['Shift'])
+                        page.locator('[data-results-pane="reports"]').click()
+                        page.locator('#selection-export-panel').wait_for(state='visible')
+                        exports=[]
+                        for scope,fmt in [('group','xlsx'),('filtered','csv'),('all','csv')]:
+                            page.locator('#selection-export-scope').select_option(scope)
+                            page.locator('#selection-export-format').select_option(fmt)
+                            with page.expect_download(timeout=180000) as pending:
+                                page.locator('#selection-export-start').click()
+                            downloaded=pending.value
+                            with zipfile.ZipFile(downloaded.path()) as archive:
+                                if fmt=='csv':
+                                    metadata=json.loads(archive.read('metadata.json'))
+                                    rows=list(csv.DictReader(io.StringIO(archive.read('observations.csv').decode('utf-8-sig'))))
+                                    assert len(rows)==metadata['exported_points']*36 and metadata['exported_points']>0
+                                    exports.append({'scope':scope,'format':fmt,'points':metadata['exported_points'],'rows':len(rows)})
+                                else:
+                                    assert 'xl/worksheets/sheet2.xml' in archive.namelist()
+                                    assert archive.read('xl/worksheets/sheet2.xml').count(b'<row ')==37
+                                    exports.append({'scope':scope,'format':fmt,'status':'workbook opened'})
+                        (report/'selection_export_evidence.json').write_text(json.dumps(exports,indent=2))
+                        page.locator('#settings-sidebar-open').click()
+                        page.locator('#language-select').select_option('uk')
+                        page.locator('#settings-close').click()
+                        page.locator('[data-project-stage="data"]').click()
+                        page.screenshot(path=str(report/'ui_data_uk.png'),full_page=True)
+                        page.locator('[data-project-stage="method"]').click()
+                        page.locator('#display-mode-advanced').click()
+                        page.locator('#compose-panel').evaluate('(el)=>{el.scrollTop=0;}')
+                        page.screenshot(path=str(report/'ui_advanced_uk.png'),full_page=True)
+                        page.locator('[data-project-stage="results"]').click()
+                        if page.locator('#workspace-bottom-toggle').get_attribute('aria-pressed')=='true':
+                            page.locator('#workspace-bottom-toggle').click()
+                        page.locator('#map').click()
+                        page.locator('#selected-point-details > div').first.wait_for(state='visible',timeout=30000)
+                        page.locator('.result-inspector').evaluate('(el)=>{el.scrollTop=0;}')
+                        page.screenshot(path=str(report/'ui_results_uk.png'),full_page=True)
+                    (report/'browser_smoke.json').write_text(json.dumps({'status':'PASSED','checks':['SARVEX desktop bootstrap','project-first home renders','empty project list renders','English preference applies','dark theme is default; light/dark settings apply and only those options are offered','alpha testing mode is visible without repetitive validation warnings','project dialog renders English placeholders','project created in temporary folder','map tool icons expose translated labels and accessible status','rectangle drawing and map zoom respond; AOI persists on reopen','OpenStreetMap attribution and provider-free fallback are visible','project dates and AOI persist across home/reopen','workspace splitter drags and persists its width across reopening','focus mode restores the prior view; reset layout returns the default pane sizes and remains keyboard accessible','results stage shows empty state and existing quality/artifacts panes','results workspace fits 1366x768, 1920x1080, 1280x720, and 1024x768 without horizontal page overflow; captured screenshots','CSS zoom layout proxies at 125%, 150%, and 200% stay visible without horizontal page overflow; captured screenshots (does not verify native browser zoom)','advanced settings and long specification panel open and scroll','reopening and stage navigation submit no search/download/processing jobs','no JavaScript exceptions'], 'scope':'LOCAL_PROJECT_INTEGRATION_WITH_BUNDLED_SBAS' if args.run_bundled_example else 'LOCAL_PROJECT_INTEGRATION_NO_ASF_OR_PROCESSING','real_result_point_selection':'PASSED_BUNDLED_SBAS' if args.run_bundled_example else 'NOT_EXERCISED_NO_COMPLETED_PRODUCT_AVAILABLE'},indent=2))
                     browser.close()
         finally:
             # Release the queue lock before TemporaryDirectory removes its files;
             # Windows cannot unlink queue.lock while the desktop process owns it.
+            if shutdown_request is not None and process is not None and process.poll() is None:
+                try:
+                    with urlopen(shutdown_request,timeout=5) as response: response.read()
+                    process.wait(timeout=10)
+                except (OSError,subprocess.TimeoutExpired): pass
             if process is not None and process.poll() is None:
                 process.terminate()
                 try:process.wait(timeout=5)
@@ -225,4 +357,4 @@ try:
 except Exception as exc:
     (report/"browser_smoke.json").write_text(json.dumps({"status":"NOT_PASSED", "error_type":type(exc).__name__, "error":str(exc), "scope":"NO_BROWSER_VISUAL_VALIDATION_CLAIMED"},indent=2))
     raise
-print('Browser smoke: passed; no live search or download was attempted')
+print('Browser smoke: passed; no ASF search or download was attempted')

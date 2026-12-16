@@ -52,14 +52,15 @@
       <div id="asf-map-status" class="map-live-status" aria-live="polite" role="status" hidden><span id="asf-map-status-text"></span><button id="asf-map-status-settings" type="button" class="quiet" hidden>Налаштування</button></div>
       <div id="map-attribution" class="map-attribution">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a></div>
     </div>
-    <div class="map-footnote"><span class="map-key aoi-key"></span>AOI <span class="map-key burst-key"></span>ASF burst footprints <span id="asf-product-count" class="fine">Каталог ще не запитували</span><span id="asf-aoi-area" class="fine">Орієнтовна площа: —</span></div><p class="map-crs-note">AOI та контрольні точки: WGS84 longitude/latitude · EPSG:4326. Підкладка відображається в Web Mercator · EPSG:3857.</p>
-    <div id="asf-product-list" class="product-list" hidden></div>
-    <div id="asf-control-point-list" class="control-point-list" hidden></div>
+    <div class="map-footnote"><span class="map-key aoi-key"></span>AOI <span class="map-key burst-key"></span>ASF burst footprints <span id="asf-product-count" class="fine">Каталог ще не запитували</span><span id="asf-aoi-area" class="fine">Орієнтовна площа: —</span><button id="map-restore-selection" class="quiet" type="button" hidden>Відновити попередній вибір</button></div><p class="map-crs-note">AOI та контрольні точки: WGS84 longitude/latitude · EPSG:4326. Підкладка відображається в Web Mercator · EPSG:3857.</p>
   </div>
-  <button id="workspace-data-splitter" class="panel-splitter" type="button" data-resize="data" role="separator" aria-orientation="vertical" aria-label="Змінити ширину панелі карти й пошуку" aria-valuenow="68" tabindex="0"></button><aside class="search-side">
+  <button id="workspace-data-splitter" class="panel-splitter" type="button" data-resize="data" role="separator" aria-orientation="vertical" aria-label="Змінити ширину панелі карти й пошуку" aria-valuenow="68" tabindex="0"></button><aside class="search-side" aria-label="Панелі ASF">
+  <details class="asf-side-panel"><summary id="asf-place-heading">Пошук місця</summary><div class="asf-panel-body">
     <div id="place-search-title" class="side-title"><span>ПОШУК МІСЦЯ</span><span class="fine">Явний запит · Nominatim</span></div>
     <div class="place-search"><input id="map-place-query" type="search" maxlength="120" placeholder="Місто, адреса або широта,довгота" aria-label="Місце для переходу на карті"><button type="button" id="map-place-search">Знайти</button></div>
     <div id="map-place-results" class="place-results" hidden></div>
+  </div></details>
+  <details class="asf-side-panel" open><summary id="asf-filters-heading">Параметри каталогу</summary><div class="asf-panel-body">
     <div id="catalogue-filter-title" class="side-title"><span>ПАРАМЕТРИ КАТАЛОГУ</span><span class="fine">ASF · Sentinel-1 IW</span></div>
     <div class="filter-group"><span class="filter-label">Супутники</span><div class="choice-row">
       <label class="choice"><input type="checkbox" class="asf-platform" value="Sentinel-1A" checked><span>S1A</span></label>
@@ -78,15 +79,21 @@
     <label>Ліміт результатів<input id="asf-stack-max-products" type="number" min="1" max="100000" value="2000"></label>
     <button type="button" id="asf-stack-search" class="primary wide">Шукати bursts <span>→</span></button>
     <p class="fine">Потрібні дати та AOI. Для точок задайте буфер у метрах. Місце надсилається Nominatim лише після натискання «Знайти».</p>
-  </aside>
-</div>
+  </div></details>
+  <details class="asf-side-panel"><summary id="asf-geometry-heading">Геометрія та контрольні точки</summary><div class="asf-panel-body">
 <details class="manual-aoi"><summary>Вставити AOI або координати вручну</summary>
   <label>AOI · GeoJSON Polygon/MultiPolygon або BBOX [west,south,east,north]<textarea id="asf-stack-aoi" rows="4" spellcheck="false" placeholder="GeoJSON Polygon"></textarea></label>
   <label>Контрольні точки · longitude,latitude на рядок<textarea id="asf-stack-points" rows="3" spellcheck="false" placeholder="24.0312,49.8421"></textarea></label>
 </details>
+<div id="asf-control-point-list" class="control-point-list" hidden></div>
+  </div></details>
+  <details class="asf-side-panel" id="asf-results-panel"><summary id="asf-results-heading">Результати пошуку ASF</summary><div class="asf-panel-body">
 <div class="catalogue-results"><div class="side-title"><span>РЕЗУЛЬТАТИ ПОШУКУ</span><label class="stack-picker">Стек<select id="asf-stack-select" disabled><option>Немає вибору</option></select></label></div>
   <p id="asf-stack-runtime" class="fine">Перевіряється приватний runtime…</p><pre id="asf-stack-search-results" hidden></pre>
 </div>
+<div id="asf-product-list" class="product-list" hidden></div>
+  </div></details>
+  <details class="asf-side-panel"><summary id="asf-stack-heading">Підготувати стек ASF</summary><div class="asf-panel-body">
 <label>Підготовлений plan · JSON<textarea id="asf-stack-plan" rows="9" spellcheck="false" placeholder="Вставте повний PREPARED_METADATA_ONLY plan JSON"></textarea></label>
 <div class="two"><label>Індекс стека<input id="asf-stack-index" type="number" min="0" value="0"></label><label>Назва задачі<input id="asf-stack-label" value="ASF багатодатний стек"></label></div>
 <label class="check"><input type="checkbox" id="asf-stack-keep-files"> Копіювати вибрані TIFF/XML до виходу кожної епохи</label>
@@ -94,8 +101,9 @@
 <button type="button" id="asf-stack-preflight" class="secondary wide">Перевірити вибір і квоти · без завантаження</button><pre id="asf-stack-preview" hidden></pre>
 <label class="check"><input type="checkbox" id="asf-stack-confirm"> Підтверджую завантаження лише показаних у перевіреному стека ASF burst assets у межах показаних квот</label>
 <button type="button" id="asf-stack-submit" class="primary wide" disabled>Додати ASF стек до черги</button>
+  </div></details>
+  <details class="asf-side-panel"><summary id="asf-single-burst-heading">Завантажити один burst SAFE</summary><div class="asf-panel-body">
 <section id="asf-single-burst-panel" class="panel compact" aria-labelledby="asf-single-burst-heading">
-  <div class="panel-heading"><h3 id="asf-single-burst-heading">Завантажити один burst SAFE</h3></div>
   <p class="hint">Окреме завантаження працює без runtime складання повного стека. Результат містить лише один структурно перевірений burst SAFE: це не повна епоха або стек, він не передається автоматично в PS/SBAS і для повного оброблення потрібен окремий запуск.</p>
   <div class="two"><label>Епоха<select id="asf-burst-epoch" disabled><option>Спершу підготуйте ASF plan</option></select></label><label>Ідентифікатор burst<select id="asf-burst-index" disabled><option>Оберіть епоху</option></select></label></div>
   <label>Назва задачі<input id="asf-burst-label" value="Один ASF burst"></label>
@@ -103,8 +111,12 @@
   <pre id="asf-burst-preview" hidden></pre>
   <label class="check"><input type="checkbox" id="asf-burst-confirm" disabled> Підтверджую завантаження лише вибраного burst після перевірки квот</label>
   <button type="button" id="asf-burst-submit" class="secondary wide" disabled>Завантажити один burst SAFE</button>
-</section></section>
+</section>
+  </div></details>
+  </aside>
+</div></section>
 <div class="workspace">
+<section id="method-map-panel" class="panel method-map-panel" hidden><div class="panel-heading"><span class="step">01</span><h2 id="method-map-heading">Вибрана територія</h2></div><div id="method-map-host"></div></section>
 <section id="compose-panel" class="panel compose"><div class="panel-heading"><span class="step">02</span><h2>Нове обчислення</h2></div><div class="mode-switch" role="group" aria-label="Режим налаштування"><button id="display-mode-user" type="button" class="mode-option active" aria-pressed="true">Користувацький</button><button id="display-mode-advanced" type="button" class="mode-option" aria-pressed="false">Розширений</button></div><p class="fine mode-description">Підказки спираються лише на перевірені метадані. Обидва режими проходять однаковий backend preflight.</p><p class="fine"><a href="/assets/parameter-guide.html" target="_blank" rel="noopener">Довідник параметрів · одиниці, межі, ефект і джерела значень</a></p>
 <form id="job-form">
 <button type="button" id="load-example" class="secondary wide" hidden>Відкрити приклад Fernandina · справжні дані</button>

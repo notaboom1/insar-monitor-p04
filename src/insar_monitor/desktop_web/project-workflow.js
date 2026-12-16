@@ -66,9 +66,9 @@
     '.result-product-picker':['Запуск / шар','Run / layer'],'#storage-panel span:first-child':['Усі результати й числові продукти зберігаються локально.','All results and numerical products are stored locally.'],
     '#create-project-open':['Створити проект','New project'], '#open-project-browse':['Відкрити проект','Open project'],
     '#settings-open':['Налаштування','Settings'], '#project-home .recent-projects-panel h2':['Нещодавні та доступні','Recent projects'],
-    '#project-list-nav':['Проекти','Projects'], '[data-project-stage="data"]':['Знімки','SAR data'],
+    '#project-list-nav':['Проекти','Projects'], '[data-project-stage="data"]':['Територія та SAR','Area and SAR'],
     '[data-project-stage="method"]':['Метод і параметри','Method and settings'],
-    '[data-project-stage="processing"]':['Обробка','Processing'], '[data-project-stage="results"]':['Результати','Results'],
+    '[data-project-stage="processing"]':['Обробка й черга','Processing and queue'], '[data-project-stage="results"]':['Результати','Results'],
     '#settings-sidebar-open':['Налаштування','Settings'], '#settings-topbar-open':['Налаштування','Settings'],
     '#workspace-export-action':['Експорт CSV','Export CSV'], '#workspace-export-xlsx-action':['Експорт XLSX','Export XLSX'],
     '#workspace-report-action':['Створити звіт','Create report'],
@@ -79,6 +79,7 @@
     '#results-series-table th:nth-child(1)':['Дата','Date'], '#results-series-table th:nth-child(2)':['Зміщення LOS, мм','LOS displacement, mm'],
     '#results-series-table th:nth-child(3)':['Невизначеність, мм','Uncertainty, mm'],
     '#result-provenance summary':['Деталі обробки та походження','Processing details and provenance'],
+    '#point-extra-heading':['Додаткові показники та референс','Additional metrics and reference'],
     '.series-heading h3':['Часовий ряд','Time series'],
     '[data-results-pane="table"]':['Часовий ряд','Time series'], '[data-results-pane="quality"]':['Перевірки','Quality checks'],
     '[data-results-pane="log"]':['Журнал','Log'], '[data-results-pane="artifacts"]':['Файли','Files'],
@@ -94,6 +95,10 @@
     '#safe-guidance .side-title strong':['Підказки за ASF stack report','Guidance from ASF stack report'],
     '#sbas-connections-field':['Кількість хронологічних зв’язків SBAS','Number of chronological SBAS connections'],
     '#asf-stack-panel h2':['Територія та дані Sentinel-1','Area and Sentinel-1 data'],
+    '#asf-place-heading':['Пошук місця','Place search'], '#asf-filters-heading':['Параметри каталогу','Catalogue filters'],
+    '#asf-geometry-heading':['Геометрія та контрольні точки','Geometry and control points'],
+    '#asf-results-heading':['Результати пошуку ASF','ASF search results'], '#asf-stack-heading':['Підготувати стек ASF','Prepare ASF stack'],
+    '#method-map-heading':['Вибрана територія','Selected area'],
     '#asf-stack-panel>.hint':['Оберіть територію на карті або введіть GeoJSON. Пошук звертається до ASF лише за метаданими; завантаження починається тільки після окремого preflight і підтвердження.','Select an area on the map or enter GeoJSON. Search requests ASF metadata only; download starts only after a separate preflight and confirmation.'],
     '#asf-single-burst-heading':['Завантажити один burst SAFE','Download one burst SAFE'],
     '#asf-single-burst-panel>p.hint':['Це окрема операція для одного burst SAFE. Вона не створює повну епоху чи стек і не передає результат до PS/SBAS автоматично.','This separate operation downloads one burst SAFE. It does not create a complete epoch or stack, or automatically pass the result to PS/SBAS.'],
@@ -246,7 +251,63 @@
     'Застосунок завершено':'Application closed','Роботу завершено. Цю вкладку можна закрити.':'Application closed. You can close this tab.',
     'Рушії готові · локальний режим':'Engines ready · local mode','Помилка запуску':'Startup error','LOS, мм':'LOS, mm'
   };
-  window.sarvexT=(uk,en)=>document.documentElement.dataset.language==='en'?(en??dynamicText[uk]??uk):uk;
+  const uiWords={
+    'Нове обчислення':'New computation','Користувацький':'User','Розширений':'Advanced',
+    'Підказки спираються лише на перевірені метадані. Обидва режими проходять однаковий backend preflight.':'Guidance uses verified metadata only. Both modes use the same backend preflight.',
+    'Довідник параметрів · одиниці, межі, ефект і джерела значень':'Parameter guide · units, limits, effects and sources',
+    'Відкрити приклад Fernandina · справжні дані':'Open Fernandina example · real data',
+    'Назва задачі':'Job name','Метод і вхідні дані':'Method and input data',
+    'SBAS · готовий стек інтерферограм':'SBAS · prepared interferogram stack','PS · готовий стек точок':'PS · prepared point stack',
+    'Sentinel-1 SAFE → SBAS · один burst/swath':'Sentinel-1 SAFE → SBAS · one burst/swath',
+    'Sentinel-1 SAFE → PS · один burst/swath':'Sentinel-1 SAFE → PS · one burst/swath',
+    'Зведений AOI · кілька bursts/swaths → SBAS':'Merged AOI · multiple bursts/swaths → SBAS',
+    'Зведений AOI · кілька bursts/swaths → PS':'Merged AOI · multiple bursts/swaths → PS',
+    'Вхідний файл':'Input file','Вибрати':'Browse','Формат':'Format','Прочитати заголовок':'Read header',
+    'Файл залишається на вашому комп’ютері.':'The file stays on your computer.',
+    'Підказки за метаданими':'Metadata guidance','Reference: рядок':'Reference: row','Reference: стовпець':'Reference: column',
+    'Reference: епоха':'Reference: epoch','Оберіть епоху':'Select an epoch','Невизначеність':'Uncertainty',
+    'Оберіть модель':'Select a model','За залишками моделі':'From model residuals','Надана коваріація':'Provided covariance',
+    'Лише оцінки зміщень':'Displacement estimates only','Мінімальна когерентність':'Minimum coherence',
+    'Політика компонентів':'Component policy','Оберіть після перевірки входу':'Select after input inspection',
+    'Зіставляти з компонентом reference':'Match the reference component','Мітки відсутні · лише діагностика':'No labels · diagnostics only',
+    'Поправки та параметри пам’яті':'Corrections and memory settings',
+    'Поправки мають відповідати точному вхідному файлу. Невідому похибку поправки програма не трактує як нульову.':'Corrections must match the exact input file. Unknown correction uncertainty is not treated as zero.',
+    'Файли поправок, один шлях на рядок':'Correction files, one path per line','Додати файл поправки':'Add correction file',
+    'Пам’ять для блоку, MiB':'Block memory, MiB','Час, хвилин':'Time, minutes','Перевірити заголовки PS':'Inspect PS headers',
+    'Фаза не сканується; аналізуються лише масиви й вісь дат.':'Only array metadata and the date axis are inspected; phase values are not scanned.',
+    'PS: ресурсна рекомендація':'PS resource guidance','Reference: ID точки':'Reference: point ID',
+    'Ресурсний режим PS':'PS resource mode','Обробка':'Processing','Звичайна':'Standard','Просторові тайли':'Spatial tiles',
+    'Розмір тайла, м':'Tile size, m','Перекриття, м':'Overlap, m','Макс. точок у тайлі':'Maximum points per tile','Ліміт злиття, MiB':'Merge limit, MiB',
+    'Підказки за ASF stack report':'Guidance from ASF stack report','+ Додати SAFE':'+ Add SAFE',
+    'Опорна дата, YYYYMMDD':'Reference date, YYYYMMDD','Підсмуга':'Subswath','Оберіть IW':'Select IW',
+    'Поляризація':'Polarization','Оберіть поляризацію':'Select polarization','Оберіть метод':'Select a method',
+    'ESD з явним prior':'ESD with explicit prior','Лише геометрія':'Geometry only',
+    'Кількість хронологічних зв’язків SBAS':'Number of chronological SBAS connections',
+    'Qualification policy, локальний JSON path':'Qualification policy, local JSON path','Reference для кожного burst, JSON':'Reference per burst, JSON',
+    'Повний опис задачі для інтеграції':'Full job specification','Оновити JSON із форми':'Update JSON from form',
+    'Використати цей JSON для запуску':'Use this JSON for the run','Зафіксувати validation protocol до запуску':'Bind validation protocol before running',
+    'Числова політика · insar-numerical-policy/1':'Numerical policy · insar-numerical-policy/1','План support · JSON':'Support plan · JSON',
+    'Оновити шаблон за методом':'Update template for method','Перевірити SAFE план':'Preflight SAFE plan',
+    'Додати до черги':'Add to queue','Скинути форму':'Reset form',
+    'Потрібні дати та AOI. Для точок задайте буфер у метрах. Місце надсилається Nominatim лише після натискання «Знайти».':'Dates and AOI are required. Set a buffer in metres for points. Place queries go to Nominatim only after selecting Find.',
+    'Пошук місця':'Place search','Параметри каталогу':'Catalogue filters','Геометрія та контрольні точки':'Geometry and control points',
+    'Результати пошуку ASF':'ASF search results','Підготувати стек ASF':'Prepare ASF stack','Завантажити один burst SAFE':'Download one burst SAFE',
+    'Вставити AOI або координати вручну':'Enter AOI or coordinates manually','Початок':'Start','Кінець · включно':'End · inclusive',
+    'Напрямок':'Orbit direction','Підсмуги':'Subswaths','Відносна орбіта':'Relative orbit','Буфер AOI / точок, м':'AOI / point buffer, m',
+    'Ліміт результатів':'Result limit','Шукати bursts':'Search bursts','Стек':'Stack','Назва задачі':'Job name',
+    'Маршрут після складання':'Route after assembly','Додати ASF стек до черги':'Add ASF stack to queue',
+    'Епоха':'Epoch','Ідентифікатор burst':'Burst identifier','Оберіть епоху':'Select an epoch',
+  };
+  const staticUi=[];
+  const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+  while(walker.nextNode()){
+    const node=walker.currentNode,key=node.nodeValue.trim();
+    if(!uiWords[key]||node.parentElement?.closest('script,style,pre,textarea'))continue;
+    const option=node.parentElement?.closest('option');
+    if(option&&!option.hasAttribute('value'))option.value=option.textContent;
+    staticUi.push([node,node.nodeValue,key]);
+  }
+  window.sarvexT=(uk,en)=>document.documentElement.dataset.language==='en'?(en??uiWords[uk]??dynamicText[uk]??uk):uk;
   const translate=text=>typeof text==='string'?window.sarvexT(text):text;
   const staticText = new WeakMap();
   function writeElementText(element,text){
@@ -257,6 +318,7 @@
   function setLanguage(language){
     const changed=state.language!==language;state.language=language;
     document.documentElement.lang=language;document.documentElement.dataset.language=language;
+    for(const [node,original,key] of staticUi)node.nodeValue=language==='en'?original.replace(key,uiWords[key]):original;
     for(const [selector,values] of Object.entries(copyText)){
       document.querySelectorAll(selector).forEach(element=>writeElementText(element,values[language==='en'?1:0]));
     }
@@ -535,7 +597,7 @@
     if(comparison)comparison.hidden=stage!=='results';
     if(viewer)viewer.hidden=stage!=='results';
     if(report)report.hidden=stage!=='results';
-    workspace.classList.toggle('workflow-single',stage==='method'||stage==='results');
+    workspace.classList.toggle('workflow-single',stage==='results');
     window.sarvexWorkspaceSetProject?.(state.project?.project?.id);
     window.sarvexWorkspaceSetStage?.(stage);
     for(const b of document.querySelectorAll('[data-project-stage]')){
@@ -637,10 +699,72 @@
       }
     }catch(error){list.replaceChildren(make('p','message error',`Не вдалося прочитати артефакти: ${error.message}`));}
   }
+  function selectionExportPanel(panel){
+    const t=window.sarvexT, context=window.sarvexExportContext?.();
+    const section=make('section','report-action'),scope=make('select'),format=make('select');
+    section.id='selection-export-panel';scope.id='selection-export-scope';format.id='selection-export-format';
+    section.append(make('h2','',t('Експорт набору','Export selection')));
+    const option=(value,label)=>{const item=make('option','',label);item.value=value;return item;};
+    scope.append(option('group',t('Група точок','Point group')),option('filtered',t('Після фільтрів','Filtered set')),option('all',t('Усі результати','All results')));
+    format.append(option('csv','CSV + metadata (.zip)'),option('xlsx','Excel (.xlsx)'));
+    const field=(label,control)=>{const item=make('label','',label);item.append(control);return item;};
+    const min=make('input'),max=make('input'),valid=make('input');min.type=max.type='number';min.step=max.step='any';valid.type='checkbox';valid.checked=true;
+    const filters=make('div','selection-export-filters');filters.append(field(t('Мін. швидкість, мм/рік','Min velocity, mm/year'),min),field(t('Макс. швидкість, мм/рік','Max velocity, mm/year'),max),field(t('Лише дійсні','Valid only'),valid));
+    const preview=make('p','fine'),status=make('p','fine'),progress=make('progress');progress.max=100;progress.hidden=true;
+    const start=make('button','secondary',t('Експортувати','Export')),cancel=make('button','quiet',t('Скасувати','Cancel'));start.type=cancel.type='button';cancel.hidden=true;
+    start.id='selection-export-start';status.id='selection-export-status';
+    section.append(make('p','fine',t('На карті натискайте Shift + клік, щоб додати або прибрати точку з групи.','Use Shift + click on the map to add or remove points from the group.')),
+      make('p','fine',t('Група: до 10 000 точок. Великі XLSX автоматично діляться на аркуші; CSV містить окремий файл метаданих.','Groups support up to 10,000 points. Large XLSX files are split into sheets; CSV includes a separate metadata file.')),
+      field(t('Обсяг','Scope'),scope),field(t('Формат','Format'),format),filters,preview,start,cancel,progress,status);
+    const clear=make('button','quiet',t('Очистити групу','Clear group'));clear.type='button';section.append(clear);panel.append(section);
+    function update(){
+      const current=window.sarvexExportContext?.(),same=current&&context&&current.jobId===context.jobId&&current.productIndex===context.productIndex&&current.projectId===context.projectId;
+      filters.hidden=scope.value!=='filtered';clear.hidden=scope.value!=='group';
+      const count=scope.value==='group'?current?.points.length:scope.value==='all'?current?.total:null;
+      preview.textContent=same?`${t('Проект','Project')}: ${window.sarvexActiveProjectName||current.projectId} · ${t('Запуск','Run')}: ${current.jobId} · ${t('Шар','Layer')}: ${current.productIndex} · ${t('Точок','Points')}: ${count??t('після фільтрації','after filtering')} · ${t('Показники: LOS, швидкість, невизначеність, стан','Metrics: LOS, velocity, uncertainty, status')}`:t('Відкрийте результат і виберіть шар.','Open a result and select a layer.');
+      start.disabled=!same||(scope.value==='group'&&!count);clear.disabled=!same;
+    }
+    clear.onclick=()=>{window.sarvexClearExportGroup?.();update();};
+    scope.onchange=update;update();
+    start.onclick=async()=>{
+      const current=window.sarvexExportContext?.();if(!current)return;
+      if(!context||current.jobId!==context.jobId||current.productIndex!==context.productIndex||current.projectId!==context.projectId){update();return;}
+      const selectedFormat=format.value;
+      const selection={scope:scope.value};
+      if(scope.value==='group')selection.points=current.points;
+      if(scope.value==='filtered')selection.filters={valid_only:valid.checked,velocity_min:min.value===''?null:Number(min.value),velocity_max:max.value===''?null:Number(max.value)};
+      start.disabled=true;status.textContent=t('Підготовка…','Preparing…');progress.hidden=false;progress.value=0;
+      const monitor=make('aside','export-monitor'),monitorText=make('span','',status.textContent),monitorProgress=make('progress'),monitorCancel=make('button','quiet',t('Скасувати','Cancel'));
+      monitor.setAttribute('role','status');monitorProgress.max=100;monitorCancel.type='button';monitorCancel.disabled=true;
+      monitor.append(monitorText,monitorProgress,monitorCancel);document.body.append(monitor);
+      try{
+        const task=await api('/api/jobs/'+encodeURIComponent(current.jobId)+'/selection-exports',{project_id:current.projectId,product_index:current.productIndex,format:selectedFormat,selection});
+        cancel.hidden=false;cancel.onclick=()=>api('/api/selection-exports/'+task.id+'/cancel',{}).catch(error=>{status.textContent=error.message;});
+        monitorCancel.disabled=false;monitorCancel.onclick=()=>cancel.click();
+        while(true){
+          const result=await api('/api/selection-exports/'+task.id);
+          if(result.total){const fraction=result.scanned/result.total;progress.value=selectedFormat==='xlsx'?(result.phase+fraction)*50:fraction*100;}
+          status.textContent=`${result.state} · ${result.scanned}/${result.total??'…'}`;
+          monitorText.textContent=`${current.jobId} · ${status.textContent}`;monitorProgress.value=progress.value;
+          if(result.state==='COMPLETED'){
+            progress.value=100;status.textContent+=` · ${t('Точок','Points')}: ${result.points}`;
+            const link=document.createElement('a');link.href='/api/selection-exports/'+task.id+'/download';link.download='';document.body.append(link);link.click();link.remove();break;
+          }
+          if(result.state!=='RUNNING')throw new Error(result.error||result.state);
+          await new Promise(resolve=>setTimeout(resolve,750));
+        }
+      }catch(error){status.textContent=error.message;monitorText.textContent=error.message;}
+      finally{cancel.hidden=true;monitorCancel.disabled=true;setTimeout(()=>monitor.remove(),4000);update();}
+    };
+  }
   async function renderReports(){
-    const panel=$('workflow-screen-panel');panel.append(make('p','hint','У цьому checkout доступні CSV і справжній XLSX для однієї вибраної точки. Груповий, відфільтрований і повний експорт поки не підключені. Перемикання вкладки не запускає обробку.'));
+    const panel=$('workflow-screen-panel');
+    selectionExportPanel(panel);
     const csv=make('section','report-action');csv.append(make('h2','', 'Експорт вибраної точки'),make('p','fine','CSV та XLSX містять фактичний часовий ряд, одиниці, референсування й перевірені метадані поточного запуску та шару.'));
     const exportButton=make('button','secondary','Повернутися до карти й вибрати точку');exportButton.type='button';exportButton.onclick=()=>showScreen('result-map');csv.append(exportButton);
+    for(const [label,action] of [[window.sarvexT('Експорт CSV','Export CSV'),()=>document.getElementById('export-observation').click()],[window.sarvexT('Експорт XLSX','Export XLSX'),()=>window.sarvexExportObservationXlsx?.()]]){
+      const button=make('button','secondary',label);button.type='button';button.disabled=!window.sarvexCurrentObservationQuery?.();button.onclick=action;csv.append(button);
+    }
     const createReport=make('button','secondary','Створити HTML-звіт точки');createReport.type='button';createReport.disabled=!window.sarvexCurrentObservationQuery?.();createReport.onclick=()=>window.sarvexCreateObservationReport?.();csv.append(createReport);panel.append(csv);
     const comparison=make('section','report-action');comparison.append(make('h2','', 'Звіт числового порівняння'),make('p','fine','Реальний JSON-звіт створюється для завершеного числового порівняння та містить його результати.'));
     const open=make('button','secondary','Перейти до контролю якості');open.type='button';open.onclick=()=>showScreen('comparison');comparison.append(open);panel.append(comparison);
