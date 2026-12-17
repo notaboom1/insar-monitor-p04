@@ -33,13 +33,14 @@ def stage_plan(spec):
     if spec.get("auto_fetch_precise_orbits") is True:
         steps.append("orbits")
     if kind in ("safe_ps", "safe_sbas"):
-        steps += ["safe", "reference", "coreg"]
+        steps += ["safe", "dem", "reference", "coreg"]
         steps.append("sar_products")
         steps.append("stack_verify")
         for burst in sorted(spec.get("bursts") or {}, key=int):
             steps.append("input:" + str(burst))
             steps += (["invert:" + str(burst), "verify:" + str(burst)] if kind == "safe_sbas"
-                      else ["solve:" + str(burst)])
+                      else (["solve:" + str(burst)] if (spec.get("ps_execution") or {}).get("mode") == "tiled"
+                            else [name + ":" + str(burst) for name in ("select", "unwrap", "estimate", "write")]))
     elif kind in ("scene_ps", "scene_sbas"):
         steps += ["scene", "input"]
         steps += ["solve"] if kind == "scene_ps" else ["invert", "verify"]
@@ -113,13 +114,15 @@ class DesktopProgress:
         check = event.get("workflow_check")
         if isinstance(check, dict) and check.get("step") in self.steps:
             self.checks.setdefault(check["step"], []).append({"code": check["code"], "state": "passed"})
-        if self.kind == "ps" and "select" in self.steps:
+        if self.kind == "ps" or (self.kind == "safe_ps" and event.get("component") == "ps"):
             target = {"selection_start": "select", "selection_resumed": "select",
                       "unwrap_start": "unwrap", "unwrap_resumed": "unwrap",
                       "estimation_start": "estimate", "output_start": "write",
                       "complete": "write", "resumed_completed": "write"}.get(stage, target)
+            if self.kind == "safe_ps" and event.get("burst") is not None and target in ("select", "unwrap", "estimate", "write"):
+                target = f"{target}:{event['burst']}"
         if self.kind in ("safe_ps", "safe_sbas") and event.get("component") == "safe":
-            target = {"common_reference": "reference", "coregister_acquisition": "coreg",
+            target = {"dem_prepare": "dem", "common_reference": "reference", "coregister_acquisition": "coreg",
                       "ps_amplitude_dispersion": "sar_products",
                       "stack_interferogram": "sar_products", "temporal_closure": "sar_products",
                       "hdf5_export": "sar_products"}.get(stage, target)
@@ -140,10 +143,10 @@ class DesktopProgress:
                 fraction = index / total
         elif step == "sar_products" and event.get("component") == "safe" and "total_products" in event:
             fraction = local
-        elif step == "solve" and self.kind == "ps" and event.get("component") == "ps":
+        elif step.split(":")[0] == "solve" and self.kind in ("ps", "safe_ps") and event.get("component") == "ps":
             # Tiled callbacks report a fraction across the complete solve.
             fraction = local
-        elif step in ("select", "unwrap", "estimate", "write") and stage in (
+        elif step.split(":")[0] in ("select", "unwrap", "estimate", "write") and stage in (
                 "selection_start", "selection_resumed", "unwrap_start", "unwrap_resumed",
                 "estimation_start", "output_start", "complete", "resumed_completed"):
             fraction = local

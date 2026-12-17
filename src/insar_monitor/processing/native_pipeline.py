@@ -3113,7 +3113,7 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
                     _fail("RESUME_CHECKPOINT_CORRUPT", "committed SAFE stack manifest changed")
                 commit_stage("safe_stack", manifest_sha256=safe_manifest_hash)
                 job.emit({"stage": "WORKFLOW_STEP",
-                    "workflow_reused": ["safe", "reference", "coreg", "sar_products"]})
+                    "workflow_reused": ["safe", "dem", "reference", "coreg", "sar_products"]})
             else:
                 manifest = process_stack(spec["acquisitions"], spec["dem"], safe_root,
                     reference_date=spec["reference_date"], pairs=spec.get("pairs"), connections=spec.get("connections", 2),
@@ -3239,7 +3239,8 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
                         artifacts=prepared_metadata.get("prepared_stack_artifacts", {}))
                     records.extend(used)
                     product_directory = target / "ps" / f"burst_{burst:04d}"
-                    job.step(f"solve:{burst}")
+                    ps_step = "solve" if spec["ps_execution"]["mode"] == "tiled" else "select"
+                    job.step(f"{ps_step}:{burst}")
                     product = _run_ps(stack, settings, product_directory, job, burst,
                         execution=spec["ps_execution"], resume=resume)
                     contract_record = _persist_geometry_time_contract(target / "ps" / f"burst_{burst:04d}",
@@ -3250,7 +3251,7 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
                     if contract_record is not None:
                         product["geometry_time_contract"] = contract_record
                     job.emit({"stage": "WORKFLOW_CHECK",
-                        "workflow_check": {"step": f"solve:{burst}", "code": "PRODUCT_RECEIPT_HASHED"}})
+                        "workflow_check": {"step": f"{('solve' if ps_step == 'solve' else 'write')}:{burst}", "code": "PRODUCT_RECEIPT_HASHED"}})
                     products.append({**product, "directory": f"ps/burst_{burst:04d}", "burst": burst,
                                      "prepared_stack": str((prepared / "stack.json").relative_to(target))})
         for product in products:

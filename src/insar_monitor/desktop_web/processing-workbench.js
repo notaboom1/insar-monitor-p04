@@ -15,7 +15,7 @@
   };
   const names = {
     prepare:['Підготовка завдання','Prepare job'], orbits:['Підготовка орбіт','Prepare orbits'],
-    safe:['Підготовка даних SAFE','Prepare SAFE data'], reference:['Геометрія опорного знімка','Reference image geometry'],
+    safe:['Підготовка даних SAFE','Prepare SAFE data'], dem:['Підготовка DEM','Prepare DEM'], reference:['Геометрія опорного знімка','Reference image geometry'],
     coreg:['Суміщення знімків','Coregistration'], sar_products:['Підготовка радіолокаційних продуктів','Prepare radar products'],
     stack_verify:['Перевірка підготовленого стеку','Verify prepared stack'],
     input:['Перевірка вхідних даних','Check input data'], select:['Відбір стійких розсіювачів','Select persistent scatterers'],
@@ -35,7 +35,7 @@
     FAILED:['Помилка','Failed'],CANCELLED:['Скасовано','Cancelled'],INTERRUPTED:['Перервано','Interrupted']};
   const operations = {
     INVERTING:['Інверсія мережі','Network inversion'], VALIDATING_INPUT:['Перевірка входу','Input validation'],
-    VERIFYING_OUTPUT:['Перевірка продуктів','Output verification'], common_reference:['Геометрія опорного знімка','Reference geometry'],
+    VERIFYING_OUTPUT:['Перевірка продуктів','Output verification'], dem_prepare:['Завантаження й перевірка DEM','Loading and checking DEM'], common_reference:['Геометрія опорного знімка','Reference geometry'],
     coregister_acquisition:['Суміщення знімків','Coregistration'], stack_interferogram:['Формування інтерферограми','Form interferogram'],
     temporal_closure:['Перевірка часової замкненості','Temporal closure'], hdf5_export:['Експорт HDF5','HDF5 export'],
     ps_amplitude_dispersion:['Обчислення дисперсії амплітуди','Amplitude dispersion'],
@@ -82,6 +82,7 @@
   let validation = null, revision = 0, busy = false, lastRender = '', message = '', open = new Set(), projectId;
   let logOpen = false, logText = '', logRequest = 0;
   let awaitInitialJob = false;
+  let setupDone = [], setupSignatures = [], setupOpen = 0, setupProject, acquisitionSignature = '', forceSetupRender = false, renderMode;
   const root = el('div', undefined, 'processing-workbench');
   root.id = 'processing-workbench';
   root.hidden = true;
@@ -123,7 +124,7 @@
         ? [] : ['bursts'];
     }
     const map = {
-      prepare:['kind','timeout'], orbits:['auto-precise-orbits'], safe:['swath','safe-polarization','dem','bursts'],
+      prepare:['kind','timeout'], orbits:['auto-precise-orbits'], safe:['swath','safe-polarization','bursts'], dem:['dem'],
       reference:['reference-date'], coreg:['coregistration','esd-residual-tolerance','esd-prior'],
       sar_products:ps?[]:['sbas-connections'], stack_verify:[],
       input:ps?['input','ref-point']:['input','format','ref-y','ref-x','ref-epoch','uncertainty','component-policy','coherence'],
@@ -354,6 +355,12 @@
   function draftChanged() {
     awaitInitialJob = false;
     validation = null; message = '';
+    if (selected==='draft' && window.sarvexProcessing && !byId('use-json')?.checked) {
+      const kind=window.sarvexProcessing.getDraftPlan().kind;
+      const completed=setupDone.length;
+      syncSetup(setupPlan(kind),kind);
+      if(setupDone.length<completed) forceSetupRender=true;
+    }
     if (selected === 'draft') { lastRender = ''; schedulePlan(); setTimeout(render, 220); }
   }
   function renderQueue(list) {
@@ -366,16 +373,162 @@
     for (const job of list) add(job.id,job.label || method(job.kind),(jobStates[job.state] ? tr(...jobStates[job.state]) : job.state) + ' · ' + method(job.kind));
     if (!list.length) queue.append(el('p',tr('Запусків у проекті ще немає.','This project has no runs yet.'),'hint'));
   }
+  const setupText = (uk,en) => tr(uk,en);
+  const valueOf = id => byId(id)?.type === 'checkbox' ? byId(id).checked : (byId(id)?.value || '').trim();
+  function setupPlan(kind) {
+    const safe = kind.startsWith('safe_'), ps = method(kind) === 'PS-InSAR';
+    const nonempty = (...ids) => ids.every(id=>!!valueOf(id));
+    const burstValid = () => { try { const b=JSON.parse(valueOf('bursts')||'{}'); return b && Object.keys(b).length>0 && Object.values(b).every(x=>x?.parameters && (ps ? x.parameters.reference_point_id != null && x.points?.stride : x.parameters.reference_pixel?.every(v=>Number.isInteger(v)&&v>=0) && x.parameters.reference_epoch != null && x.parameters.uncertainty_mode)); } catch { return false; } };
+    if (safe) return [
+      {id:'sources', title:setupText('Знімки й опорний знімок','Images and reference image'), fields:['reference-date','swath','safe-polarization'],
+        ready:()=>window.sarvexGetAcquisitions?.().length>=2 && /^\d{8}$/.test(valueOf('reference-date')) && nonempty('swath','safe-polarization'), acquisitions:true},
+      {id:'dem', title:setupText('Модель рельєфу та геометрія','Terrain model and geometry'), fields:['dem'], ready:()=>nonempty('dem')},
+      {id:'coreg', title:setupText('Суміщення знімків','Coregistration'), fields:['coregistration','esd-residual-tolerance','esd-prior'],
+        ready:()=>nonempty('coregistration') && (valueOf('coregistration')!=='esd' || (Number(valueOf('esd-residual-tolerance'))>0 && !!valueOf('esd-prior')))},
+      {id:'bursts', title:setupText('Ділянки burst і параметри методу','Burst areas and method settings'), fields:ps?[]:['sbas-connections'], bursts:true, ready:burstValid},
+      ...(ps?[{id:'ps',title:setupText('Обробка PS-InSAR','PS-InSAR processing'),fields:['ps-mode','tile-size','tile-halo','tile-points','merge-memory'],ready:()=>true}]:[])
+    ];
+    return [
+      {id:'input',title:setupText('Вхідний стек','Input stack'),fields:ps?['input']:['input','format'],ready:()=>nonempty('input')},
+      {id:'reference',title:setupText('Опорна точка й епоха','Reference point and epoch'),
+        fields:ps?['ref-point']:['ref-y','ref-x','ref-epoch','uncertainty','component-policy','coherence'],
+        ready:()=>ps?nonempty('ref-point'):nonempty('ref-y','ref-x','ref-epoch','uncertainty','component-policy')},
+      {id:'method',title:ps?setupText('Параметри PS-InSAR','PS-InSAR settings'):setupText('Параметри інверсії SBAS','SBAS inversion settings'),
+        fields:ps?['ps-mode','tile-size','tile-halo','tile-points','merge-memory']:['mask-policy','corrections','tile-memory','timeout'],ready:()=>true}
+    ];
+  }
+  function setupFields(card) {
+    return card.fields.filter(key=>!['tile-size','tile-halo','tile-points','merge-memory'].includes(key) || valueOf('ps-mode')==='tiled')
+      .filter(key=>!['esd-residual-tolerance','esd-prior'].includes(key) || valueOf('coregistration')==='esd');
+  }
+  function setupSignature(card) {
+    return JSON.stringify([card.fields.map(id=>[id,valueOf(id)]),card.acquisitions?window.sarvexGetAcquisitions?.():null,
+      card.bursts?valueOf('bursts'):null]);
+  }
+  function resetSetupFrom(index) {
+    setupDone = setupDone.slice(0,index); setupOpen = Math.min(setupOpen,index);
+  }
+  function syncSetup(cards,kind) {
+    const identity = (window.sarvexActiveProjectId || '')+':'+kind;
+    if (setupProject!==identity) {setupProject=identity;setupDone=[];setupSignatures=[];setupOpen=0;}
+    const signatures=cards.map(setupSignature);
+    const changed=signatures.findIndex((s,i)=>setupSignatures[i]!==undefined && setupSignatures[i]!==s);
+    if (changed>=0 && changed<setupDone.length) resetSetupFrom(changed);
+    setupSignatures=signatures;
+  }
+  function notifyForm(id) {
+    byId(id)?.dispatchEvent(new Event('input',{bubbles:true}));
+    byId(id)?.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+  function burstEditor(parent,kind) {
+    const ps=method(kind)==='PS-InSAR', source=byId('bursts');
+    let bursts;
+    try {bursts=JSON.parse(source.value||'{}'); if (!bursts || Array.isArray(bursts) || typeof bursts!=='object') throw Error();}
+    catch {parent.append(el('p',setupText('Виправте JSON burst у модулі 02.','Fix burst JSON in section 02.'),'processing-error'));return;}
+    const save = () => {source.value=JSON.stringify(bursts,null,2);notifyForm('bursts');};
+    const index=el('input'); index.type='number';index.min='0';index.step='1';index.dataset.field='burst-index';index.placeholder=setupText('Індекс burst','Burst index');
+    parent.append(index,button(setupText('Додати burst','Add burst'),()=>{
+      if (index.value==='' || !index.checkValidity()) return;
+      const key=String(Number(index.value)); if (key in bursts) return;
+      bursts[key]=ps?{parameters:{},points:{window:null,stride:[1,1]}}:{parameters:{}}; save();
+    }));
+    for (const [key,entry] of Object.entries(bursts)) {
+      const group=el('div',undefined,'processing-burst');group.append(el('strong','burst '+key));
+      const add=(label,value,type,update)=>{
+        const row=el('label',undefined,'processing-field');row.append(el('span',label));
+        const control=el(type==='select'?'select':'input');control.dataset.field='burst:'+key+':'+label;
+        if (type==='select') for(const [v,t] of [['',setupText('Оберіть','Choose')],['residual_iid',setupText('За залишками','Residuals')],['provided',setupText('Надана коваріація','Provided covariance')],['none',setupText('Лише зміщення','Displacement only')]]) {const option=el('option',t);option.value=v;control.append(option);}
+        else {control.type=type; if(type==='number'){control.min='0';control.step='1';}}
+        control.value=value??'';control.onchange=()=>{if(control.checkValidity()){update(control.value);save();}};row.append(control);group.append(row);
+      };
+      const p=entry.parameters??={};
+      if(ps) add(setupText('ID опорної точки','Reference point ID'),p.reference_point_id,'text',v=>{if(v==='')delete p.reference_point_id;else p.reference_point_id=v;});
+      else {
+        add(setupText('Опорний рядок','Reference row'),p.reference_pixel?.[0],'number',v=>{p.reference_pixel??=[null,null];p.reference_pixel[0]=v===''?null:Number(v);});
+        add(setupText('Опорний стовпець','Reference column'),p.reference_pixel?.[1],'number',v=>{p.reference_pixel??=[null,null];p.reference_pixel[1]=v===''?null:Number(v);});
+        add(setupText('Опорна епоха або індекс','Reference epoch or index'),p.reference_epoch,'text',v=>{if(v==='')delete p.reference_epoch;else p.reference_epoch=v==='0'?0:v;});
+        add(setupText('Невизначеність','Uncertainty'),p.uncertainty_mode,'select',v=>{if(v)p.uncertainty_mode=v;else delete p.uncertainty_mode;});
+      }
+      group.append(button(setupText('Вилучити burst','Remove burst'),()=>{delete bursts[key];save();}));parent.append(group);
+    }
+  }
+  function renderSetup(steps,kind) {
+    const selector=el('div',undefined,'processing-method');
+    const methodSelect=el('select'), sourceSelect=el('select');
+    methodSelect.dataset.setup='method';sourceSelect.dataset.setup='source';
+    const addOptions=(select,items,value)=>{for(const [v,t] of items){const o=el('option',t);o.value=v;select.append(o);}select.value=value;};
+    addOptions(methodSelect,[['ps','PS-InSAR'],['sbas','SBAS']],method(kind)==='PS-InSAR'?'ps':'sbas');
+    const source=kind.startsWith('safe_')?'safe':kind.startsWith('scene_')?'scene':'prepared';
+    addOptions(sourceSelect,[['safe',setupText('Sentinel-1 SAFE','Sentinel-1 SAFE')],['prepared',setupText('Готовий стек','Prepared stack')],['scene',setupText('Зведена зона','Combined area')]],source);
+    const change=()=>{const k=methodSelect.value, s=sourceSelect.value;byId('kind').value=s==='prepared'?k:s+'_'+k;byId('kind').dispatchEvent(new Event('change',{bubbles:true}));};
+    methodSelect.onchange=change;sourceSelect.onchange=change;
+    for(const [label,control] of [[setupText('Метод','Method'),methodSelect],[setupText('Вхідні дані','Input source'),sourceSelect]]) {const row=el('label',undefined,'processing-field');row.append(el('span',label),control);selector.append(row);}
+    steps.append(selector);
+    if (source==='scene' || byId('use-json')?.checked) return false;
+    const cards=setupPlan(kind);syncSetup(cards,kind);
+    steps.append(el('p',setupText('Послідовне налаштування','Guided setup'),'processing-setup-title'));
+    steps.append(el('small',setupText('Підтвердження відкриває наступний блок. Обчислення почнуться після попередньої перевірки та додавання до черги.','Confirmation opens the next block. Processing starts after preflight and queue submission.')));
+    cards.forEach((item,i)=>{
+      const available=i<=setupDone.length, done=i<setupDone.length;
+      const card=el('details',undefined,'processing-step setup-step '+(done?'configured':available?'active':'locked'));
+      card.open=available && setupOpen===i;
+      const summary=el('summary');summary.append(el('span',String(i+1).padStart(2,'0'),'processing-number'),el('strong',item.title),el('span',done?setupText('✓ Налаштовано','✓ Configured'):available?setupText('Доступно','Available'):setupText('○ Очікує','○ Waiting'),'processing-status'));card.append(summary);
+      if (!available) {summary.onclick=e=>e.preventDefault();steps.append(card);return;}
+      card.addEventListener('toggle',()=>{if(card.open && setupOpen!==i) setupOpen=i;});
+      const body=el('div',undefined,'processing-settings');
+      if(item.acquisitions) {
+        const items=window.sarvexGetAcquisitions?.()||[];
+        const inventory=el('details',undefined,'processing-burst');
+        inventory.append(el('summary',setupText('Знімки SAFE','SAFE images')+' · '+items.length));
+        for(const [n,a] of items.entries()){
+          const row=el('div',undefined,'processing-acquisition'), actions=el('div',undefined,'processing-actions');
+          row.append(el('small',a.safe),el('small',a.orbit||setupText('Орбіта з SAFE або окремий EOF','Orbit from SAFE or separate EOF')));
+          actions.append(button(setupText('Вибрати EOF','Select EOF'),()=>window.sarvexBrowseFile?.(path=>{const next=items.map((x,j)=>j===n?{...x,orbit:path}:x);window.sarvexSetAcquisitions?.(next);notifyForm('reference-date');})),button(setupText('Вилучити','Remove'),()=>{const next=items.filter((_,j)=>j!==n);window.sarvexSetAcquisitions?.(next);notifyForm('reference-date');}));
+          row.append(actions);inventory.append(row);
+        }
+        if(items.length) body.append(inventory);
+        body.append(button(setupText('Додати SAFE','Add SAFE'),()=>byId('add-safe')?.click()));
+        body.append(el('small',setupText('Додайте щонайменше два різні знімки.','Add at least two distinct acquisitions.')));
+      }
+      for(const key of setupFields(item)){const field=draftField(key);if(field)body.append(field);}
+      if(item.id==='dem') body.append(el('small',setupText('Виберіть локальну DEM з еліпсоїдальними висотами. Геометрію знімків рушій обчислює під час обробки.','Select a local DEM with ellipsoidal heights. Image geometry is computed during processing.')));
+      if(item.bursts) burstEditor(body,kind);
+      if(item.id==='method' && byId('display-mode-advanced')?.getAttribute('aria-pressed')==='true') {
+        for(const stage of (method(kind)==='PS-InSAR'?['select','unwrap','estimate','solve']:['invert'])) {
+          const section=el('details',undefined,'processing-burst');section.append(el('summary',stepName(stage)));
+          detailedSettings(section,stage,kind,null);body.append(section);
+        }
+      }
+      if(!done) body.append(button(setupText('Підтвердити й далі','Confirm and continue'),()=>{
+        syncSetup(cards,kind);
+        if(i>setupDone.length){lastRender='';render();return;}
+        if (!item.ready()) {let warning=body.querySelector('.setup-warning');if(!warning){warning=el('p',setupText('Заповніть обов’язкові поля цього блоку.','Complete the required fields in this block.'),'processing-error setup-warning');body.append(warning);}return;}
+        setupDone[i]=true;setupOpen=Math.min(i+1,cards.length-1);lastRender='';render();
+        main.querySelector('.setup-step.active')?.scrollIntoView({block:'nearest'});
+      },'primary'));
+      card.append(body);steps.append(card);
+    });
+    if(setupDone.length===cards.length) steps.append(el('p',setupText('Налаштування заповнено. Виконайте попередню перевірку перед додаванням до черги.','Setup is complete. Run preflight before adding to the queue.'),'processing-ok'));
+    return true;
+  }
   function render() {
     if (!active() || !window.sarvexProcessing) return;
     const list = jobs(), job = current();
     if (selected !== 'draft' && !job) { selected = 'draft'; config = null; configId = null; }
     const workflow = job ? job.progress?.workflow : draft;
     const kind = job?.kind || window.sarvexProcessing.getDraftPlan().kind;
+    const guided = !job && !kind.startsWith('scene_') && !byId('use-json')?.checked;
+    const mode=JSON.stringify([selected,kind,guided]);
+    if (guided) syncSetup(setupPlan(kind),kind);
+    const setupReady = !guided || setupDone.length === setupPlan(kind).length;
     const online = window.sarvexProcessing.isOnline?.() !== false;
     const signature = JSON.stringify([list.map(j=>[j.id,j.label,j.kind,j.state]),selected,workflow,kind,configId,validation,message,busy,online,logOpen,logText]);
     if (signature === lastRender) return;
-    if (main.contains(document.activeElement) && document.activeElement?.dataset.field) return;
+    const restoreField=forceSetupRender && main.contains(document.activeElement) ? document.activeElement?.dataset.field : null;
+    const caret=restoreField ? document.activeElement.selectionStart : null;
+    if (!forceSetupRender && mode===renderMode && main.contains(document.activeElement) && document.activeElement?.dataset.field) return;
+    renderMode=mode;
+    forceSetupRender=false;
     lastRender = signature;
     const scroll = main.querySelector('.processing-steps')?.scrollTop || 0;
     renderQueue(list); main.replaceChildren();
@@ -411,18 +564,18 @@
       }
       head.append(modes);
       if (byId('use-json')?.checked) actions.append(button(tr('Редагувати JSON у методі','Edit JSON in method'),()=>document.querySelector('[data-project-stage="method"]')?.click()));
-      actions.append(button(tr('Попередня перевірка','Preflight'),()=>action(async()=>{
+      const preflight=button(tr('Попередня перевірка','Preflight'),()=>action(async()=>{
         const stamp = revision, result = await window.sarvexProcessing.preflight();
         if (stamp !== revision) throw new Error(tr('Чернетка змінилася. Повторіть перевірку.','Draft changed. Check again.'));
         validation = result;
-      })));
+      })); preflight.disabled=!setupReady; actions.append(preflight);
       const submit = button(tr('Додати до черги','Add to queue'),()=>action(async()=>{
         const before = new Set(jobs().map(j=>j.id));
         await window.sarvexProcessing.submit(); validation = null;
         const added = jobs().find(j=>!before.has(j.id));
         if (added) select(added.id);
       }),'primary');
-      submit.disabled = !validation?.ready || busy; actions.append(submit);
+      submit.disabled = !setupReady || !validation?.ready || busy; actions.append(submit);
     } else {
       if (['QUEUED','RUNNING'].includes(job.state)) actions.append(button(tr('Скасувати','Cancel'),()=>action(()=>window.sarvexProcessing.cancel(job.id))));
       if (job.resume_available) actions.append(button(tr('Продовжити','Resume'),()=>action(()=>window.sarvexProcessing.resume(job.id))));
@@ -455,6 +608,11 @@
     }
     main.append(head);
     const steps = el('div',undefined,'processing-steps');
+    if (!job && renderSetup(steps,kind)) {
+      main.append(steps);
+      if(restoreField){const field=[...main.querySelectorAll('[data-field]')].find(x=>x.dataset.field===restoreField);if(field){field.focus({preventScroll:true});if(caret!=null)try{field.setSelectionRange(caret,caret);}catch{}}}
+      return;
+    }
     if (!workflow) steps.append(el('p',tr('План ще не отримано.','Plan unavailable.')));
     for (const [i,step] of (workflow?.steps || []).entries()) {
       const status = job ? step.state : 'pending', state = states[status] || states.pending;
@@ -525,5 +683,9 @@
   for (const id of ['display-mode-user','display-mode-advanced'])
     byId(id)?.addEventListener('click',()=>{lastRender='';setTimeout(render,0);});
   root.addEventListener('focusout',()=>setTimeout(render,0));
-  setInterval(()=>{if(active())for(const node of root.querySelectorAll('[data-elapsed]')){const job=jobs().find(j=>j.id===node.dataset.elapsed);node.textContent=elapsed(job);}},1000);
+  setInterval(()=>{if(active()){
+    const acquisitions=JSON.stringify(window.sarvexGetAcquisitions?.()||[]);
+    if(acquisitions!==acquisitionSignature){acquisitionSignature=acquisitions;if(selected==='draft'){draftChanged();render();}}
+    for(const node of root.querySelectorAll('[data-elapsed]')){const job=jobs().find(j=>j.id===node.dataset.elapsed);node.textContent=elapsed(job);}
+  }},1000);
 })();

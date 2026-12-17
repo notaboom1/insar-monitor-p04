@@ -100,6 +100,17 @@
   white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto;
 }
 .processing-log { margin-top: 8px; }
+.processing-method { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin-bottom: 14px; }
+.processing-setup-title { font-weight: 700; margin: 8px 0 3px; }
+.setup-step { margin-top: 8px; }
+.setup-step.configured { border-left-color: var(--success); }
+.setup-step.configured .processing-status { color: var(--success); }
+.setup-step.locked { opacity: .65; }
+.setup-step.locked summary { cursor: default; }
+.processing-burst { display: grid; gap: 6px; padding: 9px; border: 1px solid var(--border); border-radius: 7px; overflow-wrap: anywhere; }
+.processing-burst summary { cursor: pointer; }
+.processing-acquisition { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--border); }
+.processing-acquisition .processing-actions { margin-top: 2px; }
 @media (max-width: 850px) {
   .workflow-processing #processing-workbench { grid-template-columns: minmax(115px, 24%) minmax(0, 1fr); gap: 6px; }
   .processing-queue, .processing-head, .processing-steps { padding: 8px; }

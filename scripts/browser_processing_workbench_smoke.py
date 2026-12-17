@@ -83,13 +83,38 @@ def main():
                     page.get_by_role("button", name="Тест · активний SBAS").click()
                 page.get_by_role("button", name="Нова чернетка").click()
                 page.locator("#processing-workbench").get_by_role("button", name="Розширений").click()
-                page.locator(".processing-step summary").first.click()
-                page.locator('[data-field="kind"]').first.select_option("ps")
-                assert page.locator("#kind").input_value() == "ps"
-                page.locator('[data-project-stage="method"]').click()
-                assert page.locator("#kind").input_value() == "ps"
-                page.locator('[data-project-stage="processing"]').click()
-                page.get_by_role("button", name="Нова чернетка").click()
+                page.locator('[data-setup="method"]').select_option("ps")
+                page.locator('[data-setup="source"]').select_option("safe")
+                assert page.locator("#kind").input_value() == "safe_ps"
+                page.get_by_role("button", name="Підтвердити й далі").click()
+                page.locator(".setup-warning").wait_for()
+                page.evaluate("""() => {
+                  window.sarvexSetAcquisitions([{safe:'fixture-a.SAFE'},{safe:'fixture-b.SAFE'}]);
+                  for (const [id,v] of Object.entries({'reference-date':'20250101',swath:'IW1','safe-polarization':'VV'})) {
+                    const x=document.getElementById(id); x.value=v; x.dispatchEvent(new Event('change',{bubbles:true}));
+                  }
+                }""")
+                page.locator('[data-field="reference-date"]').wait_for()
+                page.get_by_role("button", name="Підтвердити й далі").click()
+                page.locator('[data-field="dem"]').wait_for()
+                page.set_viewport_size({"width": 1366, "height": 768})
+                page.screenshot(path=str(args.output / "guided-safe-1366x768.png"))
+                page.set_viewport_size({"width": 1920, "height": 1080})
+                page.locator('[data-field="dem"]').fill("fixture-dem.tif")
+                page.get_by_role("button", name="Підтвердити й далі").click()
+                page.locator('[data-field="coregistration"]').select_option("geometry")
+                page.get_by_role("button", name="Підтвердити й далі").click()
+                page.get_by_placeholder("Індекс burst").fill("0")
+                page.get_by_role("button", name="Додати burst").click()
+                page.locator('[data-field="burst:0:ID опорної точки"]').fill("42")
+                page.locator('[data-field="burst:0:ID опорної точки"]').press("Tab")
+                page.get_by_role("button", name="Підтвердити й далі").click()
+                page.locator('[data-field="ps-mode"]').wait_for()
+                page.locator('.setup-step summary').filter(has_text="Знімки й опорний знімок").click()
+                page.locator('[data-field="reference-date"]').fill("20250113")
+                page.locator('[data-field="reference-date"]').press("Tab")
+                page.locator(".setup-step.locked").first.wait_for()
+                assert page.get_by_role("button", name="Попередня перевірка").is_disabled()
                 page.evaluate("""() => {
                   document.getElementById('specification').value = JSON.stringify({kind:'sbas',parameters:{max_condition:100000000}});
                   const toggle=document.getElementById('use-json'); toggle.checked=true;
@@ -106,10 +131,17 @@ def main():
                 page.evaluate("""() => {
                   document.getElementById('ref-point').value='42';
                   const toggle=document.getElementById('use-json'); toggle.checked=false;
+                  const kind=document.getElementById('kind'); kind.value='ps'; kind.dispatchEvent(new Event('change',{bubbles:true}));
                   toggle.dispatchEvent(new Event('change',{bubbles:true}));
                 }""")
+                page.locator('[data-field="input"]').fill("fixture.h5")
+                page.get_by_role("button", name="Підтвердити й далі").click()
+                page.locator('[data-field="ref-point"]').wait_for()
+                page.get_by_role("button", name="Підтвердити й далі").click()
+                page.locator('[data-field="ps-mode"]').wait_for()
+                page.locator("#use-json").evaluate("x=>{x.checked=true;x.dispatchEvent(new Event('change',{bubbles:true}));}")
+                page.locator("#specification").evaluate("""x=>{x.value=JSON.stringify({kind:'ps',parameters:{reference_point_id:42}});x.dispatchEvent(new Event('input',{bubbles:true}));}""")
                 page.locator('.processing-step summary').filter(has_text="Відбір стійких розсіювачів").click()
-                page.get_by_role('button', name='Відкрити детальні параметри').click()
                 dispersion = page.locator('[data-field="selection.amplitude_dispersion_max"]')
                 dispersion.fill('0.35')
                 dispersion.press('Tab')

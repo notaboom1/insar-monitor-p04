@@ -307,6 +307,8 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
         raise ProcessingError('UNWRAPPING_REQUIRED','MintPy inputs require explicit successful phase unwrapping')
     if not isinstance(acquisitions,(list,tuple)) or len(acquisitions)<2:
         raise ProcessingError('STACK_TOO_SMALL','Supply at least two explicit acquisitions')
+    if progress:
+        progress({'stage':'dem_prepare'})
     dem_path=Path(dem) if isinstance(dem,(str,Path)) else None
     terrain=RegularDEM.load(dem_path) if dem_path else dem
     if not isinstance(terrain,RegularDEM):

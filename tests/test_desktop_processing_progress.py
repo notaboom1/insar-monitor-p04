@@ -7,7 +7,7 @@ def test_method_plans_follow_execution_modes():
     assert stage_plan({"kind": "sbas"}) == ["prepare", "input", "invert", "verify", "publish"]
     assert stage_plan({"kind": "scene_sbas"}) == ["prepare", "scene", "input", "invert", "verify", "publish"]
     plan = stage_plan({"kind": "safe_sbas", "auto_fetch_precise_orbits": True, "bursts": {"9": {}, "2": {}}})
-    assert plan == ["prepare", "orbits", "safe", "reference", "coreg", "sar_products",
+    assert plan == ["prepare", "orbits", "safe", "dem", "reference", "coreg", "sar_products",
                     "stack_verify", "input:2", "invert:2", "verify:2",
                     "input:9", "invert:9", "verify:9", "publish"]
 
@@ -44,6 +44,7 @@ def test_unknown_progress_failure_and_attempt_isolation():
 
 def test_safe_events_and_verified_reuse():
     tracker = DesktopProgress({"kind": "safe_sbas", "bursts": {"3": {}}})
+    assert tracker.update({"stage": "dem_prepare", "component": "safe"})["current_step"] == "dem"
     tracker.update({"stage": "common_reference", "component": "safe"})
     state = tracker.update({"stage": "coregister_acquisition", "component": "safe", "index": 1, "total": 4})
     assert state["current_step"] == "coreg"
@@ -59,3 +60,15 @@ def test_safe_events_and_verified_reuse():
     state = tracker.update({"stage": "WORKFLOW_CHECK",
                             "workflow_check": {"step": "verify:3", "code": "PRODUCT_RECEIPT_HASHED"}})
     assert next(s for s in state["steps"] if s["id"] == "verify:3")["checks"][0]["state"] == "passed"
+
+
+def test_safe_ps_reports_each_burst_processing_stage():
+    tracker = DesktopProgress({"kind": "safe_ps", "bursts": {"2": {}, "7": {}}})
+    for event, expected in (("selection_start", "select:2"), ("unwrap_start", "unwrap:2"),
+                            ("estimation_start", "estimate:2"), ("output_start", "write:2")):
+        state = tracker.update({"stage": event, "component": "ps", "burst": 2, "fraction": 0.5})
+        assert state["current_step"] == expected
+        assert next(s for s in state["steps"] if s["id"] == expected)["fraction"] == 0.5
+    assert tracker.update({"stage": "selection_start", "component": "ps", "burst": 7})["current_step"] == "select:7"
+    tiled = stage_plan({"kind": "safe_ps", "ps_execution": {"mode": "tiled"}, "bursts": {"2": {}}})
+    assert "solve:2" in tiled and "select:2" not in tiled
