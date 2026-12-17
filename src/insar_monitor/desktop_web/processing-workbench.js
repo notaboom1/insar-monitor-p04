@@ -184,10 +184,95 @@
     return direct[key] ?? (spec.parameters || {})[key.replaceAll('-','_')] ??
       (spec.pair_config || {})[key.replaceAll('-','_')] ?? (spec.ps_execution || {})[key.replaceAll('-','_')];
   }
+  // These paths are accepted by PipelineConfig and NativeSBASConfig. Overrides
+  // are written into the same specification used by the method form.
+  const detailed = {
+    ps: {
+      select: [
+        ['selection.amplitude_dispersion_max','Максимальна дисперсія амплітуди','безрозмірна'],
+        ['selection.coherence_min','Мінімальна часова когерентність','0–1'],
+        ['selection.min_observations','Мінімум спостережень','спостереження','int'],
+        ['selection.fdr','Частка хибних відкриттів','0–1'],
+        ['selection.spatial_radius_m','Радіус сусідства','м']
+      ],
+      unwrap: [['unwrap.max_iterations','Максимум ітерацій','ітерації','int'],
+        ['unwrap.closure_tolerance_rad','Допуск замикання','рад'],
+        ['unwrap.solver_tolerance','Допуск розв’язувача','безрозмірний'],
+        ['network_neighbors','Сусідів у мережі','точки','int'],
+        ['max_edge_length_m','Гранична довжина ребра','м']],
+      estimate: [['estimation.estimate_dem','Оцінювати похибку висоти','','bool'],
+        ['estimation.annual_motion','Річна складова руху','','bool'],
+        ['estimation.robust_iterations','Ітерації робастного оцінювання','ітерації','int'],
+        ['estimation.max_condition_number','Граничне число обумовленості','безрозмірне'],
+        ['estimation.aps_enabled','Оцінювати атмосферну складову','','bool']],
+      solve: [['network_neighbors','Сусідів у мережі','точки','int'],
+        ['max_edge_length_m','Гранична довжина ребра','м'],
+        ['max_working_memory_mb','Ліміт робочої пам’яті','MiB','int']]
+    },
+    sbas: {
+      invert: [['max_condition','Граничне число обумовленості','безрозмірне'],
+        ['tile_rows','Рядків у блоці','пікселі','int'],['tile_columns','Стовпців у блоці','пікселі','int'],
+        ['solver_max_iterations','Ліміт ітерацій розв’язувача','ітерації','int'],
+        ['max_solver_bytes','Ліміт пам’яті розв’язувача','байти','int'],
+        ['store_residuals','Зберігати залишки','','bool'],['store_covariance','Зберігати коваріацію','','bool'],
+        ['max_covariance_solves','Ліміт розрахунків коваріації','розрахунки','int']]
+    }
+  };
+  function detailedSettings(box, id, kind, job) {
+    const entries = detailed[kind]?.[id.split(':')[0]];
+    if (!entries || byId('display-mode-advanced')?.getAttribute('aria-pressed') !== 'true') return;
+    const jsonMode = byId('use-json')?.checked;
+    const read = () => job ? configId === job.id && config?.specification : JSON.parse(byId('specification').value || '{}');
+    if (!job && !jsonMode) {
+      box.append(button(tr('Відкрити детальні параметри','Open detailed parameters'),()=>{
+        try {
+          const spec = window.buildSpec();
+          byId('specification').value = JSON.stringify(spec,null,2);
+          byId('use-json').checked = true;
+          byId('use-json').dispatchEvent(new Event('change',{bubbles:true}));
+        } catch (error) { message = error.message; lastRender = ''; render(); }
+      }));
+      box.append(el('small',tr('Буде використано JSON із поточної форми.','Uses JSON generated from the current form.')));
+      return;
+    }
+    let spec;
+    try { spec = read(); } catch { box.append(el('p',tr('Перевірте синтаксис JSON у формі методу.','Check JSON syntax in the method form.'))); return; }
+    if (!spec) return;
+    box.append(el('strong',tr('Детальні параметри','Detailed parameters')));
+    for (const [path, label, unit, type] of entries) {
+      const parts = ['parameters', ...path.split('.')];
+      const value = parts.reduce((obj,key)=>obj?.[key],spec);
+      const row = el('label',undefined,'processing-field');
+      row.append(el('span',tr(label,path)+(unit?' · '+unit:'')));
+      if (job) { row.append(el('small',value == null ? tr('Типове значення рушія','Engine default') : String(value))); box.append(row); continue; }
+      const control = el(type === 'bool' ? 'select' : 'input');
+      control.dataset.field = path;
+      if (type === 'bool') {
+        for (const [v,t] of [['',tr('Типове значення рушія','Engine default')],['true',tr('Так','Yes')],['false',tr('Ні','No')]]) {
+          const option = el('option',t); option.value = v; control.append(option);
+        }
+      } else { control.type = 'number'; control.step = type === 'int' ? '1' : 'any'; control.placeholder = tr('Типове значення рушія','Engine default'); }
+      control.value = value == null ? '' : String(value);
+      control.addEventListener('change',()=>{
+        if (!control.reportValidity()) return;
+        try {
+          const latest = read(); let target = latest;
+          for (const key of parts.slice(0,-1)) target = target[key] ??= {};
+          const key = parts.at(-1), raw = control.value;
+          if (raw === '') delete target[key];
+          else target[key] = type === 'bool' ? raw === 'true' : Number(raw);
+          byId('specification').value = JSON.stringify(latest,null,2);
+          byId('specification').dispatchEvent(new Event('input',{bubbles:true}));
+        } catch (error) { message = error.message; lastRender = ''; }
+      });
+      row.append(control); box.append(row);
+    }
+  }
   function settings(id, kind, job) {
     const box = el('div', undefined, 'processing-settings');
     const keys = !job && byId('use-json')?.checked ? [] : fieldIds(id, kind);
-    if (!keys.length) box.append(el('p', tr('Окремих параметрів форми немає.','No separate form parameters.'),'hint'));
+    if (!keys.length && !(detailed[kind]?.[id.split(':')[0]] && !job))
+      box.append(el('p', tr('Окремих параметрів форми немає.','No separate form parameters.'),'hint'));
     for (const key of keys) {
       if (!job) { const field = draftField(key); if (field) box.append(field); }
       else {
@@ -200,6 +285,13 @@
         box.append(el('p', fields[key][0] + ' · ' + (value === undefined ? tr('Див. зафіксовану конфігурацію','See saved configuration') : JSON.stringify(value))));
         if (value !== undefined) box.append(el('small',origin));
       }
+    }
+    detailedSettings(box,id,kind,job);
+    if (!job && box.children.length && draft?.steps) {
+      const index = draft.steps.findIndex(step=>step.id === id);
+      const following = index >= 0 ? draft.steps.slice(index+1).map(step=>stepName(step.id)) : [];
+      if (following.length && (keys.length || detailed[kind]?.[id.split(':')[0]]))
+        box.append(el('small',tr('Після зміни повторюються залежні етапи · ','Dependent stages to repeat after a change · ')+following.join(' → ')));
     }
     return box;
   }
@@ -308,6 +400,7 @@
     } else {
       head.append(el('p',draftSummary(kind),'processing-meta'));
       head.append(el('small',tr('Зміни належать чернетці проекту. Запущені завдання зберігають власну конфігурацію.','Changes apply to the project draft. Existing runs retain their configuration.')));
+      if (byId('use-json')?.checked) head.append(el('small',tr('Для запуску використовується JSON. Поля звичайної форми не змінюють його.','The run uses JSON. Regular form fields do not change it.')));
     }
     const actions = el('div',undefined,'processing-actions');
     if (!job) {

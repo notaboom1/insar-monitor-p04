@@ -90,6 +90,30 @@ def main():
                 assert page.locator("#kind").input_value() == "ps"
                 page.locator('[data-project-stage="processing"]').click()
                 page.get_by_role("button", name="Нова чернетка").click()
+                page.evaluate("""() => {
+                  document.getElementById('specification').value = JSON.stringify({kind:'sbas',parameters:{max_condition:100000000}});
+                  const toggle=document.getElementById('use-json'); toggle.checked=true;
+                  toggle.dispatchEvent(new Event('change',{bubbles:true}));
+                }""")
+                page.locator('.processing-step summary').filter(has_text="Інверсія мережі SBAS").click()
+                condition = page.locator('[data-field="max_condition"]')
+                condition.fill("12345")
+                condition.press("Tab")
+                assert json.loads(page.locator('#specification').input_value())["parameters"]["max_condition"] == 12345
+                page.locator('[data-project-stage="method"]').click()
+                assert json.loads(page.locator('#specification').input_value())["parameters"]["max_condition"] == 12345
+                page.locator('[data-project-stage="processing"]').click()
+                page.evaluate("""() => {
+                  document.getElementById('ref-point').value='42';
+                  const toggle=document.getElementById('use-json'); toggle.checked=false;
+                  toggle.dispatchEvent(new Event('change',{bubbles:true}));
+                }""")
+                page.locator('.processing-step summary').filter(has_text="Відбір стійких розсіювачів").click()
+                page.get_by_role('button', name='Відкрити детальні параметри').click()
+                dispersion = page.locator('[data-field="selection.amplitude_dispersion_max"]')
+                dispersion.fill('0.35')
+                dispersion.press('Tab')
+                assert json.loads(page.locator('#specification').input_value())['parameters']['selection']['amplitude_dispersion_max'] == 0.35
                 page.locator("#processing-workbench").get_by_role("button", name="Користувацький").click()
                 assert not errors, errors
                 page.request.post(info["origin"] + "/api/shutdown", headers={"X-Insar-Request": "1"}, data={})
