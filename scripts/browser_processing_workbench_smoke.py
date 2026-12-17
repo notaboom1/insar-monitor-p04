@@ -1,0 +1,107 @@
+"""Exercise the processing workspace with explicitly synthetic job fixtures."""
+import argparse
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+
+from playwright.sync_api import sync_playwright
+
+from insar_monitor.desktop_progress import DesktopProgress, reconcile_workflow
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--browser", default=os.environ.get(
+        "SARVEX_TEST_BROWSER", r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"))
+    args = parser.parse_args()
+    args.output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="sarvex-workbench-") as temporary:
+        root = Path(temporary)
+        launch = root / "launch.json"
+        proc = subprocess.Popen([sys.executable, "-B", "-m", "insar_monitor.desktop", "--no-browser",
+            "--data-directory", str(root / "data"), "--connection-file", str(launch)],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            for _ in range(300):
+                if launch.exists():
+                    break
+                if proc.poll() is not None:
+                    raise RuntimeError("Desktop exited during startup")
+                time.sleep(.1)
+            else:
+                raise TimeoutError("Desktop startup timed out")
+            info = json.loads(launch.read_text(encoding="utf-8"))
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch(executable_path=args.browser, headless=True)
+                page = browser.new_page(viewport={"width": 1366, "height": 768})
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.goto(info["bootstrap_url"])
+                page.locator("#create-project-open").click()
+                page.locator("#new-project-name").fill("Перевірка інтерфейсу")
+                page.locator("#new-project-parent").evaluate("(el, value) => { el.value = value; }", str(root))
+                page.locator("#create-project-submit").click()
+                page.locator('[data-project-stage="processing"]').click()
+                page.locator("#processing-workbench").wait_for()
+                project = page.evaluate("window.sarvexActiveProjectId")
+                tracker = DesktopProgress({"kind": "sbas"})
+                tracker.update({"stage": "WORKFLOW_STEP", "workflow_step": "input"})
+                running = tracker.update({"stage": "INVERTING", "completed_pixels": 620, "total_pixels": 1000})
+                failed = reconcile_workflow(running, "FAILED", {"code": "INPUT_CHECK_FAILED",
+                    "message": "Контрольована помилка перевірки вхідних даних."})
+                jobs = [{"id": "1"*32, "project_id": project, "label": "Тест · активний SBAS", "kind": "sbas",
+                         "state": "RUNNING", "started_utc": datetime.now(timezone.utc).isoformat(),
+                         "progress": {"workflow": running}},
+                        {"id": "2"*32, "project_id": project, "label": "Тест · помилка SBAS", "kind": "sbas",
+                         "state": "FAILED", "error": failed["error"], "progress": {"workflow": failed}}]
+                jobs += [{"id": f"{i:032x}", "project_id": project, "label": f"Тест · черга {i}",
+                          "kind": "ps", "state": "QUEUED",
+                          "progress": {"workflow": DesktopProgress({"kind": "ps"}).pending()}}
+                         for i in range(3, 103)]
+                page.route("**/api/jobs", lambda route: route.fulfill(json={"jobs": jobs, "queue_status": {"state": "RUNNING"}})
+                           if route.request.method == "GET" else route.abort())
+                page.route("**/api/jobs/*/configuration", lambda route: route.fulfill(json={
+                    "specification": {"kind": "sbas", "parameters": {"reference_pixel": [10, 20]}}, "sha256": "fixture"}))
+                page.evaluate("window.sarvexProcessing.refresh()")
+                page.get_by_role("button", name="Тест · активний SBAS").click()
+                page.locator(".processing-step.active").wait_for()
+                assert page.locator(".processing-step.active progress").get_attribute("value") == "0.62"
+                for width, height in [(1366, 768), (1920, 1080)]:
+                    page.set_viewport_size({"width": width, "height": height})
+                    assert page.evaluate("document.documentElement.scrollHeight <= window.innerHeight")
+                    page.screenshot(path=str(args.output / f"active-{width}x{height}.png"))
+                    page.get_by_role("button", name="Тест · помилка SBAS").click()
+                    page.locator(".processing-step.failed").wait_for()
+                    assert page.locator(".processing-step.blocked").count() > 0
+                    page.screenshot(path=str(args.output / f"failed-{width}x{height}.png"))
+                    page.get_by_role("button", name="Тест · активний SBAS").click()
+                page.get_by_role("button", name="Нова чернетка").click()
+                page.locator("#processing-workbench").get_by_role("button", name="Розширений").click()
+                page.locator(".processing-step summary").first.click()
+                page.locator('[data-field="kind"]').first.select_option("ps")
+                assert page.locator("#kind").input_value() == "ps"
+                page.locator('[data-project-stage="method"]').click()
+                assert page.locator("#kind").input_value() == "ps"
+                page.locator('[data-project-stage="processing"]').click()
+                page.get_by_role("button", name="Нова чернетка").click()
+                page.locator("#processing-workbench").get_by_role("button", name="Користувацький").click()
+                assert not errors, errors
+                page.request.post(info["origin"] + "/api/shutdown", headers={"X-Insar-Request": "1"}, data={})
+                browser.close()
+            print("Synthetic browser checks passed at 1366x768 and 1920x1080.")
+        finally:
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.terminate()
+                proc.wait(timeout=10)
+
+
+if __name__ == "__main__":
+    main()

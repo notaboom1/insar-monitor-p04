@@ -1,0 +1,106 @@
+.workspace.workflow-processing {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.workflow-processing > .right-column { display: contents; }
+.workflow-processing #compose-panel, .workflow-processing #method-map-panel,
+.workflow-processing #viewer-panel, .workflow-processing #results-bottom-panel,
+.workflow-processing #workspace-bottom-splitter { display: none !important; }
+.workflow-processing #jobs-panel {
+  grid-area: 1 / 1 / 2 / 2;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: none;
+  margin: 0;
+  overflow: hidden;
+}
+.workflow-processing #workspace-stage-splitter { display: none !important; }
+.workflow-processing #jobs { display: none !important; }
+.workflow-processing #processing-workbench:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(160px, 20%) minmax(0, 1fr);
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.processing-queue, .processing-main {
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-2);
+}
+.processing-queue {
+  overflow: auto;
+  padding: 12px;
+}
+.processing-queue h3, .processing-head h3 { margin: 0 0 9px; }
+.processing-queue-item {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  margin: 0 0 6px;
+  padding: 9px;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+}
+.processing-queue-item.selected { border-color: var(--accent); background: var(--surface); }
+.processing-queue-item small, .processing-head small, .processing-settings small,
+.processing-step > small { color: var(--muted); }
+.processing-main { display: flex; flex-direction: column; overflow: hidden; }
+.processing-head { flex: 0 0 auto; padding: 13px 15px; border-bottom: 1px solid var(--border); }
+.processing-head p, .processing-step p { margin: 6px 0; }
+.processing-project { color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
+.processing-meta { color: var(--muted); font-variant-numeric: tabular-nums; }
+.processing-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+.processing-main progress {
+  display: block;
+  width: 100%;
+  height: 9px;
+  accent-color: var(--accent);
+}
+.processing-steps { flex: 1; min-height: 0; overflow: auto; padding: 12px; }
+.processing-step {
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border);
+  border-radius: 7px;
+  margin: 0 0 7px;
+  padding: 9px 11px;
+  min-width: 0;
+}
+.processing-step.active { border-left-color: var(--accent); }
+.processing-step.done.checked { border-left-color: var(--success); }
+.processing-step.failed, .processing-step.blocked { border-left-color: #d85e61; }
+.processing-step summary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 7px 10px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.processing-number { color: var(--muted); font-variant-numeric: tabular-nums; }
+.processing-status { margin-left: auto; color: var(--muted); font-size: .85rem; }
+.processing-step.active .processing-status { color: var(--accent); }
+.processing-step.done.checked .processing-status, .processing-ok { color: var(--success); }
+.processing-error { color: #d85e61; overflow-wrap: anywhere; }
+.processing-warning { color: var(--warning); }
+.processing-actions [aria-pressed=true] { border-color: var(--accent); background: var(--selected); }
+.processing-settings { display: grid; gap: 8px; margin-top: 10px; }
+.processing-field { display: grid; gap: 4px; min-width: 0; }
+.processing-field input:not([type=checkbox]), .processing-field select,
+.processing-field textarea { width: 100%; min-width: 0; }
+.processing-settings pre, .processing-log pre, .processing-head pre {
+  white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto;
+}
+.processing-log { margin-top: 8px; }
+@media (max-width: 850px) {
+  .workflow-processing #processing-workbench { grid-template-columns: minmax(115px, 24%) minmax(0, 1fr); gap: 6px; }
+  .processing-queue, .processing-head, .processing-steps { padding: 8px; }
+}

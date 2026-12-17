@@ -1,6 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const state = {jobs:[],projectId:null,projectRunIds:new Set(), viewedJobId:null, viewedProduct:0, viewSnapshot:null, viewGeneration:0, productRequest:0, pixelRequest:0, mapSnapshot:null, map:null, mapTransform:null, selectedObservation:null,selectedPoint:null,chartLayout:null,seriesRange:{start:'',end:'',zoom:1}, logJobId:null, logRequest:0, acquisitions:[], browserSelect:null, directory:'', stopped:false, queueFailed:false, asfStackPreview:null, asfBurstPreview:null, asfSearchQueryKey:null, generatedAsfPlan:false, asfRuntime:null, guidance:null, guidanceApplied:{}, psGuidance:null, psGuidanceApplied:{}, safeGuidance:null, safeGuidanceApplied:{}, decisionTouched:new Set(), guidanceInputSignature:null, psGuidanceSignature:null, safeGuidanceSignature:null};
+let jobsOnline=null;
 const GUIDANCE_POLICY_VERSION='sarvex-user-guidance/1.0.0';
 const labels = {QUEUED:'У черзі',RUNNING:'Виконується',CANCELLING:'Зупиняється',COMPLETED:'Завершено',FAILED:'Помилка',CANCELLED:'Скасовано',INTERRUPTED:'Перервано'};
 const appText=(uk,en)=>window.sarvexT?.(uk,en)??uk;
@@ -401,6 +402,7 @@ function renderJobs(){
  const root=$('jobs');
  const jobs=state.projectId?state.jobs.filter(job=>job.project_id===state.projectId||state.projectRunIds.has(job.id)):state.jobs;
  $('job-count').textContent=jobs.length;
+ if(window.sarvexWorkspaceGetStage?.()==='processing'){root.replaceChildren();return;}
  if(!jobs.length){root.replaceChildren(element('div','У цього проекту ще немає запусків.','empty'));return;}
  root.replaceChildren();
  for(const job of jobs){
@@ -419,7 +421,7 @@ function renderJobs(){
   if(['QUEUED','RUNNING','CANCELLING'].includes(job.state))actions.append(button('Скасувати',async()=>{await api('/api/jobs/'+job.id+'/cancel',{});await refresh();}));
   row.append(actions);root.append(row);
  }
-}async function refresh(){if(state.stopped)return;try{const data=await api('/api/jobs');state.jobs=data.jobs;state.queueFailed=data.queue_status?.state==='FAILED';if(state.queueFailed){$('submit').disabled=true;$('engine-state').textContent=window.sarvexT?.('Чергу зупинено через помилку','Queue stopped due to an error')??'Чергу зупинено через помилку';message((data.queue_status.error?.message||'Черга недоступна')+'. Перезапустіть застосунок після усунення причини.',true);}$('asf-burst-preflight').disabled=state.queueFailed||$('asf-burst-epoch').disabled||$('asf-burst-index').disabled;updateComparisonSelections();updateAsfStackSubmit();updateAsfBurstSubmit();renderJobs();if(state.logJobId)await refreshLog();}catch(e){message(e.message,true);}}
+}async function refresh(){if(state.stopped)return;try{const data=await api('/api/jobs');jobsOnline=true;state.jobs=data.jobs;state.queueFailed=data.queue_status?.state==='FAILED';if(state.queueFailed){$('submit').disabled=true;$('engine-state').textContent=window.sarvexT?.('Чергу зупинено через помилку','Queue stopped due to an error')??'Чергу зупинено через помилку';message((data.queue_status.error?.message||'Черга недоступна')+'. Перезапустіть застосунок після усунення причини.',true);}$('asf-burst-preflight').disabled=state.queueFailed||$('asf-burst-epoch').disabled||$('asf-burst-index').disabled;updateComparisonSelections();updateAsfStackSubmit();updateAsfBurstSubmit();renderJobs();if(state.logJobId)await refreshLog();}catch(e){jobsOnline=false;message(e.message,true);}}
 window.sarvexRefresh=refresh;
 async function viewAsfStackReport(jobId){const report=await api('/api/asf-stacks/'+jobId+'/report');$('comparison-report-title').textContent='ASF stack · '+report.epoch_count+' епох · '+report.status;$('comparison-report').textContent=JSON.stringify(report,null,2);$('comparison-report-title').scrollIntoView({behavior:'smooth',block:'center'});}async function viewAsfBurstReport(jobId){const report=await api('/api/asf-bursts/'+jobId+'/report');$('comparison-report-title').textContent='Один ASF burst · '+report.granule_id+' · '+report.status;$('comparison-report').textContent=JSON.stringify(report,null,2);$('comparison-report-title').scrollIntoView({behavior:'smooth',block:'center'});}async function viewComparisonReport(jobId){const report=await api(`/api/comparisons/${jobId}/report`);$('comparison-report-title').textContent=`Звіт порівняння · ${report.decision}`;$('comparison-report').textContent=JSON.stringify(report,null,2);$('comparison-report-title').scrollIntoView({behavior:'smooth',block:'center'});}
 $('comparison-candidate').onchange=updateComparisonSelections;$('comparison-reference').onchange=updateComparisonSelections;
@@ -783,4 +785,38 @@ for(const target of [$('result-map'),$('chart-holder')])if(target)window.sarvexA
  };
 $('shutdown').onclick=async()=>{try{await api('/api/shutdown',{});state.stopped=true;$('engine-state').textContent=window.sarvexT?.('Застосунок завершено','Application closed')??'Застосунок завершено';message('Роботу завершено. Цю вкладку можна закрити.');}catch(e){message(e.message,true);}};
 updateAsfBurstOptions();
-(async()=>{try{const info=await api('/api/capabilities');$('engine-state').textContent=window.sarvexT?.('Рушії готові · локальний режим','Engines ready · local mode')??'Рушії готові · локальний режим';$('storage-path').textContent=info.jobs_directory;state.asfRuntime=info.asf_stack_assembly?.runtime;if(info.examples?.length){const example=info.examples[0];$('load-example').hidden=false;$('load-example').onclick=()=>{clearSbasGuidance();$('kind').value='sbas';updateKind();$('use-json').checked=false;$('preregister-validation').checked=false;$('specification').value='';$('validation-protocol-id').value='';$('input').value=example.input;$('format').value=example.input_format;$('ref-y').value=example.reference_pixel[0];$('ref-x').value=example.reference_pixel[1];$('uncertainty').value=example.uncertainty_mode;$('coherence').value=example.coherence_min;$('label').value=example.label;$('component-policy').value='same_reference';$('mask-policy').value='auto';$('corrections').value='';const option=element('option',example.reference_epoch);option.value=example.reference_epoch;$('ref-epoch').replaceChildren(option);message('Обрано фактичний фрагмент Fernandina, 36 епох і 102 IFG. Натисніть «Додати до черги», щоб обчислити результат.');window.sarvexProjectConfigurationChanged?.();};}await refresh();window.sarvexAppLanguageChanged?.();}catch(e){$('engine-state').textContent=window.sarvexT?.('Помилка запуску','Startup error')??'Помилка запуску';message(e.message,true);}setInterval(refresh,1500);})();
+window.sarvexProcessing = {
+ isOnline:()=>jobsOnline,
+ parameterKey:key=>decisionFields[key],
+ getJobs:()=>state.projectId?state.jobs.filter(job=>job.project_id===state.projectId||state.projectRunIds.has(job.id)):state.jobs,
+ fieldOrigin:key=>{
+  const parameter=decisionFields[key];
+  if(parameter&&state.decisionTouched.has(parameter))return appText('Задано користувачем','User input');
+  const groups=[state.guidanceApplied,state.psGuidanceApplied,state.safeGuidanceApplied];
+  if(groups.some(group=>Object.keys(group||{}).some(id=>id===parameter)))return appText('Застосовано підказку','Applied guidance');
+  return appText('Значення форми','Form value');
+ },
+ getDraftPlan:()=>{
+  let kind=$('kind').value, spec=null;
+  if($('use-json').checked)try{spec=JSON.parse($('specification').value);}catch{}
+  if(spec?.kind)kind=spec.kind;
+  let bursts=[];
+  if(kind.startsWith('safe_'))try{bursts=Object.keys(spec?.bursts||JSON.parse($('bursts').value||'{}')).map(Number).filter(Number.isSafeInteger);}catch{}
+  return {kind,tiled:spec?.ps_execution?.mode==='tiled'||(!spec&&$('ps-mode').value==='tiled'),
+   auto_orbits:spec?spec.auto_fetch_precise_orbits===true:$('auto-precise-orbits').checked,bursts};
+ },
+ preflight:async()=>{const spec=normalizePointIds($('use-json').checked?JSON.parse($('specification').value):buildSpec());return preflightSpecification(spec);},
+ submit:()=> $('job-form').onsubmit({preventDefault(){}}),
+ cancel:async id=>{await api('/api/jobs/'+id+'/cancel',{});await refresh();},
+ resume:async id=>{await api('/api/jobs/'+id+'/resume',{});await refresh();},
+ showResult:job=>selectJob(job),
+ showReport:async job=>{
+  window.dispatchEvent(new CustomEvent('sarvex-open-results-pane',{detail:{pane:'quality'}}));
+  if(job.kind==='asf_stack')return viewAsfStackReport(job.id);
+  if(job.kind==='asf_burst')return viewAsfBurstReport(job.id);
+  if(job.kind==='comparison')return viewComparisonReport(job.id);
+ },
+ log:id=>selectLog(id),
+ refresh
+};
+(async()=>{try{const info=await api('/api/capabilities');$('engine-state').textContent=window.sarvexT?.('Рушії готові · локальний режим','Engines ready · local mode')??'Рушії готові · локальний режим';$('storage-path').textContent=info.jobs_directory;state.asfRuntime=info.asf_stack_assembly?.runtime;if(info.examples?.length){const example=info.examples[0];$('load-example').hidden=false;$('load-example').onclick=()=>{clearSbasGuidance();$('kind').value='sbas';updateKind();$('use-json').checked=false;$('preregister-validation').checked=false;$('specification').value='';$('validation-protocol-id').value='';$('input').value=example.input;$('format').value=example.input_format;$('ref-y').value=example.reference_pixel[0];$('ref-x').value=example.reference_pixel[1];$('uncertainty').value=example.uncertainty_mode;$('coherence').value=example.coherence_min;$('label').value=example.label;$('component-policy').value='same_reference';$('mask-policy').value='auto';$('corrections').value='';const option=element('option',example.reference_epoch);option.value=example.reference_epoch;$('ref-epoch').replaceChildren(option);message('Обрано фактичний фрагмент Fernandina, 36 епох і 102 IFG. Натисніть «Додати до черги», щоб обчислити результат.');window.sarvexProjectConfigurationChanged?.();};}await refresh();window.sarvexAppLanguageChanged?.();}catch(e){$('engine-state').textContent=window.sarvexT?.('Помилка запуску','Startup error')??'Помилка запуску';message(e.message,true);}setInterval(async()=>{await refresh();window.dispatchEvent(new Event('sarvex-jobs-updated'));},1500);})();
