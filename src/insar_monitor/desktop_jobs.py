@@ -786,6 +786,19 @@ class LocalJobQueue:
             raise ValueError("Project identifier is invalid")
         with self._mutex:
             self._require_running()  # close() may have run concurrently with validation
+            # Repeated submission of the same active request returns its existing
+            # job. Completed runs remain immutable and may be explicitly rerun.
+            if self.root.exists():
+                for candidate in self.root.iterdir():
+                    if not re.fullmatch(r"[0-9a-f]{32}", candidate.name):
+                        continue
+                    existing = self._record(candidate.name)
+                    if (existing.get("state") in {"QUEUED", "RUNNING", "CANCELLING"}
+                            and existing.get("project_id") == project_id
+                            and existing.get("label") == (label.strip() or specification["kind"].upper())
+                            and existing.get("decision_provenance") == decision_provenance
+                            and self.request(candidate.name) == specification):
+                        return self.get(candidate.name)
             job_id = uuid.uuid4().hex
             directory = self.root / job_id
             directory.mkdir(mode=0o700)
@@ -1077,6 +1090,7 @@ class LocalJobQueue:
 
     def get(self, job_id):
         with self._mutex:
+            from .desktop_progress import DesktopProgress, reconcile_workflow
             directory, record = self._directory(job_id), self._record(job_id)
             record["output_directory"] = str(directory / "output")
             record["resume_available"] = (record["state"] in {"FAILED", "CANCELLED", "INTERRUPTED"}
@@ -1084,9 +1098,19 @@ class LocalJobQueue:
             attempts = record.get("attempts", [])
             if attempts:
                 record["worker_log_path"] = attempts[-1].get("worker_log")
-            if (directory / "progress.json").exists():
+            if record["state"] == "QUEUED":
                 try:
-                    record["progress"] = read_json(directory / "progress.json")
+                    record["progress"] = {"workflow": DesktopProgress(self.request(job_id)).pending()}
+                except (OSError, ValueError):
+                    # Older or damaged journals may have no verified request.
+                    record.pop("progress", None)
+            elif (directory / "progress.json").exists():
+                try:
+                    progress = read_json(directory / "progress.json")
+                    # An older attempt must never appear as the current worker.
+                    if (progress.get("job_id") == job_id
+                            and progress.get("attempt") == record.get("attempt")):
+                        record["progress"] = progress
                 except (OSError, ValueError):
                     pass
             if record["state"] == "COMPLETED":
@@ -1095,6 +1119,18 @@ class LocalJobQueue:
                         or sha256_file(directory / "output" / "job.json") != completion.get("pipeline_receipt_sha256")):
                     raise ValueError("Completed result inventory has changed")
                 record["result"] = read_json(directory / "result.json")
+            workflow = (record.get("progress") or {}).get("workflow")
+            if not workflow:
+                try:
+                    tracker = DesktopProgress(self.request(job_id))
+                    record["progress"] = {"workflow": tracker.snapshot(record["state"], record.get("error"))}
+                    workflow = record["progress"]["workflow"]
+                except (OSError, ValueError):
+                    # Preserve the queue state without inventing a plan.
+                    record.pop("progress", None)
+            if workflow:
+                record["progress"]["workflow"] = reconcile_workflow(
+                    workflow, record["state"], record.get("error"))
             return record
 
     def request(self, job_id):

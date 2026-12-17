@@ -1622,6 +1622,9 @@ class _Job:
         if self.progress:
             self.progress({**event, **context})
 
+    def step(self, name):
+        self.emit({"stage": "WORKFLOW_STEP", "workflow_step": name})
+
 
 def _parse_json(payload):
     def unique(pairs):
@@ -2819,6 +2822,7 @@ def _run_scene_job(spec, target, job, *, resume, state, commit_stage, records, p
         if (stage.get("manifest_sha256") != manifest_hash
                 or stage.get("execution_sha256") != execution_hash):
             _fail("RESUME_CHECKPOINT_CORRUPT", "Committed scene receipt changed")
+        job.emit({"stage": "WORKFLOW_STEP", "workflow_reused": ["scene"]})
     else:
         if resume and "scene" in state["completed_stages"]:
             _fail("RESUME_CHECKPOINT_CORRUPT", "Committed scene directory is missing")
@@ -2844,6 +2848,7 @@ def _run_scene_job(spec, target, job, *, resume, state, commit_stage, records, p
 
     if spec["kind"] == "scene_sbas":
         from .native_sbas_workflow import NativeSBASConfig, run_native_sbas
+        job.step("input")
         exports = execution.get("exports", {})
         from isce2_s1.export import inspect_mintpy_inputs
         if inspect_mintpy_inputs(exports, cancelled=job.cancelled).get("schema_valid") is not True:
@@ -2853,6 +2858,7 @@ def _run_scene_job(spec, target, job, *, resume, state, commit_stage, records, p
         for path in (exchange, geometry, Path(exports["manifest"]).resolve(strict=True)):
             _track_scene_record(records, path, job)
         directory = target / "sbas" / "geographic_scene"
+        job.step("solve")
         if resume and directory.exists():
             stage = state["completed_stages"].get("sbas")
             if stage is None:
@@ -2864,6 +2870,8 @@ def _run_scene_job(spec, target, job, *, resume, state, commit_stage, records, p
                 _fail("RESUME_CHECKPOINT_CORRUPT", "Committed geographic scene SBAS product changed")
             _verify_sbas_resume_inputs(sbas_report, exchange, "mintpy",
                 spec["parameters"].get("correction_files", []), job)
+            job.emit({"stage": "WORKFLOW_STEP", "workflow_step": "verify",
+                      "workflow_reused": ["invert", "verify"]})
             contract_record = stage.get("contract_descriptor")
             if contract_record is not None:
                 item = _record(directory / contract_record["file"], job)
@@ -2884,6 +2892,8 @@ def _run_scene_job(spec, target, job, *, resume, state, commit_stage, records, p
                 contract_record = _persist_geometry_time_contract(directory, contract, job, resume=resume)
             commit_stage("sbas", receipt_sha256=sha256_file(directory / "run.json"),
                 data_sha256=sha256_file(directory / "native_sbas.h5"), contract_descriptor=contract_record)
+        job.emit({"stage": "WORKFLOW_CHECK",
+                  "workflow_check": {"step": "verify", "code": "PRODUCT_RECEIPT_HASHED"}})
         product = {"kind": "sbas", "directory": "sbas/geographic_scene",
             "scientific_readiness": "NOT_VALIDATED", "scientific_acceptance": False}
         if contract_record is not None:
@@ -2894,6 +2904,7 @@ def _run_scene_job(spec, target, job, *, resume, state, commit_stage, records, p
         if not isinstance(prepared, dict) or not isinstance(prepared.get("stack_path"), str):
             _fail("SCENE_PS_INPUT_MISSING", "Scene did not return a verified geographic PS stack")
         stack_manifest = Path(prepared["stack_path"]) / "stack.json"
+        job.step("input")
         stack, used = _load_ps(stack_manifest, _pipeline_config(spec["parameters"]), job,
             spec["ps_execution"], target / "ps_inputs" / "input_cache")
         records.extend(used)
@@ -2907,6 +2918,7 @@ def _run_scene_job(spec, target, job, *, resume, state, commit_stage, records, p
                     _fail("GEOMETRY_ASSET_HASH_MISMATCH", "Scene PS stack geometry differs from its exported grid")
                 asset["path_relative_to_job"] = geometry.resolve().relative_to(target.resolve()).as_posix()
                 stack.metadata["geometry_time_contract"] = contract
+        job.step("solve")
         product = _run_ps(stack, spec, target / "ps", job,
             execution=spec["ps_execution"], resume=resume)
         contract = stack.metadata.get("geometry_time_contract")
@@ -3009,6 +3021,7 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
         job.emit({"stage": "STARTING", "kind": kind})
         if kind == "sbas":
             from .native_sbas_workflow import NativeSBASConfig, run_native_sbas
+            job.step("input")
             directory = target / "sbas"
             expected_input = None
             expected_corrections = None
@@ -3033,6 +3046,7 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
                 sbas_report = verified["run"]
                 _verify_sbas_resume_inputs(sbas_report, spec["input"], spec["input_format"],
                     spec["parameters"].get("correction_files", []), job)
+                job.emit({"stage": "WORKFLOW_STEP", "workflow_reused": ["invert", "verify"]})
             else:
                 sbas_report = run_native_sbas(spec["input"], directory, config=NativeSBASConfig(**spec["parameters"]),
                     input_format=spec["input_format"], progress=lambda event: job.emit(event, component="sbas"),
@@ -3055,17 +3069,21 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
                 sbas_report.get("geometry_time_contract"), job, resume=resume)
             commit_stage("sbas", receipt_sha256=sha256_file(directory / "run.json"),
                          data_sha256=sha256_file(directory / "native_sbas.h5"))
+            job.emit({"stage": "WORKFLOW_CHECK",
+                      "workflow_check": {"step": "verify", "code": "PRODUCT_RECEIPT_HASHED"}})
             product = {"kind": "sbas", "directory": "sbas", "scientific_readiness": "NOT_VALIDATED", "scientific_acceptance": False}
             if contract_record is not None:
                 product["geometry_time_contract"] = contract_record
             products.append(product)
         elif kind == "ps":
+            job.step("input")
             if bound_input_content is not None:
                 _verify_current_prepared_input_content(spec)
             stack, records = _load_ps(spec["input"], _pipeline_config(spec["parameters"]), job,
                 spec["ps_execution"], target / "ps_inputs" / "input_cache")
             if bound_input_content is not None:
                 _verify_recorded_prepared_input_content(spec, records, job)
+            job.step("solve" if spec["ps_execution"]["mode"] == "tiled" else "select")
             product = _run_ps(stack, spec, target / "ps", job,
                 execution=spec["ps_execution"], resume=resume)
             contract_record = _persist_geometry_time_contract(target / "ps",
@@ -3073,15 +3091,20 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
             commit_stage("ps", receipt_sha256=sha256_file(target / "ps" / ("tiled_run_state.json"
                          if spec["ps_execution"]["mode"] == "tiled" else "run_state.json")),
                          data_sha256=sha256_file(target / "ps" / "result.h5"))
+            job.emit({"stage": "WORKFLOW_CHECK",
+                      "workflow_check": {"step": "solve" if spec["ps_execution"]["mode"] == "tiled" else "write",
+                                         "code": "PRODUCT_RECEIPT_HASHED"}})
             if contract_record is not None:
                 product["geometry_time_contract"] = contract_record
             products.append({**product, "directory": "ps"})
         elif kind in ("scene_sbas", "scene_ps"):
+            job.step("scene")
             _run_scene_job(spec, target, job, resume=resume, state=state, commit_stage=commit_stage,
                            records=records, products=products)
         else:
             from isce2_s1.pipeline import PairConfig
             from isce2_s1.stack import process_stack
+            job.step("safe")
             safe_root = target / "safe_stack"
             if resume and safe_root.exists():
                 manifest, safe_manifest_hash = _verify_safe_stack_checkpoint(safe_root, spec, job)
@@ -3089,6 +3112,8 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
                 if committed is not None and committed.get("manifest_sha256") != safe_manifest_hash:
                     _fail("RESUME_CHECKPOINT_CORRUPT", "committed SAFE stack manifest changed")
                 commit_stage("safe_stack", manifest_sha256=safe_manifest_hash)
+                job.emit({"stage": "WORKFLOW_STEP",
+                    "workflow_reused": ["safe", "reference", "coreg", "sar_products"]})
             else:
                 manifest = process_stack(spec["acquisitions"], spec["dem"], safe_root,
                     reference_date=spec["reference_date"], pairs=spec.get("pairs"), connections=spec.get("connections", 2),
@@ -3099,11 +3124,15 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
                     progress=lambda event: job.emit(event, component="safe"), cancelled=job.cancelled)
                 safe_manifest_hash = sha256_file(safe_root / "manifest.json")
                 commit_stage("safe_stack", manifest_sha256=safe_manifest_hash)
+            job.step("stack_verify")
             if manifest.get("status") != "COMPLETED" or set(manifest["bursts"]) != set(spec["bursts"]):
                 _fail("BURSTS_MISMATCH", "every processed burst must have exactly one explicit configuration")
             records.append(_record(safe_root / "manifest.json", job))
+            job.emit({"stage": "WORKFLOW_CHECK",
+                      "workflow_check": {"step": "stack_verify", "code": "STACK_BURSTS_MATCH"}})
             for key, settings in sorted(spec["bursts"].items(), key=lambda item: int(item[0])):
                 burst = int(key)
+                job.step(f"input:{burst}")
                 job.check()
                 if kind == "safe_sbas":
                     from isce2_s1.export import inspect_mintpy_inputs
@@ -3117,6 +3146,7 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
                         _fail("SAFE_EXPORT_INVALID", "export did not pass its structural/hash checks")
                     directory = target / "sbas" / f"burst_{burst:04d}"
                     stage_key = f"sbas:{burst}"
+                    job.step(f"solve:{burst}")
                     if resume and directory.exists():
                         stage = state["completed_stages"].get(stage_key)
                         if stage is None:
@@ -3128,6 +3158,8 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
                             _fail("RESUME_CHECKPOINT_CORRUPT", "committed native SBAS burst changed")
                         _verify_sbas_resume_inputs(sbas_report, exchange, "mintpy",
                             settings["parameters"].get("correction_files", []), job)
+                        job.emit({"stage": "WORKFLOW_STEP",
+                            "workflow_reused": [f"invert:{burst}", f"verify:{burst}"]})
                         contract_path = directory / "geometry_time_contract.json"
                         contract_record = stage.get("contract_descriptor")
                         if contract_record is not None:
@@ -3152,6 +3184,8 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
                         contract_record = _persist_geometry_time_contract(directory, contract, job, resume=resume)
                         commit_stage(stage_key, receipt_sha256=sha256_file(directory / "run.json"),
                             data_sha256=sha256_file(directory / "native_sbas.h5"), contract_descriptor=contract_record)
+                    job.emit({"stage": "WORKFLOW_CHECK",
+                        "workflow_check": {"step": f"verify:{burst}", "code": "PRODUCT_RECEIPT_HASHED"}})
                     product = {"kind": "sbas", "directory": str(directory.relative_to(target)), "burst": burst,
                         "scientific_readiness": "NOT_VALIDATED", "scientific_acceptance": False}
                     if contract_record is not None:
@@ -3205,6 +3239,7 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
                         artifacts=prepared_metadata.get("prepared_stack_artifacts", {}))
                     records.extend(used)
                     product_directory = target / "ps" / f"burst_{burst:04d}"
+                    job.step(f"solve:{burst}")
                     product = _run_ps(stack, settings, product_directory, job, burst,
                         execution=spec["ps_execution"], resume=resume)
                     contract_record = _persist_geometry_time_contract(target / "ps" / f"burst_{burst:04d}",
@@ -3214,6 +3249,8 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
                         data_sha256=sha256_file(product_directory / "result.h5"))
                     if contract_record is not None:
                         product["geometry_time_contract"] = contract_record
+                    job.emit({"stage": "WORKFLOW_CHECK",
+                        "workflow_check": {"step": f"solve:{burst}", "code": "PRODUCT_RECEIPT_HASHED"}})
                     products.append({**product, "directory": f"ps/burst_{burst:04d}", "burst": burst,
                                      "prepared_stack": str((prepared / "stack.json").relative_to(target))})
         for product in products:
@@ -3226,6 +3263,8 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
         if bound_input_content is not None:
             _verify_recorded_prepared_input_content(spec, records, job)
         _unchanged(records)
+        job.emit({"stage": "WORKFLOW_CHECK",
+                  "workflow_check": {"step": "publish", "code": "INPUTS_UNCHANGED"}})
         job.emit({"stage": "FINALIZING", "products": len(products)})
         receipt = {"schema_version": RESULT_SCHEMA_VERSION, "state": "COMPLETED", "kind": kind,
             "products": products, "elapsed_seconds": time.monotonic() - started,

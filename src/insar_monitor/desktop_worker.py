@@ -13,6 +13,7 @@ import time
 import traceback
 
 from .desktop_jobs import FileLease, atomic_json, read_json, utc_now
+from .desktop_progress import DesktopProgress
 from .path_safety import is_junction
 
 
@@ -28,6 +29,8 @@ def main(argv=None):
         parser.error("invalid worker handshake/deadline")
     directory = args.job_directory.resolve(strict=True)
     last_write = [0.0]
+    tracker = None
+    attempt_identity = {}
     parent_lost, finished = threading.Event(), threading.Event()
     lease = FileLease(directory / "worker.lock")
     try:
@@ -69,11 +72,17 @@ def main(argv=None):
         if not isinstance(event, dict):
             raise ValueError("Progress event must be a JSON object")
         now = time.monotonic()
+        workflow = tracker.update(event) if tracker is not None else None
         if now-last_write[0] >= 0.1 or event.get("stage") != "INVERTING":
-            atomic_json(directory / "progress.json", {**event, "updated_utc": utc_now()})
+            snapshot = {**event, **attempt_identity, "workflow": workflow, "updated_utc": utc_now()}
+            if attempt_identity:
+                attempt_dir = directory / "attempts" / f"{attempt_identity['attempt']:04d}"
+                atomic_json(attempt_dir / "progress.json", snapshot)
+            atomic_json(directory / "progress.json", snapshot)
             last_write[0] = now
     try:
         record = read_json(directory / "job.json")
+        attempt_identity.update(job_id=record["id"], attempt=record["attempt"])
         if record.get("launch_token") != args.launch_token or record.get("state") not in ("RUNNING", "CANCELLING"):
             raise ValueError("Worker does not match its queue launch record")
         atomic_json(directory / "worker.json", {"pid": os.getpid(), "parent_pid": os.getppid(),
@@ -90,6 +99,8 @@ def main(argv=None):
         if cancelled():
             raise InterruptedError("Processing cancelled before launch")
         specification = read_json(directory / "request.json")
+        tracker = DesktopProgress(specification)
+        progress({"stage": "WORKFLOW_STEP", "workflow_step": "prepare"})
         kind = specification["kind"]
         if kind == "asf_stack":
             if (specification.get("schema_version") != "insar-desktop-asf-stack-job/1"
@@ -132,13 +143,14 @@ def main(argv=None):
             if cancelled():
                 raise InterruptedError("ASF stack cancelled before the first request")
             progress({"stage": "ASF_ASSET_TRANSFER_AND_OFFLINE_SAFE_ASSEMBLY",
-                      "fraction": None, "epoch_count": len(prepared.epochs)})
+                      "workflow_step": "transfer", "fraction": None, "epoch_count": len(prepared.epochs)})
             report = assemble_multiburst_stack(
                 specification["plan"], specification["stack_index"], stack_output, report_path,
                 confirm_download=True, resume=args.resume, retry_partial=args.resume,
                 keep_files=specification["keep_files"], settings=settings, cancelled=cancelled)
             if cancelled():
                 raise InterruptedError("ASF stack cancelled before completion publication")
+            progress({"stage": "WORKFLOW_STEP", "workflow_step": "publish"})
             descriptor = {"filename": report_path.name,
                 "report_sha256": hashlib.sha256(report_path.read_bytes()).hexdigest(),
                 "status": report["status"], "epoch_count": report["epoch_count"]}
@@ -170,12 +182,14 @@ def main(argv=None):
             if cancelled():
                 raise InterruptedError("ASF burst download cancelled before the first request")
             progress({"stage": "ASF_SINGLE_BURST_DOWNLOAD_AND_SAFE_VALIDATION", "fraction": None,
+                      "workflow_step": "transfer",
                       "scope": "ONE_BURST_ONLY_NOT_COMPLETE_EPOCH_OR_STACK"})
             report = download_burst(
                 specification["plan"], specification["stack_index"], specification["epoch_index"],
                 specification["burst_index"], output_root / "burst-download", settings=settings)
             if cancelled():
                 raise InterruptedError("ASF burst download cancelled before completion publication")
+            progress({"stage": "WORKFLOW_STEP", "workflow_step": "publish"})
             atomic_json(report_path, report)
             descriptor = {"filename": report_path.name,
                 "report_sha256": hashlib.sha256(report_path.read_bytes()).hexdigest(),
@@ -202,7 +216,7 @@ def main(argv=None):
             from psinsar.io import read_result as _read_ps_result
             from psinsar.validation import compare_results as _compare_ps_results
             from .processing.native_sbas_workflow import verify_native_sbas_output as _verify_sbas
-            progress({"stage": "VERIFYING_SELECTED_PRODUCTS", "fraction": 0.1})
+            progress({"stage": "WORKFLOW_STEP", "workflow_step": "compare"})
             from .desktop_comparison import run_desktop_comparison
             threading.Thread(target=watch_parent, name="desktop-parent-watch", daemon=True).start()
             if cancelled():
@@ -210,6 +224,7 @@ def main(argv=None):
             comparison = run_desktop_comparison(directory, specification)
             if cancelled():
                 raise InterruptedError("Comparison cancelled before report publication")
+            progress({"stage": "WORKFLOW_STEP", "workflow_step": "publish"})
             result = {"schema_version": "insar-native-job-result/1", "state": "COMPLETED",
                 "kind": "comparison", "scientific_readiness": "NOT_VALIDATED",
                 "scientific_acceptance": False, "products": [], "comparison_report": comparison}
@@ -246,6 +261,7 @@ def main(argv=None):
         if specification.get("auto_fetch_precise_orbits") is True:
             from .automatic_inputs import prepare_native_job_inputs
             print("Resolving explicitly requested ESA POEORB inputs", flush=True)
+            progress({"stage": "WORKFLOW_STEP", "workflow_step": "orbits"})
             specification, orbit_manifest = prepare_native_job_inputs(
                 specification, directory / "auxiliary", confirmed=True,
                 progress=progress, cancelled=cancelled)

@@ -1,0 +1,184 @@
+"""Attempt-local presentation of actual desktop engine events.
+
+Stage weights are equal. Unknown intra-stage work is reported as a lower bound,
+never as elapsed-time progress. A completed receipt is required for 100%.
+"""
+from __future__ import annotations
+
+import math
+
+
+def _fraction(value):
+    if type(value) in (int, float) and math.isfinite(value) and 0 <= value <= 1:
+        return float(value)
+    return None
+
+
+def operation_fraction(event):
+    """Accept only valid counters or an explicit engine fraction."""
+    for unit in ("bytes", "pixels", "points", "epochs", "tiles", "rows", "windows",
+                 "files", "ifgrams", "pulses", "acquisitions", "products"):
+        done, total = event.get("completed_" + unit), event.get("total_" + unit)
+        if type(done) in (int, float) and type(total) in (int, float) and 0 <= done <= total and total > 0:
+            value = _fraction(done / total)
+            if value is not None:
+                return value
+    return _fraction(event.get("fraction"))
+
+
+def stage_plan(spec):
+    """Ordered operations supported by this request and its execution mode."""
+    kind = spec.get("kind")
+    steps = ["prepare"]
+    if spec.get("auto_fetch_precise_orbits") is True:
+        steps.append("orbits")
+    if kind in ("safe_ps", "safe_sbas"):
+        steps += ["safe", "reference", "coreg"]
+        steps.append("sar_products")
+        steps.append("stack_verify")
+        for burst in sorted(spec.get("bursts") or {}, key=int):
+            steps.append("input:" + str(burst))
+            steps += (["invert:" + str(burst), "verify:" + str(burst)] if kind == "safe_sbas"
+                      else ["solve:" + str(burst)])
+    elif kind in ("scene_ps", "scene_sbas"):
+        steps += ["scene", "input"]
+        steps += ["solve"] if kind == "scene_ps" else ["invert", "verify"]
+    elif kind == "ps":
+        steps.append("input")
+        steps += (["solve"] if (spec.get("ps_execution") or {}).get("mode") == "tiled"
+                  else ["select", "unwrap", "estimate", "write"])
+    elif kind == "sbas":
+        steps += ["input", "invert", "verify"]
+    elif kind in ("asf_stack", "asf_burst"):
+        steps.append("transfer")
+    elif kind == "comparison":
+        steps.append("compare")
+    return steps + ["publish"]
+
+
+class DesktopProgress:
+    """Track one attempt. Transitions follow engine boundaries and emitted events."""
+
+    def __init__(self, specification):
+        self.kind = specification.get("kind")
+        self.steps = stage_plan(specification)
+        self.index = 0
+        self.fraction = None
+        self.floor = 0.0
+        self.operation = None
+        self.operation_fraction = None
+        self.reused = set()
+        self.checks = {}
+
+    def snapshot(self, state=None, error=None):
+        done = state == "COMPLETED"
+        stopped = state in {"FAILED", "CANCELLED", "INTERRUPTED"}
+        pending = state == "QUEUED"
+        steps = []
+        for i, name in enumerate(self.steps):
+            status = ("done" if done or (not pending and i < self.index) else
+                      "pending" if pending or i > self.index else
+                      "failed" if state == "FAILED" else
+                      "stopped" if stopped else "active")
+            if stopped and i > self.index:
+                status = "blocked" if state == "FAILED" else "pending"
+            steps.append({"id": name, "state": status, "reused": name in self.reused,
+                          "checks": list(self.checks.get(name, [])),
+                          "fraction": 1.0 if status == "done" else
+                          self.fraction if i == self.index and not pending else None})
+        known = 1.0 if done else 0.0 if pending else self.fraction
+        lower = 1.0 if done else (0 if pending else self.index + self.floor) / len(self.steps)
+        return {"steps": steps, "overall_fraction": lower,
+                "overall_exact": done or pending or known is not None,
+                "completed_steps": sum(s["state"] == "done" for s in steps),
+                "total_steps": len(steps), "operation": self.operation,
+                "operation_fraction": self.operation_fraction,
+                "current_step": self.steps[self.index], "error": error if stopped else None}
+
+    def update(self, event):
+        stage = str(event.get("stage") or "")
+        target = event.get("workflow_step")
+        if stage == "FINALIZING":
+            target = "publish"
+        if self.kind == "sbas" or (self.kind == "scene_sbas" and event.get("component") == "sbas"):
+            target = {"VALIDATING_INPUT": "input", "INVERTING": "invert",
+                      "VERIFYING_OUTPUT": "verify"}.get(stage, target)
+        if self.kind == "safe_sbas" and event.get("component") == "sbas":
+            burst = event.get("burst")
+            if burst is not None:
+                target = {"INVERTING": f"invert:{burst}", "VERIFYING_OUTPUT": f"verify:{burst}"}.get(stage, target)
+        for name in event.get("workflow_reused", ()):
+            if name in self.steps:
+                self.reused.add(name)
+        check = event.get("workflow_check")
+        if isinstance(check, dict) and check.get("step") in self.steps:
+            self.checks.setdefault(check["step"], []).append({"code": check["code"], "state": "passed"})
+        if self.kind == "ps" and "select" in self.steps:
+            target = {"selection_start": "select", "selection_resumed": "select",
+                      "unwrap_start": "unwrap", "unwrap_resumed": "unwrap",
+                      "estimation_start": "estimate", "output_start": "write",
+                      "complete": "write", "resumed_completed": "write"}.get(stage, target)
+        if self.kind in ("safe_ps", "safe_sbas") and event.get("component") == "safe":
+            target = {"common_reference": "reference", "coregister_acquisition": "coreg",
+                      "ps_amplitude_dispersion": "sar_products",
+                      "stack_interferogram": "sar_products", "temporal_closure": "sar_products",
+                      "hdf5_export": "sar_products"}.get(stage, target)
+        if target in self.steps:
+            index = self.steps.index(target)
+            if index > self.index:
+                self.index, self.fraction = index, None
+                self.floor = 0.0
+                self.operation, self.operation_fraction = None, None
+        step = self.steps[self.index]
+        local = operation_fraction(event)
+        fraction = None
+        if (step == "invert" or step.startswith("invert:")) and stage == "INVERTING":
+            fraction = local
+        elif step == "coreg" and stage == "coregister_acquisition":
+            index, total = event.get("index"), event.get("total")
+            if type(index) is int and type(total) is int and 0 <= index <= total and total > 0:
+                fraction = index / total
+        elif step == "sar_products" and event.get("component") == "safe" and "total_products" in event:
+            fraction = local
+        elif step == "solve" and self.kind == "ps" and event.get("component") == "ps":
+            # Tiled callbacks report a fraction across the complete solve.
+            fraction = local
+        elif step in ("select", "unwrap", "estimate", "write") and stage in (
+                "selection_start", "selection_resumed", "unwrap_start", "unwrap_resumed",
+                "estimation_start", "output_start", "complete", "resumed_completed"):
+            fraction = local
+        if fraction is not None:
+            self.floor = max(self.floor, fraction)
+            self.fraction = self.floor
+        elif stage not in {"WORKFLOW_STEP", "WORKFLOW_CHECK"}:
+            # A sub-operation's fraction cannot stand for the whole stage.
+            self.fraction = None
+        if stage not in {"WORKFLOW_STEP", "WORKFLOW_CHECK"}:
+            self.operation = stage or None
+            self.operation_fraction = local if self.operation else None
+        return self.snapshot()
+
+    def pending(self):
+        return self.snapshot("QUEUED")
+
+
+def reconcile_workflow(workflow, state, error=None):
+    """Apply the queue's authoritative terminal state to a saved snapshot."""
+    if not workflow:
+        return workflow
+    result = {**workflow, "steps": [dict(step) for step in workflow["steps"]]}
+    if state == "COMPLETED":
+        for step in result["steps"]:
+            step.update(state="done", fraction=1.0)
+        result.update(overall_fraction=1.0, overall_exact=True,
+                      completed_steps=len(result["steps"]), operation=None, operation_fraction=None)
+    elif state in {"FAILED", "CANCELLED", "INTERRUPTED"}:
+        found = False
+        for step in result["steps"]:
+            if step["state"] == "active":
+                step["state"] = "failed" if state == "FAILED" else "stopped"
+                found = True
+            elif found and state == "FAILED":
+                step["state"] = "blocked"
+        result["error"] = error
+    return result

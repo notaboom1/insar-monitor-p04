@@ -780,6 +780,21 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
     def jobs():
         return {"jobs": queue.list(), "queue_status": queue.health()}
 
+    @app.post("/api/workflow-plan")
+    def workflow_plan(body: dict):
+        from .desktop_progress import DesktopProgress
+        if (set(body) != {"kind", "tiled", "auto_orbits", "bursts"}
+                or body["kind"] not in {"ps", "sbas", "safe_ps", "safe_sbas", "scene_ps", "scene_sbas"}
+                or type(body["tiled"]) is not bool or type(body["auto_orbits"]) is not bool
+                or not isinstance(body["bursts"], list) or len(body["bursts"]) > 256
+                or any(type(i) is not int or i < 0 for i in body["bursts"])
+                or len(set(body["bursts"])) != len(body["bursts"])):
+            raise ValueError("Invalid draft workflow description")
+        spec = {"kind": body["kind"], "ps_execution": {"mode": "tiled" if body["tiled"] else "standard"},
+                "auto_fetch_precise_orbits": body["auto_orbits"],
+                "bursts": {str(i): {} for i in body["bursts"]}}
+        return DesktopProgress(spec).pending()
+
     @app.post("/api/jobs", status_code=201)
     def submit(body: dict):
         allowed = {"specification", "label", "project_id", "project_revision", "decision_provenance"}
@@ -830,6 +845,14 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
     @app.get("/api/jobs/{job_id}")
     def job(job_id: str):
         return get_job(job_id)
+
+    @app.get("/api/jobs/{job_id}/configuration")
+    def job_configuration(job_id: str):
+        record = get_job(job_id)
+        if record["kind"] not in {"ps", "sbas", "safe_ps", "safe_sbas", "scene_ps", "scene_sbas"}:
+            raise HTTPException(409, "This job has no InSAR processing configuration")
+        return {"specification": queue.request(job_id), "sha256": record["request_sha256"],
+                "decision_provenance": record.get("decision_provenance")}
 
     @app.get("/api/asf-stacks/{job_id}/report")
     def asf_stack_report(job_id: str):
