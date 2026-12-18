@@ -132,6 +132,19 @@ def summarise_stacks(products: list[Scene]) -> list[dict[str, Any]]:
     return result
 
 
+def summarise_relative_orbits(products: list[Scene]) -> list[dict[str, Any]]:
+    """Summarise matching catalogue products without implying processing readiness."""
+    groups: dict[int, list[Scene]] = defaultdict(list)
+    for product in products:
+        groups[product.relative_orbit].append(product)
+    return [{"relative_orbit": orbit,
+             "directions": sorted({p.direction for p in group}),
+             "platforms": sorted({p.platform for p in group}),
+             "product_count": len(group),
+             "acquisition_count": len({p.acquisition_id for p in group})}
+            for orbit, group in sorted(groups.items())]
+
+
 class AsfCatalogue:
     def __init__(self, sdk: Any | None = None, *, settings: Settings | None = None,
                  http_source: AsfHttpSource | None = None, persist: bool = True):

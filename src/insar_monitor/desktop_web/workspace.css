@@ -55,9 +55,6 @@
 .active-project-title > .workspace-actionbar { display: flex; flex-flow: row nowrap; align-items: center; gap: 5px; min-width: max-content; }
 .workspace-actionbar button { flex: 0 0 auto; min-height: 32px; padding: 5px 9px; }
 .workspace-actionbar .icon-button { min-width: 34px; padding: 3px; font-size: 18px; }
-.project-stepper { display: flex; gap: 5px; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
-.project-stepper button { flex: 1 0 auto; min-height: 30px; padding: 4px 9px; }
-.project-stepper button[aria-current="step"] { color: var(--accent-soft); border-color: var(--accent); background: var(--selected); }
 
 #home {
   display: flex;
@@ -114,6 +111,46 @@
 .panel-splitter.horizontal { width: auto; min-width: 0; min-height: var(--workspace-splitter); height: var(--workspace-splitter); cursor: row-resize; }
 .panel-splitter.horizontal::before { inset: 2px 0; }
 
+.panel-height-handle {
+  display: block;
+  flex: 0 0 9px;
+  width: 100%;
+  min-width: 0;
+  min-height: 9px;
+  height: 9px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  cursor: row-resize;
+  touch-action: none;
+}
+.panel-height-handle::after {
+  display: block;
+  width: min(48px, 40%);
+  height: 3px;
+  margin: auto;
+  border-radius: 3px;
+  background: var(--border);
+  content: "";
+}
+.panel-height-handle:hover::after, .panel-height-handle:focus-visible::after { background: var(--accent); }
+.asf-side-panel:not([open]) > .panel-height-handle { display: none; }
+.result-inspector > details:not([open]) + .panel-height-handle { display: none; }
+.height-adjusted { box-sizing: border-box; }
+.asf-panel-body.height-adjusted { height: var(--panel-height); max-height: none; }
+.map-column .geo-map.height-adjusted { flex: 0 0 var(--panel-height); height: var(--panel-height); }
+.selected-point-card.height-adjusted, .series-card.height-adjusted,
+.result-inspector > details.height-adjusted { height: var(--panel-height); min-height: 60px; overflow: auto; }
+.result-inspector > details.height-adjusted { max-height: none; }
+.result-inspector > details:not([open]).height-adjusted { height: auto; }
+#compose-panel.height-adjusted, #jobs-panel.height-adjusted, #viewer-panel.height-adjusted {
+  align-self: start;
+  height: var(--panel-height);
+  max-height: 100%;
+}
+#compose-panel > .panel-height-handle { position: sticky; bottom: 0; background: var(--surface); }
+
 .asf-stack-panel {
   display: flex;
   flex: 1 1 auto;
@@ -153,7 +190,6 @@
 .asf-panel-body .catalogue-results { margin: 0; padding: 0; border: 0; }
 .asf-panel-body pre, .asf-panel-body textarea { max-width: 100%; }
 .map-tool-label { display: none; }
-#map-tool-pan, #map-tool-rectangle, #map-tool-points, #map-finish-polygon:disabled { display: none; }
 .map-tools { flex: 0 0 auto; min-width: 0; gap: 4px; }
 .map-basemap-toggle { min-width: 0; flex-wrap: wrap; }
 .map-tools .map-basemap-toggle .map-tool { width: auto; height: 30px; padding: 4px 7px; white-space: normal; }
@@ -293,8 +329,7 @@ body:has(#home[data-workspace-stage="method"]) #workspace-left-toggle { display:
 .workspace.focus-layout.workflow-results #workspace-right-splitter, .workspace.focus-layout.workflow-results #workspace-bottom-splitter { display: none !important; }
 .workspace.focus-layout.workflow-results { grid-template-columns: 0 minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .workspace.focus-layout.workflow-results #viewer-panel { grid-area: 1 / 1 / 2 / 3; }
-.app-shell.focus-layout { grid-template-columns: minmax(0, 1fr); }
-.app-shell.focus-layout > .sidebar { display: none; }
+.app-shell.focus-layout { grid-template-columns: var(--workspace-nav-width) minmax(0, 1fr); }
 
 body:not(:has(#active-project-header:not([hidden]))) #home { height: auto; overflow: auto; }
 
@@ -338,7 +373,6 @@ body:not(:has(#active-project-header:not([hidden]))) #home { height: auto; overf
   .workspace-actionbar { flex: 1 1 100%; justify-content: flex-end; }
   .workspace-actionbar #workspace-left-toggle,
   .workspace-actionbar #workspace-right-toggle { display: none; }
-  .project-stepper button { font-size: 10px; }
   #home { padding: 5px; }
   .workspace { grid-template-columns: minmax(0, 1fr); }
   .workspace:not(.workflow-results) #workspace-stage-splitter { display: none; }

@@ -8,7 +8,7 @@ import threading
 from ctypes import wintypes
 
 
-_TARGETS = {"earthdata": "SARVEX/InSAR Desktop/Earthdata", "arcgis": "SARVEX/InSAR Desktop/ArcGIS Basemap"}
+_TARGETS = {"earthdata": "SARVEX/InSAR Desktop/Earthdata"}
 _TOKEN = re.compile(r"^[^\x00\r\n\t ]{12,4096}$")
 _CRED_TYPE_GENERIC = 1
 _CRED_PERSIST_LOCAL_MACHINE = 2

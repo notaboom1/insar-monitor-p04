@@ -104,48 +104,27 @@ def test_asf_session_check_keeps_network_failure_separate_from_token_validity(mo
     assert token not in repr(result)
 
 
-def test_arcgis_metadata_and_tile_use_bearer_header(monkeypatch):
+def test_eox_tile_uses_allowlisted_layer_and_jpeg(monkeypatch):
+    from insar_monitor import desktop_imagery as imagery
     calls = []
-
-    class Client:
-        def __init__(self, **_): pass
-        def __enter__(self): return self
-        def __exit__(self, *_): return False
-        def get(self, url, **kwargs):
-            calls.append((url, kwargs))
-            size, attribution = (256, "World imagery providers") if "World_Imagery" in url else (512, "Hybrid map providers")
-            return Response(payload={"copyrightText": attribution, "tileInfo": {"rows": size}})
-        def stream(self, method, url, **kwargs):
-            calls.append((url, kwargs))
-            return StreamResponse(Response(headers={"content-type": "image/png"}))
-
-    monkeypatch.setattr(desktop_services.httpx, "Client", Client)
-    metadata = desktop_services.basemap_metadata("arcgis-test-key")
-    imagery_tile = desktop_services.basemap_tile("arcgis-test-key", "satellite", 5, 9, 13)
-    labels_tile = desktop_services.basemap_tile("arcgis-test-key", "satellite-labels", 4, 4, 4)
-
-    assert metadata["status"] == "ARCGIS_BASEMAP_AVAILABLE"
-    assert metadata["styles"]["satellite"]["attribution"] == "World imagery providers"
-    assert metadata["styles"]["satellite"]["tile_size"] == 256
-    assert metadata["styles"]["satellite-labels"]["style"] == "open/hybrid-detail"
-    assert metadata["styles"]["satellite-labels"]["tile_size"] == 512
-    assert imagery_tile == labels_tile == b"image-bytes"
-    assert all("arcgis-test-key" not in url for url, _ in calls)
-    assert all(kwargs["headers"]["Authorization"] == "Bearer arcgis-test-key" for _, kwargs in calls)
-    assert calls[0][1]["params"] == {"f": "json"}
-    assert any("World_Imagery/MapServer/tile/5/9/13" in url for url, _ in calls)
-    assert any("open/hybrid-detail/static/tile/4/4/4" in url for url, _ in calls)
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, headers={"content-type": "image/jpeg"}, content=b"\xff\xd8\xfffixture")
+    imagery.imagery_tile.cache_clear()
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        monkeypatch.setattr(imagery, "_client", lambda: client)
+        assert imagery.imagery_tile(2025, 4, 4, 4) == b"\xff\xd8\xfffixture"
+        assert imagery.imagery_tile(2025, 4, 4, 4) == b"\xff\xd8\xfffixture"
+    imagery.imagery_tile.cache_clear()
+    assert len(calls) == 1
+    assert "/s2cloudless-2025_3857/default/g/4/4/4.jpg" in str(calls[0].url)
+    assert "authorization" not in calls[0].headers
 
 
-def test_arcgis_tile_bounds_are_checked_before_network():
+@pytest.mark.parametrize("coordinates", [(2016, 3, 2, 1), (2024, 3, 2, 1), (2025, 15, 0, 0),
+                                         (2025, 3, 8, 0), (2025, 3, 0, -1)])
+def test_eox_tile_rejects_invalid_coordinates(coordinates):
+    from insar_monitor.desktop_imagery import imagery_tile
     with pytest.raises(desktop_services.UpstreamServiceError) as error:
-        desktop_services.basemap_tile("arcgis-test-key", "satellite-labels", 3, 8, 0)
+        imagery_tile(*coordinates)
     assert error.value.status_code == 400
-    assert error.value.code == "TILE_COORDINATE_INVALID"
-
-
-def test_arcgis_tile_style_is_allowlisted_before_network():
-    with pytest.raises(desktop_services.UpstreamServiceError) as error:
-        desktop_services.basemap_tile("arcgis-test-key", "https://attacker.invalid", 3, 2, 1)
-    assert error.value.status_code == 400
-    assert error.value.code == "BASEMAP_STYLE_INVALID"

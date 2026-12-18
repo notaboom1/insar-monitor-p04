@@ -485,12 +485,17 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
             record['coregistered'][date]={'manifest':str((pair_dir/'manifest.json').relative_to(root)),
                                          'esd':result['esd']}
             write_json(root/'manifest.json',record)
+        completed_products=0
+        total_products=len(bursts)*(len(edges)+int(not ps_only)+int(export_mintpy)+int(export_ps_candidates))
+        def product_progress(stage, **fields):
+            emit({'stage':stage,'completed_products':completed_products,
+                  'total_products':total_products,**fields})
         for rb in bursts:
             burst_record=[]
             geometry={key:str(reference_dirs[rb.index]/(key+'.npy')) for key in GEOMETRY_KEYS if key!='bperp'}
             ps_amplitude=None
             if export_ps_candidates:
-                emit({'stage':'ps_amplitude_dispersion','burst':rb.index})
+                product_progress('ps_amplitude_dispersion',burst=rb.index)
                 source_by_date={date:epoch_sources[date][rb.index] for date in dates}
                 ps_amplitude=_write_ps_amplitude_dispersion(source_by_date,dates,
                     root/'ps_candidates'/f'burst_{rb.index:04d}',config.looks,
@@ -500,9 +505,10 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
                     key:str(Path(value).relative_to(root)) for key,value in ps_amplitude.items()}
                 record.setdefault('ps_candidate_grid_contracts',{})[str(rb.index)]=str(
                     (root/'ps_candidates'/f'burst_{rb.index:04d}'/'grid.json').relative_to(root))
+                completed_products+=1
             product_paths=[]
             for first,second in edges:
-                emit({'stage':'stack_interferogram','burst':rb.index,'pair':[first,second]})
+                product_progress('stack_interferogram',burst=rb.index,pair=[first,second])
                 edge_dir=root/'bursts'/f'burst_{rb.index:04d}'/'pairs'/f'{first}_{second}'
                 _form_edge(epoch_sources[first][rb.index],epoch_sources[second][rb.index],geometry,
                            edge_dir/'full',config,cancelled=deadline)
@@ -510,14 +516,17 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
                 product_paths.append(products['paths'])
                 burst_record.append({'pair':[first,second], 'products':{**products,'paths':{
                     key:str(Path(value).relative_to(root)) for key,value in products['paths'].items()}}})
+                completed_products+=1
             record['bursts'][str(rb.index)]=burst_record
             if not ps_only:
+                product_progress('temporal_closure',burst=rb.index)
                 record['temporal_closure'][str(rb.index)]=build_closure_products(
                     root/'bursts'/f'burst_{rb.index:04d}'/'closure',dates,edges,product_paths,
                     tile_rows=config.tile_rows,cancelled=deadline)
+                completed_products+=1
             if export_mintpy:
                 from .export import write_mintpy_inputs_streaming
-                emit({'stage':'hdf5_export','burst':rb.index})
+                product_progress('hdf5_export',burst=rb.index)
                 # Geometry has the same pixel coordinates for every edge.
                 # Rebuild looked geometry using reference validity, not an
                 # arbitrary first edge's possibly narrower overlap mask.
@@ -567,7 +576,9 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
                     geometry_contract=geometry_contract,cancelled=deadline)
                 record['exports'][str(rb.index)]={key:str(Path(value).relative_to(root)) for key,value in bundle.items()}
                 close_memmaps(geo)
+                completed_products+=1
             write_json(root/'manifest.json',record)
+        emit({'stage':'safe_stack_verify'})
         assert_inputs_unchanged(record['inputs'])
         record['artifacts']={p.relative_to(root).as_posix():{'sha256':sha256_file(p,cancelled=deadline),'bytes':p.stat().st_size}
                              for p in sorted(root.rglob('*')) if p.is_file() and p != root/'manifest.json'

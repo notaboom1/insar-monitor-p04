@@ -255,7 +255,7 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
     from .credential_store import CredentialVault, validate_secret
     credentials = CredentialVault()
     credential_checks = {"earthdata": None, "earthdata_asf": None,
-                         "earthdata_asf_status": "NOT_CHECKED", "basemap": None}
+                         "earthdata_asf_status": "NOT_CHECKED"}
     queue.credential_provider = lambda: credentials.get("earthdata")
     verified_cache = {}
     cache_lock = threading.Lock()
@@ -377,7 +377,6 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
     @app.get("/api/settings/credentials")
     def credential_status():
         earthdata = credentials.status("earthdata")
-        basemap = credentials.status("arcgis")
         from .multiburst_runner import asf_runtime_status
         assembler = asf_runtime_status()
         return {"earthdata": {**earthdata, "last_successful_check_utc": credential_checks["earthdata"],
@@ -386,7 +385,6 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                 "asf_components": {"downloader": {"available": True,
                     "status": "BUNDLED_BURST_DOWNLOADER"},
                     "single_burst_safe": _asf_single_burst_io_status(), "assembler": assembler},
-                "basemap": {**basemap, "last_successful_check_utc": credential_checks["basemap"]},
                 "browser_oauth": {"available": False,
                     "reason": "Earthdata application client registration and redirect URI are not configured in this build."}}
 
@@ -449,72 +447,37 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         credential_checks["earthdata_asf_status"] = "NOT_CHECKED"
         return {"status": "DISCONNECTED", "credential": credentials.status("earthdata")}
 
-    @app.post("/api/settings/basemap/connect")
-    def connect_basemap(body: dict):
-        if set(body) != {"key", "persistence"} or body.get("persistence") not in {"session", "computer"}:
-            raise ValueError("Supply an ArcGIS API key and choose session-only or protected computer storage")
-        key = validate_secret(body["key"])
-        from .desktop_services import UpstreamServiceError, basemap_metadata
+    @app.get("/api/basemap/tile/{year}/{level}/{row}/{column}")
+    def basemap_tile(year: int, level: int, row: int, column: int):
+        from .desktop_services import UpstreamServiceError
+        from .desktop_imagery import imagery_tile
         try:
-            result = basemap_metadata(key)
-            credentials.set("arcgis", key, persist=body["persistence"] == "computer")
-        except UpstreamServiceError as exc:
-            raise HTTPException(exc.status_code, {"code": exc.code, "message": str(exc)}) from exc
-        except RuntimeError as exc:
-            raise HTTPException(501, str(exc)) from exc
-        except OSError as exc:
-            raise HTTPException(503, "Windows Credential Manager could not save this credential") from exc
-        credential_checks["basemap"] = utc_now()
-        return {"status": result["status"], "credential": credentials.status("arcgis"),
-                "styles": result["styles"]}
-
-    @app.post("/api/settings/basemap/disconnect")
-    def disconnect_basemap():
-        try:
-            credentials.delete("arcgis")
-        except OSError as exc:
-            raise HTTPException(503, "Windows Credential Manager could not remove this credential") from exc
-        credential_checks["basemap"] = None
-        return {"status": "DISCONNECTED", "credential": credentials.status("arcgis")}
-
-    @app.get("/api/basemap/status")
-    def basemap_status():
-        return {"credential": credentials.status("arcgis"), "last_successful_check_utc": credential_checks["basemap"]}
-
-    @app.get("/api/basemap/metadata")
-    def basemap_style_metadata():
-        key = credentials.get("arcgis")
-        if not key:
-            raise HTTPException(409, "Configure an ArcGIS Location Platform key in Settings first")
-        from .desktop_services import UpstreamServiceError, basemap_metadata
-        try:
-            result = basemap_metadata(key)
-        except UpstreamServiceError as exc:
-            raise HTTPException(exc.status_code, {"code": exc.code, "message": str(exc)}) from exc
-        return result
-
-    @app.get("/api/basemap/tile/{style}/{level}/{row}/{column}")
-    def basemap_tile(style: str, level: int, row: int, column: int):
-        key = credentials.get("arcgis")
-        if not key:
-            raise HTTPException(409, "ArcGIS satellite basemap is not configured")
-        from .desktop_services import UpstreamServiceError, basemap_tile as fetch_tile
-        try:
-            payload = fetch_tile(key, style, level, row, column)
+            payload = imagery_tile(year, level, row, column)
         except UpstreamServiceError as exc:
             raise HTTPException(exc.status_code, {"code": exc.code, "message": str(exc)}) from exc
         from fastapi.responses import Response
-        return Response(payload, media_type="image/png")
+        return Response(payload, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
+
+    def desktop_examples():
+        from .resources import fernandina_fixture_directory
+        example = fernandina_fixture_directory() / "crop.h5"
+        return [{"id": "fernandina", "label": "Fernandina · справжні дані", "input": str(example.resolve()),
+                 "input_format": "native", "reference_pixel": [16, 16], "reference_epoch": "2014-12-13",
+                 "uncertainty_mode": "residual_iid", "coherence_min": .3}]
+
+    @app.get("/api/desktop-status")
+    def desktop_status():
+        # The full capabilities endpoint fingerprints the processing engines.
+        # The workspace can start before that expensive inspection is requested.
+        from .multiburst_runner import asf_runtime_status
+        return {"jobs_directory": str(queue.root), "queue_status": queue.health(),
+                "examples": desktop_examples(), "asf_stack_assembly": {"runtime": asf_runtime_status()}}
 
     @app.get("/api/capabilities")
     def capabilities():
         from isce2_s1._native import backend_info
         from psinsar.native import native_status
-        from .resources import fernandina_fixture_directory
-        example = fernandina_fixture_directory() / "crop.h5"
-        examples = [{"id": "fernandina", "label": "Fernandina · справжні дані", "input": str(example.resolve()),
-                     "input_format": "native", "reference_pixel": [16, 16], "reference_epoch": "2014-12-13",
-                     "uncertainty_mode": "residual_iid", "coherence_min": .3}]
+        examples = desktop_examples()
         from .processing.native_sbas_workflow import ENGINE_VERSION
         from .processing.isce2_scene_embedded import installed_scene_build_digest
         from .multiburst_runner import asf_runtime_status
@@ -554,7 +517,7 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                 break
             try:
                 is_directory = entry.is_dir()
-                if is_directory or entry.suffix.lower() in (".h5", ".hdf5", ".npz", ".json", ".npy", ".tif", ".tiff", ".eof", ".zip", ".safe", ".mat"):
+                if is_directory or entry.suffix.lower() in (".h5", ".hdf5", ".npz", ".json", ".geojson", ".mbtiles", ".npy", ".tif", ".tiff", ".eof", ".zip", ".safe", ".mat"):
                     entries.append({"name": entry.name, "path": str(entry), "directory": is_directory,
                                     "bytes": None if is_directory else entry.stat().st_size})
             except OSError:
@@ -614,6 +577,27 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
             return {"results": lookup_places(body["query"]), "provider": "OpenStreetMap Nominatim"}
         except GeocodingUnavailable as exc:
             raise HTTPException(503, str(exc)) from exc
+
+    @app.post("/api/asf-stacks/orbits")
+    def discover_asf_orbits(body: dict):
+        if set(body) != {"query"} or not isinstance(body.get("query"), dict):
+            raise ValueError("Supply one ASF burst catalogue query")
+        from .catalogue import AsfCatalogue, CatalogueUnavailable, summarise_relative_orbits
+        from .models import SearchRequest
+        try:
+            query = SearchRequest.model_validate(body["query"])
+            if query.relative_orbit is not None:
+                raise ValueError("Orbit discovery requires a query without a relative orbit")
+            discovery = AsfCatalogue(persist=False).search(query, bursts=True)
+        except CatalogueUnavailable as exc:
+            raise HTTPException(503, "Каталог ASF недоступний. Спробуйте пізніше.") from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        usable = discovery.catalogue_complete and discovery.metadata_valid
+        return {"orbits": summarise_relative_orbits(discovery.products) if usable else [],
+                "catalogue_complete": discovery.catalogue_complete,
+                "metadata_valid": discovery.metadata_valid,
+                "rejected_count": len(discovery.rejected), "product_count": len(discovery.products)}
 
     @app.post("/api/asf-stacks/search")
     def search_asf_stack(body: dict):
@@ -1160,7 +1144,14 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                     "velocity_mm_year": float(handle["velocity_mm_year"][point_index]),
                     "velocity_std_mm_year": float(handle["velocity_std_mm_year"][point_index])}
                 payload["metrics"] = {key: float(handle[key][point_index]) if key in handle else None
-                    for key in ("temporal_coherence", "dem_error_m", "residual_rms_rad", "selection_coherence")}
+                    for key in ("temporal_coherence", "dem_error_m", "dem_error_std_m",
+                                "residual_rms_rad", "selection_coherence", "amplitude_dispersion")}
+                if "lonlat_deg" in handle:
+                    payload["lonlat_deg"] = handle["lonlat_deg"][point_index]
+                if "reference_point_ids" in handle:
+                    payload["reference_point_id"] = str(int(handle["reference_point_ids"][point_index]))
+                if "component_labels" in handle:
+                    payload["component_label"] = int(handle["component_labels"][point_index])
         payload["scientific_readiness"] = "NOT_VALIDATED"
         unchanged_product(selected, directory, path, identity)
         unchanged_contract(contract_identity)

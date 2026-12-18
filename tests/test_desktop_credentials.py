@@ -1,5 +1,7 @@
 from insar_monitor.credential_store import CredentialVault, validate_secret
 
+import pytest
+
 
 class MemoryStore:
     def __init__(self):
@@ -25,11 +27,11 @@ def test_vault_keeps_session_credentials_out_of_persistent_store(monkeypatch):
     assert vault.status("earthdata")["session_only"] is True
     assert store.values == {}
 
-    vault.set("arcgis", "arcgis-protected-api-key", persist=True)
-    assert vault.get("arcgis") == "arcgis-protected-api-key"
-    assert vault.status("arcgis")["persistent"] is True
-    vault.delete("arcgis")
-    assert vault.get("arcgis") is None
+    vault.set("earthdata", "earthdata-protected-token", persist=True)
+    assert vault.get("earthdata") == "earthdata-protected-token"
+    assert vault.status("earthdata")["persistent"] is True
+    vault.delete("earthdata")
+    assert vault.get("earthdata") is None
 
 
 def test_validate_secret_rejects_short_or_whitespace_values():

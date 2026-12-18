@@ -86,8 +86,10 @@ def test_sarvex_project_workspace_contract():
         assert f'id="asf-{heading}-heading"' in index
     assert index.count('class="asf-side-panel"') == 6
     assert 'asfPanels:' in workspace and 'setAsfPanels(savedPanels)' in workspace
-    for stage in ("data", "method", "processing", "results"):
+    for stage in ("data", "processing", "results"):
         assert f'data-project-stage="{stage}"' in index
+    assert 'data-project-stage="method"' not in index
+    assert "if(stage==='method')stage='processing'" in workflow
     for splitter in ("workspace-stage-splitter", "workspace-data-splitter",
                      "workspace-right-splitter", "workspace-bottom-splitter"):
         assert f'id="{splitter}"' in index
@@ -121,9 +123,11 @@ def test_map_controls_hide_idle_status_and_explain_scale_and_fallbacks():
     assert 'id="asf-map-scale"' in index and 'id="result-map-scale"' in index
     assert 'id="asf-map-status" class="map-live-status" aria-live="polite" role="status" hidden' in index
     assert 'id="result-map-status" class="result-map-status" role="status" hidden' in index
-    assert "[data-aoi],[data-vertex],[data-point-index],.product-footprint" in map_js
+    assert 'id="map-tool-rectangle"' in index and 'id="map-tool-polygon"' not in index
+    assert "window.sarvexMapIsRectangle=isRectangle" in map_js
+    assert "map.setPointerCapture(event.pointerId)" in map_js
     assert "setStatus(tool ===" not in map_js and "setStatus(`${label}" not in result_map
-    assert "Satellite imagery is not configured" in map_js and "Satellite imagery is not configured" in result_map
+    assert "Basemap unavailable" in map_js and "Basemap unavailable" in result_map
     assert "map-scale-line" in style and "result-map-scale" in workflow_style
     assert '[data-workflow-screen="results"]' in workflow and 'Map and analysis' not in workflow
 

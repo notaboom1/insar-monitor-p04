@@ -14,6 +14,33 @@ def local_client(tmp_path):
     return client, {"Origin": ORIGIN, "X-Insar-Request": "1"}
 
 
+def test_removed_map_provider_routes_are_unavailable(tmp_path):
+    client, headers = local_client(tmp_path)
+    with client:
+        assert client.get("/api/settings/mapbox/public-token").status_code == 404
+        assert client.post("/api/settings/mapbox/connect", headers=headers, json={}).status_code == 404
+        assert client.get("/api/settings/local-imagery").status_code == 404
+        assert "mapbox" not in client.get("/api/settings/credentials").json()
+
+
+def test_desktop_status_does_not_fingerprint_processing_engines(tmp_path, monkeypatch):
+    from insar_monitor.processing import isce2_scene_embedded
+
+    def unexpected_fingerprint():
+        raise AssertionError("Startup must not fingerprint processing engines")
+
+    monkeypatch.setattr(isce2_scene_embedded, "installed_scene_build_digest", unexpected_fingerprint)
+    client, headers = local_client(tmp_path)
+    try:
+        with client:
+            response = client.get("/api/desktop-status", headers=headers)
+            assert response.status_code == 200
+            assert response.json()["queue_status"]["state"] == "RUNNING"
+            assert response.json()["examples"][0]["id"] == "fernandina"
+    finally:
+        client.close()
+
+
 def test_earthdata_settings_store_session_token_without_echoing_it(monkeypatch, tmp_path):
     from insar_monitor import desktop_services
 
@@ -88,29 +115,21 @@ def test_earthdata_connect_does_not_store_token_rejected_by_asf(monkeypatch, tmp
         client.close()
 
 
-def test_basemap_key_is_available_only_to_same_origin_proxy(monkeypatch, tmp_path):
-    from insar_monitor import desktop_services
-
-    secret = "arcgis-test-key-not-returned"
-    monkeypatch.setattr(desktop_services, "basemap_metadata", lambda _key: {
-        "status": "ARCGIS_BASEMAP_AVAILABLE", "styles": {
-            "satellite": {"style": "World_Imagery", "tile_size": 256, "attribution": "Imagery providers"},
-            "satellite-labels": {"style": "open/hybrid/detail", "tile_size": 512, "attribution": "Map data providers"}}})
-    monkeypatch.setattr(desktop_services, "basemap_tile", lambda _key, _style, _level, _row, _column: b"png-fixture")
+def test_imagery_tile_is_served_without_a_key(monkeypatch, tmp_path):
+    from insar_monitor import desktop_imagery
+    monkeypatch.setattr(desktop_imagery, "imagery_tile", lambda year, level, row, column: b"jpeg-fixture")
     client, headers = local_client(tmp_path)
     try:
         with client:
-            connected = client.post("/api/settings/basemap/connect", headers=headers,
-                                    json={"key": secret, "persistence": "session"})
-            assert connected.status_code == 200, connected.text
-            assert secret not in connected.text
-            metadata = client.get("/api/basemap/metadata", headers=headers)
-            assert metadata.status_code == 200
-            tile = client.get("/api/basemap/tile/satellite/3/2/1", headers=headers)
+            tile = client.get("/api/basemap/tile/2025/3/2/1", headers=headers)
             assert tile.status_code == 200
-            assert tile.content == b"png-fixture"
-            assert tile.headers["content-type"] == "image/png"
-            assert tile.headers["cache-control"] == "no-store"
+            assert tile.content == b"jpeg-fixture"
+            assert tile.headers["content-type"] == "image/jpeg"
+            policy = tile.headers["content-security-policy"]
+            assert "https://tile.openstreetmap.org" in policy
+            assert "https://api.mapbox.com" not in policy
+            assert "https://gibs.earthdata.nasa.gov" not in policy.split("connect-src")[1]
+            assert client.post("/api/settings/basemap/connect", headers=headers, json={}).status_code == 404
     finally:
         client.close()
 
@@ -124,7 +143,7 @@ def test_project_api_round_trips_view_search_and_user_mode(tmp_path):
             created = client.post("/api/projects", headers=headers,
                                   json={"name": "Київський проєкт", "parent_directory": str(parent)})
             assert created.status_code == 201, created.text
-            assert created.json()["project"]["map_view"]["basemap"] == "satellite-labels"
+            assert created.json()["project"]["map_view"]["basemap"] == "satellite"
             project_id = created.json()["project"]["id"]
             updated = client.put(f"/api/projects/{project_id}", headers=headers, json={
                 "revision": 1,

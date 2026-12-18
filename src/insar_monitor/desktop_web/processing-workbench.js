@@ -48,6 +48,7 @@
     INPUTS_UNCHANGED:['Вхідні файли залишилися незмінними.','Input files remained unchanged.']
   };
   const fields = {
+    label:['Назва завдання','','Назва запуску в черзі.'],
     kind:['Метод і вхідні дані','','Визначає рушій та тип вхідного стеку.'],
     input:['Вхідний файл','','Локальний стек для обробки.'],
     format:['Формат стеку','','Визначає спосіб читання вхідного файлу.'],
@@ -81,8 +82,11 @@
   let selected = 'draft', draft = null, config = null, configId = null, planKey = '', timer, serial = 0;
   let validation = null, revision = 0, busy = false, lastRender = '', message = '', open = new Set(), projectId;
   let logOpen = false, logText = '', logRequest = 0;
-  let awaitInitialJob = false;
-  let setupDone = [], setupSignatures = [], setupOpen = 0, setupProject, acquisitionSignature = '', forceSetupRender = false, renderMode;
+  let awaitInitialJob = false, queueExpanded = false, panelState = 'normal', openRunTabs = new Set();
+  let setupDone = [], setupSignatures = [], setupOpen = -1, setupProject, acquisitionSignature = '', forceSetupRender = false, renderMode;
+  const setupHistory=new Map();
+  const setupWarnings=new Map();
+  const parameterScopes=new Map();
   const root = el('div', undefined, 'processing-workbench');
   root.id = 'processing-workbench';
   root.hidden = true;
@@ -91,7 +95,9 @@
   const initialHeading = [headingStep?.textContent, headingTitle?.textContent];
   const queue = el('aside', undefined, 'processing-queue');
   const main = el('section', undefined, 'processing-main');
-  root.append(queue, main);
+  const minimizedNotice=el('div',undefined,'processing-minimized-notice');
+  minimizedNotice.append(button(tr('Відновити вкладку','Restore tab'),()=>setPanelState('normal')));
+  root.append(queue, minimizedNotice, main);
   byId('jobs')?.before(root);
   const active = () => window.sarvexWorkspaceGetStage?.() === 'processing';
   const jobs = () => window.sarvexProcessing?.getJobs() || [];
@@ -120,7 +126,7 @@
     const safe = kind?.startsWith('safe_'), ps = method(kind) === 'PS-InSAR';
     if (kind?.startsWith('scene_') && id !== 'prepare') return [];
     if (safe && ['input','solve','invert','verify'].includes(id.split(':')[0])) {
-      return selected === 'draft' && byId('display-mode-advanced')?.getAttribute('aria-pressed') !== 'true'
+      return selected === 'draft'
         ? [] : ['bursts'];
     }
     const map = {
@@ -138,8 +144,6 @@
       if (safe && key === 'input') return false;
       if (!safe && key === 'sbas-connections') return false;
       if (selected === 'draft' && ['tile-size','tile-halo','tile-points','merge-memory'].includes(key) && byId('ps-mode')?.value !== 'tiled') return false;
-      if (selected === 'draft' && byId('display-mode-advanced')?.getAttribute('aria-pressed') !== 'true' &&
-          ['mask-policy','corrections','tile-memory','ps-mode','tile-size','tile-halo','tile-points','merge-memory','esd-prior'].includes(key)) return false;
       if (key === 'esd-residual-tolerance' && byId('coregistration')?.value !== 'esd' && selected === 'draft') return false;
       return !!byId(key);
     });
@@ -150,13 +154,28 @@
     const box = el('label', undefined, 'processing-field');
     const name = tr(meta[0], key === 'kind' ? 'Method and inputs' : meta[0]);
     box.append(el('span', name + (meta[1] ? ' · ' + meta[1] : '')));
-    const control = source.cloneNode(true);
+    let control = source.cloneNode(true);
+    if(key==='reference-date' && valueOf('project-asf-source')) {
+      let epochs=[];try{epochs=JSON.parse(valueOf('project-asf-epochs')||'[]');}catch{}
+      if(Array.isArray(epochs) && epochs.length) {
+        control=el('select');
+        const empty=el('option',tr('Оберіть опорний знімок','Select reference image'));empty.value='';control.append(empty);
+        for(const epoch of epochs){const option=el('option',epoch.date+' · '+epoch.id);option.value=epoch.date;control.append(option);}
+      }
+    }
     control.removeAttribute('id'); control.removeAttribute('name'); control.removeAttribute('required');
     control.dataset.field = key; control.value = source.value; control.checked = source.checked;
     const range = source.min && source.max ? tr('Діапазон ', 'Range ') + source.min + '–' + source.max :
       source.min ? tr('Мінімум ', 'Minimum ') + source.min : '';
     const changed = () => {
       if (source.type === 'checkbox') source.checked = control.checked; else source.value = control.value;
+      if(key==='reference-date' && byId('kind').value==='safe_sbas') {
+        let epochs=[],bursts={};
+        try{epochs=JSON.parse(valueOf('project-asf-epochs')||'[]');bursts=JSON.parse(valueOf('bursts')||'{}');}catch{}
+        const index=epochs.findIndex(epoch=>epoch.date===source.value);
+        if(index>=0){for(const burst of Object.values(bursts)) {burst.parameters??={};burst.parameters.reference_epoch=index;}
+          byId('bursts').value=JSON.stringify(bursts);notifyForm('bursts');}
+      }
       source.dispatchEvent(new Event('input', {bubbles:true}));
       source.dispatchEvent(new Event('change', {bubbles:true}));
     };
@@ -168,6 +187,17 @@
     if (['input','dem'].includes(key)) box.append(button(tr('Вибрати файл','Browse file'),()=>
       window.sarvexBrowseFile?.(path=>{control.value=path;changed();})));
     return box;
+  }
+  function optionalField(id,label) {
+    const source=byId(id);if(!source)return null;
+    const row=el('label',undefined,'processing-field'), control=source.cloneNode(true);
+    control.removeAttribute('id');control.removeAttribute('name');control.dataset.field='optional:'+id;
+    control.value=source.value;control.checked=source.checked;
+    const change=()=>{if(source.type==='checkbox')source.checked=control.checked;else source.value=control.value;
+      source.dispatchEvent(new Event('input',{bubbles:true}));source.dispatchEvent(new Event('change',{bubbles:true}));};
+    control.addEventListener('change',change);
+    if(source.type!=='checkbox')control.addEventListener('input',()=>{source.value=control.value;source.dispatchEvent(new Event('input',{bubbles:true}));});
+    row.append(el('span',label),control);return row;
   }
   function frozenValue(key, spec, stepId) {
     const p = spec.parameters || {}, pair = spec.pair_config || {}, tile = spec.ps_execution?.tile_config || {};
@@ -221,7 +251,7 @@
   };
   function detailedSettings(box, id, kind, job) {
     const entries = detailed[kind]?.[id.split(':')[0]];
-    if (!entries || byId('display-mode-advanced')?.getAttribute('aria-pressed') !== 'true') return;
+    if (!entries) return;
     const jsonMode = byId('use-json')?.checked;
     const read = () => job ? configId === job.id && config?.specification : JSON.parse(byId('specification').value || '{}');
     if (!job && !jsonMode) {
@@ -298,6 +328,8 @@
   }
   function select(id) {
     awaitInitialJob = false;
+    if(panelState==='minimized')setPanelState('normal');
+    if(id!=='draft')openRunTabs.add(id);
     selected = id; open = new Set(); validation = null; message = ''; config = null; configId = null; serial++;
     logOpen = false; logText = ''; logRequest++;
     lastRender = ''; render();
@@ -363,58 +395,318 @@
     }
     if (selected === 'draft') { lastRender = ''; schedulePlan(); setTimeout(render, 220); }
   }
+  function setPanelState(next) {
+    panelState=next;
+    root.classList.toggle('processing-minimized',next==='minimized');
+    root.classList.toggle('processing-maximized',next==='maximized');
+    renderQueue(jobs());
+  }
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape' && active() && panelState==='maximized')setPanelState('normal');
+  });
+  function windowControl(symbol,label,action) {
+    const b=button('',action,'processing-window-control');b.title=label;b.setAttribute('aria-label',label);
+    const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
+    svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('aria-hidden','true');
+    path.setAttribute('d',symbol==='min'?'M3 11h10':symbol==='max'?'M3 3h10v10H3z':symbol==='restore'?'M5 5V2h9v9h-3M2 5h9v9H2z':'M4 4l8 8M12 4l-8 8');
+    svg.append(path);b.append(svg);return b;
+  }
   function renderQueue(list) {
-    queue.replaceChildren(el('h3',tr('Черга запусків','Run queue')));
-    const add = (id, title, sub) => {
-      const b = button('',()=>select(id),'processing-queue-item' + (selected===id?' selected':''));
-      b.append(el('strong',title),el('small',sub)); b.setAttribute('aria-pressed',String(selected===id)); queue.append(b);
+    queue.replaceChildren();
+    const tabs=el('div',undefined,'processing-tabs');tabs.setAttribute('aria-label',tr('Вкладки обробки','Processing tabs'));
+    const add=(title,active,activate,close,kind)=>{
+      const tab=el('div',undefined,'processing-tab '+(active?'selected':''));
+      const b=button(title,activate,'processing-tab-select');b.setAttribute('aria-pressed',String(active));tab.append(b);
+      if(active){
+        tab.append(windowControl('min',tr('Згорнути вкладку','Minimize tab'),()=>setPanelState('minimized')),
+          windowControl(panelState==='maximized'?'restore':'max',panelState==='maximized'?tr('Відновити розмір','Restore size'):tr('Розгорнути вкладку','Maximize tab'),
+            ()=>setPanelState(panelState==='maximized'?'normal':'maximized')));
+      }
+      const x=windowControl('close',tr('Закрити ','Close ')+title,close);
+      if(kind==='run')x.title=tr('Закрити вкладку без зупинки запуску','Close tab without stopping the run');
+      tab.append(x);tabs.append(tab);
     };
-    add('draft',tr('Нова чернетка','New draft'),tr('Налаштування проекту','Project settings'));
-    for (const job of list) add(job.id,job.label || method(job.kind),(jobStates[job.state] ? tr(...jobStates[job.state]) : job.state) + ' · ' + method(job.kind));
-    if (!list.length) queue.append(el('p',tr('Запусків у проекті ще немає.','This project has no runs yet.'),'hint'));
+    const drafts=window.sarvexDraftTabs;
+    for(const draft of drafts?.list()||[]) add(draft.name,selected==='draft'&&drafts.active()===draft.id,()=>{
+      if(drafts.select(draft.id))select('draft');
+    },()=>{if(drafts.close(draft.id)){if(selected==='draft')select('draft');else renderQueue(list);}},'draft');
+    for(const id of openRunTabs){const job=list.find(j=>j.id===id);if(!job)continue;
+      add(job.label||method(job.kind),selected===id,()=>select(id),()=>{
+        openRunTabs.delete(id);if(selected===id)select('draft');else renderQueue(list);
+      },'run');
+    }
+    const plus=button('+',()=>{if(drafts?.add())select('draft');},'processing-tab-add');
+    plus.setAttribute('aria-label',tr('Додати чернетку','Add draft'));plus.title=tr('Додати чернетку','Add draft');
+    plus.disabled=!drafts;
+    const toggle=button(tr('Черга','Queue')+' · '+list.length,()=>{queueExpanded=!queueExpanded;renderQueue(list);},'processing-queue-toggle');
+    toggle.setAttribute('aria-expanded',String(queueExpanded));
+    queue.append(tabs,plus,toggle);
+    if(queueExpanded){
+      const panel=el('div',undefined,'processing-queue-popup');
+      panel.append(el('strong',tr('Запуски проєкту','Project runs')),el('small',tr('Відкрийте запуск для перегляду прогресу, журналу й результатів.','Open a run to inspect progress, logs and results.')));
+      for(const job of list){const b=button('',()=>{queueExpanded=false;select(job.id);},'processing-queue-item');
+        b.append(el('strong',job.label||method(job.kind)),el('small',(jobStates[job.state]?tr(...jobStates[job.state]):job.state)+' · '+method(job.kind)));panel.append(b);}
+      if(!list.length)panel.append(el('small',tr('Запусків ще немає.','No runs yet.')));
+      queue.append(panel);
+    }
   }
   const setupText = (uk,en) => tr(uk,en);
+  let autoImportAttempt = '', methodPickerOpen = false, inputOptionsOpen = false;
+  const projectStacks = () => jobs().filter(job=>job.kind==='asf_stack' && job.state==='COMPLETED');
+  const projectSourceReady = kind => kind.startsWith('safe_') &&
+    projectStacks().some(job=>job.id===valueOf('project-asf-source')) &&
+    (window.sarvexGetAcquisitions?.().length||0)>=2;
+  function useProjectStack(id,kind) {
+    if (!id || !projectStacks().some(job=>job.id===id)) return;
+    action(async()=>{
+      if (!await window.sarvexUseProjectStack(id,kind)) return;
+      validation=null;
+    });
+  }
   const valueOf = id => byId(id)?.type === 'checkbox' ? byId(id).checked : (byId(id)?.value || '').trim();
+  const parameterGroups={
+    terrain:[['terrain_visibility','Враховувати видимість рельєфу','bool'],['terrain_ceiling_m','Верхня межа висоти, м','number'],
+      ['terrain_ray_step_m','Крок променя, м','number']],
+    coregOptions:[['resampling_kernel','Ядро передискретизації','enum',['lanczos','isce2_table']],
+      ['half_width','Півширина ядра','int'],['esd_minimum_coherence','Мінімальна когерентність ESD','number'],
+      ['esd_minimum_samples','Мінімум відліків ESD','int']],
+    interferogram:[['looks','Кількість усереднень (два числа)','intpair'],['coherence_window','Вікно когерентності (два числа)','intpair'],
+      ['coherence_estimator','Оцінка когерентності','enum',['amplitude_weighted','isce2_phase_only']],
+      ['minimum_valid_fraction','Мінімальна частка валідних даних','number'],['minimum_output_fraction','Мінімальна частка виходу','number']],
+    filter:[['filter_alpha','Коефіцієнт фільтра Goldstein','number'],['filter_block_size','Розмір блока фільтра, пікселі','int']],
+    pairUnwrap:[['unwrap_method','Алгоритм розгортання','enum',['icu_tiled','icu','quality_guided']],
+      ['unwrap_minimum_coherence','Мінімальна когерентність','number'],['unwrap_overlap','Перекриття тайлів, пікселі','int']],
+    selection:[['selection.amplitude_dispersion_max','Максимальна дисперсія амплітуди','number'],
+      ['selection.coherence_min','Мінімальна часова когерентність PS','number'],['selection.min_observations','Мінімум спостережень','int'],
+      ['selection.fdr','Частка хибних відкриттів','number'],['selection.spatial_radius_m','Радіус сусідства, м','number'],
+      ['selection.filter_backend','Просторовий фільтр відбору','enum',['knn','clap']],
+      ['selection.filter_grid_size_m','Крок сітки фільтра, м','number'],['selection.filter_low_pass_wavelength_m','Довжина хвилі фільтра, м','number']],
+    unwrap:[['unwrap_backend','Спосіб розгортання','enum',['spatial','space_time']],
+      ['unwrap.max_iterations','Максимум ітерацій','int'],['unwrap.closure_tolerance_rad','Допуск замикання, рад','number'],
+      ['space_time.max_gap_days','Максимальний часовий розрив, дні','number'],['space_time.temporal_neighbors','Часових сусідів','int'],
+      ['space_time.temporal_cycle_tolerance_rad','Допуск часового замикання, рад','number'],
+      ['space_time.cycle_policy','Обробка суперечливих циклів','enum',['reject','l1_consensus']],
+      ['network_neighbors','Сусідів у мережі','int'],['max_edge_length_m','Максимальна довжина ребра, м','number']],
+    estimation:[['estimation.estimate_dem','Оцінювати похибку висоти','bool'],['estimation.annual_motion','Річна складова руху','bool'],
+      ['estimation.robust_iterations','Ітерації робастного оцінювання','int'],['estimation.max_condition_number','Граничне число обумовленості','number'],
+      ['estimation.orbital_ramp','Орбітальний тренд','enum',['none','plane']]],
+    aps:[['estimation.aps_enabled','Оцінювати атмосферну складову APS','bool'],['estimation.aps_spatial_sigma_m','Просторовий масштаб APS, м','number'],
+      ['estimation.aps_temporal_sigma_days','Часовий масштаб APS, дні','number'],['estimation.aps_neighbors','Сусідів APS','int']],
+    sbasMask:[['mask_policy','Правило маски','enum',['auto','explicit','components','finite_declared']],
+      ['coherence_min','Мінімальна когерентність','number'],['correction_files','Файли поправок, по одному в рядку','lines']],
+    invert:[['max_condition','Граничне число обумовленості','number'],['tile_rows','Рядків у блоці','int'],
+      ['tile_columns','Стовпців у блоці','int'],['solver_max_iterations','Ліміт ітерацій','int'],
+      ['solver_backend','Розв’язувач','enum',['auto','dense','sparse']],['store_residuals','Зберігати залишки','bool'],
+      ['store_covariance','Зберігати коваріацію','bool'],['max_solver_bytes','Ліміт пам’яті розв’язувача, байти','int'],
+      ['max_covariance_solves','Ліміт розрахунків коваріації','int']]
+  };
+  const extraParameters={
+    terrain:[['terrain_max_samples_per_ray','Ліміт відліків променя','int']],
+    coregOptions:[['tile_rows','Рядків у тайлі','int'],['memory_limit_mb','Ліміт пам’яті, MiB','int'],
+      ['esd_maximum_shift','Максимальний зсув ESD','number'],['esd_range_step','Крок ESD за дальністю','int'],
+      ['esd_azimuth_step','Крок ESD за азимутом','int'],['esd_maximum_samples','Ліміт відліків ESD','int'],
+      ['esd_maximum_iterations','Ліміт ітерацій ESD','int']],
+    pairUnwrap:[['max_unwrap_pixels','Ліміт пікселів розгортання','int'],['unwrap_tile_shape','Розмір тайла, рядки й стовпці','intpair'],
+      ['unwrap_minimum_overlap_samples','Мінімум відліків перекриття','int']],
+    selection:[['selection.neighbors','Сусідів','int'],['selection.spatial_sigma_m','Просторовий масштаб, м','number'],
+      ['selection.max_iterations','Ітерації відбору','int'],['selection.dem_error_max_m','Максимальна похибка DEM, м','number'],
+      ['selection.dem_grid_step_m','Крок сітки DEM, м','number'],['selection.null_samples','Вибірок нульової моделі','int'],
+      ['selection.min_separation_m','Мінімальна відстань, м','number'],['selection.seed','Початкове зерно','int'],
+      ['selection.min_support_neighbors','Мінімум сусідів','int'],['selection.min_neighbor_resultant','Мінімальна результуюча','number'],
+      ['selection.convergence_tolerance','Допуск збіжності','number'],['selection.null_profile_quantization_rad_per_m','Крок квантування, рад/м','number'],
+      ['selection.null_profile_limit','Ліміт профілів','int'],['selection.fdr_method','Метод FDR','enum',['by','bh']],
+      ['selection.fit_batch_points','Точок у пакеті','int'],['selection.max_grid_points','Ліміт точок сітки','int']],
+    unwrap:[['unwrap.robust_scale_rad','Робастний масштаб, рад','number'],['unwrap.min_component_size','Мінімальний розмір компонента','int'],
+      ['unwrap.max_ambiguous_fraction','Максимальна частка неоднозначних','number'],['unwrap.near_pi_margin_rad','Відступ від π, рад','number'],
+      ['unwrap.solver_tolerance','Допуск розв’язувача','number'],['unwrap.solver_max_iterations','Ітерації розв’язувача','int'],
+      ['space_time.require_spatial_redundancy','Просторова надлишковість','bool'],['space_time.require_temporal_redundancy','Часова надлишковість','bool'],
+      ['space_time.max_spatial_refinements','Просторові уточнення','int'],['space_time.max_temporal_links','Ліміт часових зв’язків','int'],
+      ['space_time.max_working_memory_mb','Ліміт пам’яті, MiB','number'],['space_time.max_rejected_link_fraction','Частка відхилених зв’язків','number'],
+      ['space_time.min_consensus_dual_margin','Мінімальний запас консенсусу','number']],
+    estimation:[['estimation.huber_k','Коефіцієнт Г’юбера','number'],['estimation.min_observations','Мінімум спостережень','int']],
+    aps:[['estimation.aps_min_temporal_neighbors','Мінімум часових сусідів','int'],['estimation.aps_min_spatial_neighbors','Мінімум просторових сусідів','int'],
+      ['estimation.aps_max_sigma_distance','Максимальна відстань у сигмах','number']],
+    resources:[['max_working_memory_mb','Ліміт робочої пам’яті, MiB','int'],['min_selected_points','Мінімум точок PS','int'],
+      ['max_geometry_model_error_rad','Максимальна похибка моделі геометрії, рад','number']],
+    invert:[['max_header_bytes','Ліміт заголовка, байти','int'],['max_covariance_bytes','Ліміт коваріації, байти','int'],
+      ['max_input_bytes','Ліміт входу, байти','int'],['max_output_bytes','Ліміт виходу, байти','int']]
+  };
+  const allParameters=id=>[...(parameterGroups[id]||[]),...(extraParameters[id]||[])];
+  const paramGet=(obj,path)=>path.split('.').reduce((v,k)=>v?.[k],obj);
+  function paramSet(obj,path,value){
+    const keys=path.split('.');let target=obj;
+    for(const key of keys.slice(0,-1))target=target[key]??={};
+    if(value===undefined)delete target[keys.at(-1)];else target[keys.at(-1)]=value;
+  }
+  function parameterObjects(store,kind) {
+    if(store==='pair')return [JSON.parse(valueOf('guided-pair-parameters')||'{}')];
+    if(kind.startsWith('safe_')){
+      try{return Object.values(JSON.parse(valueOf('bursts')||'{}')).map(b=>b.parameters).filter(Boolean);}catch{return [];}
+    }
+    return [JSON.parse(valueOf('guided-'+store+'-parameters')||'{}')];
+  }
+  function parameterEditor(parent,card,kind) {
+    const store=card.store, entries=allParameters(card.params);
+    let objects=parameterObjects(store,kind);
+    if(!objects.length){parent.append(el('small',setupText('Спочатку підготуйте burst у блоці опорних даних.','Prepare burst reference settings first.')));return;}
+    const perBurst=store!=='pair'&&kind.startsWith('safe_');
+    const keys=perBurst?Object.keys(JSON.parse(valueOf('bursts')||'{}')):[];
+    const scopeKey=[window.sarvexActiveProjectId,window.sarvexDraftTabs?.active(),kind,card.id].join(':');
+    let scope=parameterScopes.get(scopeKey)||'';if(scope&&!keys.includes(scope))scope='';
+    if(perBurst&&keys.length>1){
+      const row=el('label',undefined,'processing-field'), select=el('select');
+      for(const key of ['',...keys]){const o=el('option',key?'burst '+key:setupText('Усі burst','All bursts'));o.value=key;select.append(o);}
+      select.value=scope;select.onchange=()=>{parameterScopes.set(scopeKey,select.value);lastRender='';render();};
+      row.append(el('span',setupText('Застосувати до','Apply to')),select);parent.append(row);
+    }
+    if(scope)objects=objects.filter((_,i)=>keys[i]===scope);
+    parent.append(el('small',perBurst?
+      (scope?setupText('Зміни застосовуються до вибраного burst.','Changes apply to the selected burst.'):
+        setupText('Зміни застосовуються до всіх burst. Порожнє поле використовує типове значення рушія.','Changes apply to all bursts. Empty fields use engine defaults.')):
+      setupText('Порожнє поле використовує типове значення рушія.','Empty fields use engine defaults.')));
+    let extras;
+    for(const [index,[path,label,type,options]] of entries.entries()){
+      const backend=paramGet(objects[0],'unwrap_backend')||'spatial';
+      if(card.params==='coregOptions' && path.startsWith('esd_') && valueOf('coregistration')!=='esd')continue;
+      if(card.params==='unwrap' && ((path.startsWith('space_time.') && backend!=='space_time') ||
+          (path.startsWith('unwrap.') && backend==='space_time')))continue;
+      const row=el('label',undefined,'processing-field');row.append(el('span',tr(label,path)));
+      const control=el(type==='bool'||type==='enum'?'select':type==='lines'?'textarea':'input');control.dataset.field='parameter:'+path;
+      if(control.tagName==='SELECT'){
+        const empty=el('option',setupText('Типове значення рушія','Engine default'));empty.value='';control.append(empty);
+        for(const v of (type==='bool'?['true','false']:options)){const o=el('option',v==='true'?setupText('Так','Yes'):v==='false'?setupText('Ні','No'):v);o.value=v;control.append(o);}
+      }else if(type==='lines'){control.rows=3;}
+      else if(type==='intpair'){control.type='text';control.placeholder=setupText('Типове значення рушія','Engine default');}
+      else{control.type='number';control.step=type==='int'?'1':'any';control.placeholder=setupText('Типове значення рушія','Engine default');}
+      const values=objects.map(obj=>paramGet(obj,path));
+      if(values.every(v=>JSON.stringify(v)===JSON.stringify(values[0])) && values[0]!=null)control.value=type==='lines'?values[0].join('\n'):String(values[0]);
+      else if(values.some(v=>v!==values[0]))control.title=setupText('Значення burst відрізняються','Burst values differ');
+      control.addEventListener('input',()=>control.setCustomValidity(''));
+      control.onchange=()=>{
+        if(!control.reportValidity())return;
+        const raw=control.value.trim();
+        if(type==='intpair' && raw && (!/^\d+\s*,\s*\d+$/.test(raw)||raw.split(',').some(n=>Number(n)<1))){
+          control.setCustomValidity(setupText('Введіть два додатні цілі числа через кому.','Enter two positive integers separated by a comma.'));control.reportValidity();return;
+        }
+        control.setCustomValidity('');
+        const value=raw===''?undefined:type==='bool'?raw==='true':type==='enum'?raw:type==='lines'?raw.split(/\r?\n/).map(s=>s.trim()).filter(Boolean):type==='intpair'?raw.split(',').map(Number):Number(raw);
+        if(typeof value==='number'&&!Number.isFinite(value))return;
+        if(store!=='pair'&&kind.startsWith('safe_')){
+          const bursts=JSON.parse(valueOf('bursts')||'{}');
+          for(const [key,burst] of Object.entries(bursts)){if(scope&&key!==scope)continue;burst.parameters??={};paramSet(burst.parameters,path,value);}
+          byId('bursts').value=JSON.stringify(bursts);notifyForm('bursts');
+        }else{
+          const id='guided-'+store+'-parameters', obj=JSON.parse(valueOf(id)||'{}');paramSet(obj,path,value);
+          byId(id).value=JSON.stringify(obj);notifyForm(id);
+        }
+        if(path==='unwrap_backend'){forceSetupRender=true;lastRender='';setTimeout(render,0);}
+      };
+      row.append(control);
+      if(index>=(parameterGroups[card.params]||[]).length){
+        if(!extras){extras=el('details',undefined,'processing-burst');extras.append(el('summary',setupText('Додаткові параметри','Additional parameters')));parent.append(extras);}
+        extras.append(row);
+      } else parent.append(row);
+    }
+  }
   function setupPlan(kind) {
     const safe = kind.startsWith('safe_'), ps = method(kind) === 'PS-InSAR';
     const nonempty = (...ids) => ids.every(id=>!!valueOf(id));
     const burstValid = () => { try { const b=JSON.parse(valueOf('bursts')||'{}'); return b && Object.keys(b).length>0 && Object.values(b).every(x=>x?.parameters && (ps ? x.parameters.reference_point_id != null && x.points?.stride : x.parameters.reference_pixel?.every(v=>Number.isInteger(v)&&v>=0) && x.parameters.reference_epoch != null && x.parameters.uncertainty_mode)); } catch { return false; } };
+    const params=(id,title,store=id)=>({id,title,fields:[],params:id,store,ready:()=>true});
+    const psStages=()=>[
+      params('selection',setupText('Відбір і фільтр точок PS','PS point selection and filtering'),'ps'),
+      params('unwrap',setupText('Розгортання фази PS','PS phase unwrapping'),'ps'),
+      params('estimation',setupText('Оцінювання руху й висоти','Motion and height estimation'),'ps'),
+      params('aps',setupText('Атмосферні поправки APS','Atmospheric corrections (APS)'),'ps'),
+      {id:'execution',title:setupText('Ресурси й режим PS','PS resources and mode'),fields:['ps-mode','tile-size','tile-halo','tile-points','merge-memory'],params:'resources',store:'ps',ready:()=>true}
+    ];
+    const sbasStages=()=>[...(safe?[params('sbasMask',setupText('Маска й поправки SBAS','SBAS mask and corrections'),'sbas')]:[]),
+      params('invert',setupText('Інверсія мережі SBAS','SBAS network inversion'),'sbas')];
     if (safe) return [
-      {id:'sources', title:setupText('Знімки й опорний знімок','Images and reference image'), fields:['reference-date','swath','safe-polarization'],
-        ready:()=>window.sarvexGetAcquisitions?.().length>=2 && /^\d{8}$/.test(valueOf('reference-date')) && nonempty('swath','safe-polarization'), acquisitions:true},
-      {id:'dem', title:setupText('Модель рельєфу та геометрія','Terrain model and geometry'), fields:['dem'], ready:()=>nonempty('dem')},
-      {id:'coreg', title:setupText('Суміщення знімків','Coregistration'), fields:['coregistration','esd-residual-tolerance','esd-prior'],
+      {id:'sources', title:setupText('Знімки й опорний знімок','Images and reference image'), fields:['label','reference-date','swath','safe-polarization','auto-precise-orbits'],
+        ready:()=>projectSourceReady(kind) && (window.sarvexGetAcquisitions?.().length||0)>=(ps?4:2) && /^\d{8}$/.test(valueOf('reference-date')) && nonempty('swath','safe-polarization'), acquisitions:true},
+      {id:'dem', title:setupText('Модель рельєфу та геометрія','Terrain model and geometry'), fields:['dem'], params:'terrain',store:'pair',ready:()=>nonempty('dem')},
+      {id:'coreg', title:setupText('Суміщення знімків','Coregistration'), fields:['coregistration','esd-residual-tolerance','esd-prior'], params:'coregOptions',store:'pair',
         ready:()=>nonempty('coregistration') && (valueOf('coregistration')!=='esd' || (Number(valueOf('esd-residual-tolerance'))>0 && !!valueOf('esd-prior')))},
-      {id:'bursts', title:setupText('Ділянки burst і параметри методу','Burst areas and method settings'), fields:ps?[]:['sbas-connections'], bursts:true, ready:burstValid},
-      ...(ps?[{id:'ps',title:setupText('Обробка PS-InSAR','PS-InSAR processing'),fields:['ps-mode','tile-size','tile-halo','tile-points','merge-memory'],ready:()=>true}]:[])
+      params('interferogram',setupText('Інтерферограми й когерентність','Interferograms and coherence'),'pair'),
+      params('filter',setupText('Фільтр інтерферограм','Interferogram filter'),'pair'),
+      ...(!ps?[params('pairUnwrap',setupText('Розгортання фази IFG','IFG phase unwrapping'),'pair')]:[]),
+      {id:'bursts', title:setupText('Опорні точки й параметри burst','Burst references and parameters'), fields:ps?[]:['sbas-connections'], bursts:true, ready:burstValid},
+      ...(ps?psStages():sbasStages())
     ];
     return [
-      {id:'input',title:setupText('Вхідний стек','Input stack'),fields:ps?['input']:['input','format'],ready:()=>nonempty('input')},
+      {id:'input',title:setupText('Вхідний стек','Input stack'),fields:ps?['label','input']:['label','input','format'],ready:()=>nonempty('input')},
       {id:'reference',title:setupText('Опорна точка й епоха','Reference point and epoch'),
         fields:ps?['ref-point']:['ref-y','ref-x','ref-epoch','uncertainty','component-policy','coherence'],
         ready:()=>ps?nonempty('ref-point'):nonempty('ref-y','ref-x','ref-epoch','uncertainty','component-policy')},
-      {id:'method',title:ps?setupText('Параметри PS-InSAR','PS-InSAR settings'):setupText('Параметри інверсії SBAS','SBAS inversion settings'),
-        fields:ps?['ps-mode','tile-size','tile-halo','tile-points','merge-memory']:['mask-policy','corrections','tile-memory','timeout'],ready:()=>true}
+      ...(ps?psStages():[{id:'sbas-options',title:setupText('Маска й поправки SBAS','SBAS mask and corrections'),
+        fields:['mask-policy','corrections','tile-memory'],ready:()=>true},...sbasStages()])
     ];
   }
   function setupFields(card) {
     return card.fields.filter(key=>!['tile-size','tile-halo','tile-points','merge-memory'].includes(key) || valueOf('ps-mode')==='tiled')
       .filter(key=>!['esd-residual-tolerance','esd-prior'].includes(key) || valueOf('coregistration')==='esd');
   }
+  function setupFraction(card,kind,done) {
+    if(done)return 1;
+    // Only count required inputs that can be observed. Parameter defaults need explicit confirmation.
+    const filled=id=>!!valueOf(id);
+    let checks=[];
+    if(card.id==='sources') {
+      const minimum=method(kind)==='PS-InSAR'?4:2;
+      const acquisitions=window.sarvexGetAcquisitions?.().length||0;
+      return (Math.min(acquisitions,minimum)/minimum + Number(/^\d{8}$/.test(valueOf('reference-date'))) +
+        Number(filled('swath')) + Number(filled('safe-polarization')) + Number(projectSourceReady(kind)))/5;
+    }
+    if(card.id==='input')checks=['input'];
+    if(card.id==='reference')checks=method(kind)==='PS-InSAR'?['ref-point']:['ref-y','ref-x','ref-epoch','uncertainty','component-policy'];
+    if(card.id==='dem')checks=['dem'];
+    if(card.id==='coreg')checks=valueOf('coregistration')==='esd'?['coregistration','esd-residual-tolerance','esd-prior']:['coregistration'];
+    return checks.length?checks.filter(filled).length/checks.length:0;
+  }
+  function tileFill(node,fraction) {
+    if(typeof fraction!=='number'||!Number.isFinite(fraction))return;
+    const percent=Math.round(Math.max(0,Math.min(1,fraction))*100);
+    node.style.setProperty('--tile-progress',percent+'%');
+    node.dataset.progress=String(percent);
+  }
   function setupSignature(card) {
-    return JSON.stringify([card.fields.map(id=>[id,valueOf(id)]),card.acquisitions?window.sarvexGetAcquisitions?.():null,
-      card.bursts?valueOf('bursts'):null]);
+    let references=null;
+    if(card.bursts)try{references=Object.entries(JSON.parse(valueOf('bursts')||'{}')).map(([id,b])=>
+      [id,b.parameters?.reference_point_id,b.parameters?.reference_pixel,b.parameters?.reference_epoch,b.parameters?.uncertainty_mode,b.points]);}catch{references=valueOf('bursts');}
+    const params=card.params?parameterObjects(card.store,byId('kind').value).map(obj=>
+      allParameters(card.params).map(([path])=>[path,paramGet(obj,path)])):null;
+    return JSON.stringify([card.fields.map(id=>[id,valueOf(id)]),card.acquisitions?window.sarvexGetAcquisitions?.():null,references,params]);
   }
   function resetSetupFrom(index) {
     setupDone = setupDone.slice(0,index); setupOpen = Math.min(setupOpen,index);
   }
   function syncSetup(cards,kind) {
-    const identity = (window.sarvexActiveProjectId || '')+':'+kind;
-    if (setupProject!==identity) {setupProject=identity;setupDone=[];setupSignatures=[];setupOpen=0;}
+    const identity = (window.sarvexActiveProjectId || '')+':'+(window.sarvexDraftTabs?.active()||'')+':'+kind;
+    if (setupProject!==identity) {
+      if(setupProject)setupHistory.set(setupProject,{done:setupDone.slice(),signatures:setupSignatures.slice(),open:setupOpen});
+      const previous=setupHistory.get(identity);setupProject=identity;
+      setupDone=previous?.done||[];setupSignatures=previous?.signatures||[];setupOpen=previous?.open??-1;
+    }
     const signatures=cards.map(setupSignature);
     const changed=signatures.findIndex((s,i)=>setupSignatures[i]!==undefined && setupSignatures[i]!==s);
     if (changed>=0 && changed<setupDone.length) resetSetupFrom(changed);
     setupSignatures=signatures;
+  }
+  // Associate only codes whose owning settings block is known.
+  const issueBlocks={
+    REFERENCE_DATE:'sources', ACQUISITION_EPOCH_DUPLICATE:'sources',
+    PRECISE_ORBIT_PREFLIGHT_DEFERRED:'sources', BURSTS_INVALID:'bursts',
+    ESD_PRIOR_MISSING:'coreg', ESD_OVERLAP_REQUIRED:'coreg',
+    PS_TILE_MEMORY_LIMIT:'execution', PS_TILE_MERGE_MEMORY_LIMIT:'execution'
+  };
+  function blockIssue(id) {
+    const issues=validation?.blocking_issues||[], warnings=validation?.warnings||[];
+    if(validation && !validation.ready && issues.some(issue=>issueBlocks[issue?.code]===id))return 'failed';
+    const attempted=setupWarnings.get(setupProject);
+    if(attempted?.has(id))return 'warning';
+    if(warnings.some(issue=>issueBlocks[issue?.code]===id))return 'warning';
+    return '';
   }
   function notifyForm(id) {
     byId(id)?.dispatchEvent(new Event('input',{bubbles:true}));
@@ -425,9 +717,11 @@
     let bursts;
     try {bursts=JSON.parse(source.value||'{}'); if (!bursts || Array.isArray(bursts) || typeof bursts!=='object') throw Error();}
     catch {parent.append(el('p',setupText('Виправте JSON burst у модулі 02.','Fix burst JSON in section 02.'),'processing-error'));return;}
+    if(projectSourceReady(kind) && !Object.keys(bursts).length)
+      parent.append(el('p',setupText('У звіті немає індексів burst. Потрібен набір із повним структурним звітом.','The report has no burst indices. A set with a complete structural report is required.'),'processing-error'));
     const save = () => {source.value=JSON.stringify(bursts,null,2);notifyForm('bursts');};
     const index=el('input'); index.type='number';index.min='0';index.step='1';index.dataset.field='burst-index';index.placeholder=setupText('Індекс burst','Burst index');
-    parent.append(index,button(setupText('Додати burst','Add burst'),()=>{
+    if(!projectSourceReady(kind)) parent.append(index,button(setupText('Додати burst','Add burst'),()=>{
       if (index.value==='' || !index.checkValidity()) return;
       const key=String(Number(index.value)); if (key in bursts) return;
       bursts[key]=ps?{parameters:{},points:{window:null,stride:[1,1]}}:{parameters:{}}; save();
@@ -449,33 +743,171 @@
         add(setupText('Опорна епоха або індекс','Reference epoch or index'),p.reference_epoch,'text',v=>{if(v==='')delete p.reference_epoch;else p.reference_epoch=v==='0'?0:v;});
         add(setupText('Невизначеність','Uncertainty'),p.uncertainty_mode,'select',v=>{if(v)p.uncertainty_mode=v;else delete p.uncertainty_mode;});
       }
-      group.append(button(setupText('Вилучити burst','Remove burst'),()=>{delete bursts[key];save();}));parent.append(group);
+      if(!projectSourceReady(kind)) group.append(button(setupText('Вилучити burst','Remove burst'),()=>{delete bursts[key];save();}));parent.append(group);
     }
   }
   function renderSetup(steps,kind) {
+    const choice=valueOf('guided-method-choice');
+    const chosen=choice==='ps'||choice==='sbas';
+    const matching=chosen && (choice==='ps' ? method(kind)==='PS-InSAR' : method(kind)==='SBAS');
     const selector=el('div',undefined,'processing-method');
     const methodSelect=el('select'), sourceSelect=el('select');
-    methodSelect.dataset.setup='method';sourceSelect.dataset.setup='source';
+    sourceSelect.dataset.setup='source';
     const addOptions=(select,items,value)=>{for(const [v,t] of items){const o=el('option',t);o.value=v;select.append(o);}select.value=value;};
     addOptions(methodSelect,[['ps','PS-InSAR'],['sbas','SBAS']],method(kind)==='PS-InSAR'?'ps':'sbas');
     const source=kind.startsWith('safe_')?'safe':kind.startsWith('scene_')?'scene':'prepared';
     addOptions(sourceSelect,[['safe',setupText('Sentinel-1 SAFE','Sentinel-1 SAFE')],['prepared',setupText('Готовий стек','Prepared stack')],['scene',setupText('Зведена зона','Combined area')]],source);
     const change=()=>{const k=methodSelect.value, s=sourceSelect.value;byId('kind').value=s==='prepared'?k:s+'_'+k;byId('kind').dispatchEvent(new Event('change',{bubbles:true}));};
-    methodSelect.onchange=change;sourceSelect.onchange=change;
-    for(const [label,control] of [[setupText('Метод','Method'),methodSelect],[setupText('Вхідні дані','Input source'),sourceSelect]]) {const row=el('label',undefined,'processing-field');row.append(el('span',label),control);selector.append(row);}
-    steps.append(selector);
-    if (source==='scene' || byId('use-json')?.checked) return false;
+    methodSelect.onchange=()=>{
+      const next=source==='prepared'?methodSelect.value:source+'_'+methodSelect.value, id=valueOf('project-asf-source');
+      if(source==='safe' && id && projectStacks().some(job=>job.id===id)) useProjectStack(id,next);
+      else {byId('kind').value=next;notifyForm('kind');}
+    };
+    sourceSelect.onchange=change;
+    const methodPanel=el('details',undefined,'processing-method-panel');methodPanel.open=methodPickerOpen;
+    const methodSummary=el('summary',undefined,'processing-method-summary');
+    methodSummary.dataset.chosen=String(matching);
+    methodSummary.append(el('span',setupText('Вибір методу','Method selection'),'processing-module-category'),
+      el('span','01','processing-number'),el('strong',matching?(choice==='ps'?'PS-InSAR':'SBAS'):setupText('Оберіть метод','Select a method')),
+      el('small',matching?setupText('✓ Обрано','✓ Selected'):setupText('Натисніть для вибору','Click to select')));
+    methodSummary.dataset.setup='method';methodPanel.append(methodSummary);
+    methodPanel.addEventListener('toggle',()=>{if(methodPanel.isConnected)methodPickerOpen=methodPanel.open;});
+    const choices=el('div',undefined,'processing-method-tiles');
+    choices.setAttribute('role','group');choices.setAttribute('aria-label',setupText('Метод обробки','Processing method'));
+    for(const [value,title,description] of [
+      ['ps','PS-InSAR',setupText('Стійкі розсіювачі','Persistent scatterers')],
+      ['sbas','SBAS',setupText('Мережа інтерферограм','Interferogram network')]
+    ]) {
+      const tile=button('',()=>{
+        methodPickerOpen=false;methodPanel.open=false;
+        byId('guided-method-choice').value=value;notifyForm('guided-method-choice');
+        if(methodSelect.value!==value){methodSelect.value=value;methodSelect.onchange();}
+        lastRender='';render();
+      },
+        'processing-method-tile'+(choice===value?' selected':''));
+      tile.dataset.methodChoice=value;
+      tile.setAttribute('aria-pressed',String(choice===value));
+      tile.append(el('strong',title),el('small',description));choices.append(tile);
+    }
+    methodPanel.append(choices);steps.append(methodPanel);
+    if(!matching){
+      const firstRow=el('div',undefined,'processing-module-board');firstRow.append(methodPanel);steps.append(firstRow);
+      if(chosen)steps.append(el('small',setupText('Оновлюємо конфігурацію методу…','Updating method configuration…')));
+      return true;
+    }
+    let sourceControls=null;
+    const selectors=[];
+    selectors.push([setupText('Вхідні дані','Input source'),sourceSelect]);
+    for(const [label,control] of selectors) {const row=el('label',undefined,'processing-field');row.append(el('span',label),control);selector.append(row);}
+    const inputOptions=el('details',undefined,'processing-burst processing-input-options');
+    inputOptions.append(el('summary',setupText('Джерело даних і JSON','Input source and JSON')),selector);
+    inputOptions.open=inputOptionsOpen || !!byId('use-json')?.checked;
+    inputOptions.addEventListener('toggle',()=>{if(inputOptions.isConnected)inputOptionsOpen=inputOptions.open;});
+    const timeoutField=draftField('timeout');if(timeoutField)inputOptions.append(timeoutField);
+    if(source==='safe'){const policy=optionalField('qualification-policy',setupText('Файл політики перевірки','Qualification policy file'));if(policy)inputOptions.append(policy);}
+    const protocol=el('details',undefined,'processing-burst');
+    protocol.append(el('summary',setupText('Протокол порівняння','Comparison protocol')));
+    for(const [id,label] of [['preregister-validation','Зафіксувати протокол до запуску'],['validation-protocol-id','ID протоколу'],
+      ['validation-policy-input','Числова політика · JSON'],['validation-plan-input','План порівняння · JSON']]) {
+      const field=optionalField(id,setupText(label,label));if(field)protocol.append(field);
+    }
+    protocol.append(button(setupText('Оновити шаблон за методом','Refresh method template'),()=>{
+      byId('refresh-validation-plan')?.click();lastRender='';render();
+    }));inputOptions.append(protocol);
+    if(selectors.length) steps.append(inputOptions);
+    if (source==='safe') {
+      const stacks=projectStacks(), current=valueOf('project-asf-source');
+      const row=el('label',undefined,'processing-field'), picker=el('select');
+      const empty=el('option',setupText('Оберіть завантажені знімки','Select downloaded images'));empty.value='';picker.append(empty);
+      for(const job of stacks){const option=el('option',job.label || job.id);option.value=job.id;picker.append(option);}
+      picker.value=stacks.some(job=>job.id===current)?current:'';
+      picker.disabled=!stacks.length || busy;
+      picker.onchange=()=>useProjectStack(picker.value,'safe_'+methodSelect.value);
+      row.append(el('span',setupText('Завантажені знімки проєкту','Downloaded project images')),picker);
+      sourceControls=el('div',undefined,'processing-source-controls');sourceControls.append(row);
+      if (!projectSourceReady(kind)) {
+        sourceControls.append(el('p',stacks.length?setupText('Оберіть набір знімків для обробки.','Select a set of images to process.'):
+          setupText('У проєкті ще немає завершеного багатодатного набору ASF. Завантажте й підготуйте його в розділі території.','This project has no completed multi-date ASF set. Download and prepare one in the territory section.'),'hint'));
+        if(!stacks.length) sourceControls.append(button(setupText('До території та SAR','Go to territory and SAR'),()=>document.querySelector('[data-project-stage="data"]')?.click()));
+        const key=(window.sarvexActiveProjectId||'')+':'+(stacks[0]?.id||'')+':'+methodSelect.value;
+        if(stacks.length===1 && !current && !(window.sarvexGetAcquisitions?.().length) && autoImportAttempt!==key && !busy){
+          autoImportAttempt=key;setTimeout(()=>useProjectStack(stacks[0].id,'safe_'+methodSelect.value),0);
+        }
+      }
+      if(projectSourceReady(kind))sourceControls.append(el('p',setupText('Перевірте модель рельєфу й опорні дані.','Review terrain and reference data.'),'hint'));
+    }
+    {
+      const advanced=el('details',undefined,'processing-burst');
+      advanced.append(el('summary',setupText('Специфікація JSON','JSON specification')));
+      const use=el('input');use.type='checkbox';use.checked=byId('use-json').checked;use.dataset.setup='use-json';use.disabled=source==='scene';
+      const label=el('label',undefined,'processing-check');label.append(use,el('span',setupText('Використовувати JSON для запуску','Use JSON for this run')));advanced.append(label);
+      use.onchange=()=>{byId('use-json').checked=use.checked;notifyForm('use-json');};
+      const json=el('textarea');json.rows=10;json.spellcheck=false;json.dataset.field='specification';json.value=byId('specification').value;
+      json.oninput=()=>{byId('specification').value=json.value;byId('specification').dispatchEvent(new Event('input',{bubbles:true}));};
+      advanced.append(button(setupText('Оновити JSON із форми','Generate JSON from form'),()=>{
+        byId('generate-json').click();json.value=byId('specification').value;
+        byId('specification').dispatchEvent(new Event('input',{bubbles:true}));
+      }),json);
+      advanced.open=source==='scene'||byId('use-json').checked;inputOptions.append(advanced);
+      if(byId('use-json').checked && ['ps','sbas'].includes(kind) && byId('specification').value.trim()) {
+        for(const stage of (kind==='ps'?['select','unwrap','estimate','solve']:['invert'])) {
+          const section=el('details',undefined,'processing-burst');section.append(el('summary',stepName(stage)));
+          detailedSettings(section,stage,kind,null);steps.append(section);
+        }
+      }
+    }
+    if (source==='scene' || byId('use-json')?.checked) return true;
     const cards=setupPlan(kind);syncSetup(cards,kind);
-    steps.append(el('p',setupText('Послідовне налаштування','Guided setup'),'processing-setup-title'));
-    steps.append(el('small',setupText('Підтвердження відкриває наступний блок. Обчислення почнуться після попередньої перевірки та додавання до черги.','Confirmation opens the next block. Processing starts after preflight and queue submission.')));
+    const fraction=setupDone.length/cards.length;
+    const overview=el('section',undefined,'processing-overview');
+    const overviewHead=el('div',undefined,'processing-overview-head');
+    overviewHead.append(el('strong',setupText('Блоки налаштування','Setup blocks')),
+      el('span',setupDone.length+' / '+cards.length+' · '+pct(fraction)+'%'));
+    overview.append(overviewHead,bar(fraction,setupText('Готовність налаштувань','Setup readiness')),
+      el('small',setupText('Підтвердьте поточний блок, щоб відкрити наступний.','Confirm the current block to open the next one.')));
+    setupOpen=Math.min(setupOpen,cards.length-1);
+    const board=el('div',undefined,'processing-module-board');
+    const groups=[
+      [setupText('Вхідні дані','Inputs'),['sources','input']],
+      [setupText('Геометрія й опора','Geometry and reference'),['dem','coreg','coregOptions','reference']],
+      [setupText('Радіолокаційні продукти','Radar products'),['interferogram','filter','pairUnwrap','bursts']],
+      [setupText('Метод','Method'),['selection','unwrap','estimation','aps','execution','sbas-options','sbasMask','invert']]
+    ];
+    for(const [title,ids] of groups) {
+      const members=cards.map((item,i)=>({item,i})).filter(({item})=>ids.includes(item.id));
+      if(!members.length) continue;
+      const group=el('section',undefined,'processing-module-group');group.append(el('h4',title));
+      for(const {item,i} of members) {
+        if(item.ready())setupWarnings.get(setupProject)?.delete(item.id);
+        const issue=blockIssue(item.id);
+        const done=i<setupDone.length, available=i<=setupDone.length;
+        const row=button('',()=>{
+          methodPickerOpen=false;setupOpen=setupOpen===i?-1:i;lastRender='';render();
+          if(setupOpen===i) main.querySelector('.setup-step.active')?.scrollIntoView({block:'nearest'});
+        },'processing-module '+
+          (issue==='failed'?'failed':issue==='warning'?'warning':done?'configured':available?'available next':'waiting')+(setupOpen===i?' selected':''));
+        const readiness=setupFraction(item,kind,done);
+        tileFill(row,readiness);
+        row.setAttribute('aria-pressed',String(setupOpen===i));
+        row.append(el('span',title,'processing-module-category'),el('span',String(i+2).padStart(2,'0'),'processing-number'),el('strong',item.title),
+          el('small',issue==='failed'?setupText('✕ Перевірку не пройдено','✕ Check failed'):issue==='warning'?setupText('⚠ Потрібна увага','⚠ Needs attention'):done?setupText('✓ Налаштовано','✓ Configured'):available?setupText('● Наступний крок','● Next step'):setupText('○ Очікує підтвердження','○ Awaiting confirmation')));
+        if(!done && readiness>0)row.append(el('small',setupText('Заповнення · ','Inputs filled · ')+pct(readiness)+'%','processing-tile-percent'));
+        group.append(row);
+      }
+      board.append(group);
+    }
+    board.prepend(methodPanel);overview.append(board);steps.prepend(overview);
     cards.forEach((item,i)=>{
       const available=i<=setupDone.length, done=i<setupDone.length;
-      const card=el('details',undefined,'processing-step setup-step '+(done?'configured':available?'active':'locked'));
-      card.open=available && setupOpen===i;
-      const summary=el('summary');summary.append(el('span',String(i+1).padStart(2,'0'),'processing-number'),el('strong',item.title),el('span',done?setupText('✓ Налаштовано','✓ Configured'):available?setupText('Доступно','Available'):setupText('○ Очікує','○ Waiting'),'processing-status'));card.append(summary);
-      if (!available) {summary.onclick=e=>e.preventDefault();steps.append(card);return;}
-      card.addEventListener('toggle',()=>{if(card.open && setupOpen!==i) setupOpen=i;});
+      if(setupOpen!==i) return;
+      const card=el('section',undefined,'processing-step setup-step active');
+      const heading=el('div',undefined,'processing-editor-heading');
+      heading.append(el('span',String(i+2).padStart(2,'0'),'processing-number'),el('strong',item.title),
+        el('span',done?setupText('✓ Налаштовано','✓ Configured'):setupText('Налаштування','Settings'),'processing-status'),
+        button(setupText('Закрити','Close'),()=>{setupOpen=-1;lastRender='';render();}));
+      card.append(heading);
       const body=el('div',undefined,'processing-settings');
+      if(item.id==='sources' && sourceControls)body.append(sourceControls);
       if(item.acquisitions) {
         const items=window.sarvexGetAcquisitions?.()||[];
         const inventory=el('details',undefined,'processing-burst');
@@ -491,18 +923,29 @@
         body.append(el('small',setupText('Додайте щонайменше два різні знімки.','Add at least two distinct acquisitions.')));
       }
       for(const key of setupFields(item)){const field=draftField(key);if(field)body.append(field);}
-      if(item.id==='dem') body.append(el('small',setupText('Виберіть локальну DEM з еліпсоїдальними висотами. Геометрію знімків рушій обчислює під час обробки.','Select a local DEM with ellipsoidal heights. Image geometry is computed during processing.')));
-      if(item.bursts) burstEditor(body,kind);
-      if(item.id==='method' && byId('display-mode-advanced')?.getAttribute('aria-pressed')==='true') {
-        for(const stage of (method(kind)==='PS-InSAR'?['select','unwrap','estimate','solve']:['invert'])) {
-          const section=el('details',undefined,'processing-burst');section.append(el('summary',stepName(stage)));
-          detailedSettings(section,stage,kind,null);body.append(section);
-        }
+      if(item.params)parameterEditor(body,item,kind);
+      if(item.id==='sbasMask')body.append(el('small',setupText('Поправки SBAS надаються файлами. Оцінювання APS у цьому маршруті не виконується.','SBAS corrections are supplied as files. This workflow does not estimate APS.')));
+      if(item.id==='aps')body.append(el('small',setupText('APS оцінюється за залишками моделі PS. Когерентність відбору задається в блоці відбору точок.','APS is estimated from PS model residuals. Set the selection coherence threshold in the point selection block.')));
+      if(blockIssue(item.id)==='failed' || blockIssue(item.id)==='warning') {
+        const failed=blockIssue(item.id)==='failed';
+        const issues=(failed?validation?.blocking_issues:validation?.warnings)||[];
+        for(const issue of issues.filter(x=>issueBlocks[x?.code]===item.id))
+          body.append(el('p',issue.message||issue.code,failed?'processing-error':'processing-warning'));
+        if(setupWarnings.get(setupProject)?.has(item.id))body.append(el('p',setupText('Заповніть обов’язкові поля цього блоку.','Complete the required fields in this block.'),'processing-warning setup-warning'));
       }
-      if(!done) body.append(button(setupText('Підтвердити й далі','Confirm and continue'),()=>{
+      if(item.id==='dem') body.append(el('small',setupText('Рушій використовує надану DEM. Окреме створення DEM у цьому маршруті недоступне.','The engine uses the supplied DEM. Standalone DEM generation is unavailable in this workflow.')));
+      if(item.bursts) burstEditor(body,kind);
+      if(!done && !available) {
+        body.append(el('small',setupText('Параметри можна редагувати зараз. Для підтвердження спочатку завершіть попередні блоки.','You can edit these settings now. Confirm earlier blocks first.')),
+          button(setupText('До першого непідтвердженого блоку','Go to first unconfirmed block'),()=>{setupOpen=setupDone.length;lastRender='';render();}));
+      }
+      if(!done && available) body.append(button(setupText('Підтвердити й далі','Confirm and continue'),()=>{
         syncSetup(cards,kind);
         if(i>setupDone.length){lastRender='';render();return;}
-        if (!item.ready()) {let warning=body.querySelector('.setup-warning');if(!warning){warning=el('p',setupText('Заповніть обов’язкові поля цього блоку.','Complete the required fields in this block.'),'processing-error setup-warning');body.append(warning);}return;}
+        if (!item.ready()) {
+          if(!setupWarnings.has(setupProject))setupWarnings.set(setupProject,new Set());
+          setupWarnings.get(setupProject).add(item.id);lastRender='';render();return;
+        }
         setupDone[i]=true;setupOpen=Math.min(i+1,cards.length-1);lastRender='';render();
         main.querySelector('.setup-step.active')?.scrollIntoView({block:'nearest'});
       },'primary'));
@@ -520,19 +963,23 @@
     const guided = !job && !kind.startsWith('scene_') && !byId('use-json')?.checked;
     const mode=JSON.stringify([selected,kind,guided]);
     if (guided) syncSetup(setupPlan(kind),kind);
-    const setupReady = !guided || setupDone.length === setupPlan(kind).length;
+    const chosen=valueOf('guided-method-choice');
+    const methodReady=(chosen==='ps'&&method(kind)==='PS-InSAR')||(chosen==='sbas'&&method(kind)==='SBAS');
+    const setupReady = methodReady && (byId('use-json')?.checked || !kind.startsWith('safe_') || projectSourceReady(kind)) && (!guided || setupDone.length === setupPlan(kind).length);
     const online = window.sarvexProcessing.isOnline?.() !== false;
     const signature = JSON.stringify([list.map(j=>[j.id,j.label,j.kind,j.state]),selected,workflow,kind,configId,validation,message,busy,online,logOpen,logText]);
     if (signature === lastRender) return;
     const restoreField=forceSetupRender && main.contains(document.activeElement) ? document.activeElement?.dataset.field : null;
     const caret=restoreField ? document.activeElement.selectionStart : null;
-    if (!forceSetupRender && mode===renderMode && main.contains(document.activeElement) && document.activeElement?.dataset.field) return;
+    if (mode===renderMode && main.contains(document.activeElement) &&
+        (document.activeElement?.dataset.setup ||
+          (!forceSetupRender && document.activeElement?.dataset.field))) return;
     renderMode=mode;
     forceSetupRender=false;
     lastRender = signature;
     const scroll = main.querySelector('.processing-steps')?.scrollTop || 0;
     renderQueue(list); main.replaceChildren();
-    const head = el('header',undefined,'processing-head');
+    const head = el('header',undefined,'processing-head '+(job?'running-head':'draft-head'));
     head.append(el('div',window.sarvexActiveProjectName || tr('Проект','Project'),'processing-project'));
     head.append(el('h3',method(kind) + ' · ' + (job ? (jobStates[job.state] ? tr(...jobStates[job.state]) : job.state) : tr('Чернетка','Draft'))));
     if (!online) head.append(el('p',tr('Зв’язок із сервером втрачено. Показано останній отриманий стан.','Server connection lost. Showing the last received state.'),'processing-error'));
@@ -545,37 +992,32 @@
       const time = el('span',elapsed(job)); time.dataset.elapsed = job.id; head.lastChild.append(time);
       head.append(el('small',tr('Однакова вага етапів. Час завершення не оцінено.','Equal stage weights. No completion time estimate.')));
       if (job.state === 'COMPLETED') {
-        const acceptance = job.result?.scientific_acceptance;
-        head.append(el('p',tr('Наукове приймання · ','Scientific acceptance · ')+
-          (acceptance === true ? tr('підтверджено','accepted') : acceptance === false ? tr('не підтверджено','not accepted') : tr('статус не надано','status unavailable'))));
         head.append(el('small',job.result?.products?.length ? tr('Продукти доступні в результатах.','Products are available in Results.') : tr('Продукти для перегляду не надано.','No viewable products supplied.')));
       }
     } else {
       head.append(el('p',draftSummary(kind),'processing-meta'));
-      head.append(el('small',tr('Зміни належать чернетці проекту. Запущені завдання зберігають власну конфігурацію.','Changes apply to the project draft. Existing runs retain their configuration.')));
-      if (byId('use-json')?.checked) head.append(el('small',tr('Для запуску використовується JSON. Поля звичайної форми не змінюють його.','The run uses JSON. Regular form fields do not change it.')));
+      if (byId('use-json')?.checked) head.append(el('small',tr('Для запуску використовується JSON.','The run uses JSON.')));
     }
     const actions = el('div',undefined,'processing-actions');
     if (!job) {
-      const modes = el('div',undefined,'processing-actions');
-      for (const [id,uk,en] of [['display-mode-user','Користувацький','User'],['display-mode-advanced','Розширений','Advanced']]) {
-        const b = button(tr(uk,en),()=>byId(id)?.click());
-        b.setAttribute('aria-pressed',String(byId(id)?.getAttribute('aria-pressed')==='true')); modes.append(b);
-      }
-      head.append(modes);
       if (byId('use-json')?.checked) actions.append(button(tr('Редагувати JSON у методі','Edit JSON in method'),()=>document.querySelector('[data-project-stage="method"]')?.click()));
       const preflight=button(tr('Попередня перевірка','Preflight'),()=>action(async()=>{
         const stamp = revision, result = await window.sarvexProcessing.preflight();
         if (stamp !== revision) throw new Error(tr('Чернетка змінилася. Повторіть перевірку.','Draft changed. Check again.'));
         validation = result;
       })); preflight.disabled=!setupReady; actions.append(preflight);
-      const submit = button(tr('Додати до черги','Add to queue'),()=>action(async()=>{
+      const submit = button(tr('Запустити обробку','Start processing'),()=>action(async()=>{
         const before = new Set(jobs().map(j=>j.id));
-        await window.sarvexProcessing.submit(); validation = null;
-        const added = jobs().find(j=>!before.has(j.id));
+        const stamp=revision;
+        let created;
+        try {created=await window.sarvexProcessing.submit();}
+        catch(error) {if(error.preflight && stamp===revision)validation=error.preflight;throw error;}
+        validation = null;
+        const added = jobs().find(j=>j.id===created?.id) || jobs().find(j=>!before.has(j.id));
         if (added) select(added.id);
+        if(created?.project_saved===false)message=tr('Запуск створено, але його зв’язок із проектом не збережено.','Run created, but its project link could not be saved.');
       }),'primary');
-      submit.disabled = !setupReady || !validation?.ready || busy; actions.append(submit);
+      submit.disabled = !setupReady || busy || !online; actions.append(submit);
     } else {
       if (['QUEUED','RUNNING'].includes(job.state)) actions.append(button(tr('Скасувати','Cancel'),()=>action(()=>window.sarvexProcessing.cancel(job.id))));
       if (job.resume_available) actions.append(button(tr('Продовжити','Resume'),()=>action(()=>window.sarvexProcessing.resume(job.id))));
@@ -610,30 +1052,55 @@
     const steps = el('div',undefined,'processing-steps');
     if (!job && renderSetup(steps,kind)) {
       main.append(steps);
+      steps.scrollTop=scroll;
       if(restoreField){const field=[...main.querySelectorAll('[data-field]')].find(x=>x.dataset.field===restoreField);if(field){field.focus({preventScroll:true});if(caret!=null)try{field.setSelectionRange(caret,caret);}catch{}}}
       return;
     }
     if (!workflow) steps.append(el('p',tr('План ще не отримано.','Plan unavailable.')));
+    const runGroups=new Map();
+    const runGroup = id => {
+      const base=id.split(':')[0];
+      if(['prepare','orbits','safe','input','stack_verify','scene','transfer'].includes(base)) return tr('Підготовка даних','Data preparation');
+      if(['dem','reference','coreg','sar_products'].includes(base)) return tr('Геометрія та суміщення','Geometry and coregistration');
+      if(['verify','publish','write','compare'].includes(base)) return tr('Перевірка й результати','Checks and results');
+      return tr('Обчислення методу','Method calculation');
+    };
     for (const [i,step] of (workflow?.steps || []).entries()) {
+      const groupTitle=runGroup(step.id);
+      if(!runGroups.has(groupTitle)) {
+        const group=el('section',undefined,'processing-run-group');group.append(el('h4',groupTitle));
+        runGroups.set(groupTitle,group);steps.append(group);
+      }
+      const group=runGroups.get(groupTitle);
       const status = job ? step.state : 'pending', state = states[status] || states.pending;
       const card = el('details',undefined,'processing-step ' + status +
         (status==='done' && step.checks?.length ? ' checked' : ''));
+      const fraction=status==='done'?1:typeof step.fraction==='number'?step.fraction:null;
+      tileFill(card,fraction);
       const key = (job?.id || 'draft') + ':' + step.id;
       card.open = open.has(key) || (!open.has('closed:'+key) && status==='active');
       const summary = el('summary');
       summary.append(el('span',String(i+1).padStart(2,'0'),'processing-number'),el('strong',stepName(step.id)),
         el('span',state[0]+' '+tr(state[1],state[2]),'processing-status'));
+      if(fraction!==null)summary.append(el('span',pct(fraction)+'%','processing-tile-percent'));
       card.append(summary);
-      if (status==='active') {
-        card.append(el('p',typeof step.fraction==='number'?tr('Поточний етап · ','Current stage · ')+pct(step.fraction)+'%':tr('Хід виконання невідомий','Progress unknown')));
-        card.append(bar(step.fraction,tr('Хід виконання етапу','Stage progress')));
-      if (workflow.operation) {
+      if(status==='done'||status==='active'||status==='failed'||status==='stopped'){
+        card.append(el('small',fraction===null?tr('Хід виконання невідомий','Progress unknown'):
+          tr('Хід блоку · ','Block progress · ')+pct(fraction)+'%'),bar(fraction,tr('Хід блоку','Block progress')));
+      }
+      if(status==='pending'||status==='blocked'){
+        summary.onclick=event=>event.preventDefault();
+        card.append(el('small',status==='blocked'?tr('Заблоковано через помилку.','Blocked by an earlier failure.'):
+          job?.state==='QUEUED'?tr('Очікує запуску.','Waiting to start.'):
+          tr('Відкриється після попереднього блоку.','Available after the previous block.')));
+        group.append(card);continue;
+      }
+      if (status==='active' && workflow.operation) {
         const op = operations[workflow.operation];
         const operation = el('small',tr('Поточна операція · ','Current operation · ')+(op?tr(...op):workflow.operation));
         card.append(operation);
         if (typeof workflow.operation_fraction==='number' && step.fraction==null)
           card.append(el('small',tr('Операція · ','Operation · ')+pct(workflow.operation_fraction)+'%'),bar(workflow.operation_fraction,tr('Хід операції','Operation progress')));
-      }
       }
       if (status==='failed' || status==='blocked') card.append(el('p',status==='failed'?(job?.error?.message||tr('Перевірте журнал.','Check the log.')):tr('Очікує усунення помилки попереднього етапу.','Blocked by an earlier failure.'),'processing-error'));
       card.append(settings(step.id,kind,job));
@@ -646,7 +1113,7 @@
       card.addEventListener('toggle',()=>{
         if (card.open) {open.add(key);open.delete('closed:'+key);} else {open.delete(key);open.add('closed:'+key);}
       });
-      steps.append(card);
+      group.append(card);
     }
     if (!job && kind?.startsWith('safe_') && !(workflow?.steps||[]).some(s=>s.id.startsWith('solve:')))
       steps.append(el('p',tr('Оберіть burst і його параметри у формі методу.','Select bursts and their settings in the method form.'),'hint'));
@@ -660,11 +1127,11 @@
   window.addEventListener('sarvex-stage-change',()=>{
     root.hidden = !active();
     document.querySelector('.workspace')?.classList.toggle('workflow-processing',active());
-    if (headingStep) headingStep.textContent = active() ? '03' : initialHeading[0];
-    if (headingTitle) headingTitle.textContent = active() ? tr('Обробка й черга','Processing and queue') : initialHeading[1];
+    if (headingStep) headingStep.textContent = active() ? '02' : initialHeading[0];
+    if (headingTitle) headingTitle.textContent = active() ? tr('Параметри і обробка','Settings and processing') : initialHeading[1];
     if(active()){
     if (projectId !== window.sarvexActiveProjectId) {
-      projectId = window.sarvexActiveProjectId; selected='draft'; config=null; configId=null; open=new Set(); serial++;
+      projectId = window.sarvexActiveProjectId; selected='draft'; config=null; configId=null; open=new Set(); openRunTabs=new Set();setupHistory.clear();parameterScopes.clear();queueExpanded=false;setPanelState('normal');serial++;
       const initial=jobs().find(j=>['RUNNING','CANCELLING','QUEUED'].includes(j.state));
       if (initial) select(initial.id);
       else awaitInitialJob = true;
@@ -680,8 +1147,6 @@
   }});
   byId('job-form')?.addEventListener('input',draftChanged);
   byId('job-form')?.addEventListener('change',draftChanged);
-  for (const id of ['display-mode-user','display-mode-advanced'])
-    byId(id)?.addEventListener('click',()=>{lastRender='';setTimeout(render,0);});
   root.addEventListener('focusout',()=>setTimeout(render,0));
   setInterval(()=>{if(active()){
     const acquisitions=JSON.stringify(window.sarvexGetAcquisitions?.()||[]);

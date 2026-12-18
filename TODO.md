@@ -1,5 +1,10 @@
 # Наступні задачі InSAR Monitor
 
+## Вибір знімків проєкту — 2026-12-17
+
+- [x] Підставляти завершений багатодатний ASF-набір у користувацьку форму PS/SBAS; пошук за прямокутником без буфера.
+- [ ] Перевірити повний сценарій на реальному завантаженому наборі з DEM та обґрунтованими опорними точками.
+
 ## Audit fix follow-up A01–A06 — 2026-12-06
 
 - [x] A01–A05: виправлено route scope, ASF swath/polarization handoff, ESD tolerance, bounded prepared-SBAS preflight і CDSE missing-token error; додано regression tests.
@@ -2150,3 +2155,18 @@ with the historical closeout ledger. See `docs/REVIEW_PROGRESS.md` and
   currently has a wheel only; local installer/compiler tools were unavailable.
 - [ ] Scientific acceptance remains `NOT_VALIDATED`; no real SAR data were processed.
   Details: `reports/sarvex-design-kit-resume-2026-12-13/SARVEX_DESIGN_KIT_CLOSEOUT_20261213_UK.md`.
+
+### SARVEX satellite basemap — 2026-12-16
+
+- [x] Add NASA GIBS Landsat WELD as the default satellite source and retain
+  Sentinel-2 and OSM selection. Local browser overview and zoom checked.
+- [ ] Verify the updated installed Windows package and the user's network.
+  See [local evidence](docs/SUPPORT_EVIDENCE_MATRIX_2026-12-16_UK.md).
+
+### SARVEX map access and startup — 2026-12-17
+
+- [x] Add an external Google Maps satellite link with the current map center and zoom.
+- [x] Separate the startup status from the full engine inspection and retry lost local connections.
+- [ ] Verify the current Windows package and network on the user's computer.
+- [ ] Consider embedded Google imagery only after reviewing API credentials, billing and permitted use.
+  See [local evidence](docs/SUPPORT_EVIDENCE_MATRIX_2026-12-17_UK.md).

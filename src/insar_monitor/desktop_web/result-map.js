@@ -6,7 +6,7 @@
   const status=document.getElementById('result-map-status');
   const attribution=document.getElementById('result-map-attribution');
   if(!canvas||!tileRoot||!toolbar)return;
-  const state={data:null,grid:null,center:[0,20],zoom:2,style:'street',requestedStyle:'satellite-labels',available:false,
+  const state={data:null,grid:null,center:[0,20],zoom:2,style:'satellite',requestedStyle:'satellite',available:true,
     metadata:{},preferredView:null,drag:null,suppressClick:false,layerVisible:true,opacity:1,transform:null,tileRenderId:0,tilesLoaded:0,tilesFailed:0};
   const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
   const basePixel=(lon,lat)=>{
@@ -51,9 +51,11 @@
   const statusText=document.getElementById('result-map-status-text'),statusSettings=document.getElementById('result-map-status-settings');
   function setStatus(text='',english=text,showSettings=false){lastStatus=[text,english,showSettings];statusText.textContent=window.sarvexT?.(text,english)||text;status.hidden=!text;statusSettings.hidden=!showSettings;if(showSettings)statusSettings.textContent=window.sarvexT?.('Налаштування','Settings')||'Налаштування';}
   statusSettings.onclick=()=>window.sarvexOpenSettings?.();
-  function publishView(){window.sarvexProjectMapViewChanged?.({center:[...state.center],zoom:state.zoom,basemap:state.requestedStyle});}
+  function publishView(){
+    window.sarvexProjectMapViewChanged?.({center:[...state.center],zoom:state.zoom,basemap:state.requestedStyle});
+  }
   function updateButtons(){
-    for(const [style,id] of [['satellite','result-basemap-satellite'],['satellite-labels','result-basemap-satellite-labels'],['street','result-basemap-street']]){
+    for(const [style,id] of [['satellite','result-basemap-satellite'],['street','result-basemap-street']]){
       const button=document.getElementById(id);if(!button)continue;
       button.classList.toggle('active',style===state.style);button.setAttribute('aria-pressed',String(style===state.style));
       button.disabled=Boolean(state.data&&!state.grid)&&style!=='street';
@@ -65,7 +67,7 @@
       const link=document.createElement('a');link.href='https://www.openstreetmap.org/copyright';link.target='_blank';link.rel='noreferrer';
       link.textContent='© OpenStreetMap contributors';attribution.append(link);return;
     }
-    attribution.textContent=state.metadata[state.style]?.attribution||'ArcGIS World Imagery';
+    window.sarvexImagery.credit(attribution,state.center,state.zoom);
   }
   function renderTiles(){
     const renderId=++state.tileRenderId;state.tilesLoaded=0;state.tilesFailed=0;
@@ -74,26 +76,26 @@
     const width=canvas.width,height=canvas.height,ratio=canvas.clientWidth/Math.max(1,width);
     const center=worldPixel(state.center[0],state.center[1],state.zoom);
     state.transform={zoom:state.zoom,worldSize:256*2**state.zoom,cx:center.x,cy:center.y,grid:state.grid};
-    const satellite=state.style!=='street',labels=state.style==='satellite-labels';
-    const size=labels?512:256,level=labels?Math.max(0,state.zoom-1):state.zoom,count=2**level;
-    const minX=Math.floor((center.x-width/2)/size)-1,maxX=Math.floor((center.x+width/2)/size)+1;
-    const minY=Math.max(0,Math.floor((center.y-height/2)/size)-1),maxY=Math.min(count-1,Math.floor((center.y+height/2)/size)+1);
+    const satellite=state.style==='satellite';
+    const level=satellite?Math.min(window.sarvexImagery.maxZoom(),state.zoom):state.zoom,size=256*2**(state.zoom-level),count=2**level;
+    const minX=Math.floor((center.x-width/2)/size),maxX=Math.floor((center.x+width/2)/size);
+    const minY=Math.max(0,Math.floor((center.y-height/2)/size)),maxY=Math.min(count-1,Math.floor((center.y+height/2)/size));
     const fragment=document.createDocumentFragment();
     for(let x=minX;x<=maxX;x++)for(let y=minY;y<=maxY;y++){
       const image=document.createElement('img'),wrapped=((x%count)+count)%count;
-      image.alt='';image.draggable=false;image.referrerPolicy='strict-origin';image.loading='eager';
+      if(satellite&&!window.sarvexImagery.tileAvailable(level,wrapped,y))continue;
+      image.alt='';image.draggable=false;image.referrerPolicy=satellite?window.sarvexImagery.referrerPolicy():'strict-origin';image.loading='eager';
       image.style.width=`${size*ratio}px`;image.style.height=`${size*ratio}px`;
       image.style.left=`${(canvas.clientWidth/2+(x*size-center.x)*ratio)}px`;
       image.style.top=`${(canvas.clientHeight/2+(y*size-center.y)*ratio)}px`;
-      image.src=satellite?`/api/basemap/tile/${state.style}/${level}/${y}/${wrapped}`:`https://tile.openstreetmap.org/${state.zoom}/${wrapped}/${y}.png`;
+      image.src=satellite?window.sarvexImagery.tileUrl(level,y,wrapped):`https://tile.openstreetmap.org/${state.zoom}/${wrapped}/${y}.png`;
       image.onload=()=>{if(renderId!==state.tileRenderId)return;state.tilesLoaded++;if(state.tilesFailed===0)setStatus('');};
-      image.onerror=()=>{if(renderId!==state.tileRenderId)return;state.tilesFailed++;setStatus('Базова карта недоступна. Геоприв’язаний шар результату залишається видимим.','Basemap unavailable. The georeferenced results layer remains visible.',satellite);};
+      image.onerror=()=>{if(renderId!==state.tileRenderId)return;state.tilesFailed++;setStatus('Підкладка недоступна. Перевірте інтернет або перемкніться на OpenStreetMap. Шар результату залишається видимим.','Basemap unavailable. Check your connection or switch to OpenStreetMap. The results layer remains visible.');};
       fragment.append(image);
     }
-    tileRoot.replaceChildren(fragment);updateAttribution();updateButtons();
-    const unavailable=!state.available&&state.requestedStyle!=='street';
-    if(unavailable)setStatus('Супутник не підключено. Доступна схематична карта; налаштуйте ArcGIS у параметрах.','Satellite imagery is not configured. The schematic map is available; configure ArcGIS in settings.',true);
-    else setStatus('');
+    tileRoot.replaceChildren(fragment);window.sarvexImagery.renderLabels(tileRoot,state.center,state.zoom,width,canvas.clientHeight/Math.max(ratio,1e-9),ratio,satellite);updateAttribution();updateButtons();
+    window.sarvexPlaceLabels?.render(document.getElementById('result-place-labels'),state.center,state.zoom,width,canvas.clientHeight/Math.max(ratio,1e-9),ratio,satellite);
+    setStatus('');
     updateScale();publishView();
   }
   function updateScale(){
@@ -104,32 +106,17 @@
     line.style.width=`${Math.max(24,Math.min(150,nice/metersPerPixel))}px`;label.textContent=nice>=1000?`${Number((nice/1000).toPrecision(2))} ${document.documentElement.lang==='en'?'km':'км'}`:`${Math.round(nice)} ${document.documentElement.lang==='en'?'m':'м'}`;scale.hidden=false;
   }
   function setBasemap(value){
-    state.requestedStyle=['satellite','satellite-labels'].includes(value)?value:'street';
-    state.style=state.requestedStyle!=='street'&&state.available?state.requestedStyle:'street';
+    state.requestedStyle=value==='street'?'street':'satellite';
+    state.style=state.requestedStyle;
     updateButtons();renderTiles();
   }
-  async function refreshBasemap(){
-    try{
-      const response=await fetch('/api/basemap/metadata',{credentials:'same-origin'});
-      if(!response.ok)throw new Error('Satellite basemap unavailable');
-      const metadata=await response.json();
-      if(!metadata.styles?.satellite||!metadata.styles?.['satellite-labels'])throw new Error('Satellite basemap styles are incomplete');
-      state.metadata=metadata.styles;state.available=true;
-      document.getElementById('result-basemap-satellite').hidden=false;
-      document.getElementById('result-basemap-satellite-labels').hidden=false;
-      setBasemap(state.requestedStyle);
-    }catch{
-      state.metadata={};state.available=false;state.style='street';
-      document.getElementById('result-basemap-satellite').hidden=true;
-      document.getElementById('result-basemap-satellite-labels').hidden=true;
-      setBasemap(state.requestedStyle);
-    }
-  }
+  function refreshBasemap(){setBasemap(state.requestedStyle);}
+  window.addEventListener('sarvex-imagery-changed',()=>renderTiles());
   function setProduct(data){
-    if(!data){state.data=null;state.grid=null;state.transform=null;tileRoot.replaceChildren();tileRoot.hidden=true;setStatus('');document.getElementById('result-map-scale').hidden=true;return null;}
+    if(!data){window.sarvexPlaceLabels?.render(document.getElementById('result-place-labels'),[0,0],0,0,0,1,false);state.data=null;state.grid=null;state.transform=null;tileRoot.replaceChildren();window.sarvexImagery.renderLabels(tileRoot,[0,0],0,0,0);tileRoot.hidden=true;setStatus('');document.getElementById('result-map-scale').hidden=true;return null;}
     if(state.data!==data){state.data=data;state.grid=gridFor(data);state.transform=null;
       if(state.grid){state.style=state.requestedStyle!=='street'&&state.available?state.requestedStyle:'street';fit(state.grid);setStatus('');renderTiles();}
-      else{tileRoot.replaceChildren();tileRoot.hidden=true;state.transform=null;document.getElementById('result-map-scale').hidden=true;
+      else{window.sarvexPlaceLabels?.render(document.getElementById('result-place-labels'),[0,0],0,0,0,1,false);tileRoot.replaceChildren();tileRoot.hidden=true;state.transform=null;document.getElementById('result-map-scale').hidden=true;
         state.style='street';
         setStatus(data.kind==='raster'?'Радарна сітка без карти WGS84 affine transform; базова карта вимкнена.':'PS точки збережено в локальній ENU сітці; карта не геоприв’язана.',data.kind==='raster'?'Radar grid has no WGS84 affine transform; basemap disabled.':'PS points are in a local ENU grid; no geographic map is available.');updateButtons();}
     }
@@ -160,7 +147,6 @@
   }
   window.sarvexResultMapLanguageChanged=()=>{const [uk,en,action]=lastStatus;setStatus(uk,en,action);updateScale();};
   document.getElementById('result-basemap-satellite').onclick=()=>setBasemap('satellite');
-  document.getElementById('result-basemap-satellite-labels').onclick=()=>setBasemap('satellite-labels');
   document.getElementById('result-basemap-street').onclick=()=>setBasemap('street');
   document.getElementById('result-layer-velocity').onchange=event=>setLayerVisible(event.target.checked);
   document.getElementById('result-opacity').oninput=event=>setOpacity(event.target.value);

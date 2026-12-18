@@ -326,6 +326,8 @@ def run(stack: Stack, config: PipelineConfig | None = None, *, output_dir=None,
                 raise InputError("Engine implementation changed during processing; restart with a fixed build")
             if cancel is not None and cancel():
                 raise ProcessingCancelled("processing cancelled")
+            if progress:
+                progress("output_start", 0.0)
             artifacts = export_result(root, result)
             records = {key: {"filename": Path(path).name, "sha256": _sha_file(path)} for key, path in artifacts.items()}
             if cancel is not None and cancel():
@@ -353,6 +355,7 @@ def _run(stack, cfg, checkpoints, identity, progress, cancel, controls, estimate
         if progress:
             progress(stage, float(fraction))
     emit("validate", 1.0)
+    emit("selection_start", 0.0)
     t0 = time.perf_counter()
     saved = checkpoints.load("selection") if checkpoints else None
     if saved is not None:
@@ -385,6 +388,7 @@ def _run(stack, cfg, checkpoints, identity, progress, cancel, controls, estimate
     initial_height = selection.dem_error_m[indices]
     initial_dem_phase = selected.topo_phase_per_m * initial_height[:, None]
     corrected = wrap_phase(selected.phase_rad - initial_dem_phase)
+    emit("unwrap_start", 0.0)
     t0 = time.perf_counter()
     saved = checkpoints.load("unwrap") if checkpoints else None
     if saved is not None:
@@ -424,6 +428,7 @@ def _run(stack, cfg, checkpoints, identity, progress, cancel, controls, estimate
     # Restore the removed DEM term after phase branches were resolved. Fit all
     # remaining DEM error jointly with velocity so it is not counted twice.
     phase = unwrapped.phase_rad + relative_dem_phase
+    emit("estimation_start", 0.0)
     t0 = time.perf_counter()
     estimate = lambda p: estimate_timeseries(p, selected.years, selected.topo_phase_per_m,
         selected.wavelength_m, reference_epoch=selected.reference_epoch, config=cfg.estimation, cancel=cancel)

@@ -120,12 +120,12 @@ def main():
                   const toggle=document.getElementById('use-json'); toggle.checked=true;
                   toggle.dispatchEvent(new Event('change',{bubbles:true}));
                 }""")
-                page.locator('.processing-step summary').filter(has_text="Інверсія мережі SBAS").click()
+                page.locator('.processing-burst summary').filter(has_text="Інверсія мережі SBAS").click()
                 condition = page.locator('[data-field="max_condition"]')
                 condition.fill("12345")
                 condition.press("Tab")
                 assert json.loads(page.locator('#specification').input_value())["parameters"]["max_condition"] == 12345
-                page.locator('[data-project-stage="method"]').click()
+                page.locator('[data-project-stage="data"]').click()
                 assert json.loads(page.locator('#specification').input_value())["parameters"]["max_condition"] == 12345
                 page.locator('[data-project-stage="processing"]').click()
                 page.evaluate("""() => {
@@ -141,7 +141,7 @@ def main():
                 page.locator('[data-field="ps-mode"]').wait_for()
                 page.locator("#use-json").evaluate("x=>{x.checked=true;x.dispatchEvent(new Event('change',{bubbles:true}));}")
                 page.locator("#specification").evaluate("""x=>{x.value=JSON.stringify({kind:'ps',parameters:{reference_point_id:42}});x.dispatchEvent(new Event('input',{bubbles:true}));}""")
-                page.locator('.processing-step summary').filter(has_text="Відбір стійких розсіювачів").click()
+                page.locator('.processing-burst summary').filter(has_text="Відбір стійких розсіювачів").click()
                 dispersion = page.locator('[data-field="selection.amplitude_dispersion_max"]')
                 dispersion.fill('0.35')
                 dispersion.press('Tab')

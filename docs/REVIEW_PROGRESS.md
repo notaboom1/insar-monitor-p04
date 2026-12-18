@@ -288,3 +288,18 @@ Machine-readable review: `reports/scientific-audit-20261129/adapter-launch-contr
 - SNAP 13 порівняння на 60,953 спільних пікселях: Pearson `r=0.7191`, Spearman `rho=0.6748`, медіанна абсолютна різниця когерентності `0.03935`, RMSE `0.06187`. SNAP та рушій використали ідентичні EOF payloads за SHA-256. Це порівняння когерентності, не визначення точності одного рушія.
 - Повний pytest прогін: **2038 passed, 22 skipped, 7 failed**; усі сім падінь — `FileNotFoundError` під час створення синтетичних SAFE у вкладених Windows temp-шляхах. Ті самі сім cases повторно пройшли з коротким temp-root: **7 passed за 101.96 с**. Сфокусовані geometry/coregistration та mosaic перевірки також пройшли. `scripts/check_project.py --report work/project-check-deadlinefix-20261209.json`: **PASSED**, Python 3.12.16, 329 файлів скомпільовано, 198 шляхів маніфесту перевірено; `git diff --check` без помилок.
 - Рівень наукової готовності лишається `NOT_VALIDATED`/`NOT_QUALIFIED`, acceptance `false`: цей прогін не перевіряє фазову неперервність, ESD, розгортання фази, деформацію чи узгодження з GNSS. Існуючий SWEPOS report за 2026-12-08 окремо документує пошук за точками та burst metadata для 30 дат; поточний pair run не є повторною перевіркою пошуку каталогу.
+
+## SWEPOS: 10 епох, 9 суміжних real-data пар (2026-12-09)
+
+- Усі 9 native pair runs, 9 common-grid mosaics і 9 SNAP coherence comparisons завершені на одному engine fingerprint 5f4d84eb8c875b4ed20233e9902a950c00694ba351cb510c2bb47b57fb23ba46; кожен manifest має статус COMPLETED. Перші чотири пари повторені на фінальному коді; для кожної всі 20 масивів мозаїки SHA-256 тотожні попередньому запуску.
+- Native час 18.63-20.09 min (середнє 19.28 min); mosaic coverage 98.77-99.36%; увесь валідний native support кожної пари покритий finite positive SNAP coherence.
+- Pearson r 0.671-0.757; Spearman rho 0.645-0.725; median absolute difference 0.0393-0.0482; RMSE 0.0613-0.0748.
+- Таблиця: [REAL_DATA_VALIDATION_UK.md](../reports/swepos-real-data-20261209/REAL_DATA_VALIDATION_UK.md); machine-readable summary збережений у validation_runtime на E:.
+- Межі: один попередньо вибраний burst per SAFE, geometry-only та coherence. Multi-burst/ESD, phase, unwrapping, displacement та GNSS ще не валідовані. Наукова готовність NOT_VALIDATED/NOT_QUALIFIED, acceptance false.
+
+## SWEPOS: ESD та tiled unwrapping — продовження (2026-12-10)
+
+- SNAP 13 ESD та native fit перевірені на чотирьох реальних двоберстових парах. Native ESD жодного разу не пройшов: чотири однозначні fit-и завершилися `ESD_INCOHERENT` (resultant 0.0036–0.0881); ще два прогони правильно зупинилися на alias-bound. На найкращій за звичайною когерентністю парі 2024-08-20→2024-10-07 поріг native coherence 0.4 дозволив однозначний fit, але resultant лишився 0.0881. SNAP block shifts мають помітний розкид; пріори були лише діагностичними.
+- `tests/test_esd.py`: **27 passed, 8 subtests passed**. Конкретний дефект у ESD-коді не встановлено, тому engine-код не змінювався; низькі resultant-и залишилися fail-closed.
+- `icu_tiled` виконано на збереженому geometry-only one-burst IFG: 35,820 розгорнутих із 550,893 пікселів з coherence ≥0.3 (6.50%), 1,722 компоненти та 9,474 residues. Rewrap максимум 4.22×10⁻⁷ rad та внутрішні tile-edge перевірки пройшли; низьке покриття не є науковим прийманням і цей прогін не містить ESD.
+- Деталі й manifests: [ESD_UNWRAP_FOLLOWUP_20261210_UK.md](../reports/swepos-real-data-20261209/ESD_UNWRAP_FOLLOWUP_20261210_UK.md). Наступний обов'язковий крок — коротший часовий baseline із надійною когерентністю в перекритті сусідніх burst-ів, потім повний native ESD→unwrap і незалежна фазова перевірка. PS-InSAR поки не приймати; scientific readiness лишається NOT_VALIDATED.

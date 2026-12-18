@@ -1,5 +1,12 @@
 # Матриця підтримки та доказів — 2026-12-02
 
+## Користувацький вибір знімків — 2026-12-17
+
+- Desktop надсилає ASF прямокутник без додаткової смуги. Локальна нормалізація залишає продукти з додатною площею перетину.
+- Користувацька форма підставляє SAFE та індекси burst зі звіту завершеного багатодатного набору цього проєкту. За наявності кількох наборів користувач обирає один. Зовнішні підготовлені файли й JSON залишаються в розширеному режимі.
+- `pytest tests/test_desktop_asf_orbits.py tests/test_desktop_web_contract.py tests/test_desktop_guidance.py tests/test_desktop_workflow_api.py tests/test_desktop_processing_progress.py tests/test_local_projects.py -q` на Windows завершився з 34 passed. `scripts/browser_unified_workbench_smoke.py` пройшов у Edge з тестовими відповідями API, включно з перемиканням PS/SBAS та вибором опорної дати.
+- Живе завантаження й обчислення на Sentinel-1 не виконувалися. DEM, опорні точки та перевірки перед запуском залишаються потрібними. Науковий статус не змінено.
+
 ## ASF stack code increment — 2026-12-06
 
 | Gate | Поточний стан | Межа |
