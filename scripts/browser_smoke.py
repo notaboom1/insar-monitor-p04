@@ -68,8 +68,7 @@ try:
                     page.on('request',lambda request:requests.append((request.method,request.url)))
                     page.add_init_script("localStorage.setItem('sarvex-language','en');")
                     if not args.live_basemap:
-                        page.route('**/api/basemap/metadata',lambda route:route.fulfill(
-                            status=503,content_type='application/json',body='{}'))
+                        page.route('**/api/basemap/tile/**',lambda route:route.abort())
                         page.route('https://tile.openstreetmap.org/**',lambda route:route.abort())
                     page.goto(url,wait_until='domcontentloaded')
                     session=next(cookie['value'] for cookie in page.context.cookies() if cookie['name']=='insar_session')
@@ -111,17 +110,23 @@ try:
                             if page.locator('#asf-map-tiles img').evaluate_all('(imgs)=>imgs.some(i=>i.complete&&i.naturalWidth>0)'): break
                             page.wait_for_timeout(250)
                     else:
-                        assert page.locator('#map-basemap-satellite').is_hidden()
-                        assert page.locator('#map-basemap-satellite-labels').is_hidden()
-                        assert page.locator('#map-basemap-street').get_attribute('aria-pressed')=='true'
+                        assert page.locator('#map-basemap-satellite').is_visible()
+                        assert page.locator('#map-basemap-satellite').get_attribute('aria-pressed')=='true'
                         page.locator('#map-basemap-street').click()
+                        assert page.locator('#map-basemap-street').get_attribute('aria-pressed')=='true'
+                        assert page.evaluate('window.sarvexMapGetView()')['basemap']=='street'
+                        page.locator('#map-basemap-satellite').click()
+                        assert page.evaluate('window.sarvexMapGetView()')['basemap']=='satellite'
                     basemap_evidence={'live_requested':args.live_basemap,
-                        'satellite_labels_active':page.locator('#map-basemap-satellite-labels').get_attribute('aria-pressed')=='true',
+                        'satellite_active':page.locator('#map-basemap-satellite').get_attribute('aria-pressed')=='true',
                         'loaded_tiles':page.locator('#asf-map-tiles img').evaluate_all('(imgs)=>imgs.filter(i=>i.complete&&i.naturalWidth>0).length')}
                     (report/'basemap_evidence.json').write_text(json.dumps(basemap_evidence,indent=2))
                     assert page.locator('#asf-map-status').get_attribute('aria-live')=='polite'
                     assert page.locator('#asf-map-scale').is_visible()
+                    assert page.locator('#map-attribution a[href*="cloudless.eox.at"]').is_visible()
+                    page.locator('#map-basemap-street').click()
                     assert page.locator('#map-attribution a[href*="openstreetmap.org"]').is_visible()
+                    page.locator('#map-basemap-satellite').click()
                     data_map_box=page.locator('.geo-map').bounding_box()
                     assert data_map_box and data_map_box['height']>=320,data_map_box
                     side=page.locator('.search-side')
@@ -139,7 +144,7 @@ try:
                     (report/'layout_data_1366x768.json').write_text(json.dumps(data_layout,indent=2))
                     page.screenshot(path=str(report/'ui_data_1366x768.png'),full_page=True)
                     tools=page.locator('.map-tools > .map-tool')
-                    assert tools.count()==8
+                    assert tools.count()==6
                     for tool in tools.all():
                         assert tool.locator('svg').count()==1
                         assert tool.get_attribute('aria-label') and tool.get_attribute('title')
@@ -148,21 +153,26 @@ try:
                     assert page.locator('#map-help-dialog').is_visible()
                     page.locator('#map-help-close').click()
                     map_box=page.locator('#asf-map').bounding_box()
+                    page.locator('#map-tool-rectangle').click()
                     page.mouse.click(map_box['x']+50,map_box['y']+50)
                     page.mouse.click(map_box['x']+170,map_box['y']+140)
                     page.wait_for_timeout(600)
                     aoi=json.loads(page.locator('#asf-stack-aoi').input_value())
-                    assert aoi['type']=='Polygon' and len(aoi['coordinates'][0])>=4,aoi
-                    page.mouse.dblclick(map_box['x']+25,map_box['y']+25)
-                    page.wait_for_timeout(550)
-                    assert len(page.locator('#asf-stack-points').input_value().splitlines())==1
+                    assert aoi['type']=='Polygon' and len(aoi['coordinates'][0])==5,aoi
+                    page.locator('#map-tool-rectangle').click()
+                    page.mouse.click(map_box['x']+25,map_box['y']+25)
+                    page.mouse.click(map_box['x']+95,map_box['y']+85)
+                    replacement=json.loads(page.locator('#asf-stack-aoi').input_value())
+                    assert replacement!=aoi and len(replacement['coordinates'][0])==5
+                    assert not page.locator('#asf-stack-points').input_value().strip()
                     assert page.locator('#map-restore-selection').is_visible()
                     page.locator('#map-restore-selection').click()
                     assert json.loads(page.locator('#asf-stack-aoi').input_value())==aoi
+                    page.locator('#map-tool-rectangle').click()
                     page.mouse.click(map_box['x']+25,map_box['y']+25)
                     page.keyboard.press('Escape')
                     assert json.loads(page.locator('#asf-stack-aoi').input_value())==aoi
-                    page.mouse.click(map_box['x']+25,map_box['y']+25)
+                    page.locator('#map-tool-pan').click()
                     before_view=page.evaluate('window.sarvexMapGetView()')
                     page.mouse.move(map_box['x']+30,map_box['y']+30)
                     page.mouse.down()
@@ -255,22 +265,29 @@ try:
                         assert view and view['width']>300 and view['height']>200,(scale,view)
                         page.screenshot(path=str(report/f'ui_results_zoom_{scale.replace("%","p")}.png'),full_page=True)
                     page.evaluate("document.body.style.zoom=''")
-                    page.locator('[data-project-stage="method"]').click()
-                    assert page.locator('#method-map-panel .geo-map').is_visible()
-                    method_map=page.locator('#method-map-panel .geo-map').bounding_box()
-                    parameters=page.locator('#compose-panel').bounding_box()
-                    assert method_map and parameters and parameters['x']>method_map['x']+method_map['width']
-                    page.mouse.dblclick(method_map['x']+20,method_map['y']+20)
-                    assert json.loads(page.locator('#asf-stack-aoi').input_value())==aoi
-                    page.locator('#display-mode-advanced').click()
-                    assert page.locator('#specification-details').is_visible()
-                    page.locator('#compose-panel').evaluate('(el)=>{el.scrollTop=0;}')
-                    page.screenshot(path=str(report/'ui_advanced_1366x768.png'),full_page=True)
-                    page.locator('#specification-details summary').click()
-                    assert page.locator('#specification').is_visible()
-                    assert page.locator('#validation-protocol-fields').is_visible()
-                    page.screenshot(path=str(report/'ui_advanced_details_1366x768.png'),full_page=True)
-                    assert page.locator('.compose').evaluate('(el)=>el.scrollHeight>=el.clientHeight')
+                    page.locator('[data-project-stage="processing"]').click()
+                    workbench=page.locator('#processing-workbench')
+                    workbench.wait_for(state='visible')
+                    method_summary=workbench.locator('.processing-method-summary')
+                    method_summary.click()
+                    workbench.locator('[data-method-choice="ps"]').click()
+                    assert method_summary.get_attribute('data-chosen')=='true'
+                    ps_tiles=workbench.locator('.processing-module')
+                    assert ps_tiles.count()>3
+                    assert 'PS' in workbench.inner_text()
+                    method_summary.click()
+                    workbench.locator('[data-method-choice="sbas"]').click()
+                    assert 'SBAS' in method_summary.inner_text()
+                    assert 'SBAS network inversion' in workbench.inner_text()
+                    assert 'PS phase unwrapping' not in workbench.inner_text()
+                    method_summary.click()
+                    workbench.locator('[data-method-choice="ps"]').click()
+                    input_options=workbench.locator('.processing-input-options')
+                    if not input_options.evaluate('(el)=>el.open'):
+                        input_options.locator(':scope > summary').click()
+                    workbench.get_by_text('JSON specification',exact=True).click()
+                    assert workbench.locator('[data-field="specification"]').is_visible()
+                    page.screenshot(path=str(report/'ui_processing_workspace_1366x768.png'),full_page=True)
                     no_action_requests=requests[before_stage:]
                     assert not any(method=='POST' and any(path in request for path in (
                         '/api/jobs','/api/asf-stacks','/api/asf-bursts')) for method,request in no_action_requests),no_action_requests
@@ -280,22 +297,34 @@ try:
                     assert not errors,errors
                     page.screenshot(path=str(report/'ui_smoke.png'),full_page=True)
                     if args.run_bundled_example:
-                        page.locator('#display-mode-user').click()
-                        page.locator('#load-example').click()
-                        page.locator('#submit').click()
-                        page.locator('[data-project-stage="processing"]').click()
-                        completed=page.locator('.job').filter(has=page.locator('.job-state.COMPLETED'))
-                        completed.wait_for(state='visible',timeout=180000)
-                        completed.locator('.job-actions button').last.click()
+                        method_summary.click()
+                        workbench.locator('[data-method-choice="sbas"]').click()
+                        workbench.locator('[data-setup="source"]').select_option('prepared')
+                        # The bundled example populates the shared form used by the workbench.
+                        assert page.locator('#load-example').evaluate('(el)=>!el.hidden')
+                        page.locator('#load-example').evaluate('(el)=>el.click()')
+                        page.locator('#kind').evaluate("(el)=>{el.value='sbas';el.dispatchEvent(new Event('change',{bubbles:true}));}")
+                        workbench.get_by_text('Input stack',exact=True).wait_for(state='visible')
+                        workbench.locator('.processing-module').filter(has_text='Input stack').click()
+                        confirm=workbench.get_by_role('button',name='Confirm and continue')
+                        for _ in range(8):
+                            if not confirm.count():break
+                            confirm.click()
+                        start=workbench.get_by_role('button',name='Start processing')
+                        assert start.is_enabled(),workbench.inner_text()
+                        start.click()
+                        open_result=workbench.get_by_role('button',name='Open result')
+                        open_result.wait_for(state='visible',timeout=180000)
+                        open_result.click()
                         page.locator('#viewer-content').wait_for(state='visible')
                         if page.locator('#workspace-bottom-toggle').get_attribute('aria-pressed')!='true':
                             page.locator('#workspace-bottom-toggle').click()
                         canvas=page.locator('#map').bounding_box()
                         page.mouse.click(canvas['x']+canvas['width']/2,canvas['y']+canvas['height']/2)
                         page.locator('#selected-point-details > div').first.wait_for(state='visible',timeout=30000)
-                        page.locator('.result-inspector').evaluate('(el)=>{el.scrollTop=0;}')
+                        page.locator('.result-series-inspector').evaluate('(el)=>{el.scrollTop=0;}')
                         page.wait_for_timeout(1000)
-                        chart=page.locator('#chart').bounding_box();inspector=page.locator('.result-inspector').bounding_box()
+                        chart=page.locator('#chart').bounding_box();inspector=page.locator('.result-series-inspector').bounding_box()
                         assert chart and inspector and chart['y']+chart['height']<=inspector['y']+inspector['height']+2,(chart,inspector)
                         metrics=page.evaluate("""async () => {
                           const job=window.sarvexViewedJobId(),query=window.sarvexCurrentObservationQuery();
@@ -338,9 +367,8 @@ try:
                         page.locator('[data-project-stage="data"]').click()
                         page.wait_for_timeout(1000)
                         page.screenshot(path=str(report/'ui_data_uk.png'),full_page=True)
-                        page.locator('[data-project-stage="method"]').click()
-                        page.locator('#display-mode-advanced').click()
-                        page.locator('#compose-panel').evaluate('(el)=>{el.scrollTop=0;}')
+                        page.locator('[data-project-stage="processing"]').click()
+                        page.locator('#processing-workbench .processing-steps').evaluate('(el)=>{el.scrollTop=0;}')
                         page.wait_for_timeout(1000)
                         page.screenshot(path=str(report/'ui_advanced_uk.png'),full_page=True)
                         page.locator('[data-project-stage="results"]').click()
@@ -349,10 +377,10 @@ try:
                             page.locator('#workspace-bottom-toggle').click()
                         page.locator('#map').click()
                         page.locator('#selected-point-details > div').first.wait_for(state='visible',timeout=30000)
-                        page.locator('.result-inspector').evaluate('(el)=>{el.scrollTop=0;}')
+                        page.locator('.result-series-inspector').evaluate('(el)=>{el.scrollTop=0;}')
                         page.wait_for_timeout(500)
                         page.screenshot(path=str(report/'ui_results_uk.png'),full_page=True)
-                    (report/'browser_smoke.json').write_text(json.dumps({'status':'PASSED','checks':['SARVEX desktop bootstrap','project-first home renders','empty project list renders','English preference applies','dark theme is default; light/dark settings apply and only those options are offered','alpha testing mode is visible without repetitive validation warnings','project dialog renders English placeholders','project created in temporary folder','map tool icons expose translated labels and accessible status','rectangle drawing and map zoom respond; AOI persists on reopen','OpenStreetMap attribution and provider-free fallback are visible','project dates and AOI persist across home/reopen','workspace splitter drags and persists its width across reopening','focus mode restores the prior view; reset layout returns the default pane sizes and remains keyboard accessible','results stage shows empty state and existing quality/artifacts panes','results workspace fits 1366x768, 1920x1080, 1280x720, and 1024x768 without horizontal page overflow; captured screenshots','CSS zoom layout proxies at 125%, 150%, and 200% stay visible without horizontal page overflow; captured screenshots (does not verify native browser zoom)','advanced settings and long specification panel open and scroll','reopening and stage navigation submit no search/download/processing jobs','no JavaScript exceptions'], 'scope':'LOCAL_PROJECT_INTEGRATION_WITH_BUNDLED_SBAS' if args.run_bundled_example else 'LOCAL_PROJECT_INTEGRATION_NO_ASF_OR_PROCESSING','real_result_point_selection':'PASSED_BUNDLED_SBAS' if args.run_bundled_example else 'NOT_EXERCISED_NO_COMPLETED_PRODUCT_AVAILABLE'},indent=2))
+                    (report/'browser_smoke.json').write_text(json.dumps({'status':'PASSED','checks':['SARVEX desktop bootstrap','project-first home renders','empty project list renders','English preference applies','dark theme is default; light/dark settings apply and only those options are offered','alpha testing mode is visible without repetitive validation warnings','project dialog renders English placeholders','project created in temporary folder','map tool icons expose translated labels and accessible status','rectangle drawing and map zoom respond; AOI persists on reopen','EOxCloudless and OpenStreetMap attribution and switching are visible','project dates and AOI persist across home/reopen','workspace splitter drags and persists its width across reopening','focus mode restores the prior view; reset layout returns the default pane sizes and remains keyboard accessible','results stage shows empty state and existing quality/artifacts panes','results workspace fits 1366x768, 1920x1080, 1280x720, and 1024x768 without horizontal page overflow; captured screenshots','CSS zoom layout proxies at 125%, 150%, and 200% stay visible without horizontal page overflow; captured screenshots (does not verify native browser zoom)','PS and SBAS setup tiles and JSON specification open','reopening and stage navigation submit no search/download/processing jobs','no JavaScript exceptions'], 'scope':'LOCAL_PROJECT_INTEGRATION_WITH_BUNDLED_SBAS' if args.run_bundled_example else 'LOCAL_PROJECT_INTEGRATION_NO_ASF_OR_PROCESSING','real_result_point_selection':'PASSED_BUNDLED_SBAS' if args.run_bundled_example else 'NOT_EXERCISED_NO_COMPLETED_PRODUCT_AVAILABLE'},indent=2))
                     browser.close()
         finally:
             # Release the queue lock before TemporaryDirectory removes its files;
