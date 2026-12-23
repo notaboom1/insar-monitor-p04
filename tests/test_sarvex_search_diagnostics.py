@@ -10,7 +10,7 @@ def test_search_reports_bounded_metadata_reason_codes(tmp_path, monkeypatch):
     token = "sarvex-test-bootstrap-token-123456789"
     app = create_desktop_app(tmp_path / "data", bootstrap_token=token, origin=origin)
 
-    def invalid(self, request, *, bursts=False):
+    def invalid(self, request, *, bursts=False, newest_first=False):
         return discovery(request, [scene_factory()]).model_copy(update={
             "metadata_valid": False,
             "rejected": [{"category": "INVALID_METADATA", "reason": "Missing fullBurstID; private detail"}],

@@ -66,7 +66,7 @@ async function main(){
         {id:'first_stack_epoch_datum',parameter:'reference_date',value:'20200101',basis_code:'FIRST_STACK_EPOCH_TEMPORAL_DATUM',evidence:{},auto_apply:false}
       ],manual_decisions:[],blocking_issues:[]};
     state.acquisitions=[{safe:'/old/previous-stack.SAFE'}];
-    await context.loadAsfStackIntoSafeForm('job-1');
+    await context.loadAsfStackIntoSafeForm('job-1',{method:'safe_sbas'});
     field('coregistration').value='geometry';
     const spec=JSON.parse(JSON.stringify(context.buildSpec()));
     assert.equal(spec.pair_config.swath,subswath);

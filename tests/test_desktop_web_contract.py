@@ -14,10 +14,10 @@ def test_project_creation_placeholders_follow_selected_language():
         "#new-project-name": ("Наприклад, Київ · Sentinel-1", "e.g., Kyiv · Sentinel-1"),
         "#new-project-parent": ("Виберіть папку на цьому комп’ютері", "Choose a folder on this computer"),
         "#map-place-query": ("Місто, адреса або широта,довгота", "Place, address or latitude,longitude"),
-        "#asf-stack-relative-orbit": ("Усі", "Any"),
+
         "#asf-stack-aoi": ("GeoJSON Polygon", "GeoJSON Polygon"),
         "#asf-stack-points": ("24.0312,49.8421", "24.0312,49.8421"),
-        "#asf-stack-plan": ("Вставте повний PREPARED_METADATA_ONLY plan JSON", "Paste the complete PREPARED_METADATA_ONLY plan JSON"),
+        "#asf-stack-plan": ("План з’явиться після пошуку ASF", "The plan appears after the ASF search"),
         "#label": ("Назва ділянки або серії", "Area or series name"),
         "#input": ("Виберіть локальний HDF5 / NPZ", "Choose a local HDF5 / NPZ file"),
         "#ref-y": ("Оберіть піксель", "Select a pixel"),
@@ -84,7 +84,7 @@ def test_sarvex_project_workspace_contract():
     assert '.asf-panel-body {' in layout_css and 'overflow: auto;' in layout_css
     for heading in ('place-coordinates', 'filters', 'results', 'stack', 'single-burst'):
         assert f'id="asf-{heading}-heading"' in index
-    assert index.count('class="asf-side-panel"') == 5
+    assert index.count('class="asf-side-panel"') == 6
     place_panel = index.split('id="asf-place-coordinates-heading"', 1)[1].split('id="asf-filters-heading"', 1)[0]
     for field in ('map-place-query', 'map-aoi-label', 'map-west', 'map-south', 'map-east', 'map-north', 'asf-stack-aoi'):
         assert f'id="{field}"' in place_panel

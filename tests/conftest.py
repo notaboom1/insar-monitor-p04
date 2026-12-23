@@ -40,3 +40,24 @@ class FakeSDK:
 
 def discovery(request_model, scenes):
     return DiscoveryResult(query=request_model, processing_aoi=AOI, products=scenes, catalogue_complete=True)
+
+
+@pytest.fixture(autouse=True)
+def isolate_desktop_credentials(monkeypatch):
+    """Tests must never access the current user's Windows Credential Manager."""
+    from insar_monitor.credential_store import CredentialVault
+
+    class MemoryStore:
+        def __init__(self):
+            self.values = {}
+        def get(self, name):
+            return self.values.get(name)
+        def set(self, name, value):
+            self.values[name] = value
+        def delete(self, name):
+            self.values.pop(name, None)
+
+    original = CredentialVault.__init__
+    def isolated(self, store=None):
+        original(self, store if store is not None else MemoryStore())
+    monkeypatch.setattr(CredentialVault, "__init__", isolated)
