@@ -35,7 +35,7 @@ def test_open_folder_is_scoped_to_asf_job(tmp_path,monkeypatch):
     rec={"id":jid,"kind":"asf_burst","state":"COMPLETED","created_utc":"now"}
     atomic_json(d/"job.json",rec)
     opened=[]
-    monkeypatch.setattr("os.startfile",lambda p:opened.append(p),raising=False)
+    monkeypatch.setattr("insar_monitor.desktop_jobs._open_local_folder",lambda p:opened.append(str(p)))
     result=q.open_asf_output(jid)
     assert opened==[str(d/"output")] and result["path"]==opened[0]
     rec["kind"]="ps_dem";atomic_json(d/"job.json",rec)
@@ -87,6 +87,6 @@ def test_active_safe_opens_its_own_cache(tmp_path,monkeypatch):
     entry=tmp_path/"asf-safe-cache"/key
     entry.mkdir(parents=True)
     opened=[]
-    monkeypatch.setattr("os.startfile",lambda p:opened.append(p),raising=False)
+    monkeypatch.setattr("insar_monitor.desktop_jobs._open_local_folder",lambda p:opened.append(str(p)))
     assert q.open_asf_output(jid)=={"path":str(entry),"location":"cache"}
     assert opened==[str(entry)]

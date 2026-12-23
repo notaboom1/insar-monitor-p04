@@ -758,6 +758,12 @@ def _completion_inventory(directory, record, result):
     return completion
 
 
+def _open_local_folder(path):
+    if os.name != "nt" or not hasattr(os, "startfile"):
+        raise ValueError("Відкриття папки доступне у Windows.")
+    os.startfile(str(path))
+
+
 class LocalJobQueue:
     def __init__(self, directory, *, poll_seconds=0.2, cancellation_grace_seconds=10, _download_lane=False):
         for value in (poll_seconds, cancellation_grace_seconds):
@@ -1384,9 +1390,7 @@ class LocalJobQueue:
                 if cache.is_symlink() or is_junction(cache) or entry.is_symlink() or is_junction(entry):
                     raise ValueError("Посилання на папки не підтримуються.")
                 if entry.is_dir() and entry.resolve().parent == cache.resolve():
-                    if os.name != "nt" or not hasattr(os, "startfile"):
-                        raise ValueError("Відкриття папки доступне у Windows.")
-                    os.startfile(str(entry))
+                    _open_local_folder(entry)
                     return {"path": str(entry), "location": "cache"}
             if directory.is_symlink() or is_junction(directory) or output.is_symlink() or is_junction(output):
                 raise ValueError("Посилання на папки не підтримуються.")
@@ -1395,9 +1399,7 @@ class LocalJobQueue:
             output.mkdir(exist_ok=True)
             if output.resolve().parent != directory.resolve():
                 raise ValueError("Некоректна папка результатів.")
-            if os.name != "nt" or not hasattr(os, "startfile"):
-                raise ValueError("Відкриття папки доступне у Windows.")
-            os.startfile(str(output))
+            _open_local_folder(output)
             return {"path": str(output), "location": "output"}
 
     def resume(self, job_id):
