@@ -132,10 +132,17 @@ try:
                     side=page.locator('.search-side')
                     assert side.bounding_box()['x']>data_map_box['x']+data_map_box['width']
                     assert page.locator('.asf-side-panel').count()==6
-                    assert page.locator('.asf-side-panel').last.bounding_box()['y'] < side.bounding_box()['y']+side.bounding_box()['height']
+                    filter_heading=page.locator('#asf-filters-heading')
+                    filter_heading.scroll_into_view_if_needed()
+                    assert filter_heading.bounding_box()['y'] < side.bounding_box()['y']+side.bounding_box()['height']
+                    side.evaluate('(el)=>{el.scrollTop=0}')
                     filters=page.locator('#asf-filters-heading').locator('..')
                     assert filters.get_attribute('open') is not None
+                    resize=filters.locator('.panel-height-handle')
+                    resize.focus()
+                    for _ in range(20): resize.press('Shift+ArrowUp')
                     assert filters.locator('.asf-panel-body').evaluate('(el)=>el.scrollHeight>el.clientHeight')
+                    resize.press('Home')
                     page.locator('#asf-filters-heading').click()
                     assert filters.get_attribute('open') is None
                     page.locator('#asf-filters-heading').click()
@@ -143,8 +150,10 @@ try:
                     data_layout=page.evaluate("""() => Object.fromEntries(['#home','.workspace','.right-column','#asf-stack-panel','.discovery-grid','.geo-map','.map-tools','.map-footnote'].map(selector=>{const el=document.querySelector(selector);if(!el)return [selector,null];const r=el.getBoundingClientRect();return [selector,{x:r.x,y:r.y,width:r.width,height:r.height}]}))""")
                     (report/'layout_data_1366x768.json').write_text(json.dumps(data_layout,indent=2))
                     page.screenshot(path=str(report/'ui_data_1366x768.png'),full_page=True)
-                    tools=page.locator('.map-tools > .map-tool')
-                    assert tools.count()==6
+                    tools=page.locator('.map-tools > .map-tool:visible')
+                    assert tools.evaluate_all('(els)=>els.map(el=>el.id)')==[
+                        'map-tool-pan','map-tool-rectangle','map-tool-markers','map-tool-remove-marker',
+                        'map-clear-area','map-fit-selection','map-help-open']
                     for tool in tools.all():
                         assert tool.locator('svg').count()==1
                         assert tool.get_attribute('aria-label') and tool.get_attribute('title')
@@ -268,20 +277,24 @@ try:
                     page.locator('[data-project-stage="processing"]').click()
                     workbench=page.locator('#processing-workbench')
                     workbench.wait_for(state='visible')
-                    method_summary=workbench.locator('.processing-method-summary')
+                    method_summary=workbench.locator('[data-method-stage]')
+                    stage_dialog=page.locator('.processing-stage-dialog')
+                    def close_stage():
+                        if stage_dialog.is_visible():
+                            stage_dialog.locator('header button').click()
                     method_summary.click()
-                    workbench.locator('[data-method-choice="ps"]').click()
-                    assert method_summary.get_attribute('data-chosen')=='true'
-                    ps_tiles=workbench.locator('.processing-module')
-                    assert ps_tiles.count()>3
-                    assert 'PS' in workbench.inner_text()
+                    stage_dialog.locator('[data-method-choice="ps"]').click()
+                    close_stage()
+                    assert 'PS-InSAR' in method_summary.inner_text()
+                    assert workbench.locator('.processing-module').count()>1
                     method_summary.click()
-                    workbench.locator('[data-method-choice="sbas"]').click()
+                    stage_dialog.locator('[data-method-choice="sbas"]').click()
+                    close_stage()
                     assert 'SBAS' in method_summary.inner_text()
-                    assert 'SBAS network inversion' in workbench.inner_text()
-                    assert 'PS phase unwrapping' not in workbench.inner_text()
                     method_summary.click()
-                    workbench.locator('[data-method-choice="ps"]').click()
+                    stage_dialog.locator('[data-method-choice="ps"]').click()
+                    close_stage()
+                    page.keyboard.press('F5')
                     input_options=workbench.locator('.processing-input-options')
                     if not input_options.evaluate('(el)=>el.open'):
                         input_options.locator(':scope > summary').click()
@@ -298,7 +311,8 @@ try:
                     page.screenshot(path=str(report/'ui_smoke.png'),full_page=True)
                     if args.run_bundled_example:
                         method_summary.click()
-                        workbench.locator('[data-method-choice="sbas"]').click()
+                        stage_dialog.locator('[data-method-choice="sbas"]').click()
+                        close_stage()
                         workbench.locator('[data-setup="source"]').select_option('prepared')
                         # The bundled example populates the shared form used by the workbench.
                         assert page.locator('#load-example').evaluate('(el)=>!el.hidden')

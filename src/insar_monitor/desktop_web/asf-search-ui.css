@@ -157,3 +157,4 @@
 [data-sarvex-technical][hidden]{display:none!important}
 .sarvex-technical-notice{position:fixed;bottom:18px;right:18px;z-index:1000;padding:8px 13px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--muted);font-size:12px;pointer-events:none}
 .sarvex-technical-notice[hidden]{display:none}
+.map-tools [hidden] { display: none !important; }
