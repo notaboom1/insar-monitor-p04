@@ -570,7 +570,7 @@ def validate_native_job(spec: dict[str, Any], *, allow_missing_esd_prior: bool =
             from isce2_s1.pipeline import PairConfig
             if type(spec["pair_config"]) is not dict:
                 _fail("CONFIG_INVALID", "pair_config must be a JSON object")
-            pair = PairConfig(**spec["pair_config"])
+            pair = PairConfig(**({"retain_ecef": False} | spec["pair_config"]))
             pair.validate()
             if pair.selected_bursts is not None:
                 _fail("PREPARED_SCOPE_MISMATCH", "Scene jobs require complete prepared burst layouts")
@@ -727,7 +727,7 @@ def validate_native_job(spec: dict[str, Any], *, allow_missing_esd_prior: bool =
         from isce2_s1.pipeline import PairConfig
         if type(spec["pair_config"]) is not dict:
             _fail("CONFIG_INVALID", "pair_config must be a JSON object")
-        pair = PairConfig(**spec["pair_config"])
+        pair = PairConfig(**({"retain_ecef": False} | spec["pair_config"]))
         pair.validate()
         result["pair_config"] = _json_copy(asdict(pair))
     except (TypeError, ValueError, AttributeError) as exc:

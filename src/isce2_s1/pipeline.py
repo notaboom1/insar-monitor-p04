@@ -74,8 +74,11 @@ class PairConfig:
     terrain_ray_step_m: float | None = None
     terrain_max_samples_per_ray: int = 4096
     timeout_seconds: float | None = None
+    retain_ecef: bool = True
 
     def validate(self):
+        if type(self.retain_ecef) is not bool:
+            raise ProcessingError('CONFIG_INVALID', 'retain_ecef must be boolean')
         if self.swath not in {'IW1','IW2','IW3'} or self.polarization not in {'VV','VH','HH','HV'}:
             raise ProcessingError('SELECTION_INVALID', 'Select a Sentinel-1 IW swath and polarization')
         if self.coregistration not in {'geometry','esd'}:
@@ -498,7 +501,7 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
             needed = sum(rb.lines * rb.samples * (80 if retain_coreg_geometry else 49) for rb, _ in matches)
         else:
             product_bytes=_product_disk_bytes(config)
-            needed = sum(rb.lines*rb.samples*118+(rb.lines//config.looks[0])*(rb.samples//config.looks[1])*product_bytes
+            needed = sum(rb.lines*rb.samples*(118 if config.retain_ecef else 94)+(rb.lines//config.looks[0])*(rb.samples//config.looks[1])*product_bytes
                          for rb,_ in matches)
             needed += max((_unwrap_work_disk_bytes(config,(rb.lines//config.looks[0],rb.samples//config.looks[1]))
                            for rb,_ in matches),default=0)
@@ -561,7 +564,7 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
                     ('shadowMask','|u1',0),('layoverMask','|u1',0),('visibilityUnknown','|u1',0),
                     ('visibilityReason','<u2',0),('localIncidenceAngle','<f4',np.nan)]
             out = {name:_mmap(full/(name+'.npy'),shape,dtype,fill) for name,dtype,fill in fields}
-            if not coregistration_only:
+            if not coregistration_only and config.retain_ecef:
                 out['ecef']=_mmap(full/'ecef.npy',(*shape,3),'<f8',np.nan)
             tile = _tile_rows(config,rb.samples)
             source_pixels = max(1,config.memory_limit_mb*1024**2//64)
@@ -618,7 +621,8 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
                     ifg,good=interferogram(ref,sec,valid=good,flatten_phase=flatten)
                     out['reference'][start:stop]=np.where(good,ref,0)
                     out['interferogram'][start:stop]=ifg
-                    out['ecef'][start:stop]=np.where(good[...,None],mapping.xyz,np.nan)
+                    if config.retain_ecef:
+                        out['ecef'][start:stop]=np.where(good[...,None],mapping.xyz,np.nan)
                 if not coregistration_only or retain_coreg_geometry:
                     out['flattening_phase'][start:stop]=np.where(good,flatten,np.nan)
                     out['atmospheric_phase'][start:stop]=np.where(good,atmospheric_phase,np.nan)

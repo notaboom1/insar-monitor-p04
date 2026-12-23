@@ -68,12 +68,28 @@ def test_pair_end_to_end_known_phase_geometry_and_provenance(tmp_path):
     assert all(len(v['sha256'])==64 for v in result['artifacts'].values())
     assert any(e['stage']=='resampling' for e in events)
     for burst in result['bursts']:
+        assert (tmp_path/'pair'/burst['full_directory']/'ecef.npy').is_file()
         paths=burst['products']['paths']
         phase=np.load(tmp_path/'pair'/paths['unwrapped'])
         good=np.isfinite(phase)
         assert good.mean()>.7
         assert np.quantile(np.abs(phase[good]-.4),.95)<.004
         assert burst['products']['unwrap']['residue_count']==0
+
+
+def test_pair_can_omit_ecef_grid_without_changing_phase(tmp_path):
+    safe,dem=scenes(tmp_path,offsets=(0.,.4))
+    result=process_pair(safe[0],safe[1],dem,tmp_path/'compact',
+                        config=configuration(retain_ecef=False))
+    for burst in result['bursts']:
+        assert not (tmp_path/'compact'/burst['full_directory']/'ecef.npy').exists()
+        phase=np.load(tmp_path/'compact'/burst['products']['paths']['unwrapped'])
+        assert np.quantile(np.abs(phase[np.isfinite(phase)]-.4),.95)<.004
+
+
+def test_retain_ecef_requires_boolean():
+    with pytest.raises(ProcessingError,match='retain_ecef'):
+        configuration(retain_ecef=1).validate()
 
 
 def test_esd_applies_and_rechecks_known_fractional_timing_error(tmp_path):
@@ -109,10 +125,11 @@ def test_esd_missing_overlap_is_failed_execution(tmp_path):
 def test_three_epoch_common_reference_stack_and_streaming_hdf5(tmp_path):
     safe,dem=scenes(tmp_path,bursts=1)
     result=process_stack([{'safe':p} for p in safe],dem,tmp_path/'stack',reference_date='20240113',
-                         config=configuration(),export_mintpy=True)
+                         config=configuration(retain_ecef=False),export_mintpy=True)
     assert result['status']=='COMPLETED' and result['reference_date']=='20240113'
     assert result['network']=={'mode':'network','connected':True,'cycle_count':1}
     assert result['dates']==['20240101','20240113','20240125']
+    assert not list((tmp_path/'stack').rglob('ecef.npy'))
     bundle=tmp_path/'stack'/'bursts'/'burst_0000'/'inputs'
     checked=inspect_mintpy_inputs(bundle)
     assert checked['schema_valid'] and checked['missing_workflow_metadata']==[]

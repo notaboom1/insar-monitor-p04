@@ -470,8 +470,16 @@ def test_completed_native_resume_reverifies_product_before_reusing_receipt(tmp_p
         run_native_job(spec, output, resume=True)
 
 
+def test_safe_job_ecef_storage_is_optional(tmp_path):
+    spec = _safe_input(tmp_path, epochs=2, bursts=1, method="sbas")
+    assert validate_native_job(spec)["pair_config"]["retain_ecef"] is False
+    spec["pair_config"]["retain_ecef"] = True
+    assert validate_native_job(spec)["pair_config"]["retain_ecef"] is True
+
+
 def test_scene_network_normalization_is_idempotent_and_kind_specific(tmp_path):
     default_sbas = validate_native_job(_scene_job_spec(tmp_path / "default-sbas", "scene_sbas"))
+    assert default_sbas["pair_config"]["retain_ecef"] is False
     assert validate_native_job(default_sbas) == default_sbas
     assert "pairs" not in default_sbas and "connections" not in default_sbas
 
@@ -485,6 +493,7 @@ def test_scene_network_normalization_is_idempotent_and_kind_specific(tmp_path):
     assert paired_sbas["pairs"] == [["20240101", "20240113"]] and "connections" not in paired_sbas
 
     scene_ps = validate_native_job(_scene_job_spec(tmp_path / "scene-ps", "scene_ps"))
+    assert scene_ps["pair_config"]["retain_ecef"] is False
     assert validate_native_job(scene_ps) == scene_ps
     assert "pairs" not in scene_ps and "connections" not in scene_ps
     with pytest.raises(NativePipelineError, match="NETWORK_INVALID"):

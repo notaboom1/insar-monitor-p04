@@ -71,7 +71,8 @@ def _write_reference(reference, bursts, dem, directory, config, cancelled):
             ('atmospheric_phase','<f8'),*[(key,'|u1') for key in VISIBILITY_KEYS],
             ('visibilityReason','<u2'),('localIncidenceAngle','<f4'),
             *[(name,'<f8' if name in {'latitude','longitude'} else '<f4') for name in GEOMETRY_KEYS]]}
-        out['ecef']=_mmap(target/'ecef.npy',(*shape,3),'<f8',np.nan)
+        if config.retain_ecef:
+            out['ecef']=_mmap(target/'ecef.npy',(*shape,3),'<f8',np.nan)
         tile=_tile_rows(config,rb.samples)
         for start in range(0,rb.lines,tile):
             check_cancelled(cancelled)
@@ -100,7 +101,8 @@ def _write_reference(reference, bursts, dem, directory, config, cancelled):
             geo=mapping_geometry(reference,reference,mapping,cancelled=cancelled)
             out['slc'][start:stop]=np.where(valid,signal,0)
             out['valid'][start:stop]=valid
-            out['ecef'][start:stop]=np.where(valid[...,None],xyz,np.nan)
+            if config.retain_ecef:
+                out['ecef'][start:stop]=np.where(valid[...,None],xyz,np.nan)
             out['geometric_phase'][start:stop]=np.where(valid,0.,np.nan)
             out['flattening_phase'][start:stop]=np.where(valid,0.,np.nan)
             out['atmospheric_phase'][start:stop]=np.where(valid,0.,np.nan)
