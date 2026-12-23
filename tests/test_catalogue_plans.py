@@ -116,11 +116,21 @@ def test_documented_burst2safe_command(tmp_path):
     assert argv[0] == "burst2safe" and argv[1] == s.granule_id and "--output-dir" in argv
 
 
-def test_burst_id_must_agree_with_relative_orbit():
+def test_full_burst_prefix_can_differ_from_platform_relative_orbit():
+    product = sdk_product(polarization="VV", kind="BURST", track=109)
+    product.properties["platform"] = "Sentinel-1C"
+    product.properties["burst"].update(fullBurstID="036_075952_IW2", relativeBurstID=75952)
+    scene = normalise_product(product, "VV")
+    assert scene.relative_orbit == 109
+    assert scene.full_burst_id == "036_075952_IW2"
+
+
+def test_burst_id_must_agree_with_relative_burst_number():
     from conftest import sdk_product
     from insar_monitor.catalogue import normalise_product
     import pytest
-    product = sdk_product(polarization="VV", kind="BURST", track=65)
+    product = sdk_product(polarization="VV", kind="BURST")
+    product.properties["burst"]["relativeBurstID"] = 123
     with pytest.raises(ValueError, match="fullBurstID does not agree"):
         normalise_product(product, "VV")
 

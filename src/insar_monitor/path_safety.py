@@ -35,3 +35,16 @@ def is_junction(path: Path) -> bool:
         return False
     tag = getattr(info, "st_reparse_tag", None)
     return tag is None or tag == _IO_REPARSE_TAG_MOUNT_POINT
+
+
+def windows_extended_path(path: Path) -> Path:
+    """Use the Windows extended-length namespace for local filesystem I/O."""
+    import os
+    if os.name != "nt":
+        return path
+    absolute = os.path.abspath(path)
+    if absolute.startswith("\\\\?\\"):
+        return Path(absolute)
+    if absolute.startswith("\\\\"):
+        return Path("\\\\?\\UNC\\" + absolute[2:])
+    return Path("\\\\?\\" + absolute)

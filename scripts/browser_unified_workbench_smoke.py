@@ -161,7 +161,9 @@ def main():
                 assert page.evaluate("window.sarvexGetAcquisitions().length") == 4
                 assert page.locator(".processing-steps [data-field='input']").count() == 0
                 assert not page.locator(".processing-steps [data-field='specification']").is_visible()
-                page.locator('.processing-module.next').filter(has_text='Знімки й опорний знімок').click()
+                page.locator('.processing-module.next').filter(has_text='Робоча область і кореєстрація').click()
+                page.locator(".prep-dialog").wait_for()
+                page.keyboard.press("Escape")
                 assert page.locator('[data-field="reference-date"]').evaluate("el => el.tagName") == "SELECT"
                 choose_method('ps')
                 page.wait_for_function("() => document.getElementById('kind').value === 'safe_ps'")
@@ -181,7 +183,9 @@ def main():
                 page.wait_for_function("() => document.getElementById('kind').value === 'safe_sbas'")
                 method.evaluate("el => el.blur()")
                 if not page.locator('[data-field="reference-date"]').count():
-                    page.locator('.processing-module.next').filter(has_text='Знімки й опорний знімок').click()
+                    page.locator('.processing-module.next').filter(has_text='Робоча область і кореєстрація').click()
+                    page.locator(".prep-dialog").wait_for()
+                    page.keyboard.press("Escape")
                 page.locator('[data-field="reference-date"]').select_option("20200102")
                 assert page.locator('.processing-module').filter(has_text='Інверсія мережі SBAS').count() == 1
                 assert page.evaluate("JSON.parse(document.getElementById('bursts').value)['0'].parameters.reference_epoch") == 1
@@ -203,9 +207,13 @@ def main():
                 page.locator('[data-field="input"]').fill('fixture.npz')
                 page.locator('[data-field="input"]').blur()
                 page.locator('.processing-module.next').filter(has_text='Вхідний стек').wait_for()
-                tiles = page.locator('.processing-module')
-                assert len({round(page.locator('.processing-method-panel').bounding_box()['y']),
-                            *(round(tiles.nth(i).bounding_box()['y']) for i in range(2))}) == 1
+                # Measure one layout frame so a draft refresh cannot detach a tile mid-read.
+                boxes = page.evaluate("""() => [
+                    document.querySelector('.processing-method-panel'),
+                    ...Array.from(document.querySelectorAll('.processing-module')).slice(0, 2)
+                ].map(node=>node.getBoundingClientRect().toJSON())""")
+                assert len(boxes) == 3 and all(box['height'] > 0 for box in boxes)
+                assert len({round(box['y']) for box in boxes}) == 1
                 page.locator('.processing-queue-toggle').click()
                 page.locator('.processing-queue-popup').wait_for()
                 page.locator('.processing-queue-toggle').click()

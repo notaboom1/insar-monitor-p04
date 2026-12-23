@@ -15,10 +15,13 @@ for package in ("fastapi", "pydantic", "numpy", "scipy", "h5py", "shapely", "pyp
 for package in ("numpy", "scipy", "h5py", "shapely", "pyproj", "erfa"):
     binaries += collect_dynamic_libs(package)
 hiddenimports = collect_submodules("psinsar")
+hiddenimports += collect_submodules("sarvex_viewer") + collect_submodules("sarvex_ps_dem")
 for package in ("scipy.optimize", "scipy.spatial", "scipy.sparse.csgraph",
                 "scipy.sparse.linalg", "scipy.io"):
     hiddenimports += collect_submodules(package, filter=lambda name: ".tests" not in name and "._test" not in name)
 datas += collect_data_files("insar_monitor", includes=["web/*"])
+datas += collect_data_files("insar_monitor", includes=["desktop_web/*"])
+datas += collect_data_files("sarvex_viewer", includes=["web/*"])
 
 a = Analysis([str(root / "packaging" / "host_entry.py")],
     pathex=[str(root / "src"), str(root / "third_party" / "psinsar-engine-0.2.0" / "src")],

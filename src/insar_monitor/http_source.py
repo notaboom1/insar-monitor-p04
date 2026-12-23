@@ -26,6 +26,10 @@ class CatalogueProtocolError(CatalogueUnavailable):
     pass
 
 
+class CatalogueResponseTooLarge(CatalogueProtocolError):
+    pass
+
+
 @dataclass
 class FetchResult:
     features: list[dict]
@@ -38,6 +42,18 @@ class AsfHttpSource:
         self.settings = settings
         self.client = client
         self.request_count = 0
+
+    def lookup(self, params: dict, *, deadline: float) -> list[dict]:
+        """Read a bounded, exact-identifier metadata query without a date window."""
+        owned = self.client is None
+        client = self.client or httpx.Client(follow_redirects=False,
+                    headers={"User-Agent": "insar-monitor/0.3.0", "Accept": "application/geo+json,application/json"})
+        try:
+            return self._get(client, {**params, "output": "geojson"}, deadline, None,
+                             max_attempts=self.settings.retries + 1)
+        finally:
+            if owned:
+                client.close()
 
     def _get(self, client, params, deadline, record, *, max_attempts):
         cfg = self.settings
@@ -71,7 +87,7 @@ class AsfHttpSource:
                         for chunk in response.iter_bytes():
                             data.extend(chunk)
                             if len(data) > cfg.max_response_bytes:
-                                raise CatalogueProtocolError("Catalogue response exceeds byte limit; narrow query")
+                                raise CatalogueResponseTooLarge("Catalogue response exceeds byte limit; narrow query")
                             if time.monotonic() > deadline:
                                 raise CatalogueUnavailable("Catalogue search deadline exceeded while receiving metadata")
                         body = bytes(data)
@@ -95,7 +111,7 @@ class AsfHttpSource:
             time.sleep(delay)
         raise AssertionError("unreachable")
 
-    def fetch(self, params: dict, *, max_products: int,
+    def fetch(self, params: dict, *, max_products: int, newest_first: bool = False,
               record: Callable[[dict, bytes, int], None] | None = None) -> FetchResult:
         owned = self.client is None
         client = self.client or httpx.Client(follow_redirects=False,
@@ -108,17 +124,30 @@ class AsfHttpSource:
         complete = True
         try:
             while windows:
+                if len(unique) >= max_products:
+                    # Unvisited windows may contain more products.
+                    complete = False
+                    break
                 if self.request_count >= cfg.max_requests:
                     complete = False
                     break
                 lo, hi, depth = windows.pop()
                 limit = min(cfg.page_size, max_products) + 1
                 p = {**params, "start":lo.isoformat(), "end":hi.isoformat(), "maxResults":limit,"output":"geojson"}
-                features = self._get(client, p, deadline, record,
-                                     max_attempts=cfg.max_requests-self.request_count)
+                try:
+                    features = self._get(client, p, deadline, record,
+                                         max_attempts=cfg.max_requests-self.request_count)
+                except CatalogueResponseTooLarge:
+                    if depth >= 25 or (hi-lo).total_seconds() <= 1:
+                        raise
+                    midpoint = lo + (hi-lo)/2
+                    halves = [(midpoint,hi,depth+1),(lo,midpoint,depth+1)]
+                    windows.extend(reversed(halves) if newest_first else halves)
+                    continue
                 if len(features) >= limit and depth < 25 and (hi-lo).total_seconds()>1:
                     midpoint = lo + (hi-lo)/2
-                    windows.extend([(midpoint,hi,depth+1),(lo,midpoint,depth+1)])
+                    halves = [(midpoint,hi,depth+1),(lo,midpoint,depth+1)]
+                    windows.extend(reversed(halves) if newest_first else halves)
                     continue  # capped parent window is not evidence of completeness
                 if len(features) >= limit:
                     complete = False

@@ -1,0 +1,189 @@
+.coreg-editor {
+    display: grid;
+    gap: 10px;
+    grid-column: 1/-1;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+.coreg-editor output,
+.coreg-footer output {
+    color: var(--action);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+.coreg-editor .coreg-manual input {
+    width: 100%;
+    margin: 6px 0;
+}
+.coreg-editor small[role='status']:not(:empty) {
+    color: var(--warning);
+}
+.coreg-dialog {
+    width: min(1320px, 96vw);
+    height: min(960px, 94dvh);
+    max-width: 98vw;
+    max-height: 98dvh;
+    padding: 18px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow);
+    overflow: auto;
+}
+.coreg-dialog[open] {
+    display: grid;
+    gap: 12px;
+    grid-template-rows: auto auto auto minmax(180px, 1fr) auto auto;
+}
+.coreg-dialog::backdrop {
+    background: #030a13bf;
+}
+.coreg-dialog header,
+.coreg-actions,
+.coreg-legend,
+.coreg-info,
+.coreg-footer {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+}
+.coreg-dialog header {
+    position: static;
+    background: none;
+    padding: 0;
+    border: 0;
+}
+.coreg-dialog header strong {
+    font-size: 18px;
+}
+.coreg-dialog header button,
+.coreg-footer small:last-child {
+    margin-left: auto;
+}
+.coreg-actions > select,
+.coreg-actions > input,
+.coreg-actions > button,
+.coreg-dialog header button {
+    width: auto;
+    min-width: 0;
+    min-height: 34px;
+    margin: 0;
+}
+.coreg-actions > input {
+    max-width: 150px;
+}
+.coreg-info {
+    justify-content: space-between;
+    gap: 10px 18px;
+}
+.coreg-info b,
+.coreg-info small {
+    display: block;
+    font-variant-numeric: tabular-nums;
+}
+.coreg-info b {
+    font-size: 13px;
+    font-weight: 550;
+}
+.coreg-dialog small,
+.coreg-legend {
+    font-size: 12px;
+    color: var(--muted);
+}
+.coreg-stage {
+    display: grid;
+    place-items: center;
+    background: repeating-conic-gradient(#101a25 0 25%, #192433 0 50%) 0/20px 20px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+    container-type: size;
+}
+.coreg-stage canvas {
+    display: block;
+    width: auto;
+    height: 100cqh;
+    max-width: 100cqw;
+    max-height: 100cqh;
+    aspect-ratio: auto;
+    object-fit: contain;
+    cursor: crosshair;
+    touch-action: none;
+    image-rendering: pixelated;
+}
+.coreg-stage canvas.wide-preview {
+    height: auto;
+    width: 100cqw;
+}
+.coreg-stage canvas[hidden],
+.coreg-actions [hidden] {
+    display: none;
+}
+.coreg-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    overflow-wrap: anywhere;
+}
+.coreg-legend span:before {
+    content: '';
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background: #99a9bd;
+}
+.coreg-legend.is-overlay span:first-child:before {
+    background: #ed72dd;
+}
+.coreg-legend.is-overlay span:nth-child(2):before {
+    background: #52df83;
+}
+.coreg-legend span.coreg-nodata:before {
+    background: repeating-conic-gradient(#101a25 0 25%, #546373 0 50%) 0/10px 10px;
+}
+.coreg-footer {
+    padding-top: 9px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+}
+
+.coreg-pane {
+    position: relative;
+    line-height: 0;
+}
+.coreg-divider,
+.coreg-selection {
+    position: absolute;
+    pointer-events: none;
+}
+.coreg-divider {
+    width: 2px;
+    top: 0;
+    bottom: 0;
+    background: #00dfc2;
+}
+.coreg-selection {
+    border: 2px solid #ffbf42;
+    box-shadow: 0 0 0 1px #15181c99;
+    background: #ffbd3614;
+}
+.coreg-actions button[aria-pressed='true'] {
+    color: var(--action);
+    border-color: currentColor;
+}
+dialog.coreg-dialog header button:last-child {
+    margin-inline-start: auto;
+}
+.coreg-editor .coreg-manual {
+    display: grid;
+    gap: 6px;
+}
+.coreg-dialog .coreg-actions input[readonly] {
+    max-width: 206px;
+    font-variant-numeric: tabular-nums;
+}

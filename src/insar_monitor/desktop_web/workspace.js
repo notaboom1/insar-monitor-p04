@@ -135,7 +135,7 @@
   const setAsfPanels = saved => {
     for (const panel of asfPanels) {
       const summary = panel.querySelector('summary');
-      panel.open = typeof saved?.[summary.id] === 'boolean' ? saved[summary.id] : summary.id === 'asf-filters-heading';
+      panel.open = typeof saved?.[summary.id] === 'boolean' ? saved[summary.id] : ['asf-filters-heading','asf-place-coordinates-heading'].includes(summary.id);
     }
   };
 
@@ -153,17 +153,9 @@
     }, 120);
   }
   const asfSide = document.querySelector('.search-side');
-  function sizeAsfPanels() {
-    if (!asfSide?.clientHeight) return;
-    const headers=asfPanels.reduce((height,panel)=>height+panel.querySelector('summary').offsetHeight+2,0);
-    const open=asfPanels.filter(panel=>panel.open).length || 1;
-    const available=asfSide.clientHeight-headers-6*(asfPanels.length-1);
-    asfSide.style.setProperty('--asf-panel-body-max',`${Math.max(55,Math.floor(available/open))}px`);
-  }
   for (const panel of asfPanels) panel.addEventListener('toggle', ()=>{
-    sizeAsfPanels(); applyPanelHeights(); persist();
+    applyPanelHeights(); persist();
   });
-  if(asfSide) new ResizeObserver(sizeAsfPanels).observe(asfSide);
 
   function applyLayout() {
     root.style.setProperty('--workspace-left-width', `${state.left}px`);

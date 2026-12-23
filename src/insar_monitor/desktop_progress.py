@@ -32,6 +32,8 @@ def stage_plan(spec):
     steps = ["prepare"]
     if spec.get("auto_fetch_precise_orbits") is True:
         steps.append("orbits")
+    if kind == "safe_coreg":
+        return steps + ["safe","dem","reference","coreg","stack_verify","publish"]
     if kind in ("safe_ps", "safe_sbas"):
         steps += ["safe", "dem", "reference", "coreg"]
         steps.append("sar_products")
@@ -50,8 +52,10 @@ def stage_plan(spec):
                   else ["select", "unwrap", "estimate", "write"])
     elif kind == "sbas":
         steps += ["input", "invert", "verify"]
-    elif kind in ("asf_stack", "asf_burst"):
+    elif kind in ("asf_stack", "asf_burst", "asf_safe", "asf_unpack"):
         steps.append("transfer")
+    elif kind == "ps_dem":
+        steps.append("build_dem")
     elif kind == "comparison":
         steps.append("compare")
     return steps + ["publish"]
@@ -121,7 +125,7 @@ class DesktopProgress:
                       "complete": "write", "resumed_completed": "write"}.get(stage, target)
             if self.kind == "safe_ps" and event.get("burst") is not None and target in ("select", "unwrap", "estimate", "write"):
                 target = f"{target}:{event['burst']}"
-        if self.kind in ("safe_ps", "safe_sbas") and event.get("component") == "safe":
+        if self.kind in ("safe_ps", "safe_sbas", "safe_coreg") and event.get("component") == "safe":
             target = {"dem_prepare": "dem", "common_reference": "reference", "coregister_acquisition": "coreg",
                       "ps_amplitude_dispersion": "sar_products",
                       "stack_interferogram": "sar_products", "temporal_closure": "sar_products",

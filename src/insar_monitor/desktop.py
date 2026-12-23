@@ -101,8 +101,19 @@ class _LocalBoundary:
             lengths = [value.decode("ascii", errors="replace") for name, value in raw if name.lower() == b"content-length"]
             if len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdigit() or request.headers.get("transfer-encoding"):
                 return await refuse(411, "One bounded Content-Length is required")
-            if len(lengths[0]) > 10 or int(lengths[0]) > 1024**2:
-                return await refuse(413, "Request exceeds 1 MiB")
+            # Catalogue snapshots and prepared plans can contain many footprints.
+            # Keep the larger allowance confined to their authenticated endpoints.
+            project_update = (request.method == "PUT" and
+                              re.fullmatch(r"/api/projects/[0-9a-f]{32}", scope["path"]) is not None)
+            plan_request = request.method == "POST" and scope["path"] in {
+                "/api/asf-stacks/preflight", "/api/asf-stacks",
+                "/api/asf-bursts/preflight", "/api/asf-bursts",
+            }
+            large_body = project_update or plan_request
+            body_limit = 16 * 1024**2 if large_body else 1024**2
+            limit_message = "Request exceeds 16 MiB" if large_body else "Request exceeds 1 MiB"
+            if len(lengths[0]) > 10 or int(lengths[0]) > body_limit:
+                return await refuse(413, limit_message)
             declared, total, chunks = int(lengths[0]), 0, []
             while True:
                 message = await receive()
@@ -110,8 +121,8 @@ class _LocalBoundary:
                     return await refuse(400, "Incomplete request body")
                 chunk = message.get("body", b"")
                 total += len(chunk)
-                if total > 1024**2:
-                    return await refuse(413, "Request exceeds 1 MiB")
+                if total > body_limit:
+                    return await refuse(413, limit_message)
                 if total > declared:
                     return await refuse(400, "Content-Length disagrees with request bytes")
                 chunks.append(chunk)
@@ -124,7 +135,7 @@ class _LocalBoundary:
                 if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
                     return await refuse(415, "Use application/json")
                 try:
-                    parse_json(body, 1024**2)
+                    parse_json(body, body_limit)
                 except ValueError as exc:
                     return await refuse(400, str(exc))
             delivered = False
@@ -165,6 +176,14 @@ def _asf_single_burst_io_status():
 
 
 def default_data_directory():
+    # An explicit location keeps large desktop jobs and ASF caches on the same volume.
+    configured = os.environ.get("SARVEX_DATA_DIRECTORY")
+    if configured is not None:
+        path = Path(configured).expanduser()
+        if not configured.strip() or not path.is_absolute():
+            raise ValueError("SARVEX_DATA_DIRECTORY must be an absolute path")
+        return path
+
     if os.name == "nt":
         return Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData/Local"))) / "InSARMonitorDesktop"
     return Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share"))) / "insar-monitor-desktop"
@@ -252,11 +271,14 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
     bootstrap_lock = threading.Lock()
     queue = LocalJobQueue(Path(data_directory) / "jobs")
     project_store = LocalProjectStore(data_directory)
+    from .asf_cart import CartStore
+    cart_store = CartStore()
     from .credential_store import CredentialVault, validate_secret
     credentials = CredentialVault()
     credential_checks = {"earthdata": None, "earthdata_asf": None,
                          "earthdata_asf_status": "NOT_CHECKED"}
     queue.credential_provider = lambda: credentials.get("earthdata")
+    queue.login_provider = lambda: credentials.get("earthdata_login")
     verified_cache = {}
     cache_lock = threading.Lock()
     export_lock = threading.Lock()
@@ -311,6 +333,9 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
 
     web = Path(__file__).parent / "desktop_web"
     app.mount("/assets", StaticFiles(directory=web), name="desktop-assets")
+    from .desktop_viewer import DesktopViewer
+    viewer = DesktopViewer(Path(data_directory))
+    app.mount("/result-viewer", viewer, name="result-viewer")
 
     @app.get("/")
     def index():
@@ -363,6 +388,41 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
     def get_project(project_id: str):
         return project_payload(project_id)
 
+    @app.get("/api/projects/{project_id}/sar-inputs")
+    def get_project_sar_inputs(project_id: str):
+        from .project_sar_inputs import project_inputs
+        manifest, directory = require_project(project_id)
+        related = [r for r in queue.list() if r.get("project_id") == project_id
+                   or r.get("id") in manifest.get("run_ids", [])]
+        result = project_inputs(queue, related, directory)
+        search = manifest.get("search_request") or {}
+        result["preferred_polarization"] = search.get("slc_polarization") or search.get("polarization")
+        result["preferred_swaths"] = search.get("subswaths") or []
+        result["unpacking"] = [r["id"] for r in related if r.get("kind") == "asf_unpack"
+                               and r.get("state") in {"QUEUED", "RUNNING"}]
+        return result
+
+    @app.post("/api/projects/{project_id}/sar-inputs/unpack", status_code=201)
+    def unpack_project_safe(project_id: str, body: dict):
+        manifest, _ = require_project(project_id)
+        if set(body) != {"source_job_id", "confirm"} or body.get("confirm") is not True:
+            raise ValueError("Confirm local SAFE unpacking")
+        source_id = body.get("source_job_id")
+        record = get_job(source_id)
+        if record.get("project_id") != project_id and source_id not in manifest.get("run_ids", []):
+            raise HTTPException(403, "The download does not belong to this project")
+        for existing in queue.list():
+            if (existing.get("kind") == "asf_unpack" and existing.get("state") in {"QUEUED", "RUNNING", "COMPLETED"}
+                    and existing.get("project_id") == project_id
+                    and queue.request(existing["id"]).get("source_job_id") == source_id):
+                raise HTTPException(409, "Цей SAFE вже підготовлено або він у черзі.")
+        created = queue.submit_asf_unpack(source_id, project_id=project_id)
+        try:
+            project_store.add_run(project_id, created["id"])
+        except (OSError, ValueError, KeyError):
+            pass
+        return created
+
     @app.put("/api/projects/{project_id}")
     def update_project(project_id: str, body: dict):
         if set(body) != {"revision", "updates"}:
@@ -379,7 +439,8 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         earthdata = credentials.status("earthdata")
         from .multiburst_runner import asf_runtime_status
         assembler = asf_runtime_status()
-        return {"earthdata": {**earthdata, "last_successful_check_utc": credential_checks["earthdata"],
+        return {"earthdata": {**earthdata, "login": credentials.status("earthdata_login"),
+                              "last_successful_check_utc": credential_checks["earthdata"],
                               "asf_session_status": credential_checks["earthdata_asf_status"],
                               "last_successful_asf_session_check_utc": credential_checks["earthdata_asf"]},
                 "asf_components": {"downloader": {"available": True,
@@ -408,6 +469,8 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
 
     @app.post("/api/settings/earthdata/connect")
     def connect_earthdata(body: dict):
+        if credentials.status("earthdata_login")["configured"]:
+            raise HTTPException(409, "Спочатку від’єднайте Earthdata Login, щоб перейти на токен.")
         if set(body) != {"token", "persistence"} or body.get("persistence") not in {"session", "computer"}:
             raise ValueError("Supply an Earthdata token and choose session-only or protected computer storage")
         token = validate_secret(body["token"])
@@ -416,10 +479,13 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
             result = test_earthdata_token(token)
             if result["status"] == "CHECK_UNAVAILABLE":
                 raise HTTPException(503, {"code": "ASF_UNAVAILABLE",
-                                          "message": "Could not reach ASF to verify this Earthdata token"})
+                                          "message": "Не вдалося завершити перевірку ASF. Для SLC bursts скористайтеся входом Earthdata Login."})
             if result["status"] != "EARTHDATA_TOKEN_VALID":
-                raise HTTPException(422, {"code": "EARTHDATA_TOKEN_REJECTED",
-                                          "message": "ASF could not establish a session with this Earthdata token"})
+                reason = result.get("asf_session", {}).get("reason_code")
+                message = ("Для SLC bursts увійдіть через Earthdata Login у цьому вікні."
+                           if reason in {"TOKEN_BOOTSTRAP_REQUIRES_LOGIN", "ASF_SESSION_COOKIE_MISSING"}
+                           else "ASF could not establish a session with this Earthdata token")
+                raise HTTPException(422, {"code": "EARTHDATA_TOKEN_REJECTED", "message": message})
             credentials.set("earthdata", token, persist=body["persistence"] == "computer")
         except HTTPException:
             raise
@@ -436,10 +502,34 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                 "asf_session_status": "ASF_SESSION_ESTABLISHED",
                 "warning": "ASF established a session without downloading a burst. This does not verify product access or a complete SLC download."}
 
+    @app.post("/api/settings/earthdata/login")
+    def connect_earthdata_login(body: dict):
+        from .credential_store import encode_earthdata_login
+        from .desktop_services import test_asf_login_authentication
+        if set(body) != {"username", "password", "persistence"} or body["persistence"] not in {"session", "computer"}:
+            raise ValueError("Supply Earthdata Login credentials and storage choice")
+        encoded = encode_earthdata_login(body["username"], body["password"])
+        result = test_asf_login_authentication(body["username"], body["password"])
+        if result["status"] != "ASF_SESSION_ESTABLISHED":
+            code = result.get("reason_code", "ASF_CHECK_FAILED")
+            raise HTTPException(503 if result["status"] == "ASF_UNAVAILABLE" else 422,
+                                {"code": code, "message": "Не вдалося створити ASF-сесію через Earthdata Login. Перевірте вхід і доступ ASF."})
+        try:
+            credentials.set("earthdata_login", encoded, persist=body["persistence"] == "computer")
+        except RuntimeError as exc:
+            raise HTTPException(501, str(exc)) from exc
+        except OSError as exc:
+            raise HTTPException(503, "Windows Credential Manager could not save this credential") from exc
+        credential_checks["earthdata"] = utc_now()
+        credential_checks["earthdata_asf"] = utc_now()
+        credential_checks["earthdata_asf_status"] = "ASF_SESSION_ESTABLISHED"
+        return {"status": "ASF_SESSION_ESTABLISHED"}
+
     @app.post("/api/settings/earthdata/disconnect")
     def disconnect_earthdata():
         try:
             credentials.delete("earthdata")
+            credentials.delete("earthdata_login")
         except OSError as exc:
             raise HTTPException(503, "Windows Credential Manager could not remove this credential") from exc
         credential_checks["earthdata"] = None
@@ -517,7 +607,7 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                 break
             try:
                 is_directory = entry.is_dir()
-                if is_directory or entry.suffix.lower() in (".h5", ".hdf5", ".npz", ".json", ".geojson", ".mbtiles", ".npy", ".tif", ".tiff", ".eof", ".zip", ".safe", ".mat"):
+                if is_directory or entry.suffix.lower() in (".h5", ".hdf5", ".npz", ".json", ".geojson", ".mbtiles", ".npy", ".tif", ".tiff", ".eof", ".zip", ".safe", ".mat", ".csv"):
                     entries.append({"name": entry.name, "path": str(entry), "directory": is_directory,
                                     "bytes": None if is_directory else entry.stat().st_size})
             except OSError:
@@ -578,17 +668,34 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         except GeocodingUnavailable as exc:
             raise HTTPException(503, str(exc)) from exc
 
+    @app.post("/api/asf-availability")
+    def asf_availability(body: dict):
+        from .asf_availability import cached_availability
+        from .http_source import CatalogueUnavailable
+        from .models import SearchRequest
+        if (set(body) != {"query", "phase", "product_type"} or
+                body["phase"] not in ("bounds", "orbits") or body["product_type"] not in ("BURST", "SLC")):
+            raise HTTPException(422, "Некоректний запит доступності ASF.")
+        try:
+            query = SearchRequest.model_validate(body["query"])
+            return cached_availability(query, body["phase"], body["product_type"])
+        except CatalogueUnavailable as exc:
+            raise HTTPException(503, "Не вдалося перевірити доступність в ASF. Спробуйте пізніше.") from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
     @app.post("/api/asf-stacks/orbits")
     def discover_asf_orbits(body: dict):
-        if set(body) != {"query"} or not isinstance(body.get("query"), dict):
+        if (set(body) - {"query", "product_type"} or not isinstance(body.get("query"), dict)
+                or body.get("product_type", "BURST") not in ("BURST", "SLC")):
             raise ValueError("Supply one ASF burst catalogue query")
-        from .catalogue import AsfCatalogue, CatalogueUnavailable, summarise_relative_orbits
+        from .catalogue import AsfCatalogue, CatalogueUnavailable, summarise_relative_orbits, summarise_metadata_issues
         from .models import SearchRequest
         try:
             query = SearchRequest.model_validate(body["query"])
             if query.relative_orbit is not None:
                 raise ValueError("Orbit discovery requires a query without a relative orbit")
-            discovery = AsfCatalogue(persist=False).search(query, bursts=True)
+            discovery = AsfCatalogue(persist=False).search(query, bursts=body.get("product_type", "BURST") == "BURST")
         except CatalogueUnavailable as exc:
             raise HTTPException(503, "Каталог ASF недоступний. Спробуйте пізніше.") from exc
         except ValueError as exc:
@@ -597,35 +704,158 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         return {"orbits": summarise_relative_orbits(discovery.products) if usable else [],
                 "catalogue_complete": discovery.catalogue_complete,
                 "metadata_valid": discovery.metadata_valid,
-                "rejected_count": len(discovery.rejected), "product_count": len(discovery.products)}
+                "rejected_count": len(discovery.rejected), "product_count": len(discovery.products),
+                "metadata_issues": summarise_metadata_issues(discovery.rejected)}
+
+    @app.post("/api/asf-full-slcs/search")
+    def search_full_asf_slcs(body: dict):
+        from .catalogue import AsfCatalogue, CatalogueUnavailable
+        from .models import SearchRequest
+        from .parent_slc import catalogued_slc_archive
+        if set(body) != {"query"} or not isinstance(body["query"], dict):
+            raise HTTPException(422, "Передайте параметри пошуку SAFE.")
+        try:
+            query = SearchRequest.model_validate(body["query"])
+            query = query.model_copy(update={"max_products": min(query.max_products, 200),
+                                              "subswaths": ["IW1", "IW2", "IW3"]})
+            discovery = AsfCatalogue(persist=False).search(query, bursts=False, newest_first=True)
+            archives = [a for scene in discovery.products if (a := catalogued_slc_archive(scene)) is not None]
+            return {"archives": archives, "catalogue_complete": discovery.catalogue_complete,
+                    "metadata_valid": discovery.metadata_valid, "unresolved_count": len(discovery.products)-len(archives),
+                    "limit": query.max_products, "download_started": False}
+        except CatalogueUnavailable as exc:
+            raise HTTPException(503, "Каталог повних SAFE недоступний. Спробуйте пізніше.") from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.post("/api/asf-cart/prepare")
+    def prepare_asf_cart(body: dict):
+        from .asf_cart import SafeArchiveSettings, resolve_cart, safe_archive_bound
+        from .download_config import load_download_settings
+        from .http_source import CatalogueUnavailable
+        from .ingestion import preflight_burst
+        from .safe_validation import require_io_dependencies
+        from .transfer import check_disk, DownloadError
+        if set(body) != {"entries"}:
+            raise ValueError("Передайте записи кошика ASF.")
+        try:
+            items = resolve_cart(body["entries"])
+            burst_settings = load_download_settings().model_copy(update={
+                "cache_dir": (queue.root.parent / "asf-burst-cache").resolve()})
+            safe_settings = SafeArchiveSettings(cache_dir=(queue.root.parent / "asf-safe-cache").resolve())
+            if any(item["kind"] == "BURST" for item in items):
+                require_io_dependencies()
+            estimate, allocation, unknown = 0, 0, 0
+            for item in items:
+                if item["kind"] == "BURST":
+                    preflight_burst(item["plan"], 0, 0, 0, queue.root / "asf-burst-preview", burst_settings)
+                    cap = burst_settings.max_archive_bytes
+                else:
+                    cap = safe_settings.max_archive_bytes
+                size = item.get("bytes")
+                if type(size) is int and size > cap:
+                    raise ValueError("Вибраний файл перевищує ліміт розміру.")
+                if type(size) is int and size > 0:
+                    estimate += size
+                else:
+                    unknown += 1
+                    estimate += cap
+                allocation += safe_archive_bound(size) if item["kind"] == "SAFE" else (size or cap)
+            disk = check_disk(queue.root, allocation, max(burst_settings.reserve_free_bytes, safe_settings.reserve_free_bytes))
+            token = cart_store.put(items)
+            return {"token": token, "items": [{k: v for k, v in item.items() if k in ("kind", "id", "date", "bytes", "direction", "platform", "relative_orbit",
+                                                               "subswath", "polarization", "full_burst_id", "sources")}
+                                             for item in items],
+                    "estimated_archive_bytes": estimate, "unknown_sizes": unknown,
+                    "disk": disk, "output_root": str(queue.root), "network_download_started": False}
+        except CatalogueUnavailable as exc:
+            from .http_source import CatalogueProtocolError
+            if isinstance(exc, CatalogueProtocolError):
+                raise HTTPException(422, str(exc)) from exc
+            raise HTTPException(503, "ASF тимчасово недоступний. Повторіть перевірку кошика.") from exc
+        except DownloadError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.post("/api/asf-cart/discard")
+    def discard_asf_cart(body: dict):
+        if set(body) != {"token"} or not isinstance(body["token"], str) or not re.fullmatch(r"[0-9a-f]{32}", body["token"]):
+            raise ValueError("Некоректний код перевірки кошика.")
+        cart_store.discard(body["token"])
+        return {"discarded": True}
+
+    @app.post("/api/asf-cart/submit", status_code=201)
+    def submit_asf_cart(body: dict):
+        if (set(body) - {"token", "confirm_download", "project_id"} or body.get("confirm_download") is not True
+                or not isinstance(body.get("token"), str)):
+            raise ValueError("Потрібне підтвердження завантаження перевіреного кошика.")
+        project_id = body.get("project_id")
+        if project_id is not None:
+            require_project(project_id)
+        items = cart_store.take(body["token"])
+        queued, failed, project_warnings = [], [], []
+        for item in items:
+            try:
+                if item["kind"] == "BURST":
+                    record = queue.submit_asf_burst({"plan": item["plan"], "stack_index": 0,
+                        "epoch_index": 0, "burst_index": 0, "confirm_download": True},
+                        label=item["id"], project_id=project_id)
+                else:
+                    record = queue.submit_asf_safe(item["id"], item.get("bytes"), project_id=project_id)
+                queued.append({"kind": item["kind"], "id": item["id"], "job_id": record["id"]})
+                if project_id is not None:
+                    try:
+                        project_store.add_run(project_id, record["id"])
+                    except (OSError, ValueError, KeyError):
+                        project_warnings.append(record["id"])
+            except (OSError, ValueError, RuntimeError) as exc:
+                failed.append({"kind": item["kind"], "id": item["id"], "error": str(exc)})
+        return {"queued": queued, "failed": failed, "project_warnings": project_warnings}
+
+    @app.post("/api/asf-parent-slcs/prepare")
+    def prepare_asf_parent_slcs(body: dict):
+        from .http_source import CatalogueUnavailable
+        from .parent_slc import prepare_parent_slcs
+        if set(body) != {"burst_ids"}:
+            raise HTTPException(422, "Передайте список ASF burst.")
+        try:
+            return {"archives": prepare_parent_slcs(body["burst_ids"]), "download_started": False}
+        except CatalogueUnavailable as exc:
+            raise HTTPException(503, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
 
     @app.post("/api/asf-stacks/search")
     def search_asf_stack(body: dict):
         if set(body) != {"query"} or not isinstance(body.get("query"), dict):
             raise ValueError("Supply one ASF burst catalogue query")
-        from .catalogue import AsfCatalogue, CatalogueUnavailable
+        from .catalogue import AsfCatalogue, CatalogueUnavailable, summarise_metadata_issues
         from .config import load_settings
         from .models import SearchRequest
         from .planning import prepare_catalogued_burst_plan
         try:
             query = SearchRequest.model_validate(body["query"])
-            catalogue_settings = load_settings().model_copy(update={
+            base_settings = load_settings()
+            catalogue_settings = base_settings.model_copy(update={
                 "data_dir": Path(data_directory) / "catalogue-runs",
+                # Larger bounded pages reduce repeated date-window requests.
+                # Oversized responses are split by the transport.
+                "page_size": max(base_settings.page_size, min(query.max_products, 2000)),
             })
-            discovery = AsfCatalogue(settings=catalogue_settings).search(query, bursts=True)
+            discovery = AsfCatalogue(settings=catalogue_settings).search(query, bursts=True, newest_first=True)
             plan = (prepare_catalogued_burst_plan(discovery)
                     if discovery.catalogue_complete and discovery.metadata_valid else None)
         except CatalogueUnavailable as exc:
             raise HTTPException(503, "ASF burst catalogue is unavailable; no plan was created") from exc
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
-        if plan is not None and len(json.dumps(plan, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > 900_000:
+        if plan is not None and len(json.dumps(plan, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > 12 * 1024**2:
             raise HTTPException(413, "Prepared ASF plan exceeds the Desktop transfer limit; reduce max_products")
+        scenes_by_stack = {}
+        for scene in discovery.products:
+            scenes_by_stack.setdefault((scene.stack_key, scene.subswath, scene.platform), []).append(scene)
         stacks = []
         for index, item in enumerate(plan["stacks"] if plan is not None else []):
-            scenes = [scene for scene in discovery.products
-                      if scene.stack_key == item.get("stack_key") and scene.subswath == item.get("subswath")
-                      and scene.platform == item.get("platform")]
+            scenes = scenes_by_stack.get((item.get("stack_key"), item.get("subswath"), item.get("platform")), [])
             target_coverage = [scene.target_coverage_fraction for scene in scenes
                                if scene.target_coverage_fraction is not None]
             processing_coverage = [scene.processing_coverage_fraction for scene in scenes
@@ -645,7 +875,9 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                      "direction": scene.direction, "relative_orbit": scene.relative_orbit,
                      "absolute_orbit": scene.absolute_orbit, "polarization": scene.polarization,
                      "subswath": scene.subswath, "full_burst_id": scene.full_burst_id,
-                     "acquired_at": scene.acquired_at.isoformat(), "footprint": scene.footprint,
+                     "acquired_at": scene.acquired_at.isoformat(),
+                     "processing_date": scene.processing_date.isoformat() if scene.processing_date else None,
+                     "footprint": scene.footprint,
                      "target_coverage_fraction": scene.target_coverage_fraction,
                      "processing_coverage_fraction": scene.processing_coverage_fraction}
                     for scene in discovery.products]
@@ -653,6 +885,7 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
             "summary": {"provider": "ASF", "query_kind": "BURST",
             "product_count": len(discovery.products), "catalogue_complete": discovery.catalogue_complete,
             "metadata_valid": discovery.metadata_valid, "rejected_count": len(discovery.rejected),
+            "metadata_issues": summarise_metadata_issues(discovery.rejected),
             "warnings": discovery.warnings, "stacks": stacks,
             "plan_status": plan.get("subset_status") if plan else "BLOCKED_INCOMPLETE_OR_INVALID_CATALOGUE",
             "preparation_errors": plan.get("preparation_errors", []) if plan else [],
@@ -760,6 +993,13 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                 record["project_saved"] = False
         return record
 
+    from .desktop_coreg import install_coreg_routes
+    install_coreg_routes(app, queue)
+    from .desktop_preparation import install_approval
+    install_approval(app, queue)
+    from .desktop_coverage import install_coverage
+    install_coverage(app)
+
     @app.get("/api/jobs")
     def jobs():
         return {"jobs": queue.list(), "queue_status": queue.health()}
@@ -802,6 +1042,49 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                 record["project_saved"] = False
         return record
 
+    @app.post("/api/result-viewer/import", status_code=201)
+    def import_result_viewer(body: dict):
+        from .desktop_viewer import import_viewer_manifest
+        from sarvex_viewer import ViewerError
+        if set(body) != {"manifest"}:
+            raise ValueError("Вкажіть маніфест продуктів.")
+        try:
+            return import_viewer_manifest(body["manifest"], viewer.catalog())
+        except ViewerError as exc:
+            raise HTTPException(exc.status, str(exc)) from exc
+
+    @app.post("/api/ps-dem", status_code=201)
+    def submit_ps_dem(body: dict):
+        from .desktop_dem import submit_dem
+        if set(body) - {"input", "source", "config", "project_id"}:
+            raise ValueError("Невідомі поля запиту DEM.")
+        project_id = body.get("project_id")
+        fingerprint = None
+        if project_id is not None:
+            manifest, _ = require_project(project_id)
+            fingerprint = project_input_fingerprint(manifest)
+        record = submit_dem(queue, {k: v for k, v in body.items() if k != "project_id"}, project_id)
+        if project_id is not None:
+            try:
+                project_store.add_run(project_id, record["id"], fingerprint)
+            except (OSError, ValueError, KeyError):
+                record["project_saved"] = False
+        return record
+
+    @app.get("/api/ps-dem/jobs")
+    def ps_dem_jobs(project_id: str | None = None):
+        return {"jobs": [{"id": r["id"], "state": r["state"], "created_utc": r["created_utc"]}
+            for r in queue.list() if r.get("kind") == "ps_dem"
+            and (project_id is None or r.get("project_id") == project_id)]}
+
+    @app.post("/api/ps-dem/{job_id}/viewer")
+    def open_ps_dem(job_id: str):
+        from .desktop_dem import publish_dem
+        record = queue.get(job_id)
+        if record.get("kind") != "ps_dem" or record.get("state") != "COMPLETED":
+            raise ValueError("Оберіть завершену задачу DEM.")
+        return publish_dem(queue._directory(job_id), record, record["result"], viewer.catalog())
+
     @app.post("/api/comparisons", status_code=201)
     def submit_comparison(body: dict):
         if not isinstance(body, dict):
@@ -833,7 +1116,7 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
     @app.get("/api/jobs/{job_id}/configuration")
     def job_configuration(job_id: str):
         record = get_job(job_id)
-        if record["kind"] not in {"ps", "sbas", "safe_ps", "safe_sbas", "scene_ps", "scene_sbas"}:
+        if record["kind"] not in {"ps", "sbas", "safe_ps", "safe_sbas", "scene_ps", "scene_sbas", "safe_coreg"}:
             raise HTTPException(409, "This job has no InSAR processing configuration")
         return {"specification": queue.request(job_id), "sha256": record["request_sha256"],
                 "decision_provenance": record.get("decision_provenance")}
@@ -853,6 +1136,53 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         if sha256_file(report_path) != descriptor["report_sha256"]:
             raise ValueError("ASF stack report does not match the completed job inventory")
         return _json_safe(report)
+
+    @app.get("/api/asf-stacks/{job_id}/footprints")
+    def asf_stack_footprints(job_id: str, date: str | None = None):
+        # Read only the completed, hash-bound stack report and its local annotations.
+        from .stack_footprints import owned_safe_path, safe_burst_footprints
+        from .path_safety import is_junction
+        from .transfer import IntegrityError
+        report = asf_stack_report(job_id)
+        epochs = report.get("epochs")
+        if not isinstance(epochs, list) or not 2 <= len(epochs) <= 512:
+            raise ValueError("Invalid completed SAFE epoch inventory")
+        by_date = {}
+        for epoch in epochs:
+            try:
+                day = datetime.fromisoformat(epoch["acquired_at"]).strftime("%Y%m%d")
+                path = epoch["safe_path"]
+            except (KeyError, TypeError, ValueError):
+                raise ValueError("Invalid completed SAFE epoch") from None
+            if day in by_date or not isinstance(path, str):
+                raise ValueError("Duplicate or invalid SAFE epoch")
+            by_date[day] = path
+        result = {"dates": sorted(by_date), "reference_date": date,
+                  "scope": "ANNOTATION_GRID_APPROXIMATE_WHOLE_BURST_SELECTION"}
+        if date is None:
+            return result
+        if date not in by_date:
+            raise ValueError("Reference date is not in this stack")
+        root = queue._directory(job_id) / "output" / "asf-stack"
+        if root.is_symlink() or is_junction(root):
+            raise ValueError("Linked stack directory is not supported")
+        safe = owned_safe_path(by_date[date], root)
+        try:
+            result["bursts"] = safe_burst_footprints(safe, report.get("subswath"), report.get("polarization"))
+        except IntegrityError as exc:
+            raise ValueError(str(exc)) from exc
+        result["swath"], result["polarization"] = report.get("subswath"), report.get("polarization")
+        return result
+
+    @app.post("/api/local-safe/footprints")
+    def local_safe_footprints(body: dict):
+        from .stack_footprints import local_safe_inventory
+        from .transfer import IntegrityError
+        try:
+            return local_safe_inventory(body.get("paths"), body.get("swath"),
+                                        body.get("polarization"), body.get("date"))
+        except IntegrityError as exc:
+            raise ValueError(str(exc)) from exc
 
     @app.get("/api/asf-stacks/{job_id}/guidance")
     def asf_stack_guidance(job_id: str, method: str = Query(...)):
@@ -925,6 +1255,22 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
     def cancel(job_id: str):
         get_job(job_id)
         return queue.cancel(job_id)
+
+    @app.post("/api/jobs/{job_id}/pause")
+    def pause_asf_job(job_id: str):
+        get_job(job_id)
+        try:
+            return queue.pause_asf(job_id)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+    @app.post("/api/jobs/{job_id}/open-folder")
+    def open_asf_folder(job_id: str):
+        get_job(job_id)
+        try:
+            return queue.open_asf_output(job_id)
+        except (OSError, ValueError) as exc:
+            raise HTTPException(409, "Не вдалося відкрити папку результатів.") from exc
 
     @app.post("/api/jobs/{job_id}/resume")
     def resume_job(job_id: str):

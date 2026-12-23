@@ -35,7 +35,8 @@ def atomic_json(path, value):
     temporary = path.with_name(path.name + "." + uuid.uuid4().hex + ".tmp")
     try:
         with temporary.open("x", encoding="utf-8") as stream:
-            json.dump(value, stream, ensure_ascii=True, allow_nan=False, sort_keys=True)
+            # A single buffered write avoids thousands of small writes for catalogue snapshots.
+            stream.write(json.dumps(value, ensure_ascii=True, allow_nan=False, sort_keys=True))
             stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
@@ -306,17 +307,25 @@ def _worker_python(executable, *, windows=None):
     return str(path)
 
 
-def _worker_environment(record, credential_provider=None, *, base_environment=None):
+def _worker_environment(record, credential_provider=None, *, login_provider=None, base_environment=None):
     """Build a bounded child environment without exposing Earthdata tokens to unrelated jobs."""
     environment = dict(os.environ if base_environment is None else base_environment)
     environment.update(OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1",
                        PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
-    if record.get("kind") in {"asf_stack", "asf_burst"} and callable(credential_provider):
-        earthdata_token = credential_provider()
-        if earthdata_token:
-            environment["EARTHDATA_TOKEN"] = earthdata_token
-    elif record.get("kind") not in {"asf_stack", "asf_burst"}:
-        environment.pop("EARTHDATA_TOKEN", None)
+    if record.get("kind") not in {"asf_stack", "asf_burst", "asf_safe"}:
+        for key in ("EARTHDATA_TOKEN", "EARTHDATA_USERNAME", "EARTHDATA_PASSWORD"):
+            environment.pop(key, None)
+    else:
+        login = login_provider() if callable(login_provider) else None
+        if login:
+            from .credential_store import decode_earthdata_login
+            username, password = decode_earthdata_login(login)
+            environment.pop("EARTHDATA_TOKEN", None)
+            environment.update(EARTHDATA_USERNAME=username, EARTHDATA_PASSWORD=password)
+        elif callable(credential_provider):
+            earthdata_token = credential_provider()
+            if earthdata_token:
+                environment["EARTHDATA_TOKEN"] = earthdata_token
     return environment
 
 
@@ -354,6 +363,12 @@ def owned_product_directory(base, relative):
 
 
 def _completion_inventory(directory, record, result):
+    if record.get("kind") == "ps_dem":
+        from .desktop_dem import verify_dem
+        verify_dem(directory, record, result)
+        return {"result_sha256": sha256_file(directory / "result.json"),
+                "pipeline_receipt_sha256": sha256_file(directory / "output" / "job.json"),
+                "dem_report": result["dem_report"]}
     if record.get("kind") == "comparison":
         if (result.get("schema_version") != "insar-native-job-result/1"
                 or result.get("state") != "COMPLETED" or result.get("kind") != "comparison"
@@ -386,6 +401,30 @@ def _completion_inventory(directory, record, result):
         return {"result_sha256": sha256_file(directory / "result.json"),
                 "pipeline_receipt_sha256": sha256_file(directory / "output" / "job.json"),
                 "comparison_report": dict(comparison)}
+    if record.get("kind") == "asf_unpack":
+        if (result.get("schema_version") != "insar-native-job-result/1" or result.get("state") != "COMPLETED"
+                or result.get("kind") != "asf_unpack" or result.get("scientific_readiness") != "NOT_VALIDATED"
+                or result.get("scientific_acceptance") is not False or result.get("products") != []
+                or sha256_file(directory / "request.json") != record.get("request_sha256")
+                or sha256_file(directory / "preflight.json") != record.get("preflight_sha256")
+                or read_json(directory / "output" / "job.json") != result):
+            raise ValueError("Invalid SAFE unpack completion")
+        descriptor = result.get("asf_unpack_report") or {}
+        if descriptor.get("filename") != "asf-unpack-report.json":
+            raise ValueError("Invalid SAFE unpack report")
+        report_path = directory / "output" / descriptor["filename"]
+        report = read_json(report_path)
+        from .project_sar_inputs import owned_path, parent_info
+        parent_info(report.get("parent_slc_id"))
+        manifest = owned_path(directory / "output", directory / "output" / "unpacked" /
+                              (report["parent_slc_id"] + ".SAFE") / "manifest.safe")
+        if (sha256_file(report_path) != descriptor.get("report_sha256")
+                or sha256_file(manifest) != report.get("manifest_sha256")
+                or report.get("archive_sha256") != read_json(directory / "request.json").get("archive_sha256")):
+            raise ValueError("SAFE unpack artifacts changed")
+        return {"result_sha256": sha256_file(directory / "result.json"),
+                "pipeline_receipt_sha256": sha256_file(directory / "output" / "job.json"),
+                "asf_unpack_report": dict(descriptor)}
     if record.get("kind") == "asf_stack":
         if (result.get("schema_version") != "insar-native-job-result/1"
                 or result.get("state") != "COMPLETED" or result.get("kind") != "asf_stack"
@@ -416,6 +455,36 @@ def _completion_inventory(directory, record, result):
         return {"result_sha256": sha256_file(directory / "result.json"),
                 "pipeline_receipt_sha256": sha256_file(directory / "output" / "job.json"),
                 "asf_stack_report": dict(descriptor)}
+    if record.get("kind") == "asf_safe":
+        from .asf_cart import safe_url
+        from .planning import canonical_hash
+        if (result.get("schema_version") != "insar-native-job-result/1" or result.get("state") != "COMPLETED"
+                or result.get("kind") != "asf_safe" or result.get("scientific_readiness") != "NOT_VALIDATED"
+                or result.get("scientific_acceptance") is not False or result.get("products") != []
+                or sha256_file(directory / "request.json") != record.get("request_sha256")
+                or sha256_file(directory / "preflight.json") != record.get("preflight_sha256")
+                or read_json(directory / "output" / "job.json") != result):
+            raise ValueError("Invalid ASF SAFE completion contract")
+        request = read_json(directory / "request.json")
+        parent = request.get("parent_slc_id")
+        url = safe_url(parent)
+        descriptor = result.get("asf_safe_report")
+        if (request.get("kind") != "asf_safe" or request.get("confirm_download") is not True
+                or not isinstance(descriptor, dict) or descriptor.get("filename") != "asf-safe-report.json"):
+            raise ValueError("Invalid ASF SAFE request or report")
+        report_path = directory / "output" / descriptor["filename"]
+        report = read_json(report_path)
+        archive = directory / "output" / "safe-download" / (parent + ".zip")
+        from .path_safety import is_junction
+        if (sha256_file(report_path) != descriptor.get("report_sha256")
+                or report.get("parent_slc_id") != parent or report.get("source_url") != url
+                or report.get("status") != "SAFE_ZIP_STRUCTURE_CHECKED"
+                or not archive.is_file() or archive.is_symlink() or is_junction(archive)
+                or archive.stat().st_size != report.get("bytes") or sha256_file(archive) != report.get("sha256")):
+            raise ValueError("ASF SAFE archive or receipt changed")
+        return {"result_sha256": sha256_file(directory / "result.json"),
+                "pipeline_receipt_sha256": sha256_file(directory / "output" / "job.json"),
+                "asf_safe_report": dict(descriptor)}
     if record.get("kind") == "asf_burst":
         if (result.get("schema_version") != "insar-native-job-result/1"
                 or result.get("state") != "COMPLETED" or result.get("kind") != "asf_burst"
@@ -444,7 +513,7 @@ def _completion_inventory(directory, record, result):
         from .ingestion import select_burst
         from .download_config import DownloadSettings
         from .safe_validation import validate_safe
-        from .path_safety import is_junction
+        from .path_safety import is_junction, windows_extended_path
         request = read_json(directory / "request.json")
         if (request.get("schema_version") != "insar-desktop-asf-burst-job/1"
                 or request.get("kind") != "asf_burst" or request.get("confirm_download") is not True
@@ -467,8 +536,8 @@ def _completion_inventory(directory, record, result):
                 or validation.get("status") != "SINGLE_BURST_SAFE_STRUCTURALLY_VALIDATED"
                 or validation.get("scientific_readiness") != "NOT_VALIDATED"):
             raise ValueError("ASF burst report has no validated SAFE path")
-        output_root = (directory / "output").resolve(strict=True)
-        safe_path = Path(validation["safe_path"])
+        output_root = windows_extended_path(directory / "output").resolve(strict=True)
+        safe_path = windows_extended_path(Path(validation["safe_path"]))
         if safe_path.is_symlink() or is_junction(safe_path) or not safe_path.is_dir():
             raise ValueError("Completed ASF burst SAFE is missing or linked")
         safe_path = safe_path.resolve(strict=True)
@@ -485,7 +554,7 @@ def _completion_inventory(directory, record, result):
     if (result.get("schema_version") != "insar-native-job-result/1" or result.get("state") != "COMPLETED"
             or result.get("kind") != record["kind"] or result.get("scientific_readiness") != "NOT_VALIDATED"
             or result.get("scientific_acceptance") is not False
-            or not isinstance(result.get("products"), list) or not result["products"]):
+            or not isinstance(result.get("products"), list) or (not result["products"] and record["kind"] != "safe_coreg")):
         raise ValueError("Worker result has an invalid completion contract")
     if sha256_file(directory / "request.json") != record["request_sha256"]:
         raise ValueError("Submitted request changed during processing")
@@ -672,7 +741,14 @@ def _completion_inventory(directory, record, result):
             **({"geometry_time_contract": contract_descriptor} if contract_descriptor is not None else {})})
     completion = {"result_sha256": sha256_file(directory / "result.json"),
         "pipeline_receipt_sha256": sha256_file(directory / "output" / "job.json"), "products": products}
-    if specification.get("auto_fetch_precise_orbits") is True:
+    if record["kind"] == "safe_coreg":
+        from .desktop_preparation import completion as preparation_completion
+        completion["coreg_source"] = preparation_completion(directory, record, result, specification)
+    if specification.get("coreg_source") is not None:
+        if result.get("coreg_source") != specification["coreg_source"]:
+            raise ValueError("Result lost its reviewed preparation")
+        completion["reused_coreg"] = specification["coreg_source"]
+    elif specification.get("auto_fetch_precise_orbits") is True:
         from .automatic_inputs import verify_auto_orbit_manifest
         manifest_path = directory / "auxiliary" / "poeorb-manifest.json"
         verified = verify_auto_orbit_manifest(specification, manifest_path)
@@ -683,7 +759,7 @@ def _completion_inventory(directory, record, result):
 
 
 class LocalJobQueue:
-    def __init__(self, directory, *, poll_seconds=0.2, cancellation_grace_seconds=10):
+    def __init__(self, directory, *, poll_seconds=0.2, cancellation_grace_seconds=10, _download_lane=False):
         for value in (poll_seconds, cancellation_grace_seconds):
             if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
                 raise ValueError("Queue time intervals must be finite and positive")
@@ -695,6 +771,22 @@ class LocalJobQueue:
         self._active_id = self._log_stream = self._cancel_since = self._terminate_since = None
         self._handshake_sent, self._orphans, self._fatal = False, set(), None
         self.credential_provider = None
+        self.login_provider = None
+        self._owner = self
+        self._queue_scan_at = 0.0
+        self._queued_cache = []
+        # Extra lanes run only ASF transfers. Other processing remains exclusive.
+        self._download_lanes = []
+        if not _download_lane:
+            for _ in range(2):
+                lane = LocalJobQueue(directory, poll_seconds=poll_seconds,
+                    cancellation_grace_seconds=cancellation_grace_seconds, _download_lane=True)
+                lane._mutex = self._mutex
+                lane._owner = self
+                self._download_lanes.append(lane)
+
+    def _slots(self):
+        return [self, *self._download_lanes]
 
     def _record(self, job_id):
         record = read_json(self._directory(job_id) / "job.json")
@@ -763,7 +855,9 @@ class LocalJobQueue:
     def health(self):
         with self._mutex:
             return {"state": "FAILED" if self._fatal else "STOPPED" if self._stop.is_set() or self._thread is None else "RUNNING",
-                    "error": self._fatal, "active_job": self._active_id, "draining_previous_workers": sorted(self._orphans)}
+                    "error": self._fatal, "active_job": next((s._active_id for s in self._slots() if s._active_id), None),
+                    "active_jobs": [s._active_id for s in self._slots() if s._active_id],
+                    "download_slots": 3, "draining_previous_workers": sorted(self._orphans)}
 
     def _require_running(self):
         if self._thread is None or not self._thread.is_alive() or self._stop.is_set() or self._fatal:
@@ -777,6 +871,9 @@ class LocalJobQueue:
             reasons = "; ".join(f"{item['code']}: {item['message']}" for item in preflight["blocking_issues"])
             raise ValueError("JOB_PREFLIGHT_BLOCKED: " + reasons)
         specification = preflight["normalized_specification"]
+        if "coreg_source" in specification:
+            from .desktop_preparation import approved_source
+            approved_source(self.root, specification, project_id)
         for source in _input_paths(specification):
             if source.is_dir() and self.root.resolve().is_relative_to(source.resolve()):
                 raise ValueError("Queue journals must remain outside immutable input directories")
@@ -921,6 +1018,71 @@ class LocalJobQueue:
                 "attempt": 0, "attempts": [],
                 "request_sha256": sha256_file(directory / "request.json"),
                 "preflight_sha256": sha256_file(directory / "preflight.json")}
+            if project_id is not None:
+                record["project_id"] = project_id
+            atomic_json(directory / "job.json", record)
+            self._wake.set()
+            return record
+
+    def submit_asf_unpack(self, source_id, *, project_id):
+        from .project_sar_inputs import archive_source, inspect_archive, RESERVE
+        from .transfer import check_disk
+        record = self.get(source_id)
+        if record.get("kind") != "asf_safe" or record.get("state") != "COMPLETED":
+            raise ValueError("Select a completed SAFE download")
+        if not isinstance(project_id, str) or not re.fullmatch(r"[0-9a-f]{32}", project_id):
+            raise ValueError("Invalid project identifier")
+        archive, parent, digest = archive_source(self, record)
+        size, _ = inspect_archive(archive, parent)
+        disk = check_disk(self.root, size, RESERVE)
+        spec = {"schema_version": "insar-desktop-asf-unpack/1", "kind": "asf_unpack",
+                "source_job_id": source_id, "parent_slc_id": parent, "archive_sha256": digest}
+        preview = {"status": "LOCAL_UNPACK_PREFLIGHT_PASSED", "unpacked_bytes": size,
+                   "disk_checks": [disk], "network_started": False}
+        with self._mutex:
+            self._require_running()
+            job_id = uuid.uuid4().hex
+            directory = self.root / job_id
+            directory.mkdir(mode=0o700)
+            atomic_json(directory / "request.json", spec)
+            atomic_json(directory / "preflight.json", preview)
+            record = {"id": job_id, "label": "Підготовка SAFE · " + parent, "kind": "asf_unpack",
+                "state": "QUEUED", "project_id": project_id, "created_utc": utc_now(),
+                "started_utc": None, "finished_utc": None, "scientific_readiness": "NOT_VALIDATED",
+                "attempt": 0, "attempts": [], "request_sha256": sha256_file(directory / "request.json"),
+                "preflight_sha256": sha256_file(directory / "preflight.json")}
+            atomic_json(directory / "job.json", record)
+            self._wake.set()
+            return record
+
+    def submit_asf_safe(self, parent, size=None, *, project_id=None):
+        from .asf_cart import SafeArchiveSettings, safe_url, safe_archive_bound
+        from .transfer import check_disk
+        url = safe_url(parent)
+        if project_id is not None and (not isinstance(project_id, str) or not re.fullmatch(r"[0-9a-f]{32}", project_id)):
+            raise ValueError("Invalid project identifier")
+        settings = SafeArchiveSettings(cache_dir=(self.root.parent / "asf-safe-cache").resolve())
+        if size is not None and (type(size) is not int or size <= 0 or size > settings.max_archive_bytes):
+            raise ValueError("SAFE exceeds the configured archive limit")
+        settings = settings.model_copy(update={"max_archive_bytes": safe_archive_bound(size)})
+        disk = check_disk(settings.cache_dir, settings.max_archive_bytes, settings.reserve_free_bytes)
+        spec = {"schema_version": "insar-desktop-asf-safe-job/1", "kind": "asf_safe",
+                "parent_slc_id": parent, "source_url": url, "confirm_download": True,
+                "settings": settings.model_dump(mode="json")}
+        preview = {"status": "ASF_SAFE_DISK_PREFLIGHT_PASSED", "parent_slc_id": parent,
+                   "disk_checks": [disk], "network_started": False, "download_confirmation": True}
+        with self._mutex:
+            self._require_running()
+            job_id = uuid.uuid4().hex
+            directory = self.root / job_id
+            directory.mkdir(mode=0o700)
+            atomic_json(directory / "request.json", spec)
+            atomic_json(directory / "preflight.json", preview)
+            record = {"id": job_id, "label": parent, "kind": "asf_safe", "state": "QUEUED",
+                      "created_utc": utc_now(), "started_utc": None, "finished_utc": None,
+                      "scientific_readiness": "NOT_VALIDATED", "attempt": 0, "attempts": [],
+                      "request_sha256": sha256_file(directory / "request.json"),
+                      "preflight_sha256": sha256_file(directory / "preflight.json")}
             if project_id is not None:
                 record["project_id"] = project_id
             atomic_json(directory / "job.json", record)
@@ -1095,12 +1257,16 @@ class LocalJobQueue:
             record["output_directory"] = str(directory / "output")
             record["resume_available"] = (record["state"] in {"FAILED", "CANCELLED", "INTERRUPTED"}
                 and (record.get("error") or {}).get("code") != "RESUME_RESTART_REQUIRED")
+            if record.get("kind") in {"ps_dem", "asf_unpack"}:
+                record["resume_available"] = False
             attempts = record.get("attempts", [])
             if attempts:
                 record["worker_log_path"] = attempts[-1].get("worker_log")
             if record["state"] == "QUEUED":
                 try:
-                    record["progress"] = {"workflow": DesktopProgress(self.request(job_id)).pending()}
+                    spec = ({"kind": record["kind"]} if record.get("kind") in {"asf_burst", "asf_safe"}
+                            else self.request(job_id))
+                    record["progress"] = {"workflow": DesktopProgress(spec).pending()}
                 except (OSError, ValueError):
                     # Older or damaged journals may have no verified request.
                     record.pop("progress", None)
@@ -1122,7 +1288,9 @@ class LocalJobQueue:
             workflow = (record.get("progress") or {}).get("workflow")
             if not workflow:
                 try:
-                    tracker = DesktopProgress(self.request(job_id))
+                    spec = ({"kind": record["kind"]} if record.get("kind") in {"asf_burst", "asf_safe"}
+                            else self.request(job_id))
+                    tracker = DesktopProgress(spec)
                     record["progress"] = {"workflow": tracker.snapshot(record["state"], record.get("error"))}
                     workflow = record["progress"]["workflow"]
                 except (OSError, ValueError):
@@ -1167,19 +1335,84 @@ class LocalJobQueue:
                 record.update(state="CANCELLED", finished_utc=utc_now())
             else:
                 record["state"] = "CANCELLING"
-                if job_id == self._active_id and self._cancel_since is None:
-                    self._cancel_since = time.monotonic()
+                slot = next((s for s in self._slots() if s._active_id == job_id), None)
+                if slot is not None and slot._cancel_since is None:
+                    slot._cancel_since = time.monotonic()
             atomic_json(directory / "job.json", record)
             self._wake.set()
             return self.get(job_id)
+
+    def pause_asf(self, job_id):
+        """Stop an ASF transfer at its durable checkpoint. Resume uses the same cache."""
+        with self._mutex:
+            directory, record = self._directory(job_id), self._record(job_id)
+            if record.get("kind") not in {"asf_burst", "asf_safe"}:
+                raise ValueError("Призупинення доступне для завантажень ASF.")
+            if record["state"] not in {"QUEUED", "RUNNING"}:
+                raise ValueError("Завдання вже зупинене або завершене.")
+            self.cancel(job_id)
+            record = self._record(job_id)
+            record["pause_requested"] = True
+            atomic_json(directory / "job.json", record)
+            return self.get(job_id)
+
+    def open_asf_output(self, job_id):
+        from .path_safety import is_junction
+        with self._mutex:
+            directory, record = self._directory(job_id), self._record(job_id)
+            if record.get("kind") not in {"asf_burst", "asf_safe"}:
+                raise ValueError("Папка доступна для завантажень ASF.")
+            if directory.is_symlink() or is_junction(directory) or directory.resolve().parent != self.root.resolve():
+                raise ValueError("Некоректна папка завдання.")
+            output = directory / "output"
+            # During transfer the downloader writes a resumable cache entry.
+            # Open it when available, then open the published output after completion.
+            if record["state"] != "COMPLETED":
+                spec = self.request(job_id)
+                if record["kind"] == "asf_safe":
+                    from .asf_cart import safe_url
+                    parent = spec["parent_slc_id"]
+                    url, filename = safe_url(parent), parent + ".zip"
+                    cache = self.root.parent / "asf-safe-cache"
+                else:
+                    from .ingestion import select_burst
+                    scene, url = select_burst(spec["plan"], spec["stack_index"], spec["epoch_index"], spec["burst_index"])
+                    filename = scene.granule_id + ".zip"
+                    cache = self.root.parent / "asf-burst-cache"
+                key = hashlib.sha256((url + "\0" + filename).encode()).hexdigest()
+                entry = cache / key
+                if cache.is_symlink() or is_junction(cache) or entry.is_symlink() or is_junction(entry):
+                    raise ValueError("Посилання на папки не підтримуються.")
+                if entry.is_dir() and entry.resolve().parent == cache.resolve():
+                    if os.name != "nt" or not hasattr(os, "startfile"):
+                        raise ValueError("Відкриття папки доступне у Windows.")
+                    os.startfile(str(entry))
+                    return {"path": str(entry), "location": "cache"}
+            if directory.is_symlink() or is_junction(directory) or output.is_symlink() or is_junction(output):
+                raise ValueError("Посилання на папки не підтримуються.")
+            if directory.resolve().parent != self.root.resolve():
+                raise ValueError("Некоректна папка завдання.")
+            output.mkdir(exist_ok=True)
+            if output.resolve().parent != directory.resolve():
+                raise ValueError("Некоректна папка результатів.")
+            if os.name != "nt" or not hasattr(os, "startfile"):
+                raise ValueError("Відкриття папки доступне у Windows.")
+            os.startfile(str(output))
+            return {"path": str(output), "location": "output"}
 
     def resume(self, job_id):
         """Queue a retained terminal job for a verified native resume attempt."""
         with self._mutex:
             self._require_running()
             directory, record = self._directory(job_id), self._record(job_id)
+            if record["state"] == "CANCELLING" and record.get("pause_requested"):
+                record["resume_after_pause"] = True
+                atomic_json(directory / "job.json", record)
+                return self.get(job_id)
             if record["state"] not in {"FAILED", "CANCELLED", "INTERRUPTED"}:
                 raise ValueError("Only failed, cancelled, or interrupted jobs can resume")
+            if record.get("kind") == "ps_dem":
+                raise ValueError("DEM не має контрольної точки. Створіть нову задачу.")
             if (record.get("error") or {}).get("code") == "RESUME_RESTART_REQUIRED":
                 raise ValueError("This processing stage has no safe checkpoint; submit a new job to restart it")
             if worker_lease_busy(directory):
@@ -1195,6 +1428,8 @@ class LocalJobQueue:
             if owner_lost.is_symlink() or (owner_lost.exists() and not owner_lost.is_file()):
                 raise ValueError("Previous worker marker is not a regular file")
             owner_lost.unlink(missing_ok=True)
+            record.pop("pause_requested", None)
+            record.pop("resume_after_pause", None)
             record.update(state="QUEUED", finished_utc=None, resume_requested=True,
                           resumed_from_attempt=record.get("attempt", 0), error=None)
             atomic_json(directory / "job.json", record)
@@ -1212,6 +1447,18 @@ class LocalJobQueue:
             log_relative = f"attempts/{number:04d}/worker.log"
             log_path = directory / log_relative
             log_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            # A previous attempt's readiness/error files must not be mistaken
+            # for the new worker's handshake or failure.
+            from .path_safety import is_junction
+            for name in ("worker.json", "error.json"):
+                previous = directory / name
+                if previous.is_symlink() or is_junction(previous):
+                    raise ValueError("Previous worker marker is linked")
+                if previous.exists():
+                    archived = log_path.parent / ("previous-" + name)
+                    if not previous.is_file() or archived.exists() or archived.is_symlink():
+                        raise ValueError("Previous worker marker cannot be archived")
+                    previous.replace(archived)
             resume = bool(record.pop("resume_requested", False))
             record.update(state="RUNNING", started_utc=utc_now(), finished_utc=None,
                           launch_token=uuid.uuid4().hex, attempt=number)
@@ -1219,7 +1466,7 @@ class LocalJobQueue:
                 "resume": resume, "started_utc": record["started_utc"], "worker_log": log_relative})
             atomic_json(directory / "job.json", record)
             self._log_stream = log_path.open("xb")
-            environment = _worker_environment(record, self.credential_provider)
+            environment = _worker_environment(record, self.credential_provider, login_provider=self.login_provider)
             command = [_worker_python(sys.executable), "-B", "-u", "-X", "utf8", "-m", "insar_monitor.desktop_worker",
                 "--job-directory", str(directory), "--launch-token", record["launch_token"],
                 "--orphan-grace-seconds", str(self.cancellation_grace_seconds)]
@@ -1262,6 +1509,78 @@ class LocalJobQueue:
                                         error=record.get("error"))
                 atomic_json(directory / "job.json", record)
                 self._orphans.remove(job_id)
+        for slot in self._slots():
+            try:
+                slot._poll_active()
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                slot._fail_active(exc)
+        if not self._stop.is_set() and not self._orphans:
+            self._schedule()
+
+    def _queued_records(self):
+        # Scheduling needs only the small journal, not completion inventories.
+        now = time.monotonic()
+        if now - self._queue_scan_at < 1:
+            return self._queued_cache
+        records = []
+        for directory in self.root.iterdir():
+            if re.fullmatch(r"[0-9a-f]{32}", directory.name) and directory.is_dir():
+                try:
+                    record = self._record(directory.name)
+                    if record["state"] == "QUEUED":
+                        records.append(record)
+                except (OSError, ValueError, KeyError, TypeError):
+                    continue
+        self._queued_cache = sorted(records, key=lambda r: (r["created_utc"], r["id"]))
+        self._queue_scan_at = now
+        return self._queued_cache
+
+    def _schedule(self):
+        slots = self._slots()
+        active = [slot for slot in slots if slot._process is not None]
+        transfer_kinds = {"asf_burst", "asf_safe"}
+        if len(active) == len(slots) or any(
+                slot._record(slot._active_id).get("kind") not in transfer_kinds for slot in active):
+            return
+        for cached in self._queued_records():
+            try:
+                record = self._record(cached["id"])
+            except (OSError, ValueError, KeyError, TypeError):
+                continue
+            if record["state"] != "QUEUED":
+                continue
+            if active:
+                if (record.get("kind") not in transfer_kinds or any(
+                        slot._record(slot._active_id).get("kind") not in transfer_kinds for slot in active)):
+                    break
+            slot = next((s for s in slots if s._process is None), None)
+            if slot is None:
+                break
+            slot.credential_provider, slot.login_provider = self.credential_provider, self.login_provider
+            slot._launch(record)
+            if slot._process is not None:
+                active.append(slot)
+            if record.get("kind") not in transfer_kinds or len(active) == len(slots):
+                break
+
+    def _fail_active(self, exc):
+        # A bad worker must not interrupt unrelated transfers.
+        if self._process is None or self._active_id is None:
+            raise exc
+        process = self._process
+        if process.poll() is None:
+            process.kill()
+        process.wait(timeout=5)
+        directory = self._directory(self._active_id)
+        record = self._record(self._active_id)
+        error = {"code": "WORKER_SUPERVISION_FAILED", "message": str(exc)}
+        record.update(state="FAILED", finished_utc=utc_now(), error=error)
+        if record.get("attempts"):
+            record["attempts"][-1].update(state="FAILED", finished_utc=record["finished_utc"], error=error)
+        atomic_json(directory / "job.json", record)
+        self._release_active()
+
+    def _poll_active(self):
         if self._process is not None:
             process, directory = self._process, self._directory(self._active_id)
             if process.poll() is None and not self._handshake_sent and (directory / "worker.json").exists():
@@ -1311,37 +1630,44 @@ class LocalJobQueue:
                 attempts[-1].update(state=record["state"], finished_utc=record["finished_utc"],
                     exit_code=code, error=record.get("error"))
             atomic_json(directory / "job.json", record)
+            job_id = self._active_id
             self._release_active()
-        if not self._stop.is_set() and not self._orphans:
-            queued = [record for record in self.list() if record["state"] == "QUEUED"]
-            if queued:
-                self._launch(queued[-1])
+            if record["state"] == "CANCELLED" and record.get("resume_after_pause") and not self._owner._stop.is_set():
+                try:
+                    self._owner.resume(job_id)
+                except (OSError, ValueError, QueueUnavailableError) as exc:
+                    record.pop("resume_after_pause", None)
+                    record["error"] = {"code": "RESUME_FAILED", "message": str(exc)}
+                    atomic_json(directory / "job.json", record)
 
     def _loop(self):
         try:
-            while not self._stop.is_set() or self._process is not None:
+            while not self._stop.is_set() or any(s._process is not None for s in self._slots()):
                 with self._mutex:
                     self._poll()
-                self._wake.wait(self.poll_seconds)
+                if self._wake.wait(self.poll_seconds):
+                    self._queue_scan_at = 0.0
                 self._wake.clear()
         except BaseException as exc:
             with self._mutex:
                 self._fatal = {"code": "QUEUE_LOOP_FAILED", "message": str(exc)}
                 self._stop.set()
                 try:
-                    if self._process is not None:
-                        if self._process.poll() is None:
-                            self._process.kill()
-                        self._process.wait(timeout=5)
-                        try:
-                            record = self._record(self._active_id)
-                            record.update(state="FAILED", finished_utc=utc_now(), error=self._fatal)
-                            atomic_json(self._directory(self._active_id) / "job.json", record)
-                        except (OSError, ValueError, KeyError):
-                            pass
+                    for slot in self._slots():
+                        if slot._process is not None:
+                            if slot._process.poll() is None:
+                                slot._process.kill()
+                            slot._process.wait(timeout=5)
+                            try:
+                                record = self._record(slot._active_id)
+                                record.update(state="FAILED", finished_utc=utc_now(), error=self._fatal)
+                                atomic_json(self._directory(slot._active_id) / "job.json", record)
+                            except (OSError, ValueError, KeyError):
+                                pass
                     atomic_json(self.root / "queue_status.json", {"state": "FAILED", "error": self._fatal, "updated_utc": utc_now()})
                 finally:
-                    self._release_active()
+                    for slot in self._slots():
+                        slot._release_active()
 
     def close(self):
         with self._lifecycle:
@@ -1349,25 +1675,27 @@ class LocalJobQueue:
                 if self._thread is None:
                     return
                 self._stop.set()
-                if self._active_id is not None:
-                    try:
-                        self.cancel(self._active_id)
-                    except (OSError, ValueError, KeyError, TypeError):
-                        # Even a damaged journal must not strand a live child.
-                        self._cancel_since = time.monotonic()
+                for slot in self._slots():
+                    if slot._active_id is not None:
+                        try:
+                            self.cancel(slot._active_id)
+                        except (OSError, ValueError, KeyError, TypeError):
+                            slot._cancel_since = time.monotonic()
                 self._wake.set()
                 thread = self._thread
             thread.join(timeout=self.cancellation_grace_seconds + 3)
             with self._mutex:
-                if self._process is not None and self._process.poll() is None:
-                    self._process.kill()
+                for slot in self._slots():
+                    if slot._process is not None and slot._process.poll() is None:
+                        slot._process.kill()
             thread.join(timeout=5)
             if thread.is_alive():
                 raise QueueUnavailableError("Queue shutdown has not completed; ownership is retained")
             with self._mutex:
-                if self._process is not None:
-                    self._process.wait(timeout=5)
-                    self._release_active()
+                for slot in self._slots():
+                    if slot._process is not None:
+                        slot._process.wait(timeout=5)
+                        slot._release_active()
                 self._thread = None
                 try:
                     if not self._fatal:

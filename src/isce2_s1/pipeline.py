@@ -402,7 +402,7 @@ def processing_capabilities(config, atmospheric_files, *, cycle_count=0):
 def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
                  reference_orbit=None, secondary_orbit=None, config=None,
                  atmospheric_files=None, qualification_policy=None, qualification_evidence=None,
-                 progress=None, cancelled=None, coregistration_only=False):
+                 progress=None, cancelled=None, coregistration_only=False, retain_coreg_geometry=False):
     """Run a local pair inside the calling Python process and return a manifest.
 
     All outputs use separate explicit masks. Status COMPLETED means execution
@@ -495,7 +495,7 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
             # Persist only the common-grid SLC, validity, measured phase and
             # geometry consumed by the PS stack adapter. Skip IFGs, coherence,
             # multilooked pair products and unwrapping work arrays.
-            needed = sum(rb.lines * rb.samples * 49 for rb, _ in matches)
+            needed = sum(rb.lines * rb.samples * (80 if retain_coreg_geometry else 49) for rb, _ in matches)
         else:
             product_bytes=_product_disk_bytes(config)
             needed = sum(rb.lines*rb.samples*118+(rb.lines//config.looks[0])*(rb.samples//config.looks[1])*product_bytes
@@ -555,8 +555,9 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
             fields = ([('secondary','<c8',0),('valid','|u1',0),('geometric_phase','<f8',np.nan)] +
                 [(name,'<f8' if name in {'latitude','longitude'} else '<f4',np.nan) for name in GEOMETRY_KEYS])
             if not coregistration_only:
-                fields += [('reference','<c8',0),('interferogram','<c8',0),
-                    ('flattening_phase','<f8',np.nan),('atmospheric_phase','<f8',np.nan),
+                fields += [('reference','<c8',0),('interferogram','<c8',0)]
+            if not coregistration_only or retain_coreg_geometry:
+                fields += [('flattening_phase','<f8',np.nan),('atmospheric_phase','<f8',np.nan),
                     ('shadowMask','|u1',0),('layoverMask','|u1',0),('visibilityUnknown','|u1',0),
                     ('visibilityReason','<u2',0),('localIncidenceAngle','<f4',np.nan)]
             out = {name:_mmap(full/(name+'.npy'),shape,dtype,fill) for name,dtype,fill in fields}
@@ -581,14 +582,14 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
                 if config.terrain_visibility:
                     vis_ref=_visibility(reference.orbit,mapping.reference_times,mapping.xyz,terrain,config,deadline)
                     vis_sec=_visibility(secondary.orbit,mapping.secondary_times,mapping.xyz,terrain,config,deadline)
-                    if not coregistration_only:
+                    if not coregistration_only or retain_coreg_geometry:
                         out['shadowMask'][start:stop]=vis_ref.shadow|vis_sec.shadow
                         out['layoverMask'][start:stop]=vis_ref.layover|vis_sec.layover
                         out['visibilityUnknown'][start:stop]=vis_ref.unknown|vis_sec.unknown
                         out['visibilityReason'][start:stop]=vis_ref.reason_codes|vis_sec.reason_codes
                         out['localIncidenceAngle'][start:stop]=vis_ref.local_incidence_angle
                     good &= vis_ref.usable & vis_sec.usable
-                elif not coregistration_only:
+                elif not coregistration_only or retain_coreg_geometry:
                     out['shadowMask'][start:stop]=0;out['layoverMask'][start:stop]=0
                     out['visibilityUnknown'][start:stop]=1;out['visibilityReason'][start:stop]=0
                     out['localIncidenceAngle'][start:stop]=np.nan
@@ -617,9 +618,10 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
                     ifg,good=interferogram(ref,sec,valid=good,flatten_phase=flatten)
                     out['reference'][start:stop]=np.where(good,ref,0)
                     out['interferogram'][start:stop]=ifg
+                    out['ecef'][start:stop]=np.where(good[...,None],mapping.xyz,np.nan)
+                if not coregistration_only or retain_coreg_geometry:
                     out['flattening_phase'][start:stop]=np.where(good,flatten,np.nan)
                     out['atmospheric_phase'][start:stop]=np.where(good,atmospheric_phase,np.nan)
-                    out['ecef'][start:stop]=np.where(good[...,None],mapping.xyz,np.nan)
                 out['secondary'][start:stop]=np.where(good,sec,0)
                 out['valid'][start:stop]=good
                 out['geometric_phase'][start:stop]=np.where(good,mapping.flatten_phase,np.nan)

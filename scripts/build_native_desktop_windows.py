@@ -412,7 +412,7 @@ def source_snapshot(repo):
              repo / PS_KERNEL_SOURCE, repo / PS_LICENSE, repo / PS_NOTICE,
              repo / "tests/test_native_geometry.py", repo / "third_party/psinsar-engine-0.2.0/tests/test_native.py"]
     files.extend(sorted((repo / "packaging/native_desktop").glob("*")))
-    for package in ("insar_monitor", "isce2_s1", "psinsar"):
+    for package in ("insar_monitor", "isce2_s1", "psinsar", "sarvex_viewer", "sarvex_ps_dem"):
         root = repo / "src" / package
         files.extend(path for path in sorted(root.rglob("*")) if included_source(path, root))
     return {path.relative_to(repo).as_posix(): digest(path) for path in files if path.is_file()}
@@ -500,7 +500,7 @@ def build(args):
         extract_zip(wheel, runtime, wheel=True)
     (runtime / "python314._pth").write_text(
         "python314.zip\n.\nLib\nLib/site-packages\n../app\nimport site\n", encoding="utf-8")
-    for package in ("insar_monitor", "isce2_s1", "psinsar"):
+    for package in ("insar_monitor", "isce2_s1", "psinsar", "sarvex_viewer", "sarvex_ps_dem"):
         copy_sources(repo / "src" / package, app / package)
     project_metadata = app / f"insar_monitor-{version}.dist-info"
     project_metadata.mkdir()

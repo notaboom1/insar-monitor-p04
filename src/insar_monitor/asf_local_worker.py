@@ -256,7 +256,7 @@ def _load_stack_plan(plan_path: Path, work_dir: Path) -> dict[str, Any]:
         raise ValueError("ASF burst2stack layout is incomplete or duplicated")
     for full_burst_id in required_ids:
         parts = full_burst_id.split("_")
-        if (len(parts) != 3 or not parts[0].isdecimal() or int(parts[0]) != relative_orbit
+        if (len(parts) != 3 or not parts[0].isdecimal() or not 1 <= int(parts[0]) <= 175
                 or not parts[1].isdecimal() or parts[2] != subswath):
             raise ValueError("ASF burst2stack required burst ID differs from the stack identity")
     seen_indices: set[int] = set()
@@ -303,9 +303,10 @@ def _load_stack_plan(plan_path: Path, work_dir: Path) -> dict[str, Any]:
                     or swath != subswath or polarization != stack_polarization):
                 raise ValueError("ASF burst2stack scene identity does not match the stack plan")
             full_parts = full_burst_id.split("_")
-            if (len(full_parts) != 3 or not full_parts[0].isdecimal()
-                    or int(full_parts[0]) != relative_orbit or full_parts[2] != swath
-                    or not full_parts[1].isdecimal()):
+            if (full_burst_id not in required_ids or len(full_parts) != 3 or not full_parts[0].isdecimal()
+                    or not 1 <= int(full_parts[0]) <= 175 or full_parts[2] != swath
+                    or not full_parts[1].isdecimal()
+                    or granule.split("_")[:3] != ["S1", full_parts[1], swath]):
                 raise ValueError("ASF burst2stack full burst ID is invalid")
             scene_ids.append(granule)
             burst_ids.append(full_burst_id)

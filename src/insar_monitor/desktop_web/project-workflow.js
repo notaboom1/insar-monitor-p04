@@ -30,6 +30,28 @@
     return Number.isNaN(date.valueOf()) ? String(value).slice(0,10) : date.toLocaleDateString(document.documentElement.dataset.language==='en'?'en-US':'uk-UA');
   };
   const copyText = {
+    '#ps-dem-open':['Модель висот PS','PS height model'],
+    '#ps-dem-title':['Модель висот PS','PS height model'],
+    '#ps-dem-close':['Закрити','Close'], '#ps-dem-browse':['Вибрати файл','Choose file'],
+    '#ps-dem-submit':['Додати до черги','Add to queue'], '#ps-dem-refresh':['Оновити','Refresh'],
+    '#ps-dem-dialog .panel-heading h3':['Запуски DEM','DEM runs'],
+    '#ps-dem-dialog > p.hint':['CSV має містити абсолютні висоти у метрах, координати та когерентність. Поправка dem_error_m не є абсолютною висотою.','CSV must contain absolute heights in metres, coordinates and coherence. dem_error_m is a correction.'],
+    '#ps-dem-form label:nth-of-type(1)':['CSV з висотами','Height CSV'],
+    '#ps-dem-form label:nth-of-type(2)':['Ідентифікатор джерела','Source identifier'],
+    '#ps-dem-form label:nth-of-type(3)':['Горизонтальна CRS','Horizontal CRS'],
+    '#ps-dem-form label:nth-of-type(4)':['Вертикальна система відліку','Vertical reference'],
+    '#ps-dem-form label:nth-of-type(5)':['Вихідна метрична CRS','Output metric CRS'],
+    '#ps-dem-form label:nth-of-type(6)':['Режим','Mode'],
+    '#ps-dem-form label:nth-of-type(7)':['Походження наземних міток для DTM','Ground label provenance for DTM'],
+    '#ps-dem-form label:nth-of-type(8)':['Розмір комірки, м','Cell size, m'],
+    '#ps-dem-form label:nth-of-type(9)':['Мінімальна когерентність','Minimum coherence'],
+    '#ps-dem-form label:nth-of-type(10)':['Інтерполяція','Interpolation'],
+    '#ps-dem-form label:nth-of-type(11)':['Максимальна відстань до опори, м','Maximum support distance, m'],
+    '#ps-dem-form label:nth-of-type(12)':['Максимальна довжина ребра, м','Maximum edge length, m'],
+    '#viewer-import-title':['Імпорт продуктів','Import products'],
+    '#viewer-import-close':['Закрити','Close'], '#viewer-import-browse':['Вибрати файл','Choose file'],
+    '#viewer-import-submit':['Імпортувати','Import'], '#viewer-import-link':['Відкрити переглядач','Open viewer'],
+    'a[href="/result-viewer/"]':['Переглядач продуктів','Product viewer'],
     '.project-home-brand>span':['ЛОКАЛЬНИЙ INSAR WORKSPACE','LOCAL INSAR WORKSPACE'],
     '#project-home .project-home-hero>div>p:not(.eyebrow)':['Оберіть проект або створіть новий. Дані, налаштування, запуски й результати зберігаються разом.','Choose a project or create one. Data, settings, runs, and results stay together.'],
     '#project-home .recent-projects-panel .step':['RECENT','RECENT'],
@@ -56,7 +78,22 @@
     '#place-search-title>span:first-child':['ПОШУК МІСЦЯ','PLACE SEARCH'],
     '#place-search-title .fine':['Явний запит · Nominatim','Explicit request · Nominatim'],
     '#catalogue-filter-title>span:first-child':['ПАРАМЕТРИ КАТАЛОГУ','CATALOGUE FILTERS'],
-    '.filter-group .filter-label':['Супутники','Satellites'],
+    '#asf-file-type-label':['Тип файлу','File type'],'#asf-beam-label':['Режим знімання','Beam mode'],
+    '#asf-group-label':['Group ID · необов’язково','Group ID · optional'],
+    '#asf-burst-pol-field':['Канал поляризації','Polarization channel'],
+    '#asf-frame-label':['Frame ID (ESA) · необов’язково','Frame ID (ESA) · optional'],
+    '#asf-slc-pol-field':['Точний набір поляризацій SAFE','Exact SAFE polarization set'],
+    '#asf-start-label':['Початок','Start date'],'#asf-end-label':['Кінець · включно','End date · inclusive'],
+    '#asf-file-type option[value="BURST"]':['SLC Burst · окремі burst','SLC Burst · individual bursts'],
+    '#asf-file-type option[value="SLC"]':['L1 SLC · повний SAFE','L1 SLC · full SAFE'],
+    '#asf-slc-polarization option[value="ANY"]':['Будь-який','Any'],
+    '#asf-platform-label':['Супутники Sentinel-1','Sentinel-1 satellites'],
+    '#asf-subswath-label':['Підсмуги IW для пошуку burst','IW subswaths for burst search'],
+    '#asf-subswath-help':['IW1, IW2 та IW3 — підсмуги одного IW SLC. Для повного SAFE використайте окремий пошук нижче.','IW1, IW2 and IW3 are subswaths of one IW SLC. Use the separate search below for full SAFE.'],
+    '#asf-full-slc-search':['Шукати повні IW SAFE','Search full IW SAFE'],
+    '#asf-full-slc-help':['Повний IW SLC містить доступні підсмуги IW1–IW3 в одному оригінальному SAFE. Пошук повних SAFE використовує всю сцену.','A full IW SLC contains the available IW1–IW3 subswaths in one original SAFE. Full SAFE search uses the entire scene.'],
+    '#asf-full-slc-heading':['Повні IW SAFE','Full IW SAFE'],
+    '#asf-full-slc-map-reset':['Повернути burst на карту','Return to burst footprints'],
     '#project-home h1':['Проекти','Projects'], '#project-home .project-home-hero .eyebrow':['ПОЧНІТЬ ІЗ ПРОЕКТУ','START WITH A PROJECT'],
     '.screen-panel-heading .eyebrow':['SARVEX · ЛОКАЛЬНИЙ ПРОЕКТ','SARVEX · LOCAL PROJECT'],
     '.result-product-picker':['Запуск / шар','Run / layer'],'#storage-panel span:first-child':['Усі результати й числові продукти зберігаються локально.','All results and numerical products are stored locally.'],
@@ -89,15 +126,40 @@
     '#safe-guidance .side-title strong':['Підказки за ASF stack report','Guidance from ASF stack report'],
     '#sbas-connections-field':['Кількість хронологічних зв’язків SBAS','Number of chronological SBAS connections'],
     '#asf-stack-panel h2':['Територія та дані Sentinel-1','Area and Sentinel-1 data'],
-    '#asf-place-heading':['Пошук місця','Place search'], '#asf-filters-heading':['Параметри каталогу','Catalogue filters'],
+    '#asf-place-coordinates-heading':['Місце й координати','Place and coordinates'], '#asf-filters-heading':['Параметри каталогу','Catalogue filters'],
+    '#map-aoi-label-caption':['Назва території','Area name'],
+    '#map-west-caption':['Захід · довгота','West · longitude'], '#map-south-caption':['Південь · широта','South · latitude'],
+    '#map-east-caption':['Схід · довгота','East · longitude'], '#map-north-caption':['Північ · широта','North · latitude'],
+    '#map-bounds-apply':['Застосувати координати','Apply coordinates'],
+    '#map-place-size-caption':['Розмір навколо знайденого місця, км','Size around selected place, km'],
+    '#map-place-create':['Створити прямокутник навколо місця','Create rectangle around place'],
+    '#map-advanced-heading':['Координати прямокутника','Rectangle coordinates'],
+    '#map-marker-options':['Параметри прямокутника','Rectangle settings'],
+    '#asf-advanced-heading':['Додаткові фільтри','Additional filters'],
+    '#map-geojson-heading':['GeoJSON або BBOX','GeoJSON or BBOX'],
     '#asf-geometry-heading':['Координати прямокутника','Rectangle coordinates'],
     '#asf-results-heading':['Результати пошуку ASF','ASF search results'], '#asf-stack-heading':['Підготувати стек ASF','Prepare ASF stack'],
+    '#map-available-key':['Доступні burst-и','Available bursts'], '#map-selected-key':['Вибраний burst','Selected burst'],
+    '#asf-pair-label':['Автопідбір найближчої дати','Automatic nearest-date selection'],
+    '#asf-overlap-label':['Автопідбір за перетином','Automatic overlap selection'],
+    '#asf-pair-help':['За перетином обирається знімок протилежного напрямку з найбільшим спільним покриттям. Обидва перемикачі враховують дату й перетин. Без перетину просторова пара не додається.','Overlap selects the opposite-direction scene with the greatest shared coverage. Both switches balance date and overlap. No spatial pair is added without overlap.'],
+    '#asf-filter-all':['Усі','All'],
+    '#asf-stack-explanation':['План створюється автоматично після пошуку ASF. Оберіть стек у результатах і перевірте квоти перед завантаженням. Метод PS або SBAS обирається пізніше в обробці.','The plan is generated after the ASF search. Select a stack in the results and check limits before downloading. Choose PS or SBAS later in processing.'],
+    '#asf-plan-caption':['Технічний план ASF · JSON','Technical ASF plan · JSON'],
+    '#asf-plan-input-caption':['Автоматично створений план пошуку','Automatically generated search plan'],
+    '#asf-catalogue-caption':['Деталі каталогу · JSON','Catalogue details · JSON'],
+    '#asf-catalogue-hint':['Дані відповіді ASF, кількість результатів, покриття та причини блокування підготовки. Корисно для діагностики пошуку.','ASF response data, result counts, coverage and reasons preparation was blocked. Useful for search diagnostics.'],
+    '#asf-plan-hint':['Містить ідентифікатори знімків, епохи та перевірки для підготовки стека. Зазвичай створюється автоматично.','Contains scene IDs, epochs and checks for stack preparation. It is normally generated automatically.'],
+    '#asf-return-to-search':['До параметрів пошуку','Go to search settings'],
+    '#asf-open-stack':['Підготувати вибраний стек','Prepare selected stack'],
+    '#asf-tools-heading':['Діагностика й ручні операції ASF','ASF diagnostics and manual operations'],
+    '#asf-tools-hint':['Для звичайного пошуку й обробки ці інструменти не потрібні.','These tools are optional for regular search and processing.'],
     '#method-map-heading':['Вибрана територія','Selected area'],
     '#method-back-to-area':['↩ До території та SAR','↩ To area and SAR'],
     '#parent-directory':['↩ Назад','↩ Back'],
     '#result-run-picker':['Запуск','Run'],
     '.result-product-picker:has(#product-select)':['Шар','Layer'],
-    '#asf-stack-panel>.hint':['Оберіть територію на карті або введіть GeoJSON. Пошук звертається до ASF лише за метаданими; завантаження починається тільки після окремої попередньої перевірки і підтвердження.','Select an area on the map or enter GeoJSON. Search requests ASF metadata only; download starts only after a separate preflight and confirmation.'],
+    '#asf-stack-panel>.hint':['Оберіть територію на карті або введіть координати. Пошук звертається до ASF лише за метаданими; завантаження починається тільки після окремої попередньої перевірки і підтвердження.','Select an area on the map or enter coordinates. Search requests ASF metadata only; download starts only after a separate preflight and confirmation.'],
     '#asf-single-burst-heading':['Завантажити один burst SAFE','Download one burst SAFE'],
     '#asf-single-burst-panel>p.hint':['Це окрема операція для одного burst SAFE. Вона не створює повну епоху чи стек і не передає результат до PS/SBAS автоматично.','This separate operation downloads one burst SAFE. It does not create a complete epoch or stack, or automatically pass the result to PS/SBAS.'],
     '#asf-single-burst-panel>.check':['Підтверджую завантаження лише вибраного burst після перевірки квот','I confirm downloading only the selected burst after reviewing the limits'],
@@ -146,6 +208,11 @@
     '#theme-select option[value="light"]':['Світла','Light'], '#language-select option[value="uk"]':['Українська','Ukrainian'],
     '#language-select option[value="en"]':['English','English'], '#source-settings-dialog h2':['Підключення сервісів','Connect services'],
     '#earthdata-heading':['ASF / NASA Earthdata','ASF / NASA Earthdata'],
+    '#earthdata-username-label':['Логін Earthdata','Earthdata username'],
+    '#earthdata-password-label':['Пароль Earthdata','Earthdata password'],
+    '#earthdata-login':['Увійти через Earthdata','Sign in with Earthdata'],
+    '#earthdata-token-help':['Альтернативно можна перевірити Bearer-токен. Для SLC bursts зазвичай потрібен вхід вище.','You can also check a Bearer token. SLC bursts usually require the sign-in above.'],
+    '#earthdata-explanation':['Для завантаження SLC bursts увійдіть через Earthdata Login. Bearer-токен сам по собі може не створити потрібну ASF-сесію. Дані входу не зберігаються у проекті чи черзі.','Sign in with Earthdata Login for SLC bursts. A Bearer token alone may not establish the required ASF session. Login details are not stored in projects or the queue.'],
     '#browser-login-heading':['Вхід через браузер','Browser sign-in'],
     '#source-settings-dialog a[href*="/users/new"]':['Створити Earthdata Login','Create Earthdata Login'],
     '#source-settings-dialog a[href*="user_token"]':['Як отримати токен','How to get a token'],
@@ -325,10 +392,9 @@
       '#new-project-name':['Наприклад, Київ · Sentinel-1','e.g., Kyiv · Sentinel-1'],
       '#new-project-parent':['Виберіть папку на цьому комп’ютері','Choose a folder on this computer'],
       '#map-place-query':['Місто, адреса або широта,довгота','Place, address or latitude,longitude'],
-      '#asf-stack-relative-orbit':['Усі','Any'],
       '#asf-stack-aoi':['GeoJSON Polygon','GeoJSON Polygon'],
       '#asf-stack-points':['24.0312,49.8421','24.0312,49.8421'],
-      '#asf-stack-plan':['Вставте повний PREPARED_METADATA_ONLY plan JSON','Paste the complete PREPARED_METADATA_ONLY plan JSON'],
+    '#asf-stack-plan':['План з’явиться після пошуку ASF','The plan appears after the ASF search'],
       '#label':['Назва ділянки або серії','Area or series name'],
       '#input':['Виберіть локальний HDF5 / NPZ','Choose a local HDF5 / NPZ file'],
       '#ref-y':['Оберіть піксель','Select a pixel'],
@@ -474,12 +540,13 @@
     const read=id=>$(id)?.value ?? '';
     let aoi=null; try { if(read('asf-stack-aoi').trim()) aoi=JSON.parse(read('asf-stack-aoi')); } catch { aoi=read('asf-stack-aoi'); }
     const points=read('asf-stack-points').split(/\r?\n/).filter(x=>x.trim()).map(x=>x.trim());
-    return {start:read('asf-stack-start'),end:read('asf-stack-end'),directions:read('asf-stack-direction'),
-      polarization:read('asf-stack-polarization'),relative_orbit:read('asf-stack-relative-orbit'),
+    return {file_type:read('asf-file-type'),group_id:read('asf-group-id').trim().toUpperCase(),frame_numbers:window.sarvexFrameDraft?.()||[],slc_polarization:read('asf-slc-polarization'),start:read('asf-stack-start'),end:read('asf-stack-end'),directions:read('asf-stack-direction'),
+        polarization:sarvexSearchChannel(),relative_orbit:null,relative_orbits:window.sarvexOrbitDraft?.()||null,
       reference_buffer_m:0,max_products:read('asf-stack-max-products'),
       platforms:[...document.querySelectorAll('.asf-platform:checked')].map(x=>x.value),
       subswaths:[...document.querySelectorAll('.asf-subswath:checked')].map(x=>x.value),
-      aoi,control_points:points, aoi_label: $('map-place-query')?.value || ''};
+      aoi,control_points:points, aoi_label: $('map-aoi-label')?.value || '',
+      auto_pair_date:$('asf-auto-pair').checked,auto_pair_overlap:$('asf-auto-overlap').checked};
   }
   function selectedProducts() {
     const value=state.project?.project?.selected_products;
@@ -578,12 +645,15 @@
     const advanced=$('specification-details'); if(advanced)advanced.open=$('use-json').checked;
   }
   function restoreSearch(project) {
+    window.sarvexResetAsfSearch?.();
     const q=project.search_request||{};
+    $('asf-auto-pair').checked=q.auto_pair_date===true;
+    $('asf-auto-overlap').checked=q.auto_pair_overlap===true;
     const set=(id,value)=>{const el=$(id);if(el&&value!==undefined&&value!==null)el.value=String(value);};
-    set('asf-stack-start',q.start); set('asf-stack-end',q.end);
-    set('asf-stack-direction',Array.isArray(q.directions)?(q.directions.length===2?'BOTH':q.directions[0]):q.directions); set('asf-stack-polarization',q.polarization);
+    set('asf-file-type',q.file_type||'BURST');window.sarvexRestoreFrames?.(q.frame_numbers?.length?q.frame_numbers:(q.frame_number!=null?[q.frame_number]:[]));set('asf-group-id',q.group_id||'');set('asf-slc-polarization',q.slc_polarization||'ANY');window.sarvexSearchUiSync?.();set('asf-stack-start',q.start?.slice(0,10)); set('asf-stack-end',q.end?.slice(0,10));
+    set('asf-stack-direction',Array.isArray(q.directions)?(q.directions.length===2?'BOTH':q.directions[0]):q.directions); set('asf-stack-polarization',sarvexPolarizationChannel(q.polarization||q.slc_polarization));
 
-    set('asf-stack-max-products',q.max_products); set('map-place-query',q.aoi_label);
+    set('asf-stack-max-products',q.max_products); set('map-place-query',project.aoi_label||q.aoi_label); set('map-aoi-label',project.aoi_label||q.aoi_label);
     for(const el of document.querySelectorAll('.asf-platform'))el.checked=q.platforms?.length?q.platforms.includes(el.value):el.defaultChecked;
     for(const el of document.querySelectorAll('.asf-subswath'))el.checked=q.subswaths?.length?q.subswaths.includes(el.value):el.defaultChecked;
     const aoi=project.aoi ?? (typeof q.aoi==='object'?q.aoi:null);
@@ -591,34 +661,37 @@
     $('asf-stack-aoi').value=aoi?JSON.stringify(aoi):typeof q.aoi==='string'?q.aoi:'';
     $('asf-stack-points').value=points.map(x=>Array.isArray(x)?x.join(','):String(x)).join('\n');
     window.sarvexMapSetSelection?.(aoi,points);
+    window.sarvexMapSetMarkers?.(project.map_markers||[],project.map_marker_identity);
     if(project.map_view)window.sarvexMapSetView?.(project.map_view);
     const discovery=project.discovery;
     if(discovery?.products){window.sarvexMapSetProducts?.(discovery.products);}
-    const result=$('asf-stack-search-results');
-    if(discovery?.summary){
-      result.hidden=false;
-      result.textContent=`Збережені метадані каталогу: ${discovery.summary.product_count ?? discovery.products?.length ?? 0} burst-ів. Перед плануванням та завантаженням виконайте новий пошук; збережений metadata snapshot не є актуальним plan.`;
-    } else { window.sarvexMapSetProducts?.([]); result.hidden=true; }
+    window.sarvexMapSetCheckedProducts?.(project.selected_burst_ids||[]);
     $('asf-stack-plan').value=''; $('asf-stack-select').replaceChildren(); $('asf-stack-select').disabled=true;
     $('asf-stack-index').value=''; $('asf-stack-confirm').checked=false; $('asf-stack-preview').hidden=true;
     window.sarvexInvalidateSearch?.();
-    window.sarvexRestoreOrbit?.(q.relative_orbit);
+    if(discovery?.summary)window.sarvexRenderAsfCatalogueSummary?.(discovery.summary,{saved:true});
+    else {
+      window.sarvexMapSetProducts?.([]);window.sarvexClearAsfCatalogueSummary?.();
+    }
+    window.sarvexRestoreOrbit?.(q.relative_orbits||q.relative_orbit);
   }
 
   function resetProjectControls() {
     $('job-form').reset();
     window.sarvexSetAcquisitions?.([]);
     for(const id of ['asf-stack-aoi','asf-stack-points','asf-stack-start','asf-stack-end','asf-stack-direction',
-      'asf-stack-polarization','asf-stack-relative-orbit','asf-stack-max-products','map-place-query']){
+      'asf-stack-polarization','asf-stack-relative-orbit','asf-desc-orbit','asf-stack-max-products','map-place-query','map-aoi-label']){
       const el=$(id);if(el){if(el.type==='checkbox')el.checked=el.defaultChecked;else el.value=el.defaultValue;}
     }
-    for(const el of document.querySelectorAll('.asf-platform,.asf-subswath'))el.checked=el.defaultChecked;
+    for(const el of document.querySelectorAll('.asf-platform,.asf-subswath'))el.checked=el.defaultChecked;$('asf-file-type').value='BURST';$('asf-group-id').value='';window.sarvexRestoreFrames?.([]);$('asf-slc-polarization').value='ANY';window.sarvexSearchUiSync?.();
     $('asf-stack-plan').value='';$('asf-stack-index').value='';$('asf-stack-confirm').checked=false;
     $('asf-stack-select').replaceChildren();$('asf-stack-select').disabled=true;
     window.sarvexInvalidateSearch?.();
     window.sarvexRestoreOrbit?.(null);
     window.sarvexMapSetSelection?.(null,[]);
+    window.sarvexMapSetMarkers?.([]);
     window.sarvexMapSetProducts?.([]);
+    window.sarvexMapSetCheckedProducts?.([]);
     $('kind').dispatchEvent(new Event('change',{bubbles:true}));
   }
 
@@ -651,10 +724,13 @@
     $('active-project-status').textContent=translate(STATUS[state.project.summary?.processing_state] || 'Чернетка');
     $('method-area-summary').textContent=$('active-project-location').textContent;
   }
+  let stageGeneration=0;
   async function setStage(stage,persist=true) {
     // Older projects can still contain the former method stage.
     if(stage==='method')stage='processing';
     if(!STAGES.includes(stage)||!state.project)return;
+    const generation=++stageGeneration, projectId=state.project.project.id, projectGeneration=state.generation;
+    const current=()=>generation===stageGeneration&&projectGeneration===state.generation&&state.project?.project?.id===projectId;
     if(state.screen!==stage)window.sarvexClearTransientMessage?.();
     state.screen=stage;
     $('workflow-screen-panel').hidden=true;
@@ -662,10 +738,17 @@
     setWorkflowNavActive(stage);
     if(persist)queueSave({active_stage:stage});
     if(persist)await flushSave();
+    if(!current())return;
     if(stage==='processing'||stage==='results'){
       await window.sarvexRefresh?.();
-      try { state.project=await api(`/api/projects/${state.project.project.id}`); updateHeader(); }
-      catch(error) { appNotice(`Не вдалося оновити стан запусків: ${error.message}`,true); }
+      if(!current())return;
+      try {
+        const fresh=await api(`/api/projects/${projectId}`);
+        if(!current())return;
+        if(fresh.project.revision>=state.project.project.revision)state.project=fresh;
+        updateHeader();
+      }
+      catch(error) { if(current())appNotice(`Не вдалося оновити стан запусків: ${error.message}`,true); }
     }
     if(stage==='results'){
       window.sarvexResultMap?.setView(state.project.project.map_view);
@@ -679,6 +762,7 @@
         existingId&&validIds.has(existingId)?existingId:latest?.id;
       if(targetId)try{
         if(existingId!==targetId)await window.sarvexShowJob?.(targetId);
+        if(!current())return;
         if(saved?.jobId===targetId&&saved.query&&window.sarvexCurrentObservationQuery?.()!==saved.query)await window.sarvexRestoreResultSelection?.(saved.query);
       }catch(error){appNotice(`Завершений запуск є, але його результат не вдалося відкрити: ${error.message}`,true);}
       if(state.project.summary?.results_freshness==='STALE')appNotice('Входи проекту змінилися після збережених результатів. Їх відкрито для перегляду; повторний запуск не створювався.');
@@ -859,6 +943,8 @@
   });
   function resumeStage(payload) {
     const project=payload?.project||{},runs=Array.isArray(payload?.runs)?payload.runs:[];
+    // The saved navigation position takes precedence over inferred job status.
+    if(STAGES.includes(project.active_stage))return project.active_stage;
     if(runs.some(item=>['QUEUED','RUNNING','CANCELLING'].includes(item.state)))return 'processing';
     const ordered=[...runs].sort((a,b)=>(a.created_utc||'').localeCompare(b.created_utc||''));
     const latest=ordered[ordered.length-1];
@@ -883,6 +969,7 @@
       const payload=await api(`/api/projects/${encodeURIComponent(projectId)}`);
       if(generation!==state.generation)return;
       state.restoring=true; resetProjectControls(); state.project=payload; window.sarvexActiveProjectId=payload.project.id;
+      document.dispatchEvent(new Event('sarvex-project-context-changed'));
       window.sarvexSetProjectContext?.(payload.project.id,(payload.runs||[]).map(item=>item.id));
       $('project-home').hidden=true; document.querySelector('.app-shell').hidden=false; $('active-project-header').hidden=false;
       restoreConfiguration(loadDraftTabs(payload.project.configuration)); restoreSearch(payload.project);
@@ -955,7 +1042,9 @@
     const text=$('asf-stack-aoi').value.trim();
     let aoi=null;try{if(text)aoi=JSON.parse(text);}catch{aoi=text;}
     const pointValues=draft.control_points.map(line=>line.split(/[;,\s]+/).map(Number)).filter(point=>point.length===2&&point.every(Number.isFinite));
-    queueSave({aoi, aoi_label:draft.aoi_label, search_request:{...draft,control_points:pointValues}, selected_products:selectedProducts()});
+    queueSave({aoi, aoi_label:draft.aoi_label, search_request:{...draft,control_points:pointValues}, selected_products:selectedProducts(),
+      map_markers:window.sarvexMapGetMarkers?.()||[],
+      map_marker_identity:window.sarvexMapGetMarkerIdentity?.()||{ids:[],next_id:1}});
   }
   function persistConfiguration() {
     if(!state.project||state.restoring)return;
@@ -968,12 +1057,12 @@
     const products=(response.products||[]).map(item=>({
       granule_id:item.granule_id,platform:item.platform,direction:item.direction,relative_orbit:item.relative_orbit,
       absolute_orbit:item.absolute_orbit,polarization:item.polarization,subswath:item.subswath,
-      full_burst_id:item.full_burst_id,acquired_at:item.acquired_at,footprint:item.footprint,
+      full_burst_id:item.full_burst_id,acquired_at:item.acquired_at,processing_date:item.processing_date,footprint:item.footprint,
       target_coverage_fraction:item.target_coverage_fraction,processing_coverage_fraction:item.processing_coverage_fraction
     }));
     const summary=response.summary||{};
     const discovery={created_utc:new Date().toISOString(),summary:{provider:summary.provider,product_count:summary.product_count,
-      catalogue_complete:summary.catalogue_complete,metadata_valid:summary.metadata_valid,rejected_count:summary.rejected_count,
+      catalogue_complete:summary.catalogue_complete,metadata_valid:summary.metadata_valid,rejected_count:summary.rejected_count,metadata_issues:summary.metadata_issues,
       warnings:summary.warnings,stacks:summary.stacks,plan_status:summary.plan_status},products};
     const currentQuery={...searchDraft(),...query};
     const aoi=query.aoi||null;
@@ -983,7 +1072,9 @@
     state.project.project.selected_stack=selectedStack?{stack_index:selectedIndex,stack_key:selectedStack.stack_key,
       platform:selectedStack.platform,direction:selectedStack.direction,relative_orbit:selectedStack.relative_orbit,
       subswath:selectedStack.subswath,polarization:selectedStack.polarization}:null;
-    queueSave({aoi,aoi_label:$('map-place-query').value,search_request:currentQuery,discovery,selected_products:products,selected_stack:state.project.project.selected_stack});
+    const selectedBurstIds=window.sarvexMapGetCheckedProducts?.()||[];
+    state.project.project.selected_burst_ids=selectedBurstIds;
+    queueSave({aoi,aoi_label:$('map-aoi-label').value,search_request:currentQuery,discovery,selected_products:products,selected_burst_ids:selectedBurstIds,selected_stack:state.project.project.selected_stack});
     $('asf-stack-select').disabled=false;
   }
   function persistSelection() {
@@ -996,6 +1087,11 @@
   }
 
   window.sarvexProjectDiscovery=searchDiscovered;
+  window.sarvexProjectCheckedProductsChanged=ids=>{
+    if(!state.project||state.restoring)return;
+    state.project.project.selected_burst_ids=ids;
+    queueSave({selected_burst_ids:ids});
+  };
   window.sarvexProjectSearchDraftChanged=persistSearchDraft;
   window.sarvexProjectSelectionChanged=persistSelection;
   window.sarvexProjectConfigurationChanged=persistConfiguration;
@@ -1011,7 +1107,9 @@
       const earth=data.earthdata||{};
       const protectedAvailable=Boolean(earth.protected_store_available);
       $('earthdata-computer-storage').disabled=!protectedAvailable;
-      $('earthdata-status').textContent=earth.configured
+      $('earthdata-status').textContent=earth.login?.configured
+        ? (earth.login.session_only?window.sarvexT('Earthdata Login підключено на поточний сеанс.','Earthdata Login is connected for this session.'):window.sarvexT('Earthdata Login підключено через Windows Credential Manager.','Earthdata Login is connected through Windows Credential Manager.'))
+        :earth.configured
         ? (earth.session_only?window.sarvexT('Токен збережено лише до завершення цього сеансу.','Token is stored for this session only.'):earth.session_override?window.sarvexT('Діє токен цього сеансу; також є захищений токен Windows.','This session token is active; a protected Windows token is also stored.'):window.sarvexT('Токен є у Windows Credential Manager.','Token is stored in Windows Credential Manager.'))
         : window.sarvexT('Облікові дані не налаштовані','Credentials are not configured');
       const asfStatus=earth.asf_session_status||'NOT_CHECKED';
@@ -1046,6 +1144,16 @@
     }
   }
   const showSecret=(input,button)=>{const visible=input.type==='password';input.type=visible?'text':'password';button.textContent=window.sarvexT(visible?'Сховати':'Показати');};
+  $('earthdata-login').onclick=async()=>{
+    const username=$('earthdata-username').value,password=$('earthdata-password').value;
+    if(!username||!password){$('earthdata-status').textContent=window.sarvexT('Введіть логін і пароль Earthdata.','Enter your Earthdata username and password.');return;}
+    const button=$('earthdata-login');button.disabled=true;
+    try {
+      await api('/api/settings/earthdata/login',{username,password,persistence:persistenceChoice('earthdata-persistence')});
+      $('earthdata-password').value='';await loadCredentialSettings();
+    } catch(error){$('earthdata-status').textContent=`${window.sarvexT('Не вдалося увійти через Earthdata','Earthdata sign-in failed')}: ${errorText(error)}`;}
+    finally {button.disabled=false;}
+  };
   $('earthdata-show').onclick=()=>showSecret($('earthdata-token'),$('earthdata-show'));
   $('earthdata-test').onclick=async()=>{
     const token=$('earthdata-token').value;
@@ -1072,7 +1180,7 @@
     finally {button.disabled=false;}
   };
   $('earthdata-disconnect').onclick=async()=>{
-    try {await api('/api/settings/earthdata/disconnect',{});$('earthdata-token').value='';await loadCredentialSettings();}
+    try {await api('/api/settings/earthdata/disconnect',{});$('earthdata-token').value='';$('earthdata-password').value='';$('earthdata-username').value='';await loadCredentialSettings();}
     catch(error){$('earthdata-status').textContent=`${window.sarvexT('Не вдалося від’єднати','Could not disconnect')}: ${errorText(error)}`;}
   };
   $('browser-login-info').onclick=loadCredentialSettings;
@@ -1092,7 +1200,7 @@
   $('project-list-nav').onclick=event=>{event.preventDefault();showHome();};
   $('back-to-projects').onclick=showHome;
   for(const button of document.querySelectorAll('[data-workflow-screen]'))button.addEventListener('click',()=>showScreen(button.dataset.workflowScreen));
-  for(const id of ['asf-stack-aoi','asf-stack-points','asf-stack-start','asf-stack-end','asf-stack-direction','asf-stack-polarization','asf-stack-relative-orbit','asf-stack-max-products','map-place-query']){
+  for(const id of ['asf-stack-aoi','asf-stack-points','asf-stack-start','asf-stack-end','asf-stack-direction','asf-stack-polarization','asf-stack-relative-orbit','asf-desc-orbit','asf-stack-max-products','map-aoi-label']){
     const el=$(id); if(el){el.addEventListener('input',persistSearchDraft);el.addEventListener('change',persistSearchDraft);}
   }
   for(const el of document.querySelectorAll('.asf-platform,.asf-subswath'))el.addEventListener('change',persistSearchDraft);
@@ -1123,6 +1231,7 @@
     }
     ++state.generation;
     state.project=null;state.pending={};window.sarvexActiveProjectId=null;window.sarvexActiveProjectName='';window.sarvexSetProjectContext?.(null,[]);window.sarvexWorkspaceSetProject?.(null);
+    document.dispatchEvent(new Event('sarvex-project-context-changed'));
     $('active-project-header').hidden=true;document.querySelector('.app-shell').hidden=true;$('project-home').hidden=false;
     loadProjects();
   }

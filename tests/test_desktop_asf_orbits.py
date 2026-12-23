@@ -46,6 +46,22 @@ def test_desktop_orbit_discovery_requires_complete_unfiltered_metadata(tmp_path,
         response = client.post("/api/asf-stacks/orbits", headers=headers, json={"query": query})
         assert response.json()["orbits"] == []
         assert response.json()["catalogue_complete"] is False
+        assert response.json()["metadata_issues"] == {}
+
+        def invalid(self, request, *, bursts=False):
+            return discovery(request, [scene_factory()]).model_copy(update={
+                "metadata_valid": False, "rejected": [
+                    {"category": "INVALID_METADATA", "reason": "Missing fullBurstID; private provider detail"},
+                    {"category": "FILTERED", "reason": "WRONG_PLATFORM"},
+                ]})
+
+        monkeypatch.setattr(AsfCatalogue, "search", invalid)
+        response = client.post("/api/asf-stacks/orbits", headers=headers, json={"query": query})
+        assert response.json()["catalogue_complete"] is True
+        assert response.json()["metadata_valid"] is False
+        assert response.json()["orbits"] == []
+        assert response.json()["metadata_issues"] == {"MISSING_BURST_ID": 1}
+        assert "private provider detail" not in response.text
 
         def unavailable(self, request, *, bursts=False):
             raise CatalogueUnavailable("offline")

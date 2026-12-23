@@ -1,4 +1,17 @@
 # Наступні задачі InSAR Monitor
+## Карта перед кореєстрацією, 2026-12-22
+
+- [x] Додано другу плитку з контурами вибраних burst, затемненням, уточненням AOI, вибором master і переглядом амплітуди.
+- [x] Додано запуск кореєстрації в локальній черзі, перегляд і явне підтвердження результату перед продовженням PS або SBAS.
+- [ ] Перевірити на реальному Sentinel-1 SAFE, включно з EOF, DEM, ESD і витратами диска. Повторити у Windows Desktop.
+- [Контракт і перевірки](docs/SUPPORT_EVIDENCE_MATRIX_2026-12-22_UK.md)
+
+## Прямокутна область та перегляд кореєстрації, 2026-12-20
+
+- [x] Додано межі WGS84 або індекси пікселів для локальних завдань SAFE PS і SBAS. Збережено повне перекриття для ESD.
+- [x] З плитки суміщення можна відкрити готові пари, порівняти амплітуди й переглянути значення пікселя.
+- [ ] Перевірити на реальному багатодатному SAFE з відповідною DEM та незалежними опорними даними. Повторити у Windows Desktop.
+- [Опис і перевірки](docs/SUPPORT_EVIDENCE_MATRIX_2026-12-20_UK.md)
 
 ## Вибір знімків проєкту — 2026-12-17
 
@@ -2170,3 +2183,9 @@ with the historical closeout ledger. See `docs/REVIEW_PROGRESS.md` and
 - [ ] Verify the current Windows package and network on the user's computer.
 - [ ] Consider embedded Google imagery only after reviewing API credentials, billing and permitted use.
   See [local evidence](docs/SUPPORT_EVIDENCE_MATRIX_2026-12-17_UK.md).
+
+### SARVEX Viewer і PS DEM — 2026-12-18
+
+- [x] Додати локальний перегляд, імпорт маніфестів і чергу побудови DEM з абсолютних висот PS.
+- [ ] Перевірити незалежну точність на реальних висотах і валідувати встановлену Windows-збірку.
+  Див. [межі підтримки](docs/SARVEX_VIEWER_PS_DEM_UK.md).

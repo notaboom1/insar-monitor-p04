@@ -112,7 +112,7 @@ def _write_reference(reference, bursts, dem, directory, config, cancelled):
 
 
 @managed_memmaps
-def _form_edge(a,b,geometry,output,config,*,cancelled=None):
+def _form_edge(a,b,geometry,output,config,*,cancelled=None,roi_window=None):
     """a,b have slc,valid,geometric_phase,bperp paths on common master grid."""
     source_a={key:load_mmap(path) for key,path in a.items()}
     source_b={key:load_mmap(path) for key,path in b.items()}
@@ -120,6 +120,14 @@ def _form_edge(a,b,geometry,output,config,*,cancelled=None):
     shape=source_a['slc'].shape
     if any(value.shape!=shape for value in (*source_a.values(),*source_b.values(),*geom.values())):
         raise ProcessingError('COMMON_GRID_MISMATCH','Coregistered epoch shapes disagree')
+    membership=None
+    if roi_window is not None:
+        y0,y1,x0,x1=roi_window['processing_window']
+        membership=load_mmap(Path(geometry['latitude']).parent/'roi_mask.npy')[y0:y1,x0:x1]
+        for group in (source_a,source_b,geom):
+            for key in group:
+                group[key]=group[key][y0:y1,x0:x1]
+        shape=membership.shape
     output.mkdir(parents=True)
     out={name:_mmap(output/(name+'.npy'),shape,dtype) for name,dtype in [
         ('reference','<c8'),('secondary','<c8'),('valid','|u1'),('geometric_phase','<f8'),
@@ -134,6 +142,8 @@ def _form_edge(a,b,geometry,output,config,*,cancelled=None):
         check_cancelled(cancelled)
         stop=min(shape[0],start+tile)
         valid=np.asarray(source_a['valid'][start:stop],bool)&np.asarray(source_b['valid'][start:stop],bool)
+        if membership is not None:
+            valid &= membership[start:stop]!=0
         ref,sec=source_a['slc'][start:stop],source_b['slc'][start:stop]
         geometric=source_b['geometric_phase'][start:stop]-source_a['geometric_phase'][start:stop]
         flatten=(source_b.get('flattening_phase',source_b['geometric_phase'])[start:stop]
@@ -236,14 +246,18 @@ def _write_ps_amplitude_dispersion(epoch_sources, dates, output_directory, looks
 
 
 @managed_memmaps
-def _look_reference_geometry(source,config,*,diagnostic_sources=None,cancelled=None):
+def _look_reference_geometry(source,config,*,diagnostic_sources=None,cancelled=None,roi_window=None):
     source=Path(source)
     target=source/'looked_geometry'
     target.mkdir()
-    mask=load_mmap(source/'valid.npy')
+    mask=load_mmap(source/('roi_mask.npy' if roi_window else 'valid.npy'))
     keys=tuple(key for key in GEOMETRY_KEYS if key!='bperp')
     inputs={key:load_mmap(source/(key+'.npy')) for key in keys}
     ay,rx=config.looks
+    if roi_window is not None:
+        y0,y1,x0,x1=roi_window['processing_window']
+        mask=mask[y0:y1,x0:x1]
+        inputs={k:v[y0:y1,x0:x1] for k,v in inputs.items()}
     shape=(mask.shape[0]//ay,mask.shape[1]//rx)
     out={key:_mmap(target/(key+'.npy'),shape,'<f8' if key in {'latitude','longitude'} else '<f4') for key in keys}
     diagnostics={}
@@ -288,7 +302,8 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
                   pairs=None, connections=2, config=None, export_mintpy=False,
                   export_ps_candidates=False, ps_only=False,
                   atmospheric_files=None, qualification_policy=None, qualification_evidence=None,
-                  qualification_request=None,
+                  qualification_request=None, pixel_roi=None, publish_coreg=False,
+                  retain_coreg_geometry=False, coreg_checkpoint=None, coreg_source=None,
                   progress=None, cancelled=None):
     """Process explicit local {safe, orbit?} acquisitions into a shared stack.
 
@@ -298,6 +313,11 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
     """
     config=PairConfig() if config is None else config
     config.validate()
+    if pixel_roi is not None:
+        from .pixel_roi import normalize_roi, prepare_window
+        pixel_roi=normalize_roi(pixel_roi)
+        if export_ps_candidates:
+            raise ProcessingError('ROI_UNSUPPORTED','Candidate export does not support a clipped stack')
     if type(ps_only) is not bool:
         raise ProcessingError('CONFIG_INVALID','ps_only must be boolean')
     if ps_only and (export_mintpy or export_ps_candidates):
@@ -434,7 +454,7 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
         looked=sum((b.lines//config.looks[0])*(b.samples//config.looks[1]) for b in bursts)
         product_bytes=_product_disk_bytes(config)
         if ps_only:
-            needed=pixels*(100+49*(len(dates)-1))
+            needed=pixels*(110+(80 if retain_coreg_geometry or coreg_source else 49)*(len(dates)-1))
         else:
             needed=(pixels*(102+118*(len(dates)-1+len(edges)))+
                     looked*(66*(len(dates)-1)+product_bytes*len(edges)+9*max(0,len(edges)-len(dates)+1)))
@@ -444,10 +464,38 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
             needed += looked*(16*len(edges)+64)
         if export_ps_candidates:
             needed += looked*6
+        if pixel_roi is not None:
+            needed+=pixels+512*len(bursts)
         if shutil.disk_usage(root).free < needed+64*1024**2:
             raise ProcessingError('DISK_BUDGET','Insufficient disk for the requested shared stack and edges')
         emit({'stage':'common_reference'})
-        reference_dirs=_write_reference(reference,bursts,terrain,root/'reference',config,deadline)
+        if retain_coreg_geometry:
+            record['preparation_only']=True
+        if coreg_source is not None:
+            from .coreg_checkpoint import import_preparation
+            imported=import_preparation(coreg_checkpoint,coreg_source,root,record,pixel_roi,deadline)
+            reference_dirs={rb.index:root/'reference'/f'burst_{rb.index:04d}' for rb in bursts}
+            record['coreg_source']=dict(coreg_source)
+            record['esd_preflight']=imported.get('esd_preflight',{})
+            record['esd_progress']=imported.get('esd_progress',{})
+        else:
+            reference_dirs=_write_reference(reference,bursts,terrain,root/'reference',config,deadline)
+        roi_windows={}
+        if pixel_roi is not None:
+            record['pixel_roi']=pixel_roi
+            for burst in bursts:
+                roi_windows[str(burst.index)]=prepare_window(
+                    reference_dirs[burst.index],pixel_roi,(1,1) if ps_only else config.looks,
+                    _tile_rows(config,burst.samples,geometry=False),cancelled=deadline)
+            record['roi_windows']=roi_windows
+            write_json(root/'manifest.json',record)
+        if publish_coreg:
+            record['coreg_view_assets']={}
+            for folder in reference_dirs.values():
+                for name in ('slc','valid','latitude','longitude'):
+                    asset=folder/(name+'.npy')
+                    record['coreg_view_assets'][asset.relative_to(root).as_posix()]={
+                        'bytes':asset.stat().st_size,'sha256':sha256_file(asset,cancelled=deadline)}
         epoch_sources={reference_date:{i:{key:str(path/(name+'.npy')) for key,name in
             [('slc','slc'),('valid','valid'),('geometric_phase','geometric_phase'),('bperp','bperp'),
              *[(name,name) for name in ('flattening_phase','atmospheric_phase',*VISIBILITY_KEYS,
@@ -469,10 +517,15 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
                     write_json(root/'manifest.json',record)
                     event=diagnostic
                 emit(event)
-            result=process_pair(ref_item['safe'],item['safe'],terrain,pair_dir,
-                reference_orbit=ref_item.get('orbit'),secondary_orbit=item.get('orbit'),
-                config=coreg_config,atmospheric_files=atmospheric_files,progress=pair_progress,
-                cancelled=deadline,coregistration_only=ps_only)
+            if coreg_source is not None:
+                import json
+                result=json.loads((pair_dir/'manifest.json').read_text(encoding='utf-8'))
+            else:
+                result=process_pair(ref_item['safe'],item['safe'],terrain,pair_dir,
+                    reference_orbit=ref_item.get('orbit'),secondary_orbit=item.get('orbit'),
+                    config=coreg_config,atmospheric_files=atmospheric_files,progress=pair_progress,
+                    cancelled=deadline,coregistration_only=ps_only,
+                    **({'retain_coreg_geometry':True} if retain_coreg_geometry else {}))
             if {b['reference_burst'] for b in result['bursts']}!={b.index for b in bursts}:
                 raise ProcessingError('COMMON_GRID_MISMATCH','Epochs do not cover identical reference bursts')
             epoch_sources[date]={}
@@ -482,6 +535,10 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
                     [('slc','secondary'),('valid','valid'),('geometric_phase','geometric_phase'),('bperp','bperp'),
                      *[(name,name) for name in ('flattening_phase','atmospheric_phase',*VISIBILITY_KEYS,
                                                'visibilityReason','localIncidenceAngle')]]}
+            if publish_coreg:
+                receipt=pair_dir/'manifest.json'
+                record['coreg_view_assets'][receipt.relative_to(root).as_posix()]={
+                    'bytes':receipt.stat().st_size,'sha256':sha256_file(receipt,cancelled=deadline)}
             record['coregistered'][date]={'manifest':str((pair_dir/'manifest.json').relative_to(root)),
                                          'esd':result['esd']}
             write_json(root/'manifest.json',record)
@@ -491,6 +548,7 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
             emit({'stage':stage,'completed_products':completed_products,
                   'total_products':total_products,**fields})
         for rb in bursts:
+            roi=roi_windows.get(str(rb.index))
             burst_record=[]
             geometry={key:str(reference_dirs[rb.index]/(key+'.npy')) for key in GEOMETRY_KEYS if key!='bperp'}
             ps_amplitude=None
@@ -511,7 +569,7 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
                 product_progress('stack_interferogram',burst=rb.index,pair=[first,second])
                 edge_dir=root/'bursts'/f'burst_{rb.index:04d}'/'pairs'/f'{first}_{second}'
                 _form_edge(epoch_sources[first][rb.index],epoch_sources[second][rb.index],geometry,
-                           edge_dir/'full',config,cancelled=deadline)
+                           edge_dir/'full',config,cancelled=deadline,roi_window=roi)
                 products=build_pair_products(edge_dir/'full',edge_dir/'products',config,cancelled=deadline)
                 product_paths.append(products['paths'])
                 burst_record.append({'pair':[first,second], 'products':{**products,'paths':{
@@ -531,9 +589,10 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
                 # Rebuild looked geometry using reference validity, not an
                 # arbitrary first edge's possibly narrower overlap mask.
                 looked_paths=_look_reference_geometry(reference_dirs[rb.index],config,
-                    diagnostic_sources=product_paths,cancelled=deadline)
+                    diagnostic_sources=product_paths,cancelled=deadline,roi_window=roi)
                 geo={key:load_mmap(path) for key,path in looked_paths.items()}
-                centre=rb.sensing_mid
+                y0,y1,x0,x1=roi['processing_window'] if roi else (0,rb.lines,0,rb.samples)
+                centre=rb.sensing_start+0.5*(y0+y1-1)*rb.azimuth_interval if roi else rb.sensing_mid
                 position,_=reference.orbit.interpolate(centre)
                 _,_,sat_height=ecef_to_llh(position)
                 geocentric_radius=float(np.linalg.norm(position))-float(sat_height)
@@ -542,7 +601,7 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
                 metadata={'RANGE_PIXEL_SIZE':rb.range_pixel_spacing*config.looks[1],
                     'AZIMUTH_TIME_INTERVAL':rb.azimuth_interval*config.looks[0],
                     'EARTH_RADIUS':geocentric_radius,'HEIGHT':float(sat_height),'CENTER_LINE_UTC':utc_seconds,
-                    'STARTING_RANGE':rb.starting_range+(config.looks[1]-1)*rb.range_pixel_spacing/2,
+                    'STARTING_RANGE':rb.starting_range+(x0+(config.looks[1]-1)/2)*rb.range_pixel_spacing,
                     'PLATFORM':reference.platform,'ORBIT_DIRECTION':reference.direction,
                     'ALOOKS':config.looks[0],'RLOOKS':config.looks[1],
                     'REFERENCE_DATE':reference_date,'REFERENCE_BURST':rb.index,
@@ -554,7 +613,7 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
                     'SCIENTIFIC_READINESS':'NOT_VALIDATED'}
                 geometry_contract={'grid':{'kind':'radar','coordinate_reference':'Sentinel-1 reference radar grid; not geocoded',
                     'reference_burst':rb.index,'reference_date':reference_date,
-                    'full_resolution_shape':[rb.lines,rb.samples],'product_shape':list(geo['latitude'].shape),
+                    'full_resolution_shape':[y1-y0,x1-x0],'product_shape':list(geo['latitude'].shape),
                     'looks':list(config.looks),'coordinate_mapping':'per-cell measured longitude/latitude lookup after validity-weighted multilooking',
                     'lookup_pixel_identity':'zero-based row,column on the product grid',
                     'range_mapping':'RANGE_PIXEL_SIZE and STARTING_RANGE describe the looked-cell centres',
@@ -570,6 +629,8 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
                     'mask_semantics':{'valid':'finite observations and native status==VALID',
                         'component_datum':'input connected-component labels gate admission; output is relative to selected reference pixel and epoch'},
                     'phase_convention':record['phase_convention']}
+                if roi:
+                    geometry_contract['grid'].update(pixel_roi=pixel_roi,roi_window=roi)
                 bundle=write_mintpy_inputs_streaming(root/'bursts'/f'burst_{rb.index:04d}'/'inputs',
                     dates,edges,product_paths,geo,rb.wavelength,metadata=metadata,
                     acquisition_instants_utc=[acquisition_instants_utc[date] for date in dates],

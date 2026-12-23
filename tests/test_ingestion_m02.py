@@ -16,6 +16,16 @@ def test_select_real_documented_endpoint_not_full_slc():
     assert url.endswith('/2.zip') and '/IW2/VV/' in url
 
 
+def test_select_preserves_platform_orbit_and_distinct_full_id_prefix():
+    value=plan()
+    value['burst_products'][0]['full_burst_id']='036_123456_IW2'
+    value['stacks'][0]['required_full_burst_ids']=['036_123456_IW2']
+    rehash(value)
+    selected,_=select_burst(value,0,0,0)
+    assert selected.relative_orbit==45
+    assert selected.full_burst_id=='036_123456_IW2'
+
+
 def test_exact_asf_tiff_and_annotation_assets_are_bound_to_scene():
     selected=burst_asset_sources(scene())
     assert selected['tiff_url']==scene().url

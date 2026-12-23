@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>SARVEX В· РџРµСЂРµРіР»СЏРґ СЂРµР·СѓР»СЊС‚Р°С‚С–РІ</title>
+    <link rel="icon" href="data:," />
+    <script src="./assets/theme-init.js"></script>
+    <link rel="stylesheet" href="./assets/design-tokens.css" />
+    <link rel="stylesheet" href="./assets/style.css" />
+    <link rel="stylesheet" href="./assets/desktop-theme.css" />
+    <script type="module" src="./assets/app.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">
+        <svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
+          <path d="M3 21 17 7l14 8-14 14z" stroke="#74e3cd" fill="none" stroke-width="2" />
+          <path d="m4 27 13 7 15-14M6 14 17 3l11 6" stroke="#74e3cd" fill="none" stroke-width="2" />
+          <circle cx="17" cy="18" r="3.3" fill="#fff" /></svg
+        >SARVEX
+      </div>
+      <span class="tagline">InSAR Desktop</span><a class="workspace-link" href="/">До робочого простору</a>
+      <label class="jobLabel">Р—Р°РІРґР°РЅРЅСЏ<select id="job" aria-label="Р—Р°РІРґР°РЅРЅСЏ"></select></label>
+      <span id="live" role="status">РџС–РґРєР»СЋС‡РµРЅРЅСЏ</span>
+    </header>
+    <main>
+      <div id="offline" class="notice" hidden></div>
+      <section id="overview">
+        <div class="titleRow">
+          <div>
+            <span class="overline">РњРѕРЅС–С‚РѕСЂРёРЅРі РѕР±СЂРѕР±РєРё</span>
+            <h1>Р РµР·СѓР»СЊС‚Р°С‚Рё Р·Р° РµС‚Р°РїР°РјРё</h1>
+          </div>
+          <span id="summary"></span>
+        </div>
+        <div id="tiles"></div>
+        <div id="noJobs" class="emptyState" hidden>
+          <h2>РћС‡С–РєСѓС”РјРѕ РЅР° Р·Р°РІРґР°РЅРЅСЏ</h2>
+          РљРѕР»Рё РІРѕСЂРєРµСЂ Р·Р°СЂРµС”СЃС‚СЂСѓС” РµС‚Р°Рї, С‚СѓС‚ Р·вЂ™СЏРІРёС‚СЊСЃСЏ Р№РѕРіРѕ РїР»РёС‚РєР°.
+        </div>
+      </section>
+      <section id="viewer" hidden>
+        <div class="titleRow">
+          <div class="row">
+            <button id="back" class="outline" type="button" title="РЈСЃС– РµС‚Р°РїРё">в†ђ Р•С‚Р°РїРё</button>
+            <div>
+              <span class="overline" id="family"></span>
+              <h1 id="stageTitle"></h1>
+            </div>
+          </div>
+          <div class="row">
+            <span class="status" id="state"></span>
+            <button id="metaBtn" class="outline">РњРµС‚Р°РґР°РЅС–</button>
+            <button id="full" class="outline" aria-label="РќР° РІРµСЃСЊ РµРєСЂР°РЅ" title="РќР° РІРµСЃСЊ РµРєСЂР°РЅ">
+              <svg
+                viewBox="0 0 20 20"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+              >
+                <path d="M2 8V2h6m4 0h6v6m0 4v6h-6m-4 0H2v-6" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div class="filters" id="filters">
+          <label>РЁР°СЂ<select id="layer"></select></label>
+          <label id="dateBox"
+            ><span id="dateLabel">Р”Р°С‚Р°</span
+            ><select id="date"></select
+          ></label>
+          <label id="bandBox" hidden
+            ><span id="bandLabel">РљР°РЅР°Р»</span
+            ><select id="band"></select
+          ></label>
+          <label id="metricBox" hidden>РџР°СЂР°РјРµС‚СЂ PS<select id="metric"></select></label>
+          <label id="compareBox" hidden>РџРѕСЂС–РІРЅСЏС‚Рё Р·<select id="compare"></select></label>
+        </div>
+        <div id="message" class="emptyState" role="status" hidden></div>
+        <div id="results" class="dashboard" hidden>
+          <div class="stack">
+            <article id="mapPanel" class="panel">
+              <div class="panelTitle">
+                <h2 id="mapName">Р Р°СЃС‚СЂ</h2>
+                <div class="row short">
+                  <button class="icon" id="minus" aria-label="Р—РјРµРЅС€РёС‚Рё">в€’</button
+                  ><output id="zoom">100%</output>
+                  <button class="icon" id="plus" aria-label="Р—Р±С–Р»СЊС€РёС‚Рё">+</button>
+                  <button id="fit" class="small">Р’РјС–СЃС‚РёС‚Рё</button>
+                  <button id="mapSave" class="small" title="Р—Р±РµСЂРµРіС‚Рё РІРёРґРёРјРµ РїСЂРµРІвЂ™СЋ">PNG</button>
+                </div>
+              </div>
+              <div class="canvasMap">
+                <canvas id="map" aria-label="Р†РЅС‚РµСЂР°РєС‚РёРІРЅР° РєР°СЂС‚Р° СЂРµР·СѓР»СЊС‚Р°С‚Сѓ" tabindex="0"></canvas>
+              </div>
+              <div id="legend"></div>
+              <div id="mapNotes" class="foot"></div>
+            </article>
+            <article id="pointPanel" class="panel">
+              <div class="panelTitle">
+                <h2 id="pointTitle">Р’РёР±СЂР°РЅР° С‚РѕС‡РєР°</h2>
+                <div class="row"><button class="small" id="pointJson" disabled>JSON</button></div>
+              </div>
+              <div id="pointDetails" aria-live="polite"></div>
+            </article>
+          </div>
+          <div class="stack" id="side">
+            <article class="panel" id="trendPanel">
+              <div class="panelTitle">
+                <h2>Р§Р°СЃРѕРІРёР№ СЂСЏРґ</h2>
+                <div class="row short">
+                  <button id="seriesPng" class="small">PNG</button
+                  ><button id="seriesCsv" class="small">CSV</button>
+                </div>
+              </div>
+              <div id="seriesControls"><select id="series" aria-label="Р§Р°СЃРѕРІРёР№ СЂСЏРґ"></select></div>
+              <div id="trendHost" class="chart"><canvas id="trend" tabindex="0"></canvas></div>
+              <p id="trendNote" class="foot"></p>
+            </article>
+            <article class="panel" id="histPanel">
+              <div class="panelTitle">
+                <h2>Р“С–СЃС‚РѕРіСЂР°РјР°</h2>
+                <div class="row short">
+                  <button id="histPng" class="small">PNG</button
+                  ><button id="histCsv" class="small">CSV</button>
+                </div>
+              </div>
+              <div class="chart hist"><canvas id="hist" tabindex="0"></canvas></div>
+              <div id="histNote" class="foot"></div>
+            </article>
+            <article class="panel" id="factsPanel">
+              <div class="panelTitle"><h2>РџСЂРѕ РїСЂРѕРґСѓРєС‚</h2></div>
+              <div id="facts"></div>
+            </article>
+          </div>
+        </div>
+        <article class="panel" id="networkPanel" hidden>
+          <div class="panelTitle">
+            <h2 id="networkTitle">РњРµСЂРµР¶Р° Р·РЅС–РјРєС–РІ</h2>
+            <div class="row short">
+              <button id="netPng" class="small">PNG</button><button id="netCsv" class="small">CSV</button
+              ><button id="netJson" class="small">JSON</button>
+            </div>
+          </div>
+          <div class="chart network"><canvas id="network" tabindex="0"></canvas></div>
+          <div id="netNote" class="foot"></div>
+        </article>
+        <p id="credit"></p>
+      </section>
+    </main>
+    <dialog id="meta">
+      <div class="panelTitle">
+        <h2>РњРµС‚Р°РґР°РЅС– С‚Р° РїРѕС…РѕРґР¶РµРЅРЅСЏ</h2>
+        <button id="closeMeta" class="outline">Р—Р°РєСЂРёС‚Рё</button>
+      </div>
+      <pre id="metaText"></pre>
+      <button id="metaSave">Р—Р±РµСЂРµРіС‚Рё JSON</button>
+    </dialog>
+  </body>
+</html>

@@ -21,7 +21,7 @@ from .desktop_jobs import atomic_json, read_json, utc_now
 PROJECT_SCHEMA = "sarvex-local-project/1"
 PROJECT_FILENAME = "sarvex-project.json"
 REGISTRY_SCHEMA = "sarvex-local-project-index/1"
-MAX_PROJECT_BYTES = 4 * 1024**2
+MAX_PROJECT_BYTES = 32 * 1024**2
 _ID = re.compile(r"^[0-9a-f]{32}$")
 _SECRET_KEYS = {
     "token", "earthdata_token", "password", "secret", "authorization",
@@ -30,7 +30,7 @@ _SECRET_KEYS = {
 _EDITABLE = {
     "aoi", "aoi_label", "search_request", "discovery", "selected_products",
     "selected_stack", "method", "configuration", "display_mode",
-    "active_stage", "map_view",
+    "active_stage", "map_view", "map_markers", "map_marker_identity", "selected_burst_ids",
 }
 _STAGES = {"data", "method", "processing", "results"}
 _MODES = {"user", "advanced"}
@@ -53,8 +53,9 @@ def _reject_link(path: Path, label: str) -> None:
 
 def _clone_json(value: Any, *, limit: int = MAX_PROJECT_BYTES) -> Any:
     try:
-        raw = json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
-        if len(raw.encode("utf-8")) > limit:
+        # Match atomic_json's on-disk encoding, including Windows CRLF.
+        raw = json.dumps(value, ensure_ascii=True, allow_nan=False, sort_keys=True)
+        if len(raw.encode("utf-8")) + 2 > limit:
             raise ValueError("Project data exceeds its storage limit")
         clone = json.loads(raw)
     except (TypeError, ValueError, OverflowError) as exc:
@@ -83,6 +84,25 @@ def _project_id(value: Any) -> str:
     if not isinstance(value, str) or not _ID.fullmatch(value):
         raise ValueError("Invalid project identifier")
     return value
+
+
+def _validate_map_markers(value: Any) -> None:
+    if (not isinstance(value, list) or len(value) > 100 or
+            any(not isinstance(point, list) or len(point) != 2
+                or any(type(n) not in (int, float) for n in point)
+                or not -180 <= point[0] <= 180
+                or not -85.05112878 <= point[1] <= 85.05112878
+                for point in value)):
+        raise ValueError("Map markers must be up to 100 WGS84 longitude/latitude pairs within the map")
+
+
+def _validate_marker_identity(value: Any, count: int) -> None:
+    if (not isinstance(value, dict) or set(value) != {"ids", "next_id"}
+            or not isinstance(value["ids"], list) or len(value["ids"]) != count
+            or any(type(n) is not int or not 1 <= n <= 2_147_483_646 for n in value["ids"])
+            or len(set(value["ids"])) != count or type(value["next_id"]) is not int
+            or not max(value["ids"], default=0) < value["next_id"] <= 2_147_483_647):
+        raise ValueError("Map marker identifiers are invalid")
 
 
 def _safe_directory_name(name: str) -> str:
@@ -131,12 +151,15 @@ def _new_manifest(name: str, project_id: str) -> dict[str, Any]:
         "search_request": None,
         "discovery": None,
         "selected_products": [],
+        "selected_burst_ids": [],
         "selected_stack": None,
         "method": None,
         "configuration": {"mode": "user", "values": {}, "automatic_decisions": None},
         "display_mode": "user",
         "active_stage": "data",
-                "map_view": {"basemap": "satellite", "center": [0.0, 20.0], "zoom": 2},
+        "map_view": {"basemap": "satellite", "center": [0.0, 20.0], "zoom": 2},
+        "map_markers": [],
+        "map_marker_identity": {"ids": [], "next_id": 1},
         "run_ids": [],
         "run_input_fingerprints": {},
         "scientific_readiness": "NOT_VALIDATED",
@@ -246,6 +269,9 @@ class LocalProjectStore:
             raise ValueError("Project run input fingerprints are invalid")
         if manifest.get("scientific_readiness") != "NOT_VALIDATED" or manifest.get("scientific_acceptance") is not False:
             raise ValueError("Project manifest cannot promote scientific acceptance")
+        _validate_map_markers(manifest.get("map_markers", []))
+        if "map_marker_identity" in manifest:
+            _validate_marker_identity(manifest["map_marker_identity"], len(manifest.get("map_markers", [])))
         _clone_json(manifest)
 
     def create(self, name: str, parent_directory: str | Path) -> dict[str, Any]:
@@ -316,9 +342,19 @@ class LocalProjectStore:
                     raise ValueError("Method must be SBAS, PS-InSAR, or unset")
                 if key == "selected_products" and (not isinstance(value, list) or len(value) > 10000):
                     raise ValueError("Selected product list exceeds its bound")
+                if key == "selected_burst_ids":
+                    from .parent_slc import BURST_ID
+                    from .asf_cart import MAX_CART
+                    if (not isinstance(value, list) or len(value) > MAX_CART
+                            or any(not isinstance(x, str) or not BURST_ID.fullmatch(x) for x in value)
+                            or len(set(value)) != len(value)):
+                        raise ValueError("Invalid selected burst identifiers")
                 if key == "aoi_label" and (not isinstance(value, str) or len(value) > 240):
                     raise ValueError("AOI label exceeds its bound")
                 current[key] = value
+            if "map_markers" in updates and "map_marker_identity" not in updates:
+                count = len(current["map_markers"]) if isinstance(current["map_markers"], list) else 0
+                current["map_marker_identity"] = {"ids": list(range(1, count + 1)), "next_id": count + 1}
             configuration = current.get("configuration")
             if not isinstance(configuration, dict) or configuration.get("mode", "user") not in _MODES:
                 raise ValueError("Project processing configuration is invalid")
@@ -375,7 +411,7 @@ class LocalProjectStore:
                     has_results = known.get("has_results") is True
                     result.append({
                         "id": entry["id"],
-                        "name": known.get("name") or "Проєкт недоступний",
+                        "name": known.get("name") or "Проект недоступний",
                         "path": entry["path"],
                         "aoi_label": known.get("aoi_label") or "Метадані недоступні",
                         "period": known.get("period") or {"start": None, "end": None},

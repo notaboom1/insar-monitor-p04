@@ -23,6 +23,17 @@ def select_burst(plan: dict, stack_index: int, epoch_index: int, burst_index: in
     digest = plan.get('manifest_hash')
     if not digest or canonical_hash({k: v for k, v in plan.items() if k != 'manifest_hash'}) != digest:
         raise ValueError('Plan integrity check failed')
+    if (plan.get('schema_version') == '0.2' and plan.get('kind') == 'single_burst_selection'
+            and plan.get('provider') == 'ASF'):
+        products = plan.get('burst_products')
+        if ((stack_index, epoch_index, burst_index) != (0, 0, 0)
+                or any(type(i) is not int for i in (stack_index, epoch_index, burst_index))
+                or not isinstance(products, list) or len(products) != 1):
+            raise ValueError('Exactly one standalone burst is required')
+        chosen = Scene.model_validate(products[0])
+        if chosen.product_type != 'BURST' or not chosen.parent_slc_id or chosen.burst_index is None:
+            raise ValueError('Invalid standalone burst metadata')
+        return validate_burst_identity(chosen)
     if (plan.get('schema_version') != '0.2' or plan.get('kind') != 'acquisition_plan_not_deformation'
             or plan.get('provider') != 'ASF' or plan.get('subset_status') != 'PREPARED_METADATA_ONLY'
             or plan.get('preparation_errors') or plan.get('full_slc_fallback_allowed') is not False):
@@ -49,6 +60,11 @@ def select_burst(plan: dict, stack_index: int, epoch_index: int, burst_index: in
                 or s.acquisition_id != epoch['acquisition_id'] or s.burst_index is None or not s.parent_slc_id):
             raise ValueError('Burst identity does not match selected epoch/stack')
     chosen = next(s for s in scenes if s.granule_id == gid)
+    return validate_burst_identity(chosen)
+
+
+def validate_burst_identity(chosen: Scene) -> tuple[Scene, str]:
+    gid = chosen.granule_id
     parsed = urlsplit(chosen.url or '')
     if (parsed.scheme != 'https' or parsed.netloc != 'sentinel1-burst.asf.alaska.edu' or parsed.query or parsed.fragment
             or parsed.path != f'/{chosen.parent_slc_id}/{chosen.subswath}/{chosen.polarization}/{chosen.burst_index}.tiff'):
@@ -59,7 +75,10 @@ def select_burst(plan: dict, stack_index: int, epoch_index: int, burst_index: in
     if (not parent or not granule or parent[1] != 'S1' + chosen.platform[-1] or int(parent[4]) != chosen.absolute_orbit
             or parent[6].upper() != granule[5].upper() or granule[2] != chosen.subswath
             or granule[4] != chosen.polarization
-            or chosen.full_burst_id != f'{chosen.relative_orbit:03d}_{granule[1]}_{chosen.subswath}'):
+            or not chosen.full_burst_id
+            or not re.fullmatch(r'\d{3}_\d+_IW[123]', chosen.full_burst_id)
+            or not 1 <= int(chosen.full_burst_id.split('_')[0]) <= 175
+            or chosen.full_burst_id.split('_')[1:] != [granule[1], chosen.subswath]):
         raise ValueError('Catalogue burst ID/parent identity mismatch')
     # Documented file_type=zip at the same ASF endpoint, not an invented crop API.
     url = urlunsplit((parsed.scheme, parsed.netloc, parsed.path.removesuffix('.tiff') + '.zip', '', ''))

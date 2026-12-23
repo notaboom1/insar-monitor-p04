@@ -25,8 +25,13 @@ class SearchRequest(BaseModel):
     platforms: list[SentinelPlatform] = Field(
         default_factory=lambda: ["Sentinel-1A", "Sentinel-1B", "Sentinel-1C", "Sentinel-1D"], min_length=1)
     relative_orbit: int | None = Field(default=None, ge=1, le=175)
+    relative_orbits: dict[Direction, int | list[int]] | None = None
+    frame_number: int | None = Field(default=None, ge=0, le=7200, strict=True)
+    frame_numbers: list[int] | None = Field(default=None, min_length=1, max_length=7201)
+    group_id: str | None = Field(default=None, pattern=r"^[A-Z0-9_]{1,100}$")
     subswaths: list[IWSubswath] = Field(default_factory=lambda: ["IW1", "IW2", "IW3"], min_length=1)
     polarization: Polarization = "VV"
+    slc_polarization: Literal["ANY", "VV", "VH", "HH", "HV", "VV+VH", "HH+HV"] | None = None
     directions: list[Direction] = Field(default_factory=lambda: ["ASCENDING", "DESCENDING"], min_length=1)
     reference_buffer_m: float = Field(default=5000, ge=0, le=30000)
     max_products: int = Field(default=20000, ge=1, le=100000)
@@ -83,6 +88,24 @@ class SearchRequest(BaseModel):
         parse_aoi(value)
         return value
 
+    @field_validator("frame_numbers", mode="before")
+    @classmethod
+    def valid_frames(cls, value):
+        if value is not None and (not isinstance(value, list) or any(type(n) is not int or not 0 <= n <= 7200 for n in value) or len(set(value)) != len(value)):
+            raise ValueError("Frame numbers must be unique integers from 0 to 7200")
+        return value
+
+    @field_validator("relative_orbits", mode="before")
+    @classmethod
+    def valid_orbit_input(cls, value):
+        if value is None or not isinstance(value, dict):
+            return value
+        for item in value.values():
+            group = item if isinstance(item, list) else [item]
+            if any(isinstance(n, bool) for n in group):
+                raise ValueError("Relative orbits must be integers")
+        return value
+
     @field_validator("start", "end")
     @classmethod
     def utc_dates(cls, value: datetime) -> datetime:
@@ -102,6 +125,18 @@ class SearchRequest(BaseModel):
             raise ValueError("Duplicate orbit directions")
         if len(set(self.platforms)) != len(self.platforms):
             raise ValueError("Duplicate Sentinel-1 platforms")
+        if self.relative_orbits is not None:
+            if self.relative_orbit is not None or set(self.relative_orbits) != set(self.directions):
+                raise ValueError("Supply relative orbits for each requested direction, without relative_orbit")
+            groups = [v if isinstance(v, list) else [v] for v in self.relative_orbits.values()]
+            if any(not group or len(set(group)) != len(group) for group in groups):
+                raise ValueError("Select at least one unique relative orbit per direction")
+            if any(isinstance(n, bool) or not 1 <= n <= 175 for group in groups for n in group):
+                raise ValueError("Relative orbits must be between 1 and 175")
+            if self.max_products < sum(map(len, groups)):
+                raise ValueError("The product limit must cover each requested orbit")
+        if self.frame_number is not None and self.frame_numbers is not None:
+            raise ValueError("Use frame_number or frame_numbers, not both")
         if len(set(self.subswaths)) != len(self.subswaths):
             raise ValueError("Duplicate IW subswaths")
         return self
@@ -124,6 +159,7 @@ class Scene(BaseModel):
     full_burst_id: str | None = None
     subswath: str | None = None
     group_id: str | None = None
+    frame_number: int | None = Field(default=None, ge=0, le=7200)
     url: str | None = None
     additional_urls: list[str] = Field(default_factory=list)
     provider_product_id: str | None = None

@@ -55,6 +55,8 @@ def _check_extraction_path_lengths(staging: Path, paths, output: Path):
     limit = _windows_max_path_chars()
     if limit is None:
         return
+    if limit == 260 and all(str(p).startswith("\\\\?\\") for p in (staging, output)):
+        limit = 32767
     # Check both the temporary extraction and published SAFE paths. The final
     # directory name can be longer than the short staging name on Windows.
     roots = (Path(os.path.abspath(staging)), Path(os.path.abspath(output)))
@@ -274,7 +276,7 @@ def _annotation(root, expected: Scene | None, expected_bursts: list[Scene] | Non
             if not match or not full_match:
                 raise IntegrityError('Invalid expected burst ID')
             if (match[1] != full_match[2] or match[2] != full_match[3] or match[2] != scene.subswath
-                    or match[4] != scene.polarization or int(full_match[1]) != scene.relative_orbit):
+                    or match[4] != scene.polarization or not 1 <= int(full_match[1]) <= 175):
                 raise IntegrityError('Expected granule and full burst identities disagree')
             burst_numbers.append(int(match[1]))
             nominal = datetime.strptime(match[3], '%Y%m%dT%H%M%S').replace(tzinfo=timezone.utc)
@@ -374,6 +376,16 @@ def inspect_complex_tiff(path: Path, width: int, height: int, locations: list[tu
 
 def _validate_safe(root: Path, expected: Scene | None = None, *, expected_bursts: list[Scene] | None = None,
                    settings: DownloadSettings | None = None):
+    from .path_safety import windows_extended_path
+    # Preserve ordinary short paths for callers while supporting long SAFE roots.
+    if os.name == "nt" and not root.is_symlink():
+        extended = windows_extended_path(root)
+        if len(str(root.absolute())) >= 200 or any(
+            len(os.path.join(base, name)) > 259
+            for base, dirs, files in os.walk(extended, followlinks=False)
+            for name in dirs + files
+        ):
+            root = extended
     settings = settings or DownloadSettings()
     require_io_dependencies()
     if root.is_symlink() or not root.is_dir() or not root.name.endswith('.SAFE'):
@@ -553,6 +565,18 @@ def extract_and_validate(archive: Path, output: Path, expected: Scene, settings:
     The cached ZIP remains intact. ZIP corruption and failed validation never leave
     a completed SAFE at the target. Existing user files are never overwritten.
     """
+    from .path_safety import windows_extended_path
+    if os.name == "nt":
+        # Inspect names only. Use the extended namespace for the entire
+        # extraction when either staging or publication would exceed MAX_PATH.
+        try:
+            with zipfile.ZipFile(archive) as names:
+                longest = max((len(i.filename) for i in names.infolist()), default=0)
+        except (zipfile.BadZipFile, OSError):
+            raise IntegrityError('ZIP extraction failed; no SAFE completion is published') from None
+        stage_parent = output.parent / ("b-" + "0" * 16)
+        if max(len(str(output.absolute())), len(str(stage_parent.absolute()))) + longest + 2 > 259:
+            output = windows_extended_path(output)
     require_io_dependencies()
     if output.is_symlink() or output.exists():
         raise IntegrityError('SAFE output already exists; verify its receipt or use a new output')

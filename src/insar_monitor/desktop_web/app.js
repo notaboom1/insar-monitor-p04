@@ -1,5 +1,14 @@
 'use strict';
 const $ = id => document.getElementById(id);
+function sarvexPolarizationChannel(value){
+ const channel=String(value??'').trim().toUpperCase().split('+')[0];
+ return ['VV','VH','HH','HV'].includes(channel)?channel:'VV';
+}
+function sarvexSearchChannel(){
+ const slc=$('asf-slc-polarization').value;
+ return sarvexPolarizationChannel($('asf-file-type').value==='SLC'&&slc!=='ANY'
+   ?slc:$('asf-stack-polarization').value);
+}
 const state = {jobs:[],projectId:null,projectRunIds:new Set(), viewedJobId:null, viewedProduct:0, viewSnapshot:null, viewGeneration:0, productRequest:0, pixelRequest:0, mapSnapshot:null, map:null, mapTransform:null, selectedObservation:null,selectedPoint:null,chartLayout:null, logJobId:null, logRequest:0, acquisitions:[], browserSelect:null, directory:'', stopped:false, queueFailed:false, asfStackPreview:null, asfBurstPreview:null, asfSearchQueryKey:null, generatedAsfPlan:false, asfRuntime:null, guidance:null, guidanceApplied:{}, psGuidance:null, psGuidanceApplied:{}, safeGuidance:null, safeGuidanceApplied:{}, decisionTouched:new Set(), guidanceInputSignature:null, psGuidanceSignature:null, safeGuidanceSignature:null};
 let jobsOnline=null;
 const GUIDANCE_POLICY_VERSION='sarvex-user-guidance/1.0.0';
@@ -7,6 +16,8 @@ const labels = {QUEUED:'У черзі',RUNNING:'Виконується',CANCELLI
 const appText=(uk,en)=>window.sarvexT?.(uk,en)??uk;
 function formatAsfRuntime(runtime){
  if(runtime?.available)return `${appText('Приватне середовище ASF','ASF private runtime')} ${runtime.upstream_version} · ${runtime.upstream_commit}`;
+ if(!runtime||runtime.reason==='The private ASF runtime is missing from this product build'||runtime.reason==='private runtime missing')
+  return appText('У цій збірці складання стеків ASF недоступне. Пошук і перегляд знімків працюють.','ASF stack assembly is unavailable in this build. Search and image browsing remain available.');
  const reason=runtime?.reason||'private runtime missing';
  const detail=reason==='The private ASF runtime is missing from this product build'||reason==='private runtime missing'
   ?appText('у цій збірці програми відсутнє приватне середовище ASF','the private ASF runtime is missing from this product build')
@@ -16,6 +27,7 @@ function formatAsfRuntime(runtime){
 window.sarvexAppLanguageChanged=()=>{
  $('engine-state').textContent=state.queueFailed?appText('Чергу зупинено через помилку','Queue stopped due to an error'):appText('Сервер підключено · локальний режим','Local server connected');
  if(state.asfRuntime)$('asf-stack-runtime').textContent=formatAsfRuntime(state.asfRuntime);
+ if(state.asfCatalogueSummary)renderAsfCatalogueSummary(state.asfCatalogueSummary,{saved:state.asfCatalogueSaved});
  if(state.guidance)renderSbasGuidance(state.guidance);
  if(state.psGuidance)renderPsGuidance(state.psGuidance);
  if(state.safeGuidance)renderSafeGuidance(state.safeGuidance);
@@ -258,7 +270,7 @@ function normalizePointIds(spec){
 function psExecution(){const mode=$('ps-mode').value;if(mode==='standard')return {mode};return {mode,tile_config:{tile_size_m:Number($('tile-size').value),halo_m:Number($('tile-halo').value),max_tile_points:Number($('tile-points').value),max_merge_memory_mb:Number($('merge-memory').value)}};}
 function validateEsdResidualTolerance(prior,raw){const value=Number(raw);if(typeof raw!=="string"||!raw.trim()||!Number.isFinite(value)||value<=0)throw new Error("Set a positive ESD residual tolerance in pixels.");if(prior&&(!Array.isArray(prior.pairs)||prior.pairs.length===0||prior.pairs.some(pair=>!Number.isFinite(pair?.half_width_pixels)||value>=pair.half_width_pixels)))throw new Error("ESD residual tolerance must be strictly smaller than every prior half_width_pixels.");return value;}
 function buildSpec(){
- const kind=$('kind').value; const spec={schema_version:'insar-native-job/1',kind,timeout_seconds:Number($('timeout').value||60)*60};
+ const kind=arguments[0]==='safe_coreg'?'safe_coreg':$('kind').value; const spec={schema_version:'insar-native-job/1',kind,timeout_seconds:Number($('timeout').value||60)*60};
  if(kind.startsWith('scene_'))throw new Error('Для зведеного AOI вставте повний scene job JSON і залиште позначку «Використати цей JSON».');
  if(kind==='sbas'){
   spec.input=$('input').value.trim();spec.input_format=$('format').value;
@@ -271,6 +283,9 @@ function buildSpec(){
   if($('coherence').value!=='')spec.parameters.coherence_min=Number($('coherence').value);
  } else if(kind==='ps') {spec.input=$('input').value.trim();spec.parameters={...JSON.parse($('guided-ps-parameters').value||'{}'),reference_point_id:exactPointId($('ref-point').value)};spec.ps_execution=psExecution();}
  else {if(!$('swath').value||!$('safe-polarization').value||!$('coregistration').value)throw new Error('Оберіть IW, поляризацію та спосіб coregistration явно.');spec.acquisitions=state.acquisitions.map(x=>x.orbit?{safe:x.safe,orbit:x.orbit}:{safe:x.safe});spec.dem=$('dem').value.trim();spec.reference_date=$('reference-date').value.trim();spec.bursts=JSON.parse($('bursts').value||'{}');spec.pair_config={...JSON.parse($('guided-pair-parameters').value||'{}'),swath:$('swath').value,polarization:$('safe-polarization').value,coregistration:$('coregistration').value,selected_bursts:Object.keys(spec.bursts).map(Number).sort((a,b)=>a-b),backend:'auto',unwrap:kind==='safe_sbas',timeout_seconds:spec.timeout_seconds};if(kind==='safe_sbas'&&$('sbas-connections').value.trim())spec.connections=Number($('sbas-connections').value);if($('auto-precise-orbits').checked)spec.auto_fetch_precise_orbits=true;const priorText=$('esd-prior').value.trim();const prior=priorText?JSON.parse(priorText):null;if(prior)spec.pair_config.esd_prior=prior;if(spec.pair_config.coregistration==='esd')spec.pair_config.esd_residual_tolerance_pixels=validateEsdResidualTolerance(prior,$('esd-residual-tolerance').value);const policy=$('qualification-policy').value.trim();if(policy)spec.qualification_policy=policy;if(kind==='safe_ps')spec.ps_execution=psExecution();}
+ if(kind.startsWith('safe_') && $('pixel-roi')?.value?.trim())spec.pixel_roi=JSON.parse($('pixel-roi').value);
+ if(kind==='safe_coreg')spec.bursts=Object.fromEntries(Object.keys(spec.bursts).map(id=>[id,{}]));
+ else if(kind.startsWith('safe_') && $('coreg-stage')?.value?.trim())spec.coreg_source=window.sarvexPreparation.source();
  return spec;
 }
 function updateKind(){const kind=$('kind').value;const safe=kind.startsWith('safe_'),scene=kind.startsWith('scene_');$('prepared-fields').hidden=safe||scene;$('safe-fields').hidden=!safe;$('scene-fields').hidden=!scene;$('sbas-fields').hidden=kind!=='sbas';$('ps-fields').hidden=kind!=='ps';$('sbas-connections-field').hidden=kind!=='safe_sbas';$('ps-execution-fields').hidden=kind!=='ps'&&kind!=='safe_ps'&&kind!=='scene_ps';$('ps-tile-fields').hidden=$('ps-mode').value!=='tiled';$('use-json').checked=scene;$('specification-details').open=scene;if(kind!=='sbas'&&state.guidance)clearSbasGuidance();if(kind!=='ps'&&state.psGuidance)clearPreparedGuidance();if(state.safeGuidance&&state.safeGuidance.facts?.method!==kind){state.safeGuidance=null;state.safeGuidanceApplied={};state.safeGuidanceSignature=null;renderSafeGuidance(null);}refreshValidationPlan();}
@@ -281,7 +296,168 @@ $('input').addEventListener('input',()=>{clearSbasGuidance();clearPreparedGuidan
 $('generate-json').onclick=()=>{try{$('specification').value=JSON.stringify(buildSpec(),null,2);}catch(e){message(e.message,true);}};
 $('reset-form').onclick=()=>{$('job-form').reset();state.acquisitions=[];clearSbasGuidance();clearPreparedGuidance();invalidateSafeGuidance();renderAcquisitions();$('preflight-summary').hidden=true;$('preflight-summary').textContent='';updateKind();refreshValidationPlan(true);message('Форму скинуто. Усі режими й чернетки повернуто до початкового стану.');window.sarvexProjectConfigurationChanged?.();};
 async function preflightSpecification(specification){const plan=await api('/api/preflight',{specification});$('preflight-summary').hidden=false;$('preflight-summary').textContent=JSON.stringify({ready:plan.ready,blocking_issues:plan.blocking_issues,warnings:plan.warnings,inventory:plan.inventory,resource_estimate:plan.resource_estimate,qualification_request:plan.qualification_request},null,2);return plan;}
+function updateAsfStackPresentation(){
+ let plan;try{plan=JSON.parse($('asf-stack-plan').value);}catch{}
+ const hasPlan=!state.asfCatalogueSaved&&plan?.subset_status==='PREPARED_METADATA_ONLY'&&Array.isArray(plan.stacks)&&plan.stacks.length>0;
+ const ready=hasPlan&&state.asfRuntime?.available===true;
+ $('asf-stack-assembly-panel').dataset.ready=String(ready);
+ $('asf-open-stack').hidden=!ready;
+ $('asf-stack-runtime').hidden=state.asfRuntime?.available===true;
+}
+function renderAsfCatalogueSummary(summary,{saved=false}={}){
+ state.asfCatalogueSummary=summary;
+ state.asfCatalogueSaved=saved;
+ const count=summary?.product_count??0,stacks=summary?.stacks?.length??0;
+ const result=$('asf-stack-search-results');
+ result.hidden=false;
+ if(saved)result.textContent=appText(`Збережено результатів: ${count} burst-ів. Для вибору й завантаження стека повторіть пошук.`,`Saved results: ${count} bursts. Repeat the search to select and download a stack.`);
+ else if(!summary?.catalogue_complete||!summary?.metadata_valid)
+  result.textContent=window.sarvexCatalogueProblem?.(summary)||appText('Пошук потребує перевірки.','Search requires review.');
+ else if(summary?.plan_status!=='PREPARED_METADATA_ONLY')
+  result.textContent=appText(`Знайдено burst-ів: ${count}. План стека заблоковано. Причини доступні в деталях каталогу.`,`Bursts found: ${count}. Stack planning is blocked. See catalogue details for reasons.`);
+ else result.textContent=appText(`Знайдено burst-ів: ${count}. Стеків-кандидатів: ${stacks}.`,`Bursts found: ${count}. Candidate stacks: ${stacks}.`);
+ $('asf-stack-picker-label').hidden=saved||!stacks;
+ $('asf-return-to-search').hidden=!saved;
+ $('asf-catalogue-details').hidden=false;
+ $('asf-catalogue-json').textContent=JSON.stringify(summary,null,2);
+ updateAsfStackPresentation();
+}
+function clearAsfCatalogueSummary(){
+ state.asfCatalogueSummary=null;state.asfCatalogueSaved=false;
+ $('asf-stack-search-results').hidden=true;$('asf-catalogue-details').hidden=true;
+ $('asf-return-to-search').hidden=true;$('asf-stack-picker-label').hidden=true;
+ updateAsfStackPresentation();
+}
+window.sarvexRenderAsfCatalogueSummary=renderAsfCatalogueSummary;
+window.sarvexClearAsfCatalogueSummary=clearAsfCatalogueSummary;
+window.sarvexUpdateAsfStackPresentation=updateAsfStackPresentation;
+window.sarvexResetAsfSearch=()=>{
+ state.asfSearchQueryKey=null;state.generatedAsfPlan=false;state.asfStackPreview=null;state.asfBurstPreview=null;
+ $('asf-stack-plan').value='';$('asf-stack-select').replaceChildren();$('asf-stack-select').disabled=true;
+ $('asf-stack-index').value='';$('asf-stack-confirm').checked=false;$('asf-stack-preview').hidden=true;
+ clearAsfCatalogueSummary();updateAsfStackSubmit();updateAsfBurstOptions();
+};
+$('asf-open-stack').onclick=()=>{const panel=$('asf-stack-assembly-panel');panel.open=true;panel.scrollIntoView({block:'nearest',behavior:'smooth'});};
+$('asf-return-to-search').onclick=()=>{const heading=$('asf-filters-heading');heading.closest('details').open=true;heading.scrollIntoView({block:'nearest',behavior:'smooth'});};
 function asfStackPayload(){return {plan:JSON.parse($('asf-stack-plan').value),stack_index:Number($('asf-stack-index').value)};}
+let fullSlcSearchVersion=0;
+function invalidateFullSlcResults(){
+ window.sarvexRefreshFullSlcPairs=null;
+ fullSlcSearchVersion++;
+ $('asf-full-slc-results').hidden=true;$('asf-full-slc-results').open=false;
+ $('asf-full-slc-search-list').replaceChildren();$('asf-full-slc-search-status').textContent='';
+  $('asf-full-slc-cart-add').disabled=true;$('asf-full-slc-cart-add').onclick=null;
+ if(!$('asf-full-slc-map-reset').hidden)$('asf-full-slc-map-reset').click();
+ $('asf-full-slc-search').disabled=false;
+}
+$('asf-full-slc-search').onclick=async()=>{
+ const button=$('asf-full-slc-search'), version=++fullSlcSearchVersion;
+ try{
+  window.sarvexRequireOrbit?.();
+  const query=asfStackSearchQuery(true), signature=asfStackSearchSignature();
+  button.disabled=true;$('asf-full-slc-results').hidden=false;$('asf-full-slc-results').open=true;
+  $('asf-full-slc-search-list').replaceChildren();
+  $('asf-full-slc-cart-add').disabled=true;
+  $('asf-full-slc-search-status').textContent=appText('Шукаємо оригінальні IW SLC…','Searching original IW SLC…');
+  const data=await api('/api/asf-full-slcs/search',{query});
+  if(version!==fullSlcSearchVersion||signature!==asfStackSearchSignature())return;
+  const list=$('asf-full-slc-search-list');
+  const archives=[...(data.archives||[])].sort((a,b)=>(Date.parse(b.acquired_at)||0)-(Date.parse(a.acquired_at)||0));
+  const both=$('asf-stack-direction').value==='BOTH';
+  const pairing=new window.sarvexScenePairing.PairSelection(), checks=new Map(), rows=new Map();
+  const addSelected=$('asf-full-slc-cart-add');
+  const updateAdd=()=>{addSelected.disabled=!pairing.ids.size;};
+  addSelected.disabled=true;
+  addSelected.onclick=()=>window.sarvexCartAdd?.('SAFE',archives.filter(a=>pairing.ids.has(a.parent_slc_id))
+    .map(a=>({...a,id:a.parent_slc_id})));
+  const pairStatus=element('p','','fine');
+  if(both&&archives.length){
+   list.append(pairStatus);
+  }
+  const syncPairs=()=>{
+   for(const [id,check] of checks){check.checked=pairing.ids.has(id);rows.get(id).classList.toggle('paired-selected',check.checked);}
+   updateAdd();
+  };
+  window.sarvexRefreshFullSlcPairs=()=>{
+   const match=pairing.reapply(archives,window.sarvexPairOptions());
+   pairStatus.textContent=window.sarvexPairMessage(match);syncPairs();
+   const first=[...pairing.ids].find(id=>!pairing.automatic.has(id));
+   if(first)rows.get(first)?.querySelector('button')?.click();
+  };
+  for(const archive of archives){
+   const dirClass=archive.direction==='ASCENDING'?' direction-ascending':archive.direction==='DESCENDING'?' direction-descending':'';
+   const item=element('div',undefined,'full-slc-item'+(both?dirClass:''));
+   if(both)item.append(element('span',archive.direction+' · R'+archive.relative_orbit,'direction-badge'));
+   item.append(element('strong',appText('Знято · ','Acquired · ')+(window.sarvexFormatSceneDate?.(archive.acquired_at)||archive.acquired_at)),
+    element('span',archive.parent_slc_id),
+    element('span',archive.platform+' · '+archive.direction+' · R'+archive.relative_orbit));
+   item.append(element('span','Frame · '+(Number.isInteger(archive.frame_number)?archive.frame_number:'—')+
+    (Number.isInteger(archive.absolute_orbit)?' · '+appText('Абсолютна орбіта ','Absolute orbit ')+archive.absolute_orbit:'')));
+   if(archive.processing_date)item.append(element('span',appText('Оброблено · ','Processed · ')+(window.sarvexFormatSceneDate?.(archive.processing_date)||archive.processing_date),'scene-processing'));
+   const show=element('button',appText('Показати SAFE на карті','Show SAFE on map'));show.type='button';
+   show.onclick=()=>{
+    const id=archive.parent_slc_id, opt=window.sarvexPairOptions();
+    const mateId=opt.date||opt.spatial?(pairing.links.get(id)||[...pairing.links].find(([,v])=>v===id)?.[0]):null;
+    const mate=archives.find(a=>a.parent_slc_id===mateId);
+    window.sarvexMapShowFullSlc?.(archive.footprint,id,mate?.footprint,archive.direction,mate?.direction);
+   };
+   const link=element('a',appText('Відкрити завантаження SAFE в ASF','Open SAFE download at ASF'));
+   link.href=archive.url;link.target='_blank';link.rel='noopener noreferrer';
+   {
+    const id=archive.parent_slc_id, check=document.createElement('input');check.type='checkbox';
+    check.setAttribute('aria-label',appText('Позначити SAFE ','Select SAFE ')+id);
+    const label=element('label',undefined,'check');
+    label.append(check,document.createTextNode(appText(' Позначити SAFE',' Select SAFE')));
+    item.prepend(label);checks.set(id,check);rows.set(id,item);
+    check.onchange=()=>{
+     const match=pairing.toggle(id,check.checked,archives,both?window.sarvexPairOptions():false);
+     pairStatus.textContent=window.sarvexPairMessage(match);syncPairs();show.click();
+    };
+   }
+   item.append(show,link);list.append(item);
+  }
+
+  $('asf-full-slc-search-status').textContent=appText('Знайдено перевірених посилань: ','Verified links found: ')+(data.archives||[]).length+
+   (data.catalogue_complete&&data.metadata_valid?'':appText(' · Каталог неповний або потребує перевірки.',' · Catalogue incomplete or requires review.'))+
+   (data.unresolved_count?appText(' · Без перевіреного посилання: ',' · Unresolved: ')+data.unresolved_count:'');
+ }catch(e){
+  if(version===fullSlcSearchVersion){
+   $('asf-full-slc-results').hidden=false;$('asf-full-slc-results').open=true;
+   $('asf-full-slc-search-status').textContent=e.message;
+  }
+ }finally{if(version===fullSlcSearchVersion)button.disabled=false;}
+};
+window.sarvexFullSlcSelectionChanged=()=>{
+ $('asf-full-slc-list').replaceChildren();
+ $('asf-full-slc-status').textContent='';
+};
+$('asf-prepare-full-slcs').onclick=async()=>{
+ const button=$('asf-prepare-full-slcs'), ids=window.sarvexMapGetCheckedProducts?.()||[];
+ if(!ids.length)return;
+ const signature=JSON.stringify(ids);
+ button.disabled=true;
+ $('asf-full-slc-list').replaceChildren();
+ $('asf-full-slc-status').textContent=appText('Перевіряємо метадані оригінальних SLC…','Checking original SLC metadata…');
+ try{
+  const result=await api('/api/asf-parent-slcs/prepare',{burst_ids:ids});
+  if(signature!==JSON.stringify(window.sarvexMapGetCheckedProducts?.()||[]))return;
+  const list=$('asf-full-slc-list');
+  for(const archive of result.archives||[]){
+   const item=element('div',undefined,'full-slc-item');
+   const name=element('strong',archive.parent_slc_id);
+   const size=Number.isFinite(archive.bytes)?(archive.bytes/2**30).toFixed(2)+' GiB':appText('Розмір невідомий','Size unknown');
+   const info=element('span',size+' · '+(archive.polarization||'')+' · '+(archive.burst_ids||[]).length+' burst');
+   const link=element('a',appText('Відкрити завантаження SAFE в ASF','Open SAFE download at ASF'));
+   link.href=archive.url;link.target='_blank';link.rel='noopener noreferrer';
+   item.append(name,info,link);list.append(item);
+  }
+  $('asf-full-slc-status').textContent=appText(
+   'Архіви знайдено. Відкрийте посилання для завантаження через ASF / Earthdata. Доступ залежить від вашого облікового запису.',
+   'Archives found. Open each link to download through ASF / Earthdata. Access depends on your account.');
+ }catch(e){
+  if(signature===JSON.stringify(window.sarvexMapGetCheckedProducts?.()||[]))$('asf-full-slc-status').textContent=e.message;
+ }finally{button.disabled=!(window.sarvexMapGetCheckedProducts?.()||[]).length;}
+};
 function asfBurstSelectionKey(){return JSON.stringify({plan:$('asf-stack-plan').value.trim(),stack:$('asf-stack-index').value,epoch:$('asf-burst-epoch').value,burst:$('asf-burst-index').value});}
 function asfBurstPayload(){const plan=JSON.parse($('asf-stack-plan').value);const stackIndex=Number($('asf-stack-index').value),epochIndex=Number($('asf-burst-epoch').value),burstIndex=Number($('asf-burst-index').value);if(!Number.isInteger(stackIndex)||!Number.isInteger(epochIndex)||!Number.isInteger(burstIndex)||stackIndex<0||epochIndex<0||burstIndex<0)throw new Error('Оберіть стек, повну епоху та burst.');return {plan,stack_index:stackIndex,epoch_index:epochIndex,burst_index:burstIndex};}
 function clearAsfBurstPreview(){state.asfBurstPreview=null;$('asf-burst-preview').hidden=true;$('asf-burst-confirm').checked=false;updateAsfBurstSubmit();}
@@ -306,19 +482,42 @@ function updateAsfBurstOptions(){
  clearAsfBurstPreview();
 }
 function updateAsfBurstSubmit(){const preview=state.asfBurstPreview;const current=asfBurstSelectionKey();const ready=Boolean(preview&&preview.selection===current&&!state.queueFailed);$('asf-burst-confirm').disabled=!ready;if(!ready)$('asf-burst-confirm').checked=false;$('asf-burst-submit').disabled=!(ready&&$('asf-burst-confirm').checked);}
-function asfStackSearchSignature(){return JSON.stringify({aoi:$('asf-stack-aoi').value.trim(),points:$('asf-stack-points').value.trim(),start:$('asf-stack-start').value,end:$('asf-stack-end').value,direction:$('asf-stack-direction').value,polarization:$('asf-stack-polarization').value,max:$('asf-stack-max-products').value,relativeOrbit:$('asf-stack-relative-orbit').value,platforms:[...document.querySelectorAll('.asf-platform:checked')].map(x=>x.value),subswaths:[...document.querySelectorAll('.asf-subswath:checked')].map(x=>x.value)});}
-function invalidateAsfSearch(){window.sarvexInvalidateOrbitChoices?.();if(state.asfSearchQueryKey===null||asfStackSearchSignature()===state.asfSearchQueryKey)return;state.asfSearchQueryKey=null;state.asfStackPreview=null;$('asf-stack-preview').hidden=true;$('asf-stack-confirm').checked=false;if(state.generatedAsfPlan){$('asf-stack-plan').value='';state.generatedAsfPlan=false;}if(window.sarvexMapSetProducts)window.sarvexMapSetProducts([]);$('asf-stack-search-results').hidden=false;$('asf-stack-search-results').textContent='Параметри пошуку змінилися. Повторіть запит, щоб отримати новий каталог і plan.';updateAsfStackSubmit();updateAsfBurstOptions();}
+function asfStackSearchSignature(){return JSON.stringify({fileType:$('asf-file-type').value,frames:window.sarvexSelectedFrames?.()||[],groupId:$('asf-group-id').value.trim().toUpperCase(),slcPolarization:$('asf-slc-polarization').value,aoi:$('asf-stack-aoi').value.trim(),points:$('asf-stack-points').value.trim(),start:$('asf-stack-start').value,end:$('asf-stack-end').value,direction:$('asf-stack-direction').value,polarization:$('asf-stack-polarization').value,max:$('asf-stack-max-products').value,relativeOrbits:window.sarvexSelectedOrbits?.()||null,platforms:[...document.querySelectorAll('.asf-platform:checked')].map(x=>x.value),subswaths:[...document.querySelectorAll('.asf-subswath:checked')].map(x=>x.value)});}
+function invalidateAsfSearch(keepSwaths=false){
+ window.sarvexInvalidateOrbitChoices?.();invalidateFullSlcResults();
+ if(state.asfSearchQueryKey===null&&!state.asfCatalogueSaved&&!state.asfFilteredCache)return;
+ if(asfStackSearchSignature()===state.asfSearchQueryKey)return;
+ state.asfSearchQueryKey=null;state.asfStackPreview=null;state.asfFilteredCache=Boolean(keepSwaths);
+ $('asf-stack-preview').hidden=true;$('asf-stack-confirm').checked=false;
+ if(state.generatedAsfPlan){$('asf-stack-plan').value='';state.generatedAsfPlan=false;}
+ if(!keepSwaths)window.sarvexMapSetProducts?.([]);
+ $('asf-stack-search-results').hidden=false;$('asf-stack-search-results').textContent=appText('Параметри пошуку змінилися. Повторіть пошук.','Search settings changed. Repeat the search.');
+ state.asfCatalogueSummary=null;state.asfCatalogueSaved=false;$('asf-stack-picker-label').hidden=true;
+ $('asf-return-to-search').hidden=true;$('asf-catalogue-details').hidden=true;updateAsfStackSubmit();updateAsfBurstOptions();
+}
 window.sarvexInvalidateSearch=invalidateAsfSearch;
-function asfStackSearchQuery(){const aoiText=$('asf-stack-aoi').value.trim(),pointsText=$('asf-stack-points').value.trim();if(Boolean(aoiText)===Boolean(pointsText))throw new Error('Намалюйте AOI або додайте контрольні точки.');const start=$('asf-stack-start').value,end=$('asf-stack-end').value;if(!start||!end)throw new Error('Вкажіть початкову й кінцеву дати.');const platforms=[...document.querySelectorAll('.asf-platform:checked')].map(x=>x.value),subswaths=[...document.querySelectorAll('.asf-subswath:checked')].map(x=>x.value);if(!platforms.length)throw new Error('Оберіть хоча б один супутник Sentinel-1.');if(!subswaths.length)throw new Error('Оберіть хоча б одну підсмугу IW.');if(pointsText)throw new Error('Оберіть прямокутник на карті.');let aoi=JSON.parse(aoiText);if(Array.isArray(aoi)){if(aoi.length!==4||!aoi.every(Number.isFinite))throw new Error('BBOX має бути [west,south,east,north].');const [w,s,e,n]=aoi;aoi={type:'Polygon',coordinates:[[[w,s],[e,s],[e,n],[w,n],[w,s]]]};}if(!window.sarvexMapIsRectangle?.(aoi))throw new Error('Вкажіть один прямокутник без отворів.');const area={aoi,reference_buffer_m:0};const query={...area,start,end,platforms,subswaths,polarization:$('asf-stack-polarization').value,directions:$('asf-stack-direction').value==='BOTH'?['ASCENDING','DESCENDING']:[$('asf-stack-direction').value],max_products:Number($('asf-stack-max-products').value)};if($('asf-stack-relative-orbit').value.trim())query.relative_orbit=Number($('asf-stack-relative-orbit').value);return query;}
-async function searchAsfStack(){window.sarvexRequireOrbit?.();const query=asfStackSearchQuery(),signature=asfStackSearchSignature();const response=await api('/api/asf-stacks/search',{query});$('asf-stack-plan').value=response.plan?JSON.stringify(response.plan,null,2):'';$('asf-stack-index').value='0';$('asf-stack-confirm').checked=false;state.asfStackPreview=null;state.asfSearchQueryKey=signature;state.generatedAsfPlan=Boolean(response.plan);$('asf-stack-preview').hidden=true;$('asf-stack-search-results').hidden=false;$('asf-stack-search-results').textContent=JSON.stringify(response.summary,null,2);window.sarvexMapSetProducts?.(response.products);const picker=$('asf-stack-select');picker.replaceChildren();for(const stack of response.summary.stacks||[]){const option=element('option',`${stack.platform} · ${stack.direction} · R${stack.relative_orbit} · ${stack.subswath} · ${stack.polarization} · ${stack.epoch_count} дат`);option.value=stack.stack_index;picker.append(option);}picker.disabled=!picker.options.length;if(response.summary.stacks?.length)picker.value='0';updateAsfBurstOptions();window.sarvexProjectDiscovery?.(query,response);updateAsfStackSubmit();const good=response.summary.catalogue_complete&&response.summary.metadata_valid&&response.summary.plan_status==='PREPARED_METADATA_ONLY';const summary=response.summary;message(good?'ASF повернув повний burst-каталог і metadata-only plan. Завантаження ще не починалось.':!summary.catalogue_complete?'Каталог ASF неповний. Footprints показано, але створення plan і завантаження заблоковані.':!summary.metadata_valid?'ASF повернув некоректні метадані. Перевірте попередження; plan заблоковано.':'Результати ASF показано, але coverage або структура блокують preflight. Дані не завантажувались.',!good);}
-function updateAsfStackSubmit(){const preview=state.asfStackPreview;const current=$('asf-stack-plan').value.trim()+'\0'+$('asf-stack-index').value;if(preview&&preview.selection===current&&preview.privateRuntime&&$('asf-stack-confirm').checked&&!state.queueFailed){$('asf-stack-submit').disabled=false;}else $('asf-stack-submit').disabled=true;}
- $('asf-stack-search').onclick=()=>searchAsfStack().then(()=>{
-   const panel=$('asf-results-panel'),side=panel?.closest('.search-side');
-   if(panel&&side){panel.open=true;side.scrollTop+=panel.getBoundingClientRect().top-side.getBoundingClientRect().top;}
- }).catch(e=>message(e.message,true));
+function asfStackSearchQuery(fullSlc=false){const aoiText=$('asf-stack-aoi').value.trim(),pointsText=$('asf-stack-points').value.trim();if(Boolean(aoiText)===Boolean(pointsText))throw new Error('Намалюйте AOI або додайте контрольні точки.');const start=$('asf-stack-start').value,end=$('asf-stack-end').value;if(!window.sarvexValidCalendarDate?.(start)||!window.sarvexValidCalendarDate?.(end)||end<start)throw new Error('Вкажіть дійсний період РРРР-ММ-ДД.');const platforms=[...document.querySelectorAll('.asf-platform:checked')].map(x=>x.value),subswaths=[...document.querySelectorAll('.asf-subswath:checked')].map(x=>x.value);if(!platforms.length)throw new Error('Оберіть хоча б один супутник Sentinel-1.');if(!fullSlc&&!subswaths.length)throw new Error('Оберіть хоча б одну підсмугу IW.');if(pointsText)throw new Error('Оберіть прямокутник на карті.');let aoi=JSON.parse(aoiText);if(Array.isArray(aoi)){if(aoi.length!==4||!aoi.every(Number.isFinite))throw new Error('BBOX має бути [west,south,east,north].');const [w,s,e,n]=aoi;aoi={type:'Polygon',coordinates:[[[w,s],[e,s],[e,n],[w,n],[w,s]]]};}if(!window.sarvexMapIsRectangle?.(aoi))throw new Error('Вкажіть один прямокутник без отворів.');window.sarvexMapValidateRectangle?.(aoi);const area={aoi,reference_buffer_m:0};const query={...area,start,end,platforms,subswaths:fullSlc?['IW1','IW2','IW3']:subswaths,polarization:sarvexSearchChannel(),directions:$('asf-stack-direction').value==='BOTH'?['ASCENDING','DESCENDING']:[$('asf-stack-direction').value],max_products:Number($('asf-stack-max-products').value)};const group=$('asf-group-id').value.trim().toUpperCase();if(group&&!/^[A-Z0-9_]{1,100}$/.test(group))throw new Error('Group ID має містити лише літери, цифри та підкреслення.');if(group)query.group_id=group;if(fullSlc){const frames=window.sarvexSelectedFrames?.()||[];if(frames.length)query.frame_numbers=frames;query.slc_polarization=$('asf-slc-polarization').value;if(query.slc_polarization!=='ANY')query.polarization=query.slc_polarization.split('+')[0];}const orbits=window.sarvexSelectedOrbits?.();if(orbits)query.relative_orbits=orbits;return query;}
+async function searchAsfStack(){window.sarvexRequireOrbit?.();const query=asfStackSearchQuery(),signature=asfStackSearchSignature();const response=await api('/api/asf-stacks/search',{query});$('asf-search-phase').textContent=appText('Показуємо результати…','Displaying results…');await new Promise(resolve=>setTimeout(resolve,0));if(signature!==asfStackSearchSignature())throw new Error('Параметри пошуку змінилися. Повторіть пошук.');state.asfFilteredCache=false;$('asf-stack-plan').value=response.plan?JSON.stringify(response.plan):'';$('asf-stack-index').value='0';$('asf-stack-confirm').checked=false;state.asfStackPreview=null;state.asfSearchQueryKey=signature;state.generatedAsfPlan=Boolean(response.plan);$('asf-stack-preview').hidden=true;$('asf-stack-search-results').hidden=false;renderAsfCatalogueSummary(response.summary);window.sarvexMapSetProducts?.(response.products);const picker=$('asf-stack-select');picker.replaceChildren();for(const stack of response.summary.stacks||[]){const option=element('option',`${stack.platform} · ${stack.direction} · R${stack.relative_orbit} · ${stack.subswath} · ${stack.polarization} · ${stack.epoch_count} дат`);option.value=stack.stack_index;picker.append(option);}picker.disabled=!picker.options.length;if(response.summary.stacks?.length)picker.value='0';updateAsfBurstOptions();window.sarvexProjectDiscovery?.(query,response);updateAsfStackSubmit();const good=response.summary.catalogue_complete&&response.summary.metadata_valid&&response.summary.plan_status==='PREPARED_METADATA_ONLY';const summary=response.summary;message(good?'ASF повернув повний burst-каталог і metadata-only plan. Завантаження ще не починалось.':!summary.catalogue_complete?'Каталог ASF неповний. Footprints показано, але створення plan і завантаження заблоковані.':!summary.metadata_valid?(window.sarvexCatalogueProblem?.(summary)||'Метадані ASF не пройшли перевірку. Планування заблоковано.'):'Результати ASF показано, але coverage або структура блокують preflight. Дані не завантажувались.',!good);}
+function updateAsfStackSubmit(){updateAsfStackPresentation();const preview=state.asfStackPreview;const current=$('asf-stack-plan').value.trim()+'\0'+$('asf-stack-index').value;if(preview&&preview.selection===current&&preview.privateRuntime&&$('asf-stack-confirm').checked&&!state.queueFailed){$('asf-stack-submit').disabled=false;}else $('asf-stack-submit').disabled=true;}
+ let asfSearchPending=false;
+ $('asf-stack-search').onclick=async()=>{
+   if(asfSearchPending)return;
+   const button=$('asf-stack-search'),progress=$('asf-search-progress'),started=Date.now();
+   asfSearchPending=true;button.disabled=true;button.classList.add('is-loading');button.setAttribute('aria-busy','true');
+   progress.hidden=false;
+   const tick=()=>{$('asf-search-elapsed').textContent=`${Math.floor((Date.now()-started)/1000)} s`;};
+   $('asf-search-phase').textContent=appText('Очікуємо каталог ASF…','Waiting for the ASF catalogue…');tick();
+   const timer=setInterval(tick,1000);
+   try{
+     await searchAsfStack();
+     const panel=$('asf-results-panel'),side=panel?.closest('.search-side');
+     if(panel&&side){panel.open=true;side.scrollTop+=panel.getBoundingClientRect().top-side.getBoundingClientRect().top;}
+   }catch(error){message(error.message,true);}
+   finally{clearInterval(timer);progress.hidden=true;button.disabled=false;button.classList.remove('is-loading');button.removeAttribute('aria-busy');asfSearchPending=false;}
+ };
 $('asf-stack-select').onchange=()=>{$('asf-stack-index').value=$('asf-stack-select').value;state.asfStackPreview=null;$('asf-stack-preview').hidden=true;$('asf-stack-confirm').checked=false;updateAsfStackSubmit();updateAsfBurstOptions();window.sarvexProjectSelectionChanged?.();};
-for(const control of document.querySelectorAll('#asf-stack-aoi,#asf-stack-points,#asf-stack-start,#asf-stack-end,#asf-stack-direction,#asf-stack-polarization,#asf-stack-max-products,#asf-stack-relative-orbit,.asf-platform,.asf-subswath')){control.addEventListener('input',()=>{invalidateAsfSearch();window.sarvexProjectSearchDraftChanged?.();});control.addEventListener('change',()=>{invalidateAsfSearch();window.sarvexProjectSearchDraftChanged?.();});}
-$('asf-stack-plan').oninput=()=>{state.asfStackPreview=null;$('asf-stack-preview').hidden=true;updateAsfStackSubmit();updateAsfBurstOptions();};
+for(const control of document.querySelectorAll('#asf-stack-aoi,#asf-stack-points,#asf-stack-start,#asf-stack-end,#asf-stack-direction,#asf-stack-polarization,#asf-stack-max-products,#asf-stack-relative-orbit,#asf-desc-orbit,.asf-platform,.asf-subswath')){control.addEventListener('input',()=>{invalidateAsfSearch(control.classList.contains('asf-subswath'));window.sarvexProjectSearchDraftChanged?.();});control.addEventListener('change',()=>{invalidateAsfSearch(control.classList.contains('asf-subswath'));window.sarvexProjectSearchDraftChanged?.();});}
+$('asf-stack-plan').oninput=()=>{state.asfCatalogueSaved=false;state.asfStackPreview=null;$('asf-stack-preview').hidden=true;updateAsfStackSubmit();updateAsfBurstOptions();};
 $('asf-stack-index').oninput=()=>{state.asfStackPreview=null;$('asf-stack-preview').hidden=true;updateAsfStackSubmit();updateAsfBurstOptions();window.sarvexProjectSelectionChanged?.();};
 $('asf-stack-confirm').onchange=updateAsfStackSubmit;
 $('asf-burst-epoch').onchange=()=>clearAsfBurstPreview();$('asf-burst-index').onchange=()=>clearAsfBurstPreview();$('asf-burst-confirm').onchange=updateAsfBurstSubmit;
@@ -381,7 +580,7 @@ function updateComparisonSelections(){
  $('submit-comparison').disabled=state.queueFailed||!candidate.value||!reference.value||!protocol||descriptorMissing;
 }
 async function loadAsfStackIntoSafeForm(jobId,options={}){
- const method=options.method||$('asf-stack-engine').value;
+ const method=options.method;
  const transfer=state.asfStackTransfer=(state.asfStackTransfer||0)+1, projectId=state.projectId;
  if(!['safe_ps','safe_sbas'].includes(method))throw new Error('Спершу явно оберіть SAFE → PS або SAFE → SBAS.');
  const report=await api('/api/asf-stacks/'+jobId+'/report');
@@ -404,6 +603,8 @@ async function loadAsfStackIntoSafeForm(jobId,options={}){
  const bursts={};
  if(validIndices)for(const index of indices)bursts[index]=method==='safe_ps'?{parameters:{},points:{window:null,stride:[1,1]}}:{parameters:{}};
  $('bursts').value=JSON.stringify(bursts);
+ if($('coreg-stage'))$('coreg-stage').value='';
+ if($('pixel-roi'))$('pixel-roi').value='';
  state.safeGuidanceApplied={};state.safeGuidance=guidance;
  for(const recommendation of guidance.recommendations||[])if(recommendation.auto_apply)applySafeGuidanceRecommendation(recommendation,{silent:true});
  state.safeGuidanceSignature=JSON.stringify({method,acquisitions:state.acquisitions});
@@ -559,7 +760,7 @@ function renderJobs(){
   if(['QUEUED','RUNNING','CANCELLING'].includes(job.state))actions.append(button('Скасувати',async()=>{await api('/api/jobs/'+job.id+'/cancel',{});await refresh();}));
   row.append(actions);root.append(row);
  }
-}async function refresh(){if(state.stopped)return;try{const data=await api('/api/jobs');jobsOnline=true;state.jobs=data.jobs;state.queueFailed=data.queue_status?.state==='FAILED';if(state.queueFailed){$('submit').disabled=true;$('engine-state').textContent=window.sarvexT?.('Чергу зупинено через помилку','Queue stopped due to an error')??'Чергу зупинено через помилку';message((data.queue_status.error?.message||'Черга недоступна')+'. Перезапустіть застосунок після усунення причини.',true);}$('asf-burst-preflight').disabled=state.queueFailed||$('asf-burst-epoch').disabled||$('asf-burst-index').disabled;updateComparisonSelections();updateAsfStackSubmit();updateAsfBurstSubmit();renderJobs();if(state.logJobId)await refreshLog();}catch(e){jobsOnline=false;message(e.message,true);}}
+}async function refresh(){if(state.stopped)return;try{const data=await api('/api/jobs');jobsOnline=true;state.jobs=data.jobs;window.sarvexCartJobsUpdated?.(data.jobs);state.queueFailed=data.queue_status?.state==='FAILED';if(state.queueFailed){$('submit').disabled=true;$('engine-state').textContent=window.sarvexT?.('Чергу зупинено через помилку','Queue stopped due to an error')??'Чергу зупинено через помилку';message((data.queue_status.error?.message||'Черга недоступна')+'. Перезапустіть застосунок після усунення причини.',true);}$('asf-burst-preflight').disabled=state.queueFailed||$('asf-burst-epoch').disabled||$('asf-burst-index').disabled;updateComparisonSelections();updateAsfStackSubmit();updateAsfBurstSubmit();renderJobs();if(state.logJobId)await refreshLog();}catch(e){jobsOnline=false;message(e.message,true);}}
 window.sarvexRefresh=refresh;
 async function viewAsfStackReport(jobId){const report=await api('/api/asf-stacks/'+jobId+'/report');$('comparison-report-title').textContent='ASF stack · '+report.epoch_count+' епох · '+report.status;$('comparison-report').textContent=JSON.stringify(report,null,2);$('comparison-report-title').scrollIntoView({behavior:'smooth',block:'center'});}async function viewAsfBurstReport(jobId){const report=await api('/api/asf-bursts/'+jobId+'/report');$('comparison-report-title').textContent='Один ASF burst · '+report.granule_id+' · '+report.status;$('comparison-report').textContent=JSON.stringify(report,null,2);$('comparison-report-title').scrollIntoView({behavior:'smooth',block:'center'});}async function viewComparisonReport(jobId){const report=await api(`/api/comparisons/${jobId}/report`);$('comparison-report-title').textContent=`Звіт порівняння · ${report.decision}`;$('comparison-report').textContent=JSON.stringify(report,null,2);$('comparison-report-title').scrollIntoView({behavior:'smooth',block:'center'});}
 $('comparison-candidate').onchange=updateComparisonSelections;$('comparison-reference').onchange=updateComparisonSelections;
@@ -940,7 +1141,7 @@ function scheduleDesktopRetry(error){
  }else message(error.message,true);
 }
 updateAsfBurstOptions();
-async function startDesktop(){try{const info=await api('/api/desktop-status');if(desktopRetryTimer){clearTimeout(desktopRetryTimer);desktopRetryTimer=0;message('');}$('engine-state').textContent=window.sarvexT?.('Сервер підключено · локальний режим','Local server connected')??'Сервер підключено · локальний режим';$('storage-path').textContent=info.jobs_directory;state.asfRuntime=info.asf_stack_assembly?.runtime;if(info.examples?.length){const example=info.examples[0];$('load-example').hidden=false;$('load-example').onclick=()=>{clearSbasGuidance();$('kind').value='sbas';updateKind();$('use-json').checked=false;$('preregister-validation').checked=false;$('specification').value='';$('validation-protocol-id').value='';$('input').value=example.input;$('format').value=example.input_format;$('ref-y').value=example.reference_pixel[0];$('ref-x').value=example.reference_pixel[1];$('uncertainty').value=example.uncertainty_mode;$('coherence').value=example.coherence_min;$('label').value=example.label;$('component-policy').value='same_reference';$('mask-policy').value='auto';$('corrections').value='';const option=element('option',example.reference_epoch);option.value=example.reference_epoch;$('ref-epoch').replaceChildren(option);message('Обрано фактичний фрагмент Fernandina, 36 епох і 102 IFG. Натисніть «Додати до черги», щоб обчислити результат.');window.sarvexProjectConfigurationChanged?.();};}await refresh();window.sarvexAppLanguageChanged?.();}catch(e){$('engine-state').textContent=window.sarvexT?.('Помилка запуску','Startup error')??'Помилка запуску';message(e.message,true);scheduleDesktopRetry(e);}}
+async function startDesktop(){try{const info=await api('/api/desktop-status');if(desktopRetryTimer){clearTimeout(desktopRetryTimer);desktopRetryTimer=0;message('');}$('engine-state').textContent=window.sarvexT?.('Сервер підключено · локальний режим','Local server connected')??'Сервер підключено · локальний режим';$('storage-path').textContent=info.jobs_directory;state.asfRuntime=info.asf_stack_assembly?.runtime;updateAsfStackPresentation();if(info.examples?.length){const example=info.examples[0];$('load-example').hidden=false;$('load-example').onclick=()=>{clearSbasGuidance();$('kind').value='sbas';updateKind();$('use-json').checked=false;$('preregister-validation').checked=false;$('specification').value='';$('validation-protocol-id').value='';$('input').value=example.input;$('format').value=example.input_format;$('ref-y').value=example.reference_pixel[0];$('ref-x').value=example.reference_pixel[1];$('uncertainty').value=example.uncertainty_mode;$('coherence').value=example.coherence_min;$('label').value=example.label;$('component-policy').value='same_reference';$('mask-policy').value='auto';$('corrections').value='';const option=element('option',example.reference_epoch);option.value=example.reference_epoch;$('ref-epoch').replaceChildren(option);message('Обрано фактичний фрагмент Fernandina, 36 епох і 102 IFG. Натисніть «Додати до черги», щоб обчислити результат.');window.sarvexProjectConfigurationChanged?.();};}await refresh();window.sarvexAppLanguageChanged?.();}catch(e){$('engine-state').textContent=window.sarvexT?.('Помилка запуску','Startup error')??'Помилка запуску';message(e.message,true);scheduleDesktopRetry(e);}}
 window.sarvexProcessing = {
  isOnline:()=>jobsOnline,
  parameterKey:key=>decisionFields[key],

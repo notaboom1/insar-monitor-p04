@@ -138,7 +138,7 @@
 .asf-side-panel:not([open]) > .panel-height-handle { display: none; }
 .result-inspector > details:not([open]) + .panel-height-handle { display: none; }
 .height-adjusted { box-sizing: border-box; }
-.asf-panel-body.height-adjusted { height: var(--panel-height); max-height: none; }
+.asf-panel-body.height-adjusted { height: var(--panel-height); max-height: none; overflow: auto; scrollbar-width: thin; }
 .map-column .geo-map.height-adjusted { flex: 0 0 var(--panel-height); height: var(--panel-height); }
 .selected-point-card.height-adjusted, .series-card.height-adjusted,
 .result-inspector > details.height-adjusted { height: var(--panel-height); min-height: 60px; overflow: auto; }
@@ -182,7 +182,7 @@
 .asf-side-panel > summary { margin: 0; padding: 9px 10px; color: var(--text); font-weight: 650; font-size: 12px; line-height: 1.35; cursor: pointer; overflow-wrap: anywhere; }
 .asf-side-panel > summary:hover { color: var(--accent-soft); }
 .asf-side-panel > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; }
-.asf-panel-body { display: grid; gap: 8px; max-height: var(--asf-panel-body-max, 180px); min-width: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 9px; border-top: 1px solid var(--border); }
+.asf-panel-body { display: grid; gap: 8px; min-width: 0; min-height: 0; align-content: start; padding: 9px; border-top: 1px solid var(--border); }
 .asf-panel-body > #place-search-title, .asf-panel-body > #catalogue-filter-title { display: none; }
 .asf-panel-body > * { min-width: 0; margin: 0; }
 .asf-panel-body .two { grid-template-columns: repeat(auto-fit, minmax(min(110px, 100%), 1fr)); }
@@ -408,3 +408,8 @@ body:not(:has(#active-project-header:not([hidden]))) #home { height: auto; overf
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+.rectangle-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.rectangle-fields label, .place-coordinates label { min-width: 0; }
+.rectangle-fields input, .place-coordinates input { min-width: 0; width: 100%; }
+.place-coordinates #map-bounds-status[data-error="true"] { color: var(--warning, #f4b860); }
+#asf-orbits-status { white-space: pre-line; overflow-wrap: anywhere; }

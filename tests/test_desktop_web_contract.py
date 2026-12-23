@@ -82,9 +82,12 @@ def test_sarvex_project_workspace_contract():
     assert ".geo-map { flex: 1 1 0; min-height: 100px;" in layout_css
     assert ".asf-stack-panel > :not(.discovery-grid) { flex-shrink: 0; }" in layout_css
     assert '.asf-panel-body {' in layout_css and 'overflow: auto;' in layout_css
-    for heading in ('place', 'filters', 'geometry', 'results', 'stack', 'single-burst'):
+    for heading in ('place-coordinates', 'filters', 'results', 'stack', 'single-burst'):
         assert f'id="asf-{heading}-heading"' in index
-    assert index.count('class="asf-side-panel"') == 6
+    assert index.count('class="asf-side-panel"') == 5
+    place_panel = index.split('id="asf-place-coordinates-heading"', 1)[1].split('id="asf-filters-heading"', 1)[0]
+    for field in ('map-place-query', 'map-aoi-label', 'map-west', 'map-south', 'map-east', 'map-north', 'asf-stack-aoi'):
+        assert f'id="{field}"' in place_panel
     assert 'asfPanels:' in workspace and 'setAsfPanels(savedPanels)' in workspace
     for stage in ("data", "processing", "results"):
         assert f'data-project-stage="{stage}"' in index

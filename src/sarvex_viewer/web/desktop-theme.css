@@ -1,0 +1,24 @@
+:root {
+  color: var(--text);
+  background: var(--bg);
+  font-family: var(--font);
+  --ink: var(--text);
+  --hair: var(--border);
+}
+body, main, .titleRow { background: var(--bg); color: var(--text); }
+.top { background: var(--surface); border-bottom: 1px solid var(--border); color: var(--text); }
+.top .tagline, .top .jobLabel, .top #live { color: var(--muted); }
+.panel, .filters, .tile, .emptyState, dialog {
+  background: var(--surface); color: var(--text); border-color: var(--border);
+}
+.panelTitle, .infoRow, #facts, .tile { border-color: var(--border); }
+.foot, .overline, .infoRow span, #credit, .muted { color: var(--muted); }
+button { background: var(--accent); color: var(--accent-ink); }
+button.outline, button.icon, button.small, select {
+  background: var(--surface-2); color: var(--text); border-color: var(--border);
+}
+button:hover, button.outline:hover, button.icon:hover, button.small:hover {
+  background: var(--surface-3); color: var(--text); border-color: var(--accent);
+}
+.workspace-link { color: var(--accent); text-decoration: none; font-weight: 600; }
+.workspace-link:focus-visible, button:focus-visible, select:focus-visible { outline-color: var(--focus); }

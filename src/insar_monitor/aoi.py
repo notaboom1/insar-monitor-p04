@@ -45,7 +45,10 @@ def parse_footprint(value: dict[str, Any], *, vertex_limit: int = 100000) -> Bas
     return geom
 
 
-def parse_aoi(value: dict[str, Any], *, max_area_km2: float = 10000.0) -> BaseGeometry:
+MAX_AOI_AREA_KM2 = 50000.0
+
+
+def parse_aoi(value: dict[str, Any], *, max_area_km2: float = MAX_AOI_AREA_KM2) -> BaseGeometry:
     if not isinstance(value, dict):
         raise ValueError("AOI must be a GeoJSON object")
     if "crs" in value:

@@ -515,6 +515,7 @@ def validate_native_job(spec: dict[str, Any], *, allow_missing_esd_prior: bool =
     ``sbas`` and ``ps`` take input + parameters. ``safe_sbas`` and ``safe_ps``
     take acquisitions (SAFE directories and optional orbit files), DEM,
     reference_date, pair_config and an explicit per-burst configuration map.
+    Both SAFE methods optionally accept pixel_roi on the common reference grid.
     SAFE PS also requires points={window: null|[y0,y1,x0,x1], stride:[dy,dx]}
     and reference_point_id, whose identity is row*full_grid_width+column.
     No network access, input sample reads, shell commands or output creation.
@@ -523,8 +524,8 @@ def validate_native_job(spec: dict[str, Any], *, allow_missing_esd_prior: bool =
     if type(spec) is not dict or spec.get("schema_version") != SCHEMA_VERSION:
         _fail("JOB_SCHEMA_INVALID", f"schema_version must be {SCHEMA_VERSION}")
     kind = spec.get("kind")
-    if kind not in ("sbas", "ps", "safe_sbas", "safe_ps", "scene_sbas", "scene_ps"):
-        _fail("JOB_KIND_INVALID", "choose sbas, ps, safe_sbas, safe_ps, scene_sbas or scene_ps")
+    if kind not in ("sbas", "ps", "safe_sbas", "safe_ps", "scene_sbas", "scene_ps", "safe_coreg"):
+        _fail("JOB_KIND_INVALID", "choose sbas, ps, safe_sbas, safe_ps, safe_coreg, scene_sbas or scene_ps")
     seconds = spec.get("timeout_seconds", 3600.0)
     if type(seconds) not in (int, float) or not 0 < seconds <= 7 * 86400:
         _fail("TIMEOUT_INVALID", "timeout_seconds must be positive and at most seven days")
@@ -670,7 +671,17 @@ def validate_native_job(spec: dict[str, Any], *, allow_missing_esd_prior: bool =
                 result["stable_control_ids"] = _ids(spec["stable_control_ids"], "stable_control_ids")
             _prepared_ps_temporal_preflight(result["input"], result["parameters"], result["ps_execution"])
         return _apply_validation_protocol(spec, result)
-    allowed_safe = common | {"acquisitions", "dem", "reference_date", "pair_config", "bursts", "pairs", "connections", "qualification_policy", "qualification_request", "auto_fetch_precise_orbits"}
+    allowed_safe = common | {"pixel_roi", "acquisitions", "dem", "reference_date", "pair_config", "bursts", "pairs", "connections", "qualification_policy", "qualification_request", "auto_fetch_precise_orbits"}
+    if kind == "safe_coreg":
+        allowed_safe -= {"pairs", "connections", "validation_protocol"}
+    elif "coreg_source" in spec:
+        allowed_safe.add("coreg_source")
+        link = spec["coreg_source"]
+        if (type(link) is not dict or set(link) != {"job_id", "manifest_sha256"}
+                or not all(isinstance(link[k], str) and re.fullmatch(f"[a-f0-9]{{{n}}}", link[k])
+                           for k, n in (("job_id", 32), ("manifest_sha256", 64)))):
+            _fail("COREG_SOURCE_INVALID", "Expected a confirmed preparation ID and manifest digest")
+        result["coreg_source"] = link
     auto_fetch_precise_orbits = spec.get("auto_fetch_precise_orbits", False)
     if type(auto_fetch_precise_orbits) is not bool:
         _fail("AUTO_ORBIT_CONFIG", "auto_fetch_precise_orbits must be boolean")
@@ -683,9 +694,16 @@ def validate_native_job(spec: dict[str, Any], *, allow_missing_esd_prior: bool =
             ("acquisitions", "dem", "reference_date", "pair_config", "bursts"), "SAFE job")
     if kind == "safe_ps":
         result["ps_execution"] = _ps_execution(spec.get("ps_execution"))
+    if "pixel_roi" in spec:
+        from isce2_s1.pixel_roi import normalize_roi
+        from isce2_s1.errors import ProcessingError
+        try:
+            result["pixel_roi"] = normalize_roi(spec["pixel_roi"])
+        except ProcessingError as exc:
+            _fail(exc.code, str(exc))
     acquisitions = spec["acquisitions"]
     if type(acquisitions) is not list or len(acquisitions) < (4 if kind == "safe_ps" else 2):
-        _fail("ACQUISITIONS_INVALID", "SAFE SBAS needs at least two acquisitions; SAFE PS needs at least four")
+        _fail("ACQUISITIONS_INVALID", "SAFE SBAS and coregistration require two or more acquisitions; SAFE PS needs at least four")
     result["acquisitions"] = []
     for item in acquisitions:
         _object(item, ("safe", "orbit"), ("safe",), "acquisition")
@@ -718,6 +736,8 @@ def validate_native_job(spec: dict[str, Any], *, allow_missing_esd_prior: bool =
         if getattr(exc, "code", None):
             raise NativePipelineError(exc.code, str(exc)) from exc
         raise NativePipelineError("CONFIG_INVALID", str(exc)) from exc
+    if kind == "safe_coreg" and pair.unwrap:
+        _fail("COREG_ONLY", "Unwrapping belongs to the later analysis")
     if kind == "safe_sbas" and not pair.unwrap:
         _fail("UNWRAPPING_REQUIRED", "SAFE SBAS requires pair_config.unwrap=true")
     if pair.coregistration == "esd" and pair.esd_prior is None and not allow_missing_esd_prior:
@@ -756,6 +776,11 @@ def validate_native_job(spec: dict[str, Any], *, allow_missing_esd_prior: bool =
     for key, settings in bursts.items():
         if not key.isascii() or not key.isdigit() or str(int(key)) != key or int(key) >= 2**31:
             _fail("BURSTS_INVALID", "burst keys must be canonical nonnegative integer strings")
+        if kind == "safe_coreg":
+            if settings != {}:
+                _fail("COREG_ONLY", "Preparation only takes burst indices")
+            result["bursts"][key] = {}
+            continue
         method = kind.removeprefix("safe_")
         _object(settings, {"parameters"} | ({"points", "stable_control_ids"} if method == "ps" else set()),
                 ("parameters", "points") if method == "ps" else ("parameters",), "burst settings")
@@ -782,6 +807,8 @@ def validate_native_job(spec: dict[str, Any], *, allow_missing_esd_prior: bool =
         # The exact settings map is the user's selection. Freeze it into the
         # normalized request so preflight and processing consume one contract.
         result["pair_config"]["selected_bursts"] = sorted(int(key) for key in result["bursts"])
+    if kind == "safe_coreg":
+        return result
     if kind == "safe_ps":
         for burst, entry in result["bursts"].items():
             _ps_temporal_support(acquisition_dates, result["reference_date"], entry["parameters"],
@@ -1149,7 +1176,7 @@ def _preflight_auto_orbit_safe_job(normalized, plan):
             validate_esd_prior_scope(pair.esd_prior, [(reference.acquisition_id, swath.acquisition_id)
                 for _, swath, _ in acquisitions if swath.acquisition_id != reference.acquisition_id])
         edges = _network(sorted(dates), normalized.get("pairs"), normalized.get("connections", 2))
-        capabilities = processing_capabilities(pair, None, cycle_count=max(0, len(edges) - len(dates) + 1))
+        capabilities = processing_capabilities(pair, None, cycle_count=0 if normalized["kind"] == "safe_coreg" else max(0, len(edges) - len(dates) + 1))
         if normalized.get("qualification_policy"):
             prepared = prepare_qualification(normalized["qualification_policy"], capabilities)
             frozen = normalized.get("qualification_request")
@@ -1174,7 +1201,7 @@ def _preflight_auto_orbit_safe_job(normalized, plan):
                 "sensing_start_utc_seconds": burst.sensing_start} for burst in swath.bursts]}
             for _, swath, has_orbit in acquisitions], "reference_date": reference_date,
             "selected_reference_bursts": selected,
-            "network_pairs": [] if normalized["kind"] == "safe_ps" else [list(edge) for edge in edges],
+            "network_pairs": [] if normalized["kind"] in ("safe_ps", "safe_coreg") else [list(edge) for edge in edges],
             "geometry_preflight": "DEFERRED_UNTIL_PRECISE_ORBIT",
             "pending_precise_orbit_acquisitions": pending}
         plan["resource_estimate"] = {"method": "deferred_until_precise_orbit_geometry",
@@ -1479,7 +1506,7 @@ def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
         edges = []
 
     try:
-        capabilities = processing_capabilities(pair, None, cycle_count=max(0, len(edges)-len(dates)+1))
+        capabilities = processing_capabilities(pair, None, cycle_count=0 if normalized["kind"] == "safe_coreg" else max(0, len(edges)-len(dates)+1))
         if normalized.get("qualification_policy"):
             prepared = prepare_qualification(normalized["qualification_policy"], capabilities)
             frozen = normalized.get("qualification_request")
@@ -1505,13 +1532,20 @@ def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
                         (reference_bursts[index].samples // pair.looks[1]) for index in selected)
     product_bytes = _product_disk_bytes(pair)
     ps_result_bytes = 0
-    if normalized["kind"] == "safe_ps":
+    if normalized["kind"] == "safe_coreg":
+        estimated_bytes = burst_pixels * (110 + 80 * (len(dates) - 1))
+        method = "coregistration_only_with_geometry"
+    elif normalized["kind"] == "safe_ps":
         sparse_points = 0
         execution = normalized["ps_execution"]
         for key, entry in normalized["bursts"].items():
             grid = reference_bursts[int(key)]
             y0, y1, x0, x1 = entry["points"]["window"] or [0, grid.lines, 0, grid.samples]
             dy, dx = entry["points"]["stride"]
+            if normalized.get("pixel_roi", {}).get("space") == "radar":
+                from isce2_s1.pixel_roi import sample_window
+                y0, y1, x0, x1 = sample_window((y0, y1, x0, x1), (dy, dx),
+                                                normalized["pixel_roi"]["window"])
             selected_count = len(range(y0, y1, dy)) * len(range(x0, x1, dx))
             sparse_points += selected_count
             ps_result_bytes += selected_count * (512 + 64 * len(dates))
@@ -1556,6 +1590,31 @@ def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
         estimated_bytes += looked_pixels * (16 * len(edges) + 64)
         method = "current_process_stack_conservative_disk_formula_plus_mintpy_export"
 
+    if "pixel_roi" in normalized:
+        estimated_bytes += burst_pixels + 512 * len(selected)
+        plan["pixel_roi"] = normalized["pixel_roi"]
+        plan["roi_check"] = "Master pixel membership checked after rdr2geo in the worker"
+        if normalized["pixel_roi"]["space"] == "radar":
+            y0, y1, x0, x1 = normalized["pixel_roi"]["window"]
+            for i in selected:
+                grid = reference_bursts[i]
+                if y1 > grid.lines or x1 > grid.samples:
+                    plan["blocking_issues"].append({"code": "ROI_OUTSIDE_GRID",
+                        "message": f"Radar rectangle exceeds reference burst {i}"})
+                    continue
+                if normalized["kind"] == "safe_coreg":
+                    continue
+                params = normalized["bursts"][str(i)]["parameters"]
+                if normalized["kind"] == "safe_ps":
+                    row, col = divmod(int(params["reference_point_id"]), grid.samples)
+                    supported = y0 <= row < y1 and x0 <= col < x1
+                else:
+                    row, col = params["reference_pixel"]
+                    ay, rx = pair.looks
+                    supported = y0 // ay <= row <= (y1 - 1) // ay and x0 // rx <= col <= (x1 - 1) // rx
+                if not supported:
+                    plan["blocking_issues"].append({"code": "ROI_REFERENCE_OUTSIDE",
+                        "message": f"Chosen reference outside the radar rectangle in burst {i}"})
     temporal_support = None
     if normalized["kind"] == "safe_ps":
         per_burst = {}
@@ -1583,7 +1642,7 @@ def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
         for _, swath in acquisitions], "reference_date": reference_date,
         "selected_reference_bursts": selected, "burst_mapping": common_mapping,
         "esd_adjacent_overlap_by_acquisition": esd_overlap_inventory if pair.coregistration == "esd" else None,
-        "network_pairs": [] if normalized["kind"] == "safe_ps" else [list(edge) for edge in edges],
+        "network_pairs": [] if normalized["kind"] in ("safe_ps", "safe_coreg") else [list(edge) for edge in edges],
         "looks": list(pair.looks), "temporal_support": {"epoch_dates": sorted(dates),
             "ps_support_by_burst": temporal_support} if normalized["kind"] == "safe_ps" else None}
     plan["resource_estimate"] = {"method": method,
@@ -2381,6 +2440,15 @@ def _safe_ps_stack(root, manifest, burst, settings, job, *, working_directory,
     dy, dx = settings["points"]["stride"]
     if y1 > h or x1 > w or h * w >= 2**63:
         _fail("POINT_WINDOW_INVALID", "point window exceeds the actual reference grid")
+    roi = manifest.get("pixel_roi")
+    requested = len(range(y0, y1, dy)) * len(range(x0, x1, dx))
+    if roi is not None:
+        from isce2_s1.pixel_roi import inside, sample_window
+        bounds = manifest["roi_windows"][str(burst)]["window"]
+        r, c = divmod(config.reference_point_id, w)
+        if not (bounds[0] <= r < bounds[1] and bounds[2] <= c < bounds[3]):
+            _fail("ROI_REFERENCE_OUTSIDE", "PS reference point outside the selected rectangle")
+        y0, y1, x0, x1 = sample_window((y0, y1, x0, x1), (dy, dx), bounds)
     row_count, column_count = len(range(y0, y1, dy)), len(range(x0, x1, dx))
     count = row_count * column_count
     if count < 3:
@@ -2435,6 +2503,7 @@ def _safe_ps_stack(root, manifest, burst, settings, job, *, working_directory,
             _fail("SAFE_STACK_INVALID", "sampled array dtype is invalid")
         return np.asarray(array[rows, cols])
 
+    excluded_by_roi = requested - count
     admission_path = work / "admitted.npy"
     admitted = np.lib.format.open_memmap(admission_path, mode="w+", dtype="|u1", shape=(count,))
     admitted[:] = 0
@@ -2460,6 +2529,12 @@ def _safe_ps_stack(root, manifest, burst, settings, job, *, working_directory,
                 flatten = sample(maps[epoch]["geometric_phase"], rows, cols, "f")
                 baseline = sample(maps[epoch]["bperp"], rows, cols, "f")
                 good &= np.isfinite(flatten) & np.isfinite(baseline)
+            if roi is not None:
+                keep = inside(roi, rows, cols, lat, lon)
+                excluded_by_roi += len(keep) - int(keep.sum())
+                if start <= anchor_candidate < stop and not keep[anchor_candidate-start]:
+                    _fail("ROI_REFERENCE_OUTSIDE", "PS reference point outside the selected rectangle")
+                good &= keep
             admitted[start:stop] = good
             if start <= anchor_candidate < stop and good[anchor_candidate-start]:
                 idx = anchor_candidate-start
@@ -2564,9 +2639,13 @@ def _safe_ps_stack(root, manifest, burst, settings, job, *, working_directory,
             "mask_semantics":{"support":"finite measured geometry in every epoch and valid reference signal",
                 "component_datum":"PS output relative to selected reference point; independent components not merged"},
             "units":{"coordinates":"degree and local ENU metre","displacement":"mm","velocity":"mm/year"}}
+        if roi is not None:
+            contract["grid"].update(pixel_roi=roi,roi_window=manifest["roi_windows"][str(burst)])
         metadata={"source_kind":"actual_common_reference_safe_stack","reference_date":ref_date,"burst":burst,
             "full_grid_shape":[h,w],"point_id_formula":"row * full_grid_width + column","point_selection":settings["points"],
-            "requested_points":count,"admitted_points":point_count,"excluded_points_missing_common_geometry":count-point_count,
+            "requested_points":requested, "admitted_points":point_count,
+            **({"excluded_points_outside_roi":excluded_by_roi} if roi is not None else {}),
+            "excluded_points_missing_common_geometry":requested-excluded_by_roi-point_count,
             "phase_formula":"wrap(angle(secondary * conj(reference)) + geometric_phase)",
             "topo_formula":"-4*pi*signed_bperp/(wavelength*reference_slant_range*sin(reference_incidence))",
             "look_side":"right","coordinates":"local WGS84 ENU, east/north metres","enu_origin_lat_lon_ellipsoidal_height":origin,
@@ -2624,7 +2703,7 @@ def _input_paths(spec):
         paths = [Path(spec["dem"])]
         for item in spec["acquisitions"]:
             paths.extend(Path(value) for value in item.values())
-        parameters = [entry["parameters"] for entry in spec["bursts"].values()]
+        parameters = [entry["parameters"] for entry in spec["bursts"].values() if "parameters" in entry]
         if spec.get("qualification_policy"):
             paths.append(Path(spec["qualification_policy"]))
         prior = spec.get("pair_config", {}).get("esd_prior")
@@ -2682,8 +2761,9 @@ def _verify_safe_stack_checkpoint(safe_root, spec, job):
     expected_dates = sorted(_safe_epoch_date(item["safe"]) for item in spec["acquisitions"])
     from isce2_s1.pipeline import PairConfig
     pair = PairConfig(**spec["pair_config"])
-    expected_kind = "common_reference_only" if spec["kind"] == "safe_ps" else None
+    expected_kind = "common_reference_only" if spec["kind"] in ("safe_ps", "safe_coreg") else None
     if (manifest.get("dates") != expected_dates or manifest.get("reference_date") != spec["reference_date"]
+            or manifest.get("pixel_roi") != spec.get("pixel_roi")
             or manifest.get("config") != asdict(pair)
             or (expected_kind is not None and manifest.get("network", {}).get("mode") != expected_kind)):
         _fail("RESUME_IDENTITY_CHANGED", "SAFE checkpoint does not match this request/configuration")
@@ -2934,7 +3014,7 @@ def _run_scene_job(spec, target, job, *, resume, state, commit_stage, records, p
 def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
                    progress: Callable[[dict[str, Any]], None] | None = None,
                    cancel: Callable[[], bool] | None = None,
-                   resume: bool = False) -> dict[str, Any]:
+                   resume: bool = False, coreg_checkpoint: Path | None = None) -> dict[str, Any]:
     """Execute or safely resume one local job, without shells or servers.
 
     All callbacks are cooperative and run in the caller's worker. A deadline
@@ -2946,6 +3026,8 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
         reasons = "; ".join(f"{item['code']}: {item['message']}" for item in preflight["blocking_issues"])
         _fail("JOB_PREFLIGHT_BLOCKED", reasons)
     spec = preflight["normalized_specification"]
+    if ("coreg_source" in spec) != (coreg_checkpoint is not None):
+        _fail("COREG_SOURCE_REQUIRED", "A confirmed stack must be resolved by its owning local queue")
     bound_input_content = ((spec.get("validation_protocol") or {}).get("input_content_inventory")
         if isinstance(spec.get("validation_protocol"), dict) else None)
     if type(resume) is not bool:
@@ -3118,7 +3200,9 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
                 manifest = process_stack(spec["acquisitions"], spec["dem"], safe_root,
                     reference_date=spec["reference_date"], pairs=spec.get("pairs"), connections=spec.get("connections", 2),
                     config=PairConfig(**spec["pair_config"]), export_mintpy=(kind == "safe_sbas"),
-                    ps_only=(kind == "safe_ps"),
+                    ps_only=(kind in ("safe_ps", "safe_coreg")), pixel_roi=spec.get("pixel_roi"), publish_coreg=True,
+                    retain_coreg_geometry=(kind == "safe_coreg"), coreg_checkpoint=coreg_checkpoint,
+                    coreg_source=spec.get("coreg_source"),
                     qualification_policy=spec.get("qualification_policy"),
                     qualification_request=spec.get("qualification_request"),
                     progress=lambda event: job.emit(event, component="safe"), cancelled=job.cancelled)
@@ -3130,7 +3214,10 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
             records.append(_record(safe_root / "manifest.json", job))
             job.emit({"stage": "WORKFLOW_CHECK",
                       "workflow_check": {"step": "stack_verify", "code": "STACK_BURSTS_MATCH"}})
-            for key, settings in sorted(spec["bursts"].items(), key=lambda item: int(item[0])):
+            if coreg_checkpoint is not None:
+                job.emit({"stage": "WORKFLOW_STEP", "workflow_reused": ["reference", "coreg"]})
+            analysis_bursts = {} if kind == "safe_coreg" else spec["bursts"]
+            for key, settings in sorted(analysis_bursts.items(), key=lambda item: int(item[0])):
                 burst = int(key)
                 job.step(f"input:{burst}")
                 job.check()
@@ -3145,6 +3232,12 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
                     if not inspection.get("schema_valid"):
                         _fail("SAFE_EXPORT_INVALID", "export did not pass its structural/hash checks")
                     directory = target / "sbas" / f"burst_{burst:04d}"
+                    sbas_parameters = settings["parameters"]
+                    if spec.get("pixel_roi") is not None:
+                        from isce2_s1.pixel_roi import local_reference
+                        roi_window = manifest["roi_windows"][key]
+                        sbas_parameters = {**sbas_parameters, "reference_pixel": local_reference(
+                            sbas_parameters["reference_pixel"],roi_window)}
                     stage_key = f"sbas:{burst}"
                     job.step(f"solve:{burst}")
                     if resume and directory.exists():
@@ -3167,7 +3260,7 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
                             if item["sha256"] != contract_record.get("sha256") or item["bytes"] != contract_record.get("bytes"):
                                 _fail("RESUME_CHECKPOINT_CORRUPT", "committed geometry/time contract changed")
                     else:
-                        sbas_report = run_native_sbas(exchange, directory, config=NativeSBASConfig(**settings["parameters"]),
+                        sbas_report = run_native_sbas(exchange, directory, config=NativeSBASConfig(**sbas_parameters),
                             input_format="mintpy", progress=lambda event, b=burst: job.emit(event, component="sbas", burst=b), cancel=job.cancelled)
                         contract = sbas_report.get("geometry_time_contract")
                         if contract is not None:
@@ -3272,6 +3365,8 @@ def run_native_job(spec: dict[str, Any], output_directory: Path | str, *,
             "validation_protocol": spec.get("validation_protocol"),
             "scientific_readiness": "NOT_VALIDATED", "scientific_acceptance": False,
             "sources": [{key: item[key] for key in ("path", "bytes", "sha256")} for item in records]}
+        if "coreg_source" in spec:
+            receipt["coreg_source"] = spec["coreg_source"]
         receipt_path = target / "job.json"
         if receipt_path.exists() or receipt_path.is_symlink():
             if not resume or receipt_path.is_symlink() or not receipt_path.is_file():

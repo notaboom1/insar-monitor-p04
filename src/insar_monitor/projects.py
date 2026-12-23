@@ -1,7 +1,7 @@
 """TODO [P2.1]: Projects service.
 
 Approved source: docs/ARCHITECTURE_APPROVED_UK.md, section A1, A3.
-Scope: Версії проєктів/AOI та доступ до погоджених сутностей через PostgreSQL/PostGIS; без вигаданих готових таблиць.
+Scope: Версії проектів/AOI та доступ до погоджених сутностей через PostgreSQL/PostGIS; без вигаданих готових таблиць.
 
 NOT IMPLEMENTED. This file reserves the agreed module boundary only.
 It contains no processing, network calls, fabricated result, route or worker registration.

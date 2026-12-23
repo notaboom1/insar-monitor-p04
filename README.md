@@ -388,3 +388,7 @@ reports/m0_baseline/, reports/qa/, reports/m02/ - історичні доказ�
 належать саме цій передачі. ZIP не містить venv, credentials, SLC або згенерованих деформацій.
 
 Архітектура залишається погодженою. Наступна робота Codex - P0, не новий великий модуль.
+
+### SARVEX Viewer і PS DEM
+
+[Перегляд, імпорт та побудова моделей висот](docs/SARVEX_VIEWER_PS_DEM_UK.md).

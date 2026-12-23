@@ -186,6 +186,10 @@ class Credentials:
         token = os.environ.get('EARTHDATA_TOKEN')
         if token:
             return cls(token=token)
+        username = os.environ.get('EARTHDATA_USERNAME')
+        password = os.environ.get('EARTHDATA_PASSWORD')
+        if username and password:
+            return cls(username=username, password=password)
         f = Path.home() / '.netrc'
         if f.is_file():
             try:
@@ -197,7 +201,7 @@ class Credentials:
                 if os.name == 'posix' and f.stat().st_mode & 0o077:
                     raise AuthenticationRequired('Earthdata .netrc must have mode 600')
                 return cls(username=auth[0], password=auth[2])
-        return cls(username=os.environ.get('EARTHDATA_USERNAME'), password=os.environ.get('EARTHDATA_PASSWORD'))
+        return cls(username=username, password=password)
 
 
 def validate_source(url: str) -> None:
@@ -321,7 +325,9 @@ class BurstDownloader:
 
     def __init__(self, settings: DownloadSettings, *, client: httpx.Client | None = None,
                  credentials: Credentials | None = None,
-                 response_budget: ResponseBodyBudget | None = None):
+                 response_budget: ResponseBodyBudget | None = None, progress=None, cancelled=None):
+        self.progress = progress
+        self.cancelled = cancelled or (lambda: False)
         self.settings = settings
         self.credentials = credentials or Credentials.from_environment()
         self._owned = client is None
@@ -342,6 +348,8 @@ class BurstDownloader:
             self.client.close()
 
     def _remaining(self):
+        if self.cancelled():
+            raise InterruptedError("Завантаження призупинено або скасовано.")
         r = self._deadline - time.monotonic()
         if r <= 0:
             raise DownloadError('Download deadline exceeded')
@@ -356,7 +364,10 @@ class BurstDownloader:
                 pass
         if delay >= self._remaining():
             raise DownloadError('Retry would exceed download deadline')
-        time.sleep(delay)
+        until = time.monotonic() + delay
+        while time.monotonic() < until:
+            self._remaining()
+            time.sleep(min(0.2, max(0, until - time.monotonic())))
 
     @contextmanager
     def _request(self, url, *, method='GET', headers=None, content=None, bootstrap=False):
@@ -482,6 +493,9 @@ class BurstDownloader:
         validate_source(url)
         if not re.fullmatch(r'S1_\d+_IW[123]_\d{8}T\d{6}_(VV|VH|HH|HV)_[A-Fa-f0-9]{4}-BURST\.zip', filename):
             raise DownloadError('Invalid expected burst ZIP filename')
+        return self._fetch_validated(url, filename)
+
+    def _fetch_validated(self, url: str, filename: str) -> dict:
         self._deadline = time.monotonic() + self.settings.deadline_s
         self.request_count = self.body_bytes = 0
         root, final, part, state_file, receipt_file = self._paths(url, filename)
@@ -495,6 +509,8 @@ class BurstDownloader:
                         or receipt.get('bytes') != final.stat().st_size
                         or receipt.get('sha256') != file_sha256(final)):
                     raise IntegrityError('Cache integrity check failed; no cached data accepted')
+                if self.progress:
+                    self.progress(receipt['bytes'], receipt['bytes'])
                 return {**receipt, 'path': str(final), 'cache_hit': True, 'asset_response_body_bytes': 0,
                         'request_count': 0, 'resumed_from_bytes': 0, 'resume_requested_from_bytes': 0,
                         'response_body_budget': self.response_budget.receipt()}
@@ -590,6 +606,8 @@ class BurstDownloader:
                     if total is not None and total > self.settings.max_archive_bytes:
                         raise DownloadError('Archive exceeds configured size bound')
                     state = {'source_url': url, 'etag': etag, 'total_bytes': total}
+                    if self.progress:
+                        self.progress(offset, total)
                     digest = hashlib.sha256()
                     if offset:
                         with part.open('rb') as src:
@@ -598,9 +616,10 @@ class BurstDownloader:
                     def checkpoint(stream):
                         stream.flush(); os.fsync(stream.fileno())
                         atomic_json(state_file, {**state, 'bytes': offset, 'sha256': digest.hexdigest()})
-                    with part.open('ab' if offset else 'wb') as stream:
+                    with part.open('ab' if offset else 'wb', buffering=1024**2) as stream:
                         checkpoint(stream)
-                        checkpoint_at = offset
+                        checkpoint_at = disk_checked_at = offset
+                        check_disk(part.parent, 0, self.settings.reserve_free_bytes)
                         try:
                             for block in response.iter_raw():
                                 self._remaining()
@@ -610,8 +629,12 @@ class BurstDownloader:
                                     raise DownloadError('Transfer/archive byte budget exceeded')
                                 if total is not None and offset + len(block) > total:
                                     raise IntegrityError('Received more bytes than declared')
-                                check_disk(part.parent, len(block), self.settings.reserve_free_bytes)
+                                if offset - disk_checked_at >= 8 * 1024**2:
+                                    check_disk(part.parent, len(block), self.settings.reserve_free_bytes)
+                                    disk_checked_at = offset
                                 stream.write(block); digest.update(block); offset += len(block)
+                                if self.progress:
+                                    self.progress(offset, total)
                                 if offset - checkpoint_at >= self.settings.checkpoint_bytes:
                                     checkpoint(stream); checkpoint_at = offset
                         finally:

@@ -7,6 +7,17 @@ import pytest
 from insar_monitor.local_projects import LocalProjectStore, ProjectConflict, PROJECT_FILENAME, project_summary
 
 
+def test_map_markers_persist_and_validate(tmp_path):
+    store = LocalProjectStore(tmp_path / "app-data")
+    project = store.create("Markers", tmp_path)
+    markers = [[30.52, 50.45], [30.61, 50.48]]
+    updated = store.update(project["id"], project["revision"], {"map_markers": markers})
+    assert store.open_path(store.get(project["id"])[1])["map_markers"] == markers
+    for invalid in ([[181, 0]], [[0, 90]], [[True, 0]], [[0]], [[0, 0]] * 101):
+        with pytest.raises(ValueError, match="Map markers"):
+            store.update(project["id"], updated["revision"], {"map_markers": invalid})
+
+
 def test_project_create_update_and_reopen_preserves_user_state(tmp_path):
     parent = tmp_path / "work"
     parent.mkdir()

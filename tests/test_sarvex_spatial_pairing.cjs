@@ -1,0 +1,43 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const window={};
+const script=process.argv[2]||path.join(__dirname,'../src/insar_monitor/desktop_web/scene-pairing.js');
+vm.runInNewContext(fs.readFileSync(script,'utf8'),{window,Date,Set,Map,Number,Math,String,Infinity});
+const {nearest,choose,PairSelection}=window.sarvexScenePairing;
+const box=(w,s,e,n)=>({type:'Polygon',coordinates:[[[w,s],[e,s],[e,n],[w,n],[w,s]]]});
+const scene=(id,direction,day,footprint,polarization='VV')=>({
+  granule_id:id,direction,acquired_at:'2020-01-'+day+'T00:00:00Z',footprint,polarization});
+const a=scene('a','ASCENDING','12',box(0,0,2,2));
+const near=scene('near','DESCENDING','13',box(3,0,5,2));
+const partial=scene('partial','DESCENDING','14',box(1,0,3,2));
+const full=scene('full','DESCENDING','20',box(0,0,2,2));
+const wrong=scene('wrong','DESCENDING','12',box(0,0,2,2),'HH');
+const scenes=[a,near,partial,full,wrong];
+assert.equal(nearest(a,scenes).granule_id,'near');
+assert.equal(nearest(a,scenes,{spatial:true}).granule_id,'full');
+assert.equal(nearest(a,[a,near,partial],{date:true,spatial:true}).granule_id,'partial');
+const tiny=scene('tiny','DESCENDING','13',box(1.5,0,3.5,2));
+const middle=scene('middle','DESCENDING','14',box(0.5,0,2.5,2));
+assert.equal(nearest(a,[a,tiny,middle,full],{date:true,spatial:true}).granule_id,'middle');
+assert.equal(choose(a,[a,partial],{spatial:true}).overlapFraction,0.5);
+assert.equal(nearest(a,[a,near],{spatial:true}),null);
+assert.equal(nearest(a,[a,scene('touch','DESCENDING','12',box(2,0,3,2))],{spatial:true}),null);
+assert.equal(nearest({...a,footprint:null},scenes,{spatial:true}),null);
+const hole={type:'Polygon',coordinates:[box(0,0,4,4).coordinates[0],box(1,1,3,3).coordinates[0]]};
+assert.equal(choose(scene('hole','ASCENDING','12',hole),
+  [scene('inside','DESCENDING','12',box(1,1,3,3))],{spatial:true}),null);
+const dateline=scene('date','ASCENDING','12',box(179,0,-179,2));
+assert.equal(choose(dateline,[scene('west','DESCENDING','12',box(-180,0,-179,2))],
+  {spatial:true}).overlapFraction,0.5);
+const pairs=new PairSelection();
+pairs.toggle('a',true,scenes,{date:true},20);
+assert.deepEqual([...pairs.ids],['a','near']);
+pairs.reapply(scenes,{spatial:true},20);
+assert.deepEqual([...pairs.ids],['a','full']);
+pairs.reapply(scenes,{date:true,spatial:true},20);
+assert.equal(pairs.ids.size,2);
+pairs.reapply(scenes,{},20);
+assert.deepEqual([...pairs.ids],['a']);
+console.log('Spatial pairing checks passed');

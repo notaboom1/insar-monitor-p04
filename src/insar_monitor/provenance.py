@@ -69,7 +69,7 @@ def code_hash() -> str:
 
 
 class RunStore:
-    def __init__(self, root: Path, request: dict):
+    def __init__(self, root: Path, request: dict, *, source_hash: str | None = None):
         self.run_id = uuid.uuid4().hex
         self.path = root / self.run_id
         self.path.mkdir(parents=True, exist_ok=False)
@@ -77,7 +77,7 @@ class RunStore:
         self.manifest = {"schema_version": "0.2", "run_id": self.run_id,
                          "kind": "METADATA_SEARCH", "status": "RUNNING",
                          "started_at": datetime.now(timezone.utc).isoformat(),
-                         "code_sha256": code_hash(), "python": platform.python_version(),
+                         "code_sha256": source_hash or code_hash(), "python": platform.python_version(),
                          "request_sha256": sha256(json.dumps(request, sort_keys=True).encode()),
                          "versions": {p: importlib.metadata.version(p) for p in
                                       ("httpx", "pydantic", "shapely", "pyproj")},
@@ -95,7 +95,7 @@ class RunStore:
         atomic_json(self.path / "manifest.json", self.manifest)
 
     def finish(self, result: dict) -> dict:
-        result["provenance"] = {"run_id": self.run_id, "mode": "LIVE_CATALOGUE_REQUEST",
+        result["provenance"] = {**result.get("provenance", {}), "run_id": self.run_id, "mode": "LIVE_CATALOGUE_REQUEST",
                                 "code_sha256": self.manifest["code_sha256"],
                                 "response_count": len(self.responses)}
         atomic_json(self.path / "result.json", result)

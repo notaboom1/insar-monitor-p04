@@ -31,3 +31,6 @@
 .guidance-panel[hidden]{display:none!important}
 
 .job-decisions{font-size:10px;color:var(--muted)}.job-decisions summary{cursor:pointer}.job-decisions pre{max-height:180px;overflow:auto;padding:8px;border:1px solid var(--border);border-radius:5px;background:#0b1117;font-size:9px;white-space:pre-wrap;overflow-wrap:anywhere}
+.app-shell #asf-stack-assembly-panel:not([data-ready="true"]){display:none!important}
+#asf-stack-picker-label[hidden],#asf-open-stack[hidden],#asf-return-to-search[hidden],#asf-stack-runtime[hidden]{display:none!important}
+#asf-catalogue-details[hidden]{display:none!important}

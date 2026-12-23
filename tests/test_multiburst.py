@@ -107,6 +107,18 @@ def two_epoch_two_burst_plan():
     return rehash(value)
 
 
+def test_prepare_preserves_distinct_full_id_prefix_and_platform_orbit():
+    value=two_burst_plan()
+    stack=value["stacks"][0]
+    stack["required_full_burst_ids"]=[item.replace("045_", "036_", 1)
+                                      for item in stack["required_full_burst_ids"]]
+    for product in value["burst_products"]:
+        product["full_burst_id"]=product["full_burst_id"].replace("045_", "036_", 1)
+    request=prepare_multiburst_request(rehash(value), 0, 0, "work/test-multiburst-safe")
+    assert request.relative_orbit==45
+    assert len(request.granule_ids)==2
+
+
 def test_prepare_explicit_complete_epoch_without_running_download():
     output_dir = "work/test-multiburst-safe"
     request = prepare_multiburst_request(two_burst_plan(), 0, 0, output_dir)

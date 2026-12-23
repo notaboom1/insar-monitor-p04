@@ -2,13 +2,16 @@
 from __future__ import annotations
 
 import ctypes
+import base64
+import json
 import os
 import re
 import threading
 from ctypes import wintypes
 
 
-_TARGETS = {"earthdata": "SARVEX/InSAR Desktop/Earthdata"}
+_TARGETS = {"earthdata": "SARVEX/InSAR Desktop/Earthdata",
+            "earthdata_login": "SARVEX/InSAR Desktop/Earthdata Login"}
 _TOKEN = re.compile(r"^[^\x00\r\n\t ]{12,4096}$")
 _CRED_TYPE_GENERIC = 1
 _CRED_PERSIST_LOCAL_MACHINE = 2
@@ -99,6 +102,29 @@ def validate_secret(value: str) -> str:
     if not isinstance(value, str) or not _TOKEN.fullmatch(value):
         raise ValueError("Credential must be 12–4096 non-whitespace characters")
     return value
+
+
+def encode_earthdata_login(username: str, password: str) -> str:
+    """Package credentials for the existing session or OS-protected vault."""
+    if (not isinstance(username, str) or not isinstance(password, str)
+            or not 1 <= len(username) <= 256 or not 1 <= len(password) <= 1024
+            or any(ord(c) < 32 or ord(c) == 127 for c in username + password)
+            or any(c.isspace() for c in username)):
+        raise ValueError("Invalid Earthdata Login username or password")
+    raw = json.dumps([username, password], ensure_ascii=True).encode("ascii")
+    encoded = base64.b64encode(raw).decode("ascii")
+    if len(encoded) > 4096:
+        raise ValueError("Earthdata Login credentials are too long")
+    return encoded
+
+
+def decode_earthdata_login(value: str) -> tuple[str, str]:
+    try:
+        username, password = json.loads(base64.b64decode(value, validate=True))
+        encode_earthdata_login(username, password)
+        return username, password
+    except (ValueError, TypeError, UnicodeError):
+        raise ValueError("Stored Earthdata Login credentials are invalid") from None
 
 
 class CredentialVault:

@@ -306,7 +306,7 @@ def prepare_multiburst_request(
             or granule_match["burst"] != full_match["burst"]
             or granule_match["swath"] != scene.subswath
             or granule_match["pol"] != scene.polarization
-            or int(full_match["orbit"]) != scene.relative_orbit
+            or not 1 <= int(full_match["orbit"]) <= 175
             or full_match["swath"] != scene.subswath
         ):
             raise MultiBurstPlanError("ASF burst granule/fullBurstID fields disagree")

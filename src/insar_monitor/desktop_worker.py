@@ -68,6 +68,17 @@ def main(argv=None):
     def cancelled():
         return parent_lost.is_set() or (directory / "cancel.request").exists()
 
+    last_transfer_update = [0.0]
+
+    def transfer_progress(done, total):
+        now = time.monotonic()
+        if done == 0 or done == total or now - last_transfer_update[0] >= 0.5:
+            if cancelled():
+                raise InterruptedError("Завантаження скасовано")
+            last_transfer_update[0] = now
+            progress({"stage": "ASF_TRANSFER_BYTES", "workflow_step": "transfer",
+                      "completed_bytes": done, "total_bytes": total})
+
     def progress(event):
         if not isinstance(event, dict):
             raise ValueError("Progress event must be a JSON object")
@@ -162,6 +173,33 @@ def main(argv=None):
             print(f"ASF stack report {descriptor['report_sha256']} persisted; scientific readiness NOT_VALIDATED",
                   flush=True)
             return 0
+        if kind == "asf_safe":
+            from .asf_cart import SafeArchiveSettings, download_safe, safe_url
+            parent = specification.get("parent_slc_id")
+            if (specification.get("schema_version") != "insar-desktop-asf-safe-job/1"
+                    or specification.get("confirm_download") is not True
+                    or specification.get("source_url") != safe_url(parent)):
+                raise ValueError("Invalid confirmed ASF SAFE request")
+            settings = SafeArchiveSettings.model_validate(specification.get("settings"))
+            output_root = directory / "output"
+            output_root.mkdir(mode=0o700, exist_ok=True)
+            threading.Thread(target=watch_parent, name="desktop-parent-watch", daemon=True).start()
+            if cancelled():
+                raise InterruptedError("SAFE download cancelled before transfer")
+            progress({"stage": "ASF_SAFE_DOWNLOAD", "workflow_step": "transfer", "fraction": None})
+            report = download_safe(parent, output_root / "safe-download", settings, cancelled, transfer_progress)
+            if cancelled():
+                raise InterruptedError("SAFE download cancelled before publication")
+            report_path = output_root / "asf-safe-report.json"
+            atomic_json(report_path, report)
+            descriptor = {"filename": report_path.name, "report_sha256": hashlib.sha256(report_path.read_bytes()).hexdigest(),
+                          "parent_slc_id": parent, "status": report["status"]}
+            result = {"schema_version": "insar-native-job-result/1", "state": "COMPLETED",
+                      "kind": "asf_safe", "scientific_readiness": "NOT_VALIDATED",
+                      "scientific_acceptance": False, "products": [], "asf_safe_report": descriptor}
+            atomic_json(output_root / "job.json", result)
+            atomic_json(directory / "result.json", result)
+            return 0
         if kind == "asf_burst":
             if (specification.get("schema_version") != "insar-desktop-asf-burst-job/1"
                     or specification.get("confirm_download") is not True
@@ -184,9 +222,14 @@ def main(argv=None):
             progress({"stage": "ASF_SINGLE_BURST_DOWNLOAD_AND_SAFE_VALIDATION", "fraction": None,
                       "workflow_step": "transfer",
                       "scope": "ONE_BURST_ONLY_NOT_COMPLETE_EPOCH_OR_STACK"})
-            report = download_burst(
-                specification["plan"], specification["stack_index"], specification["epoch_index"],
-                specification["burst_index"], output_root / "burst-download", settings=settings)
+            from .transfer import BurstDownloader
+            downloader = BurstDownloader(settings, progress=transfer_progress, cancelled=cancelled)
+            try:
+                report = download_burst(
+                    specification["plan"], specification["stack_index"], specification["epoch_index"],
+                    specification["burst_index"], output_root / "burst-download", settings=settings, downloader=downloader)
+            finally:
+                downloader.close()
             if cancelled():
                 raise InterruptedError("ASF burst download cancelled before completion publication")
             progress({"stage": "WORKFLOW_STEP", "workflow_step": "publish"})
@@ -202,6 +245,53 @@ def main(argv=None):
             atomic_json(directory / "result.json", result)
             print(f"ASF one-burst report {descriptor['report_sha256']} persisted; not an InSAR product",
                   flush=True)
+            return 0
+        if kind == "asf_unpack":
+            from .project_sar_inputs import parent_info, unpack_archive, owned_path
+            parent = specification.get("parent_slc_id")
+            parent_info(parent)
+            source_id = specification.get("source_job_id")
+            if (specification.get("schema_version") != "insar-desktop-asf-unpack/1"
+                    or not isinstance(source_id, str) or not re.fullmatch(r"[0-9a-f]{32}", source_id)
+                    or not re.fullmatch(r"[0-9a-f]{64}", specification.get("archive_sha256", ""))):
+                raise ValueError("Invalid local SAFE unpack request")
+            source = directory.parent / source_id / "output"
+            archive = owned_path(source, source / "safe-download" / (parent + ".zip"), ".ZIP")
+            output = directory / "output"
+            output.mkdir(mode=0o700, exist_ok=True)
+            threading.Thread(target=watch_parent, name="desktop-parent-watch", daemon=True).start()
+            progress({"stage": "ASF_SAFE_UNPACK", "workflow_step": "transfer", "fraction": None})
+            report = unpack_archive(archive, parent, specification["archive_sha256"], output, cancelled, progress)
+            if cancelled():
+                raise InterruptedError("SAFE preparation cancelled")
+            progress({"stage": "WORKFLOW_STEP", "workflow_step": "publish"})
+            report_path = output / "asf-unpack-report.json"
+            atomic_json(report_path, report)
+            descriptor = {"filename": report_path.name, "report_sha256": hashlib.sha256(report_path.read_bytes()).hexdigest()}
+            result = {"schema_version": "insar-native-job-result/1", "state": "COMPLETED", "kind": "asf_unpack",
+                "scientific_readiness": "NOT_VALIDATED", "scientific_acceptance": False, "products": [],
+                "asf_unpack_report": descriptor}
+            atomic_json(output / "job.json", result)
+            atomic_json(directory / "result.json", result)
+            return 0
+        if kind == "ps_dem":
+            from .desktop_dem import run_dem
+            # Load numerical extensions before the Windows stdin watchdog.
+            import rasterio as _rasterio
+            import scipy as _scipy
+            from sarvex_ps_dem import build_dem_from_ps as _build_dem
+            threading.Thread(target=watch_parent, name="desktop-parent-watch", daemon=True).start()
+            progress({"stage": "PS_DEM", "workflow_step": "build_dem"})
+            descriptor = run_dem(directory, specification, progress, cancelled)
+            if cancelled():
+                raise InterruptedError("DEM cancelled before publication")
+            progress({"stage": "WORKFLOW_STEP", "workflow_step": "publish"})
+            result = {"schema_version": "insar-native-job-result/1", "state": "COMPLETED",
+                "kind": "ps_dem", "scientific_readiness": "NOT_VALIDATED",
+                "scientific_acceptance": False, "products": [], "dem_report": descriptor}
+            atomic_json(directory / "output" / "job.json", result)
+            atomic_json(directory / "result.json", result)
+            print("PS DEM report persisted", flush=True)
             return 0
         if kind == "comparison":
             print("Building hash-bound product descriptors", flush=True)
@@ -245,12 +335,12 @@ def main(argv=None):
             from .processing.native_sbas_workflow import run_native_sbas as _run_native_sbas
         elif kind == "ps":
             from psinsar.pipeline import run as _run_ps_pipeline
-        elif kind in ("safe_sbas", "safe_ps", "scene_sbas", "scene_ps"):
+        elif kind in ("safe_sbas", "safe_ps", "scene_sbas", "scene_ps", "safe_coreg"):
             from isce2_s1.pipeline import PairConfig as _PairConfig
             from isce2_s1.stack import process_stack as _process_stack
             if kind in ("safe_sbas", "scene_sbas"):
                 from .processing.native_sbas_workflow import run_native_sbas as _run_native_sbas
-            else:
+            elif kind != "safe_coreg":
                 from psinsar.pipeline import run as _run_ps_pipeline
         print("Native processing pipeline loaded", flush=True)
         print("Native job request loaded", flush=True)
@@ -258,7 +348,18 @@ def main(argv=None):
         if cancelled():
             raise InterruptedError("Processing cancelled before launch")
         print("Native processing started", flush=True)
-        if specification.get("auto_fetch_precise_orbits") is True:
+        checkpoint = None
+        if "coreg_source" in specification:
+            from .desktop_preparation import approved_source
+            checkpoint, original, parent_job = approved_source(directory.parent, specification, record.get("project_id"))
+            if specification.pop("auto_fetch_precise_orbits", False):
+                from .automatic_inputs import verify_auto_orbit_manifest
+                verified = verify_auto_orbit_manifest(original, checkpoint.parent.parent / "auxiliary" / "poeorb-manifest.json",
+                    expected_sha256=parent_job["completion"]["automatic_inputs"]["manifest_sha256"])
+                for entry in verified["manifest"]["entries"]:
+                    specification["acquisitions"][entry["acquisition_index"]]["orbit"] = entry["eof_path"]
+                progress({"stage":"WORKFLOW_STEP","workflow_reused":["orbits"]})
+        elif specification.get("auto_fetch_precise_orbits") is True:
             from .automatic_inputs import prepare_native_job_inputs
             print("Resolving explicitly requested ESA POEORB inputs", flush=True)
             progress({"stage": "WORKFLOW_STEP", "workflow_step": "orbits"})
@@ -267,7 +368,7 @@ def main(argv=None):
                 progress=progress, cancelled=cancelled)
             print("POEORB manifest " + orbit_manifest["manifest_sha256"] + " verified", flush=True)
         result = run_native_job(specification, directory / "output", progress=progress,
-                                cancel=cancelled, resume=args.resume)
+                                cancel=cancelled, resume=args.resume, coreg_checkpoint=checkpoint)
         if result.get("state") != "COMPLETED":
             raise RuntimeError("Pipeline did not return a completed receipt")
         print("Native processing completed", flush=True)
