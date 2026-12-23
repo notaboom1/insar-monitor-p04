@@ -1062,7 +1062,7 @@ class LocalJobQueue:
             return record
 
     def submit_asf_safe(self, parent, size=None, *, project_id=None):
-        from .asf_cart import SafeArchiveSettings, safe_url, safe_archive_bound
+        from .asf_cart import SafeArchiveSettings, safe_url, safe_archive_bound, safe_additional_bytes
         from .transfer import check_disk
         url = safe_url(parent)
         if project_id is not None and (not isinstance(project_id, str) or not re.fullmatch(r"[0-9a-f]{32}", project_id)):
@@ -1071,7 +1071,8 @@ class LocalJobQueue:
         if size is not None and (type(size) is not int or size <= 0 or size > settings.max_archive_bytes):
             raise ValueError("SAFE exceeds the configured archive limit")
         settings = settings.model_copy(update={"max_archive_bytes": safe_archive_bound(size)})
-        disk = check_disk(settings.cache_dir, settings.max_archive_bytes, settings.reserve_free_bytes)
+        disk = check_disk(self.root, safe_additional_bytes(settings, parent, size, self.root),
+                          settings.reserve_free_bytes)
         spec = {"schema_version": "insar-desktop-asf-safe-job/1", "kind": "asf_safe",
                 "parent_slc_id": parent, "source_url": url, "confirm_download": True,
                 "settings": settings.model_dump(mode="json")}

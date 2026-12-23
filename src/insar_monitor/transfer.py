@@ -283,7 +283,13 @@ def check_disk(path: Path, required: int, reserve: int) -> dict:
     result = {'free_bytes': free, 'required_additional_bytes': required,
               'reserve_free_bytes': reserve, 'sufficient': free >= required + reserve}
     if not result['sufficient']:
-        raise DownloadError('Insufficient free disk space for configured allocation bounds')
+        raise DownloadError(
+            f'Недостатньо місця на диску ({parent.anchor or parent}): '
+            f'вільно {free / 1024**3:.2f} GiB, потрібно '
+            f'{(required + reserve) / 1024**3:.2f} GiB '
+            f'(з них резерв {reserve / 1024**3:.2f} GiB). '
+            'Звільніть місце або змініть папку даних SARVEX на інший диск.'
+        )
     return result
 
 

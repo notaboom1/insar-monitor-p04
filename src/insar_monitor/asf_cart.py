@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import os
+import hashlib
+import json
 import re
 import threading
 import time
@@ -167,6 +169,44 @@ def safe_archive_bound(size):
     if type(size) is not int or not 0 < size <= cap:
         raise ValueError("Некоректний розмір SAFE.")
     return min(cap, max(1024, size + max(64 * 1024**2, size // 20)))
+
+
+def cached_safe_bytes(settings, parent):
+    """Estimate reuse only for a completed cache entry; fetch rechecks its SHA-256."""
+    url, filename = safe_url(parent), parent + ".zip"
+    key = hashlib.sha256((url + "\0" + filename).encode()).hexdigest()
+    root = settings.cache_dir.resolve() / key
+    archive, receipt = root / "asset.zip", root / "receipt.json"
+    try:
+        if root.is_symlink() or archive.is_symlink() or receipt.is_symlink():
+            return None
+        if receipt.stat().st_size > 1024**2:
+            return None
+        data = json.loads(receipt.read_text(encoding="utf-8"))
+        size = archive.stat().st_size
+        if (archive.is_file() and data.get("source_url") == url
+                and data.get("filename") == filename
+                and data.get("status") == "ARCHIVE_COMPLETE_UNVALIDATED"
+                and data.get("bytes") == size and 0 < size <= settings.max_archive_bytes
+                and re.fullmatch(r"[0-9a-f]{64}", str(data.get("sha256", "")))):
+            return size
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    return None
+
+
+def safe_additional_bytes(settings, parent, size, output):
+    """Account for same-volume cache reuse; otherwise reserve a full archive."""
+    cached = cached_safe_bytes(settings, parent)
+    if cached is None:
+        return safe_archive_bound(size)
+    destination = Path(output).resolve()
+    while not destination.exists():
+        destination = destination.parent
+    try:
+        return 0 if os.stat(destination).st_dev == os.stat(settings.cache_dir).st_dev else cached
+    except OSError:
+        return cached
 
 
 class SafeArchiveDownloader(BurstDownloader):

@@ -730,7 +730,7 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
 
     @app.post("/api/asf-cart/prepare")
     def prepare_asf_cart(body: dict):
-        from .asf_cart import SafeArchiveSettings, resolve_cart, safe_archive_bound
+        from .asf_cart import SafeArchiveSettings, resolve_cart, safe_additional_bytes
         from .download_config import load_download_settings
         from .http_source import CatalogueUnavailable
         from .ingestion import preflight_burst
@@ -760,7 +760,8 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                 else:
                     unknown += 1
                     estimate += cap
-                allocation += safe_archive_bound(size) if item["kind"] == "SAFE" else (size or cap)
+                allocation += (safe_additional_bytes(safe_settings, item["id"], size, queue.root)
+                               if item["kind"] == "SAFE" else (size or cap))
             disk = check_disk(queue.root, allocation, max(burst_settings.reserve_free_bytes, safe_settings.reserve_free_bytes))
             token = cart_store.put(items)
             return {"token": token, "items": [{k: v for k, v in item.items() if k in ("kind", "id", "date", "bytes", "direction", "platform", "relative_orbit",
