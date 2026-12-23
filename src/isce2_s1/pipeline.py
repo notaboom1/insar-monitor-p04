@@ -32,6 +32,7 @@ from .runtime import (Deadline, assert_inputs_unchanged, check_cancelled,
 from .safe import read_burst, read_safe
 from .unwrap import unwrap_phase
 from .acceptance import engine_fingerprint, prepare_qualification, finalize_qualification
+from .storage import deduplicate_artifacts
 from .esd_prior import normalize_esd_prior, prior_for_pair, validate_esd_prior_scope
 
 
@@ -653,6 +654,7 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
         emit({'stage':'output_fingerprints'})
         record['artifacts']={p.relative_to(root).as_posix():{'sha256':sha256_file(p,cancelled=deadline),'bytes':p.stat().st_size}
                              for p in sorted(root.rglob('*.npy'))}
+        record['storage']=deduplicate_artifacts(root,record['artifacts'],cancelled=deadline)
         record['status']='COMPLETED'
         record['elapsed_seconds']=time.monotonic()-started
         record['manifest_path']=str(root/'manifest.json')

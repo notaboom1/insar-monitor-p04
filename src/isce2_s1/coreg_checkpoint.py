@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from .errors import ProcessingError
-from .runtime import check_cancelled
+from .storage import import_verified
 
 
 def geometry_config(pair):
@@ -70,8 +70,8 @@ def import_preparation(directory, link, target, record, roi, cancelled):
         raise ProcessingError(
             "COREG_SOURCE_MISMATCH", "Incomplete set of registered dates"
         )
-    # Copy only recorded measurements and per-pair receipts. A later analysis may
-    # rebuild a look grid or an ROI mask without mutating the reviewed preparation.
+    # Reuse immutable measurements and copy receipts. ROI masks are rebuilt locally.
+    reuse = {"hardlink_files": 0, "copied_files": 0, "logical_bytes_shared": 0}
     for name, expected in doc["artifacts"].items():
         rel = Path(name)
         if rel.is_absolute() or rel.drive or ".." in rel.parts or not rel.parts:
@@ -96,14 +96,11 @@ def import_preparation(directory, link, target, record, roi, cancelled):
             raise ProcessingError("COREG_SOURCE_CHANGED", f"Missing or altered {name}")
         destination = target / rel
         destination.parent.mkdir(parents=True, exist_ok=True)
-        digest = hashlib.sha256()
-        with source.open("rb") as reader, destination.open("xb") as writer:
-            while block := reader.read(4 * 1024**2):
-                check_cancelled(cancelled)
-                digest.update(block)
-                writer.write(block)
-        if digest.hexdigest() != expected["sha256"]:
-            raise ProcessingError(
-                "COREG_SOURCE_CHANGED", f"Checksum mismatch for {name}"
-            )
+        method = import_verified(source, destination, expected, cancelled=cancelled)
+        if method == "hardlink":
+            reuse["hardlink_files"] += 1
+            reuse["logical_bytes_shared"] += expected["bytes"]
+        else:
+            reuse["copied_files"] += 1
+    record["coreg_storage"] = reuse
     return doc

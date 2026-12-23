@@ -24,6 +24,7 @@ from .pipeline import (GEOMETRY_KEYS, VISIBILITY_KEYS, PairConfig, _dem_identity
                        load_mmap, prepare_swath, process_pair, processing_capabilities,
                        _product_disk_bytes, _unwrap_work_disk_bytes)
 from .acceptance import engine_fingerprint, prepare_qualification, finalize_qualification
+from .storage import deduplicate_artifacts
 from .esd_prior import (esd_prior_sha256, prior_for_pair, subset_esd_prior,
                         validate_esd_prior_scope)
 from .temporal import build_closure_products
@@ -646,6 +647,7 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
         record['artifacts']={p.relative_to(root).as_posix():{'sha256':sha256_file(p,cancelled=deadline),'bytes':p.stat().st_size}
                              for p in sorted(root.rglob('*')) if p.is_file() and p != root/'manifest.json'
                              and p.suffix in {'.npy','.h5','.json'}}
+        record['storage']=deduplicate_artifacts(root,record['artifacts'],cancelled=deadline)
         record['status']='COMPLETED'
         record['elapsed_seconds']=time.monotonic()-started
         record['manifest_path']=str(root/'manifest.json')
