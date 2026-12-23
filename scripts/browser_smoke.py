@@ -212,7 +212,10 @@ try:
                     after_width=search_side.bounding_box()['width']
                     assert after_width<before_width-35,(before_width,after_width)
                     assert abs(int(splitter.get_attribute('aria-valuenow'))-round(after_width))<=2
-                    page.wait_for_timeout(180)
+                    page.wait_for_function("""width => {
+                      const key=Object.keys(localStorage).find(item=>item.startsWith('sarvex-workspace-v1:'));
+                      return key && Math.abs(JSON.parse(localStorage.getItem(key)).search-Math.round(width))<=2;
+                    }""",arg=after_width)
                     saved_layout=page.evaluate("""() => {
                       const key=Object.keys(localStorage).find(item=>item.startsWith('sarvex-workspace-v1:'));
                       return key ? JSON.parse(localStorage.getItem(key)) : null;
