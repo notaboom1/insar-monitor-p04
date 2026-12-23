@@ -227,7 +227,7 @@ def test_request_and_transfer_budget(tmp_path):
 def test_disk_preflight_before_auth_or_transfer(tmp_path,monkeypatch):
     from types import SimpleNamespace
     monkeypatch.setattr('insar_monitor.transfer.shutil.disk_usage',lambda p:SimpleNamespace(free=1))
-    with pytest.raises(DownloadError,match='disk'):
+    with pytest.raises(DownloadError,match='Недостатньо місця'):
         downloader(tmp_path,lambda r:pytest.fail('No network after failed disk check')).fetch(URL,GRANULE+'.zip')
 
 
