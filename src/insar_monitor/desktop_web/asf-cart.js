@@ -24,7 +24,8 @@
     date:e.date||e.acquired_at,bytes:e.bytes??e.size_bytes});
   const stateOf=e=>jobs.get(e.job_id)?.state||e.job_state||'';
   const available=e=>!e.job_id;
-  const selectedEntries=()=>entries.filter(e=>available(e)&&selected.has(identity(e)));
+  const downloadable=e=>available(e)||stateOf(e)==='COMPLETED';
+  const selectedEntries=()=>entries.filter(e=>downloadable(e)&&selected.has(identity(e)));
   const retryable=()=>[...new Set(entries.filter(e=>e.job_id&&stateOf(e)==='FAILED'&&jobs.get(e.job_id)?.resume_available).map(e=>e.job_id))];
   function formatBytes(bytes){
     if(!Number.isFinite(bytes)||bytes<0)return '—';
@@ -155,15 +156,21 @@
     const state=stateOf(e);
     const line=element('div','asf-cart-row '+directionClass(m)+(e.job_id?' state-'+state.toLowerCase():''));line.dataset.key=identity(e);
     const check=element('input');check.type='checkbox';check.checked=selected.has(identity(e));
-    check.disabled=busy||!available(e);check.setAttribute('aria-label',tr('Вибрати ','Select ')+id);
+    check.disabled=busy||!downloadable(e);check.setAttribute('aria-label',tr('Вибрати ','Select ')+id);
     check.onchange=()=>{check.checked?selected.add(identity(e)):selected.delete(identity(e));reset();save();render();};
     const body=element('div','asf-cart-file');
     const kind=e.kind==='BURST'?tr('Бурст','Burst'):tr('Повний SAFE','Full SAFE');
     const badge=element('span','asf-cart-badge', [kind,m.direction,m.relative_orbit!=null?'R'+String(m.relative_orbit).padStart(3,'0'):null]
       .filter(Boolean).join(' · '));
     const name=element('strong','asf-cart-name',id);
-    if(state==='COMPLETED')name.prepend(element('span','asf-complete-mark','✓ '));
     body.append(badge,name,element('span','asf-cart-parameters',description(m)));
+    if(state==='COMPLETED'){
+      const missing=jobs.get(e.job_id)?.download_present===false;
+      body.append(element('span','asf-complete-badge'+(missing?' missing':''),missing?
+        tr('Файл відсутній · можна завантажити знову','File missing · download again'):
+        tr('✓  Завантажено','✓  Downloaded')));
+      if(missing)line.classList.add('state-missing');
+    }
     if(e.job_id&&state!=='COMPLETED'){
       body.append(progressView(e));
       const path=jobs.get(e.job_id)?.output_directory;
@@ -195,6 +202,8 @@
     if(e.job_id&&!discarding&&['CANCELLED','INTERRUPTED','FAILED'].includes(state)&&jobs.get(e.job_id)?.resume_available)
       actions.append(iconButton('play',state==='FAILED'?tr('Повторити','Retry'):tr('Продовжити','Resume'),()=>jobAction(e,'resume')));
     if(available(e))actions.append(iconButton('download',tr('Завантажити','Download'),()=>prepare([e])));
+    if(state==='COMPLETED'&&!discarding)
+      actions.append(iconButton('download',tr('Завантажити повторно','Download again'),()=>prepare([e])));
     const remove=iconButton('trash',e.job_id?tr('Видалити незавершене або прибрати готове','Delete unfinished or remove completed'):tr('Прибрати','Remove'),()=>{
       if(e.job_id){discardJob(e.job_id);return;}
       entries=entries.filter(x=>x!==e);selected.delete(identity(e));reset();save();render();
@@ -205,6 +214,7 @@
     if(discardNote)body.append(element('span','fine',discardNote));
     const left=element('div','asf-cart-file-tools');
     if(e.job_id){
+      if(downloadable(e))left.append(check);
       left.append(button(tr('У папці','Folder'),()=>jobAction(e,'open-folder'),'secondary'));
     }else left.append(check);
     line.append(left,body,actions);return line;
@@ -217,7 +227,7 @@
       tr('Вибрані','Selected')+': '+sizeLabel(selectedEntries());
     const list=el('asf-cart-list');
     list.replaceChildren(...(entries.length?entries.map(row):[element('p','fine',tr('Кошик порожній. Позначте знімки в каталозі й додайте їх.','The cart is empty. Select scenes in the catalogue.'))]));
-    const pending=entries.filter(available);
+    const pending=entries.filter(downloadable);
     el('asf-cart-select-all').disabled=busy||!pending.length;
     el('asf-cart-select-all').textContent=selectedEntries().length===pending.length&&pending.length?
       tr('Зняти позначки','Deselect all'):tr('Позначити всі','Select all');
@@ -238,7 +248,7 @@
       }
       if(Array.isArray(saved?.entries))entries=saved.entries.filter(e=>e&&['BURST','SAFE','PARENT_SAFE'].includes(e.kind)&&typeof e.id==='string').slice(0,200);
     }catch{}
-    const availableIds=entries.filter(available).map(identity);
+    const availableIds=entries.filter(downloadable).map(identity);
     selected=new Set(Array.isArray(saved?.selected)?saved.selected.filter(id=>availableIds.includes(id)):availableIds);
     if(legacy){const project=scope;setTimeout(()=>{if(scope===project)save();},0);}
     render();
@@ -261,7 +271,7 @@
     const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
   }});
   el('asf-cart-select-all').onclick=()=>{
-    selected=selectedEntries().length===entries.filter(available).length?new Set():new Set(entries.filter(available).map(identity));
+    selected=selectedEntries().length===entries.filter(downloadable).length?new Set():new Set(entries.filter(downloadable).map(identity));
     reset();save();render();
   };
   el('asf-cart-clear').onclick=async()=>{
@@ -291,6 +301,7 @@
     return data;
   }
   async function prepare(list){
+    list=list.filter(downloadable);
     if(busy||!list.length)return;
     reset();selected=new Set(list.map(identity));save();const version=generation;busy=true;render();
     tell(tr('Перевіряємо метадані ASF і місце на диску…','Checking ASF metadata and disk space…'));
@@ -351,6 +362,7 @@
     const incoming=new Map((items||[]).map(j=>[j.id,j]));
     for(const id of pendingActions)if(jobs.has(id))incoming.set(id,jobs.get(id));
     const availabilityChanged=entries.some(e=>e.job_id&&Boolean(jobs.get(e.job_id)?.resume_available)!==Boolean(incoming.get(e.job_id)?.resume_available));
+    const presenceChanged=entries.some(e=>e.job_id&&jobs.get(e.job_id)?.download_present!==incoming.get(e.job_id)?.download_present);
     const discardChanged=entries.some(e=>e.job_id&&jobs.get(e.job_id)?.discard_state!==incoming.get(e.job_id)?.discard_state);
     jobs=incoming;
     let changed=false;
@@ -366,7 +378,7 @@
         e.job_state=state;e.pause_requested=paused;changed=true;
       }
     }
-    if(changed||availabilityChanged||discardChanged){if(changed)save();if(dialog.open)render();}
+    if(changed||availabilityChanged||discardChanged||presenceChanged){if(changed)save();if(dialog.open)render();}
     else if(dialog.open)for(const line of el('asf-cart-list').querySelectorAll('[data-key]')){
       const e=entries.find(x=>identity(x)===line.dataset.key);
       if(e?.job_id){const box=line.querySelector('.asf-cart-progress');if(box)updateProgress(box,e);}

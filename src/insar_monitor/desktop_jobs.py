@@ -1329,10 +1329,16 @@ class LocalJobQueue:
                     pass
             if record["state"] == "COMPLETED":
                 completion = record.get("completion", {})
+                receipt = Path(record["output_directory"]) / "job.json"
+                missing_asf_receipt = record.get("kind") in {"asf_safe", "asf_burst"} and not receipt.exists()
                 if (sha256_file(directory / "result.json") != completion.get("result_sha256")
-                        or sha256_file(directory / "output" / "job.json") != completion.get("pipeline_receipt_sha256")):
+                        or (not missing_asf_receipt and sha256_file(receipt) != completion.get("pipeline_receipt_sha256"))):
                     raise ValueError("Completed result inventory has changed")
                 record["result"] = read_json(directory / "result.json")
+                if record.get("kind") in {"asf_safe", "asf_burst"}:
+                    from .asf_storage import asf_download_present
+                    record["download_present"] = not missing_asf_receipt and asf_download_present(
+                        Path(record["output_directory"]), record["kind"], record["result"])
             workflow = (record.get("progress") or {}).get("workflow")
             if not workflow:
                 try:

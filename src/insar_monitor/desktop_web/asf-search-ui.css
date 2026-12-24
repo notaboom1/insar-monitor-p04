@@ -142,8 +142,12 @@
 
 
 /* Download state remains visible in the original cart position. */
-.asf-cart-dialog .asf-cart-row.state-completed{opacity:.68;background:var(--surface)}
-.asf-complete-mark{color:#65c99a;font-weight:800}
+.asf-cart-dialog .asf-cart-row.state-completed{background:color-mix(in srgb,#34b87b 5%,var(--surface))}
+.asf-complete-badge{justify-self:start;display:inline-flex;align-items:center;gap:4px;
+  padding:3px 9px;border:1px solid #42c88a;border-radius:5px;background:#154b36;
+  color:#a3f4c5;font-size:12px;font-weight:750;line-height:1.4}
+.asf-complete-badge.missing{background:#4a262a;border-color:#ef6666;color:#ffb0b0}
+.asf-cart-dialog .asf-cart-row.state-missing{border-right-color:#ef6666}
 .asf-cart-dialog .asf-cart-row.state-failed{border-color:#ef6666;border-left-color:#ef6666;background:color-mix(in srgb,#d43d4b 13%,var(--surface))}
 .asf-cart-row.state-failed .asf-progress-label,.asf-cart-row.state-failed .asf-cart-name{color:#ff8585}
 .asf-cart-row.state-failed .asf-progress-fill{background:#e65656}
