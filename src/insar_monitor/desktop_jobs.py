@@ -781,6 +781,7 @@ class LocalJobQueue:
         self._owner = self
         self._queue_scan_at = 0.0
         self._queued_cache = []
+        self._discard_pending = set()
         # Extra lanes run only ASF transfers. Other processing remains exclusive.
         self._download_lanes = []
         if not _download_lane:
@@ -810,6 +811,7 @@ class LocalJobQueue:
             self._lease = FileLease(self.root / "queue.lock").acquire()
             try:
                 self._orphans.clear()
+                self._discard_pending.clear()
                 self._fatal = None
                 for directory in self.root.iterdir():
                     if directory.is_symlink() or not directory.is_dir() or not re.fullmatch(r"[0-9a-f]{32}", directory.name):
@@ -818,6 +820,8 @@ class LocalJobQueue:
                         item = self._record(directory.name)
                     except (OSError, ValueError, KeyError, TypeError):
                         continue
+                    if item.get("discard_state") == "PENDING":
+                        self._discard_pending.add(directory.name)
                     if item["state"] in ("RUNNING", "CANCELLING"):
                         request_cancel(directory)
                         busy = worker_lease_busy(directory)
@@ -851,10 +855,11 @@ class LocalJobQueue:
                 raise
 
     def _directory(self, job_id):
+        from .path_safety import is_junction
         if not isinstance(job_id, str) or not re.fullmatch(r"[0-9a-f]{32}", job_id):
             raise KeyError("Unknown job")
         directory = self.root / job_id
-        if directory.is_symlink() or not directory.is_dir():
+        if directory.is_symlink() or is_junction(directory) or not directory.is_dir():
             raise KeyError("Unknown job")
         return directory
 
@@ -1263,6 +1268,7 @@ class LocalJobQueue:
             directory, record = self._directory(job_id), self._record(job_id)
             record["output_directory"] = str(directory / "output")
             record["resume_available"] = (record["state"] in {"FAILED", "CANCELLED", "INTERRUPTED"}
+                and record.get("discard_state") not in {"PENDING", "DONE", "FAILED"}
                 and (record.get("error") or {}).get("code") != "RESUME_RESTART_REQUIRED")
             if record.get("kind") in {"ps_dem", "asf_unpack"}:
                 record["resume_available"] = False
@@ -1363,6 +1369,80 @@ class LocalJobQueue:
             atomic_json(directory / "job.json", record)
             return self.get(job_id)
 
+    def discard_asf(self, job_id):
+        """Cancel an unfinished cart download and durably request partial cleanup."""
+        with self._mutex:
+            self._require_running()
+            directory, record = self._directory(job_id), self._record(job_id)
+            if record.get("kind") not in {"asf_burst", "asf_safe"}:
+                raise ValueError("Видалення доступне лише для завантажень ASF.")
+            if record["state"] == "COMPLETED" or record.get("discard_state") == "DONE":
+                return self.get(job_id)
+            if record["state"] not in TERMINAL:
+                self.cancel(job_id)
+                record = self._record(job_id)
+            record.pop("resume_after_pause", None)
+            record.pop("pause_requested", None)
+            record.pop("discard_note", None)
+            record["discard_state"] = "PENDING"
+            atomic_json(directory / "job.json", record)
+            self._discard_pending.add(job_id)
+            self._wake.set()
+            return self.get(job_id)
+
+    def _finish_asf_discards(self):
+        from .asf_discard import asset_identity, discard_partial
+        from .transfer import DownloadError
+        if not self._discard_pending:
+            return
+        protected = set()
+        for other in self.root.iterdir():
+            if not re.fullmatch(r"[0-9a-f]{32}", other.name) or other.is_symlink():
+                continue
+            try:
+                candidate = self._record(other.name)
+                if (candidate.get("kind") not in {"asf_burst", "asf_safe"}
+                        or candidate.get("discard_state") in {"PENDING", "DONE"}
+                        or not (candidate["state"] in {"QUEUED", "RUNNING", "CANCELLING"}
+                                or candidate.get("pause_requested"))):
+                    continue
+                cache, _ = asset_identity(candidate["kind"], self.request(other.name), self.root.parent)
+                protected.add(cache)
+            except (OSError, ValueError, KeyError, TypeError):
+                continue
+        for job_id in tuple(self._discard_pending):
+            directory = record = None
+            try:
+                directory, record = self._directory(job_id), self._record(job_id)
+                if record.get("discard_state") != "PENDING":
+                    self._discard_pending.discard(job_id)
+                    continue
+                if record["state"] not in TERMINAL or worker_lease_busy(directory):
+                    continue
+                if record["state"] != "COMPLETED":
+                    cache, filename = asset_identity(record["kind"], self.request(job_id), self.root.parent)
+                    shared = cache in protected
+                    discard_partial(cache, filename, directory, keep_cache=shared)
+                    if shared:
+                        record["discard_note"] = "Частковий кеш збережено для іншого завдання ASF."
+                record["discard_state"] = "DONE"
+            except DownloadError as exc:
+                if "Another process is using" in str(exc):
+                    continue
+                record["discard_state"] = "FAILED"
+                record["discard_note"] = str(exc)
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                if record is None:
+                    self._discard_pending.discard(job_id)
+                    continue
+                record["discard_state"] = "FAILED"
+                record["discard_note"] = "Не вдалося безпечно видалити часткові файли: " + str(exc)
+            try:
+                atomic_json(directory / "job.json", record)
+            except OSError:
+                continue
+            self._discard_pending.discard(job_id)
+
     def open_asf_output(self, job_id):
         from .path_safety import is_junction
         with self._mutex:
@@ -1408,6 +1488,8 @@ class LocalJobQueue:
         with self._mutex:
             self._require_running()
             directory, record = self._directory(job_id), self._record(job_id)
+            if record.get("discard_state") in {"PENDING", "DONE", "FAILED"}:
+                raise ValueError("Видалене завантаження не можна продовжити.")
             if record["state"] == "CANCELLING" and record.get("pause_requested"):
                 record["resume_after_pause"] = True
                 atomic_json(directory / "job.json", record)
@@ -1517,6 +1599,7 @@ class LocalJobQueue:
                 slot._poll_active()
             except (OSError, ValueError, KeyError, TypeError) as exc:
                 slot._fail_active(exc)
+        self._finish_asf_discards()
         if not self._stop.is_set() and not self._orphans:
             self._schedule()
 

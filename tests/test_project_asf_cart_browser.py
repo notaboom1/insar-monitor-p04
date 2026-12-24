@@ -79,6 +79,26 @@ def test_project_carts_reopen_without_session_storage(tmp_path):
                 page.locator("#asf-cart-close").click()
                 page.locator("#project-list-nav").click()
                 page.locator("#project-home").wait_for(state="visible")
+            # Exercise the pending-to-done cart transition without downloading data.
+            job_id = "f" * 32
+            page.evaluate("""async ({project,job}) => {
+                const path='/api/projects/'+project;
+                const p=(await (await fetch(path)).json()).project;
+                const cart={entries:[{kind:'SAFE',id:'S1_PENDING',job_id:job,job_state:'RUNNING'}],selected:[]};
+                const r=await fetch(path,{method:'PUT',headers:{'Content-Type':'application/json','X-Insar-Request':'1'},
+                    body:JSON.stringify({revision:p.revision,updates:{asf_cart:cart}})});
+                if(!r.ok)throw Error('Project update failed');
+            }""", {"project": ids[1], "job": job_id})
+            page.reload()
+            page.locator(".project-card").filter(has_text="Cart 2").locator(".project-card-open").click()
+            page.wait_for_function("id=>window.sarvexActiveProjectId===id", arg=ids[1])
+            page.locator("#asf-cart-open").click()
+            page.route(f"**/api/jobs/{job_id}/discard-asf", lambda route: route.fulfill(
+                json={"id": job_id, "state": "CANCELLING", "discard_state": "PENDING"}))
+            page.locator('#asf-cart-list button[aria-label="Видалити незавершене або прибрати готове"]').click()
+            pw.expect(page.locator("#asf-cart-list")).to_contain_text("Видаляємо незавершені файли")
+            page.evaluate("job=>window.sarvexCartJobsUpdated([{id:job,state:'CANCELLED',discard_state:'DONE'}])", job_id)
+            pw.expect(page.locator("#asf-cart-list")).to_contain_text("Кошик порожній")
             assert not errors
             browser.close()
     finally:

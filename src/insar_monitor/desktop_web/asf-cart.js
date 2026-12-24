@@ -136,6 +136,20 @@
       tell(error.message||tr('Не вдалося виконати дію.','Action failed.'));
     }
   }
+  async function discardJob(id){
+    if(pendingActions.has(id))return;
+    pendingActions.add(id);
+    try{
+      const job=await post('/api/jobs/'+encodeURIComponent(id)+'/discard-asf',{});
+      jobs.set(id,job);
+      if(job.state==='COMPLETED'||job.discard_state==='DONE'){
+        entries=entries.filter(e=>e.job_id!==id);save();
+      }
+      render();
+      if(job.discard_note)tell(job.discard_note);
+    }catch(error){tell(error.message||tr('Не вдалося видалити завантаження.','Could not remove download.'));}
+    finally{pendingActions.delete(id);}
+  }
   function row(e){
     const m=e.resolved||e.meta||{}, id=e.resolved?.id||e.id;
     const state=stateOf(e);
@@ -169,22 +183,26 @@
         reset();save();render();
       };actions.append(type);
     }
-    if(e.job_id&&['QUEUED','RUNNING'].includes(state))
+    const discarding=jobs.get(e.job_id)?.discard_state==='PENDING';
+    if(e.job_id&&!discarding&&['QUEUED','RUNNING'].includes(state))
       actions.append(iconButton('pause',tr('Пауза','Pause'),()=>jobAction(e,'pause')));
-    if(e.job_id&&state==='CANCELLING'&&(jobs.get(e.job_id)?.pause_requested||e.pause_requested)){
+    if(e.job_id&&!discarding&&state==='CANCELLING'&&(jobs.get(e.job_id)?.pause_requested||e.pause_requested)){
       const requested=Boolean(jobs.get(e.job_id)?.resume_after_pause);
       const waiting=iconButton('play',requested?tr('Очікуємо продовження','Resume requested'):
         tr('Продовжити після паузи','Resume after pause'),()=>jobAction(e,'resume'));
       waiting.disabled=requested||pendingActions.has(e.job_id);actions.append(waiting);
     }
-    if(e.job_id&&['CANCELLED','INTERRUPTED','FAILED'].includes(state)&&jobs.get(e.job_id)?.resume_available)
+    if(e.job_id&&!discarding&&['CANCELLED','INTERRUPTED','FAILED'].includes(state)&&jobs.get(e.job_id)?.resume_available)
       actions.append(iconButton('play',state==='FAILED'?tr('Повторити','Retry'):tr('Продовжити','Resume'),()=>jobAction(e,'resume')));
     if(available(e))actions.append(iconButton('download',tr('Завантажити','Download'),()=>prepare([e])));
-    actions.append(iconButton('trash',e.job_id?tr('Прибрати з кошика','Remove from cart'):tr('Прибрати','Remove'),()=>{
-      if(e.job_id&&['QUEUED','RUNNING','CANCELLING'].includes(state)&&
-          !window.confirm(tr('Прибрати з кошика? Завантаження продовжиться у черзі.','Remove from cart? The download will continue in the queue.')))return;
+    const remove=iconButton('trash',e.job_id?tr('Видалити незавершене або прибрати готове','Delete unfinished or remove completed'):tr('Прибрати','Remove'),()=>{
+      if(e.job_id){discardJob(e.job_id);return;}
       entries=entries.filter(x=>x!==e);selected.delete(identity(e));reset();save();render();
-    }));
+    });
+    remove.disabled=busy||discarding;actions.append(remove);
+    if(discarding)body.append(element('span','fine',tr('Видаляємо незавершені файли…','Removing unfinished files…')));
+    const discardNote=jobs.get(e.job_id)?.discard_state==='FAILED'&&jobs.get(e.job_id)?.discard_note;
+    if(discardNote)body.append(element('span','fine',discardNote));
     const left=element('div','asf-cart-file-tools');
     if(e.job_id){
       left.append(button(tr('У папці','Folder'),()=>jobAction(e,'open-folder'),'secondary'));
@@ -246,9 +264,11 @@
     selected=selectedEntries().length===entries.filter(available).length?new Set():new Set(entries.filter(available).map(identity));
     reset();save();render();
   };
-  el('asf-cart-clear').onclick=()=>{
-    if(entries.some(e=>e.job_id)&&!window.confirm(tr('Очистити кошик? Завдання в черзі залишаться.','Clear the cart? Queue jobs will remain.')))return;
-    entries=[];selected.clear();reset();save();render();
+  el('asf-cart-clear').onclick=async()=>{
+    if(entries.some(e=>e.job_id)&&!window.confirm(tr('Очистити кошик? Незавершені завантаження буде видалено, готові файли залишаться.','Clear the cart? Unfinished downloads will be deleted and completed files preserved.')))return;
+    const ids=[...new Set(entries.map(e=>e.job_id).filter(Boolean))];
+    entries=entries.filter(e=>e.job_id);selected.clear();reset();save();render();
+    for(const id of ids)await discardJob(id);
   };
   el('asf-cart-retry').onclick=async()=>{
     if(busy)return;
@@ -331,15 +351,22 @@
     const incoming=new Map((items||[]).map(j=>[j.id,j]));
     for(const id of pendingActions)if(jobs.has(id))incoming.set(id,jobs.get(id));
     const availabilityChanged=entries.some(e=>e.job_id&&Boolean(jobs.get(e.job_id)?.resume_available)!==Boolean(incoming.get(e.job_id)?.resume_available));
+    const discardChanged=entries.some(e=>e.job_id&&jobs.get(e.job_id)?.discard_state!==incoming.get(e.job_id)?.discard_state);
     jobs=incoming;
     let changed=false;
+    const removed=entries.filter(e=>e.job_id&&incoming.get(e.job_id)?.discard_state==='DONE');
+    if(removed.length){
+      const note=removed.map(e=>incoming.get(e.job_id)?.discard_note).find(Boolean);
+      entries=entries.filter(e=>!removed.includes(e));changed=true;
+      if(note)tell(note);
+    }
     for(const e of entries){
       const job=jobs.get(e.job_id),state=job?.state,paused=Boolean(job?.pause_requested);
       if(state&&(state!==e.job_state||paused!==Boolean(e.pause_requested))){
         e.job_state=state;e.pause_requested=paused;changed=true;
       }
     }
-    if(changed||availabilityChanged){if(changed)save();if(dialog.open)render();}
+    if(changed||availabilityChanged||discardChanged){if(changed)save();if(dialog.open)render();}
     else if(dialog.open)for(const line of el('asf-cart-list').querySelectorAll('[data-key]')){
       const e=entries.find(x=>identity(x)===line.dataset.key);
       if(e?.job_id){const box=line.querySelector('.asf-cart-progress');if(box)updateProgress(box,e);}

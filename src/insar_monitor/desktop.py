@@ -1265,6 +1265,14 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from exc
 
+    @app.post("/api/jobs/{job_id}/discard-asf")
+    def discard_asf_job(job_id: str):
+        get_job(job_id)
+        try:
+            return queue.discard_asf(job_id)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+
     @app.post("/api/jobs/{job_id}/open-folder")
     def open_asf_folder(job_id: str):
         get_job(job_id)
