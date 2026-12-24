@@ -177,20 +177,32 @@ def _inspect_stack_epoch_aoi_support(safe_path: Path, scenes: list[Scene], plan:
     return {**report, "stack_aoi": stack_aoi}, support
 
 
-def _tree_bytes(root: Path) -> int:
+def _tree_bytes(root: Path, seen=None) -> int:
+    if seen is None:
+        seen = set()
     total = 0
     for path in root.rglob("*"):
         if path.is_symlink() or is_junction(path):
             raise MultiBurstExecutionError("Symlink appeared in acquisition output; stopping safely")
         if path.is_file():
-            total += path.stat().st_size
+            info = path.stat()
+            identity = (info.st_dev, info.st_ino) if info.st_ino else str(path.resolve())
+            if identity not in seen:
+                seen.add(identity)
+                total += info.st_size
     return total
+
+
+def _combined_tree_bytes(*roots: Path) -> int:
+    """Count hard-linked input assets once across cache and output."""
+    seen = set()
+    return sum(_tree_bytes(root, seen) for root in roots)
 
 
 def _fetch_stack_asset(downloader: BurstAssetDownloader, scene: Scene, kind: str, *,
                        offline: bool, output_root: Path, settings: DownloadSettings) -> dict[str, Any]:
     cache_root = settings.cache_dir.expanduser().resolve()
-    remaining = settings.max_unpacked_bytes - _tree_bytes(cache_root) - _tree_bytes(output_root)
+    remaining = settings.max_unpacked_bytes - _combined_tree_bytes(cache_root, output_root)
     if remaining < 1024:
         raise MultiBurstExecutionError("Input cache plus stack output leaves no transfer quota")
     previous = downloader.settings
@@ -201,13 +213,13 @@ def _fetch_stack_asset(downloader: BurstAssetDownloader, scene: Scene, kind: str
         result = downloader.fetch_asset(scene, kind, offline=offline)
     finally:
         downloader.settings = previous
-    if _tree_bytes(cache_root) + _tree_bytes(output_root) > settings.max_unpacked_bytes:
+    if _combined_tree_bytes(cache_root, output_root) > settings.max_unpacked_bytes:
         raise MultiBurstExecutionError("Input cache plus stack output exceeded max_unpacked_bytes")
     return result
 
 
 def _retain_stack_asset(receipt: dict[str, Any], epoch_dir: Path) -> Path:
-    """Copy one verified cached input into the epoch output for audit handoff."""
+    """Expose one verified cached input in the epoch output without copying it."""
     source = Path(receipt["path"])
     filename = receipt.get("filename")
     digest = receipt.get("sha256")
@@ -220,16 +232,15 @@ def _retain_stack_asset(receipt: dict[str, Any], epoch_dir: Path) -> Path:
     target = root / f"{digest[:16]}-{filename}"
     if target.exists() or target.is_symlink() or is_junction(target):
         raise MultiBurstExecutionError("Retained ASF input target already exists")
-    computed = hashlib.sha256()
-    count = 0
-    with source.open("rb") as inp, target.open("xb") as out:
-        while chunk := inp.read(1024 * 1024):
-            count += len(chunk)
-            computed.update(chunk)
-            out.write(chunk)
-        out.flush()
-        os.fsync(out.fileno())
-    if count != receipt.get("bytes") or computed.hexdigest() != digest:
+    try:
+        os.link(source, target)
+    except OSError as exc:
+        raise MultiBurstExecutionError(
+            "Cannot link the cached ASF input into the stack output; no duplicate was copied"
+        ) from exc
+    from .transfer import file_sha256
+    if target.stat().st_size != receipt.get("bytes") or file_sha256(target) != digest:
+        target.unlink()
         raise MultiBurstExecutionError("ASF input changed while being retained")
     return target
 
@@ -961,7 +972,7 @@ def assemble_multiburst_stack(
 
         if _tree_bytes(resolved_output) > settings.max_unpacked_bytes:
             raise MultiBurstExecutionError("Retained stack output exceeds max_unpacked_bytes")
-        if _tree_bytes(cache_root) + _tree_bytes(resolved_output) > settings.max_unpacked_bytes:
+        if _combined_tree_bytes(cache_root, resolved_output) > settings.max_unpacked_bytes:
             raise MultiBurstExecutionError("Input cache plus retained stack output exceeds max_unpacked_bytes")
         if shutil.disk_usage(resolved_output).free < settings.max_unpacked_bytes + settings.reserve_free_bytes:
             raise MultiBurstExecutionError("Insufficient disk space for max_unpacked_bytes plus reserve")
@@ -1030,7 +1041,7 @@ def assemble_multiburst_stack(
                             local_inputs[kind] = retained
                         asset_inventory[asset_key] = record
                         epoch_assets[asset_key] = record
-                        if _tree_bytes(cache_root) + _tree_bytes(resolved_output) > settings.max_unpacked_bytes:
+                        if _combined_tree_bytes(cache_root, resolved_output) > settings.max_unpacked_bytes:
                             raise MultiBurstExecutionError("Input cache plus stack output exceeded max_unpacked_bytes")
                     worker_scenes.append({
                         "granule_id": scene.granule_id, "parent_slc_id": scene.parent_slc_id,
@@ -1057,7 +1068,7 @@ def assemble_multiburst_stack(
             selected_asset_bytes = sum(item["bytes"] for item in asset_inventory.values())
             if selected_asset_bytes > settings.max_transfer_bytes:
                 raise MultiBurstExecutionError("Selected cached ASF assets exceed max_transfer_bytes")
-            if (_tree_bytes(cache_root) + _tree_bytes(resolved_output) > settings.max_unpacked_bytes
+            if (_combined_tree_bytes(cache_root, resolved_output) > settings.max_unpacked_bytes
                     or shutil.disk_usage(resolved_output).free < settings.max_unpacked_bytes + settings.reserve_free_bytes):
                 raise MultiBurstExecutionError("Stack inputs exceed unpacked/disk reserve limits")
             acquired_dates = [datetime.fromisoformat(epoch["acquired_at"]).date() for epoch in worker_epochs]
@@ -1176,7 +1187,7 @@ def assemble_multiburst_stack(
             "aoi_sample_support": aoi_sample_support,
             "actual_output_bytes": actual_bytes,
             "input_cache_bytes": _tree_bytes(cache_root),
-            "combined_retained_bytes": _tree_bytes(cache_root) + actual_bytes,
+            "combined_retained_bytes": _combined_tree_bytes(cache_root, resolved_output),
             "limits": settings.model_dump(mode="json"),
             "upstream": {"repository": ASF_UPSTREAM_REPOSITORY, "version": ASF_UPSTREAM_VERSION,
                          "commit": ASF_UPSTREAM_COMMIT, "license": ASF_UPSTREAM_LICENSE,

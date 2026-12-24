@@ -21,7 +21,7 @@ from .http_source import AsfHttpSource, CatalogueProtocolError
 from .ingestion import validate_burst_identity
 from .parent_slc import BURST_ID, PARENT, catalogued_slc_archive
 from .planning import canonical_hash
-from .transfer import BurstDownloader, DownloadError, IntegrityError, check_disk, file_sha256
+from .transfer import BurstDownloader, DownloadError, IntegrityError, file_sha256
 
 MAX_CART = 200
 
@@ -256,22 +256,10 @@ def download_safe(parent, output: Path, settings: SafeArchiveSettings, cancelled
     else:
         try:
             os.link(source, target)
-        except OSError:
-            check_disk(output, source.stat().st_size, settings.reserve_free_bytes)
-            temporary = target.with_suffix(".zip.part")
-            created = False
-            try:
-                with source.open("rb") as src, temporary.open("xb") as dest:
-                    created = True
-                    while block := src.read(1024**2):
-                        if cancelled():
-                            raise InterruptedError("Завантаження SAFE скасовано.")
-                        dest.write(block)
-                if file_sha256(temporary) != receipt["sha256"]:
-                    raise IntegrityError("Контрольна сума копії SAFE не збігається.")
-                os.replace(temporary, target)
-            finally:
-                if created:
-                    temporary.unlink(missing_ok=True)
+        except OSError as exc:
+            raise DownloadError(
+                "Не вдалося створити жорстке посилання на SAFE. Архів збережено в кеші; "
+                "додаткову копію не створено. Перевірте підтримку жорстких посилань на диску проекту."
+            ) from exc
     return {**receipt, "path": str(target), "parent_slc_id": parent,
             "status": "SAFE_ZIP_STRUCTURE_CHECKED", "scientific_readiness": "NOT_VALIDATED"}
