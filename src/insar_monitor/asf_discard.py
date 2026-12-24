@@ -46,13 +46,13 @@ def _check_tree(path):
             _check_tree(child)
 
 
-def discard_partial(cache_entry, filename, job_directory, *, keep_cache=False):
+def discard_partial(cache_entry, filename, job_directory, *, keep_cache=False, output_directory=None):
     """Never remove a published archive or a published SAFE. Caller owns the job lease."""
     cache_entry, job_directory = Path(cache_entry), Path(job_directory)
     _plain(cache_entry.parent)
     _plain(cache_entry)
     _plain(job_directory)
-    output = _plain(job_directory / "output")
+    output = _plain(Path(output_directory) if output_directory is not None else job_directory / "output")
     if not keep_cache and cache_entry.exists():
         _plain(cache_entry / ".lock")
         with file_lock(cache_entry / ".lock"):

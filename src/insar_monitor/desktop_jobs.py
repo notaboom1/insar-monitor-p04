@@ -363,6 +363,8 @@ def owned_product_directory(base, relative):
 
 
 def _completion_inventory(directory, record, result):
+    from .asf_storage import job_output
+    output = job_output(directory, record)
     if record.get("kind") == "ps_dem":
         from .desktop_dem import verify_dem
         verify_dem(directory, record, result)
@@ -407,23 +409,23 @@ def _completion_inventory(directory, record, result):
                 or result.get("scientific_acceptance") is not False or result.get("products") != []
                 or sha256_file(directory / "request.json") != record.get("request_sha256")
                 or sha256_file(directory / "preflight.json") != record.get("preflight_sha256")
-                or read_json(directory / "output" / "job.json") != result):
+                or read_json(output / "job.json") != result):
             raise ValueError("Invalid SAFE unpack completion")
         descriptor = result.get("asf_unpack_report") or {}
         if descriptor.get("filename") != "asf-unpack-report.json":
             raise ValueError("Invalid SAFE unpack report")
-        report_path = directory / "output" / descriptor["filename"]
+        report_path = output / descriptor["filename"]
         report = read_json(report_path)
         from .project_sar_inputs import owned_path, parent_info
         parent_info(report.get("parent_slc_id"))
-        manifest = owned_path(directory / "output", directory / "output" / "unpacked" /
+        manifest = owned_path(output, output / "unpacked" /
                               (report["parent_slc_id"] + ".SAFE") / "manifest.safe")
         if (sha256_file(report_path) != descriptor.get("report_sha256")
                 or sha256_file(manifest) != report.get("manifest_sha256")
                 or report.get("archive_sha256") != read_json(directory / "request.json").get("archive_sha256")):
             raise ValueError("SAFE unpack artifacts changed")
         return {"result_sha256": sha256_file(directory / "result.json"),
-                "pipeline_receipt_sha256": sha256_file(directory / "output" / "job.json"),
+                "pipeline_receipt_sha256": sha256_file(output / "job.json"),
                 "asf_unpack_report": dict(descriptor)}
     if record.get("kind") == "asf_stack":
         if (result.get("schema_version") != "insar-native-job-result/1"
@@ -435,7 +437,7 @@ def _completion_inventory(directory, record, result):
             raise ValueError("Submitted ASF stack request changed during processing")
         if sha256_file(directory / "preflight.json") != record.get("preflight_sha256"):
             raise ValueError("Submitted ASF stack preflight changed during processing")
-        if read_json(directory / "output" / "job.json") != result:
+        if read_json(output / "job.json") != result:
             raise ValueError("Worker result disagrees with its ASF stack receipt")
         descriptor = result.get("asf_stack_report")
         if (not isinstance(descriptor, dict)
@@ -445,7 +447,7 @@ def _completion_inventory(directory, record, result):
                 or not re.fullmatch(r"[0-9a-f]{64}", descriptor["report_sha256"])
                 or type(descriptor.get("epoch_count")) is not int or descriptor["epoch_count"] < 2):
             raise ValueError("Worker ASF stack report descriptor is invalid")
-        report_path = directory / "output" / descriptor["filename"]
+        report_path = output / descriptor["filename"]
         report = read_json(report_path, limit=32 * 1024**2)
         if (sha256_file(report_path) != descriptor["report_sha256"]
                 or report.get("status") != descriptor["status"]
@@ -453,7 +455,7 @@ def _completion_inventory(directory, record, result):
                 or report.get("scientific_readiness") != "NOT_VALIDATED"):
             raise ValueError("ASF stack report does not match its completed job receipt")
         return {"result_sha256": sha256_file(directory / "result.json"),
-                "pipeline_receipt_sha256": sha256_file(directory / "output" / "job.json"),
+                "pipeline_receipt_sha256": sha256_file(output / "job.json"),
                 "asf_stack_report": dict(descriptor)}
     if record.get("kind") == "asf_safe":
         from .asf_cart import safe_url
@@ -463,7 +465,7 @@ def _completion_inventory(directory, record, result):
                 or result.get("scientific_acceptance") is not False or result.get("products") != []
                 or sha256_file(directory / "request.json") != record.get("request_sha256")
                 or sha256_file(directory / "preflight.json") != record.get("preflight_sha256")
-                or read_json(directory / "output" / "job.json") != result):
+                or read_json(output / "job.json") != result):
             raise ValueError("Invalid ASF SAFE completion contract")
         request = read_json(directory / "request.json")
         parent = request.get("parent_slc_id")
@@ -472,9 +474,9 @@ def _completion_inventory(directory, record, result):
         if (request.get("kind") != "asf_safe" or request.get("confirm_download") is not True
                 or not isinstance(descriptor, dict) or descriptor.get("filename") != "asf-safe-report.json"):
             raise ValueError("Invalid ASF SAFE request or report")
-        report_path = directory / "output" / descriptor["filename"]
+        report_path = output / descriptor["filename"]
         report = read_json(report_path)
-        archive = directory / "output" / "safe-download" / (parent + ".zip")
+        archive = output / "safe-download" / (parent + ".zip")
         from .path_safety import is_junction
         if (sha256_file(report_path) != descriptor.get("report_sha256")
                 or report.get("parent_slc_id") != parent or report.get("source_url") != url
@@ -483,7 +485,7 @@ def _completion_inventory(directory, record, result):
                 or archive.stat().st_size != report.get("bytes") or sha256_file(archive) != report.get("sha256")):
             raise ValueError("ASF SAFE archive or receipt changed")
         return {"result_sha256": sha256_file(directory / "result.json"),
-                "pipeline_receipt_sha256": sha256_file(directory / "output" / "job.json"),
+                "pipeline_receipt_sha256": sha256_file(output / "job.json"),
                 "asf_safe_report": dict(descriptor)}
     if record.get("kind") == "asf_burst":
         if (result.get("schema_version") != "insar-native-job-result/1"
@@ -494,7 +496,7 @@ def _completion_inventory(directory, record, result):
         if (sha256_file(directory / "request.json") != record.get("request_sha256")
                 or sha256_file(directory / "preflight.json") != record.get("preflight_sha256")):
             raise ValueError("Submitted ASF burst request or preflight changed during download")
-        if read_json(directory / "output" / "job.json") != result:
+        if read_json(output / "job.json") != result:
             raise ValueError("Worker result disagrees with its ASF burst receipt")
         descriptor = result.get("asf_burst_report")
         if (not isinstance(descriptor, dict)
@@ -505,7 +507,7 @@ def _completion_inventory(directory, record, result):
                 or descriptor.get("status") != "DOWNLOADED_AND_STRUCTURALLY_VALIDATED"
                 or descriptor.get("scope") != "ONE_BURST_ONLY_NOT_COMPLETE_EPOCH_OR_STACK"):
             raise ValueError("Worker ASF burst report descriptor is invalid")
-        report_path = directory / "output" / descriptor["filename"]
+        report_path = output / descriptor["filename"]
         report = read_json(report_path)
         if sha256_file(report_path) != descriptor["report_sha256"]:
             raise ValueError("ASF burst report does not match its completed job receipt")
@@ -536,7 +538,7 @@ def _completion_inventory(directory, record, result):
                 or validation.get("status") != "SINGLE_BURST_SAFE_STRUCTURALLY_VALIDATED"
                 or validation.get("scientific_readiness") != "NOT_VALIDATED"):
             raise ValueError("ASF burst report has no validated SAFE path")
-        output_root = windows_extended_path(directory / "output").resolve(strict=True)
+        output_root = windows_extended_path(output).resolve(strict=True)
         safe_path = windows_extended_path(Path(validation["safe_path"]))
         if safe_path.is_symlink() or is_junction(safe_path) or not safe_path.is_dir():
             raise ValueError("Completed ASF burst SAFE is missing or linked")
@@ -549,7 +551,7 @@ def _completion_inventory(directory, record, result):
         if checked != receipt_validation:
             raise ValueError("Completed ASF burst SAFE changed after structural validation")
         return {"result_sha256": sha256_file(directory / "result.json"),
-                "pipeline_receipt_sha256": sha256_file(directory / "output" / "job.json"),
+                "pipeline_receipt_sha256": sha256_file(output / "job.json"),
                 "asf_burst_report": dict(descriptor)}
     if (result.get("schema_version") != "insar-native-job-result/1" or result.get("state") != "COMPLETED"
             or result.get("kind") != record["kind"] or result.get("scientific_readiness") != "NOT_VALIDATED"
@@ -765,6 +767,29 @@ def _open_local_folder(path):
 
 
 class LocalJobQueue:
+    # Desktop supplies the project store resolver. Standalone queues retain
+    # their original data directory when no project store is attached.
+    project_directory = None
+
+    def _asf_storage(self, project_id):
+        from .asf_storage import cache_base
+        if project_id is not None and (not isinstance(project_id, str)
+                                       or not re.fullmatch(r"[0-9a-f]{32}", project_id)):
+            raise ValueError("Invalid project identifier")
+        project = self.project_directory(project_id) if project_id and self.project_directory else None
+        cache = cache_base(self.root.parent, project)
+        return project, cache
+
+    @staticmethod
+    def _bind_asf_storage(record, project):
+        if project is not None:
+            record["asf_project_directory"] = str(project)
+
+    def output_directory(self, job_id):
+        from .asf_storage import job_output
+        directory = self._directory(job_id)
+        return job_output(directory, self._record(job_id))
+
     def __init__(self, directory, *, poll_seconds=0.2, cancellation_grace_seconds=10, _download_lane=False):
         for value in (poll_seconds, cancellation_grace_seconds):
             if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
@@ -944,8 +969,9 @@ class LocalJobQueue:
         runtime = asf_runtime_status()
         if not runtime.get("available"):
             raise ValueError("The pinned private ASF runtime is unavailable; no download task was queued")
+        project, cache = self._asf_storage(project_id)
         settings = load_download_settings().model_copy(update={
-            "cache_dir": (self.root.parent / "asf-burst-cache").resolve(),
+            "cache_dir": (cache / "asf-burst-cache").resolve(),
         })
         preview = prepare_multiburst_stack_request(body["plan"], body["stack_index"], self.root / "asf-stack-preview")
         if preview.catalogued_burst_bytes > settings.max_transfer_bytes:
@@ -980,6 +1006,7 @@ class LocalJobQueue:
                 "preflight_sha256": sha256_file(directory / "preflight.json")}
             if project_id is not None:
                 record["project_id"] = project_id
+            self._bind_asf_storage(record, project)
             atomic_json(directory / "job.json", record)
             self._wake.set()
             return record
@@ -996,11 +1023,12 @@ class LocalJobQueue:
         from .ingestion import preflight_burst
         from .safe_validation import require_io_dependencies
         require_io_dependencies()
+        project, cache = self._asf_storage(project_id)
         settings = load_download_settings().model_copy(update={
-            "cache_dir": (self.root.parent / "asf-burst-cache").resolve(),
+            "cache_dir": (cache / "asf-burst-cache").resolve(),
         })
         preview = preflight_burst(body["plan"], body["stack_index"], body["epoch_index"],
-                                  body["burst_index"], self.root / "asf-burst-preview", settings)
+                                  body["burst_index"], cache / "asf-burst-preview", settings)
         specification = {
             "schema_version": "insar-desktop-asf-burst-job/1", "kind": "asf_burst",
             "plan": body["plan"], "stack_index": body["stack_index"],
@@ -1031,6 +1059,7 @@ class LocalJobQueue:
                 "preflight_sha256": sha256_file(directory / "preflight.json")}
             if project_id is not None:
                 record["project_id"] = project_id
+            self._bind_asf_storage(record, project)
             atomic_json(directory / "job.json", record)
             self._wake.set()
             return record
@@ -1045,9 +1074,11 @@ class LocalJobQueue:
             raise ValueError("Invalid project identifier")
         archive, parent, digest = archive_source(self, record)
         size, _ = inspect_archive(archive, parent)
-        disk = check_disk(self.root, size, RESERVE)
+        project, cache = self._asf_storage(project_id)
+        disk = check_disk(cache, size, RESERVE)
         spec = {"schema_version": "insar-desktop-asf-unpack/1", "kind": "asf_unpack",
-                "source_job_id": source_id, "parent_slc_id": parent, "archive_sha256": digest}
+                "source_job_id": source_id, "parent_slc_id": parent, "archive_sha256": digest,
+                "source_output_directory": str(self.output_directory(source_id))}
         preview = {"status": "LOCAL_UNPACK_PREFLIGHT_PASSED", "unpacked_bytes": size,
                    "disk_checks": [disk], "network_started": False}
         with self._mutex:
@@ -1062,6 +1093,7 @@ class LocalJobQueue:
                 "started_utc": None, "finished_utc": None, "scientific_readiness": "NOT_VALIDATED",
                 "attempt": 0, "attempts": [], "request_sha256": sha256_file(directory / "request.json"),
                 "preflight_sha256": sha256_file(directory / "preflight.json")}
+            self._bind_asf_storage(record, project)
             atomic_json(directory / "job.json", record)
             self._wake.set()
             return record
@@ -1072,11 +1104,12 @@ class LocalJobQueue:
         url = safe_url(parent)
         if project_id is not None and (not isinstance(project_id, str) or not re.fullmatch(r"[0-9a-f]{32}", project_id)):
             raise ValueError("Invalid project identifier")
-        settings = SafeArchiveSettings(cache_dir=(self.root.parent / "asf-safe-cache").resolve())
+        project, cache = self._asf_storage(project_id)
+        settings = SafeArchiveSettings(cache_dir=(cache / "asf-safe-cache").resolve())
         if size is not None and (type(size) is not int or size <= 0 or size > settings.max_archive_bytes):
             raise ValueError("SAFE exceeds the configured archive limit")
         settings = settings.model_copy(update={"max_archive_bytes": safe_archive_bound(size)})
-        disk = check_disk(self.root, safe_additional_bytes(settings, parent, size, self.root),
+        disk = check_disk(cache, safe_additional_bytes(settings, parent, size, cache),
                           settings.reserve_free_bytes)
         spec = {"schema_version": "insar-desktop-asf-safe-job/1", "kind": "asf_safe",
                 "parent_slc_id": parent, "source_url": url, "confirm_download": True,
@@ -1097,6 +1130,7 @@ class LocalJobQueue:
                       "preflight_sha256": sha256_file(directory / "preflight.json")}
             if project_id is not None:
                 record["project_id"] = project_id
+            self._bind_asf_storage(record, project)
             atomic_json(directory / "job.json", record)
             self._wake.set()
             return record
@@ -1266,7 +1300,8 @@ class LocalJobQueue:
         with self._mutex:
             from .desktop_progress import DesktopProgress, reconcile_workflow
             directory, record = self._directory(job_id), self._record(job_id)
-            record["output_directory"] = str(directory / "output")
+            from .asf_storage import job_output
+            record["output_directory"] = str(job_output(directory, record))
             record["resume_available"] = (record["state"] in {"FAILED", "CANCELLED", "INTERRUPTED"}
                 and record.get("discard_state") not in {"PENDING", "DONE", "FAILED"}
                 and (record.get("error") or {}).get("code") != "RESUME_RESTART_REQUIRED")
@@ -1392,6 +1427,7 @@ class LocalJobQueue:
 
     def _finish_asf_discards(self):
         from .asf_discard import asset_identity, discard_partial
+        from .asf_storage import cache_base, job_output
         from .transfer import DownloadError
         if not self._discard_pending:
             return
@@ -1406,7 +1442,8 @@ class LocalJobQueue:
                         or not (candidate["state"] in {"QUEUED", "RUNNING", "CANCELLING"}
                                 or candidate.get("pause_requested"))):
                     continue
-                cache, _ = asset_identity(candidate["kind"], self.request(other.name), self.root.parent)
+                base = cache_base(self.root.parent, candidate.get("asf_project_directory"), create=False)
+                cache, _ = asset_identity(candidate["kind"], self.request(other.name), base)
                 protected.add(cache)
             except (OSError, ValueError, KeyError, TypeError):
                 continue
@@ -1420,9 +1457,11 @@ class LocalJobQueue:
                 if record["state"] not in TERMINAL or worker_lease_busy(directory):
                     continue
                 if record["state"] != "COMPLETED":
-                    cache, filename = asset_identity(record["kind"], self.request(job_id), self.root.parent)
+                    base = cache_base(self.root.parent, record.get("asf_project_directory"), create=False)
+                    cache, filename = asset_identity(record["kind"], self.request(job_id), base)
                     shared = cache in protected
-                    discard_partial(cache, filename, directory, keep_cache=shared)
+                    discard_partial(cache, filename, directory, keep_cache=shared,
+                                    output_directory=job_output(directory, record))
                     if shared:
                         record["discard_note"] = "Частковий кеш збережено для іншого завдання ASF."
                 record["discard_state"] = "DONE"
@@ -1444,6 +1483,7 @@ class LocalJobQueue:
             self._discard_pending.discard(job_id)
 
     def open_asf_output(self, job_id):
+        from .asf_storage import job_output
         from .path_safety import is_junction
         with self._mutex:
             directory, record = self._directory(job_id), self._record(job_id)
@@ -1451,7 +1491,7 @@ class LocalJobQueue:
                 raise ValueError("Папка доступна для завантажень ASF.")
             if directory.is_symlink() or is_junction(directory) or directory.resolve().parent != self.root.resolve():
                 raise ValueError("Некоректна папка завдання.")
-            output = directory / "output"
+            output = job_output(directory, record)
             # During transfer the downloader writes a resumable cache entry.
             # Open it when available, then open the published output after completion.
             if record["state"] != "COMPLETED":
@@ -1460,12 +1500,12 @@ class LocalJobQueue:
                     from .asf_cart import safe_url
                     parent = spec["parent_slc_id"]
                     url, filename = safe_url(parent), parent + ".zip"
-                    cache = self.root.parent / "asf-safe-cache"
+                    cache = Path(spec.get("settings", {}).get("cache_dir", self.root.parent / "asf-safe-cache"))
                 else:
                     from .ingestion import select_burst
                     scene, url = select_burst(spec["plan"], spec["stack_index"], spec["epoch_index"], spec["burst_index"])
                     filename = scene.granule_id + ".zip"
-                    cache = self.root.parent / "asf-burst-cache"
+                    cache = Path(spec.get("settings", {}).get("cache_dir", self.root.parent / "asf-burst-cache"))
                 key = hashlib.sha256((url + "\0" + filename).encode()).hexdigest()
                 entry = cache / key
                 if cache.is_symlink() or is_junction(cache) or entry.is_symlink() or is_junction(entry):
@@ -1477,8 +1517,8 @@ class LocalJobQueue:
                 raise ValueError("Посилання на папки не підтримуються.")
             if directory.resolve().parent != self.root.resolve():
                 raise ValueError("Некоректна папка завдання.")
-            output.mkdir(exist_ok=True)
-            if output.resolve().parent != directory.resolve():
+            output.mkdir(parents=True, exist_ok=True)
+            if not record.get("asf_project_directory") and output.resolve().parent != directory.resolve():
                 raise ValueError("Некоректна папка результатів.")
             _open_local_folder(output)
             return {"path": str(output), "location": "output"}

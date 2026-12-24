@@ -113,6 +113,8 @@ def main(argv=None):
         tracker = DesktopProgress(specification)
         progress({"stage": "WORKFLOW_STEP", "workflow_step": "prepare"})
         kind = specification["kind"]
+        from .asf_storage import job_output
+        asf_output = job_output(directory, record)
         if kind == "asf_stack":
             if (specification.get("schema_version") != "insar-desktop-asf-stack-job/1"
                     or specification.get("confirm_download") is not True
@@ -122,7 +124,7 @@ def main(argv=None):
             from .multiburst import prepare_multiburst_stack_request
             from .multiburst_runner import assemble_multiburst_stack, asf_runtime_status
             settings = DownloadSettings.model_validate(specification.get("settings"))
-            output_root = directory / "output"
+            output_root = asf_output
             stack_output = output_root / "asf-stack"
             report_path = output_root / "asf-stack-report.json"
             prepared = prepare_multiburst_stack_request(
@@ -132,7 +134,7 @@ def main(argv=None):
             runtime = asf_runtime_status()
             if not runtime.get("available"):
                 raise RuntimeError("The private ASF runtime is unavailable; no data request was started")
-            output_root.mkdir(mode=0o700, exist_ok=True)
+            output_root.mkdir(mode=0o700, parents=True, exist_ok=True)
             if args.resume and report_path.exists():
                 if report_path.is_symlink() or is_junction(report_path) or not report_path.is_file():
                     raise ValueError("Previous ASF stack report is linked or invalid")
@@ -181,8 +183,8 @@ def main(argv=None):
                     or specification.get("source_url") != safe_url(parent)):
                 raise ValueError("Invalid confirmed ASF SAFE request")
             settings = SafeArchiveSettings.model_validate(specification.get("settings"))
-            output_root = directory / "output"
-            output_root.mkdir(mode=0o700, exist_ok=True)
+            output_root = asf_output
+            output_root.mkdir(mode=0o700, parents=True, exist_ok=True)
             threading.Thread(target=watch_parent, name="desktop-parent-watch", daemon=True).start()
             if cancelled():
                 raise InterruptedError("SAFE download cancelled before transfer")
@@ -211,8 +213,8 @@ def main(argv=None):
             from .safe_validation import require_io_dependencies
             settings = DownloadSettings.model_validate(specification.get("settings"))
             require_io_dependencies()
-            output_root = directory / "output"
-            output_root.mkdir(mode=0o700, exist_ok=True)
+            output_root = asf_output
+            output_root.mkdir(mode=0o700, parents=True, exist_ok=True)
             report_path = output_root / "asf-burst-report.json"
             progress({"stage": "ASF_SINGLE_BURST_READY", "fraction": 0.05,
                       "scope": "ONE_BURST_ONLY_NOT_COMPLETE_EPOCH_OR_STACK", "network_started": False})
@@ -255,10 +257,13 @@ def main(argv=None):
                     or not isinstance(source_id, str) or not re.fullmatch(r"[0-9a-f]{32}", source_id)
                     or not re.fullmatch(r"[0-9a-f]{64}", specification.get("archive_sha256", ""))):
                 raise ValueError("Invalid local SAFE unpack request")
-            source = directory.parent / source_id / "output"
+            source_record = read_json(directory.parent / source_id / "job.json")
+            source = job_output(directory.parent / source_id, source_record)
+            if specification.get("source_output_directory", str(source)) != str(source):
+                raise ValueError("SAFE source output changed")
             archive = owned_path(source, source / "safe-download" / (parent + ".zip"), ".ZIP")
-            output = directory / "output"
-            output.mkdir(mode=0o700, exist_ok=True)
+            output = asf_output
+            output.mkdir(mode=0o700, parents=True, exist_ok=True)
             threading.Thread(target=watch_parent, name="desktop-parent-watch", daemon=True).start()
             progress({"stage": "ASF_SAFE_UNPACK", "workflow_step": "transfer", "fraction": None})
             report = unpack_archive(archive, parent, specification["archive_sha256"], output, cancelled, progress)

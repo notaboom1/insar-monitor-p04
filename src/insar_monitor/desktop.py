@@ -31,6 +31,7 @@ from fastapi.staticfiles import StaticFiles
 from .desktop_jobs import (LocalJobQueue, QueueUnavailableError, atomic_json, file_identity,
                            owned_product_directory, parse_json, read_json, sha256_file, utc_now)
 from .local_projects import LocalProjectStore, project_input_fingerprint, project_summary
+from .asf_storage import job_output
 from .observation_bundle import (MAX_BUNDLE_EPOCHS, encode_csv, encode_hdf5, encode_json,
                                  encode_xlsx, make_bundle)
 
@@ -271,6 +272,7 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
     bootstrap_lock = threading.Lock()
     queue = LocalJobQueue(Path(data_directory) / "jobs")
     project_store = LocalProjectStore(data_directory)
+    queue.project_directory = lambda project_id: project_store.get(project_id)[1]
     from .asf_cart import CartStore
     cart_store = CartStore()
     from .credential_store import CredentialVault, validate_secret
@@ -1132,7 +1134,7 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                 or not isinstance(descriptor.get("report_sha256"), str)
                 or not re.fullmatch(r"[0-9a-f]{64}", descriptor["report_sha256"])):
             raise ValueError("Completed ASF stack job has an invalid report descriptor")
-        report_path = queue._directory(job_id) / "output" / descriptor["filename"]
+        report_path = job_output(queue._directory(job_id), record) / descriptor["filename"]
         report = read_json(report_path, limit=32 * 1024**2)
         if sha256_file(report_path) != descriptor["report_sha256"]:
             raise ValueError("ASF stack report does not match the completed job inventory")
@@ -1164,7 +1166,7 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
             return result
         if date not in by_date:
             raise ValueError("Reference date is not in this stack")
-        root = queue._directory(job_id) / "output" / "asf-stack"
+        root = job_output(queue._directory(job_id), get_job(job_id)) / "asf-stack"
         if root.is_symlink() or is_junction(root):
             raise ValueError("Linked stack directory is not supported")
         safe = owned_safe_path(by_date[date], root)
@@ -1202,7 +1204,7 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
                 or not re.fullmatch(r"[0-9a-f]{64}", descriptor["report_sha256"])
                 or descriptor.get("scope") != "ONE_BURST_ONLY_NOT_COMPLETE_EPOCH_OR_STACK"):
             raise ValueError("Completed ASF burst job has an invalid report descriptor")
-        report_path = queue._directory(job_id) / "output" / descriptor["filename"]
+        report_path = job_output(queue._directory(job_id), record) / descriptor["filename"]
         report = read_json(report_path)
         if sha256_file(report_path) != descriptor["report_sha256"]:
             raise ValueError("ASF burst report does not match the completed job inventory")

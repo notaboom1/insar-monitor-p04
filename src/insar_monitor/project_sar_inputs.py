@@ -203,10 +203,11 @@ def owned_path(root, value, suffix=None):
 
 
 def report_for(queue, record, key, filename):
+    from .asf_storage import job_output
     descriptor = (record.get("result") or {}).get(key) or {}
     if descriptor.get("filename") != filename or not re.fullmatch(r"[0-9a-f]{64}", descriptor.get("report_sha256") or ""):
         raise ValueError("Invalid completed input receipt")
-    output = queue._directory(record["id"]) / "output"
+    output = job_output(queue._directory(record["id"]), record)
     path = owned_path(output, output / filename)
     if sha256_file(path) != descriptor["report_sha256"]:
         raise ValueError("Input receipt changed")
