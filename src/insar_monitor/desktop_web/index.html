@@ -305,8 +305,8 @@
 <script src="/assets/asf-search-ui.js" defer></script><script src="/assets/asf-frames.js" defer></script>
 <dialog id="asf-cart-dialog" class="asf-cart-dialog" aria-labelledby="asf-cart-title">
   <div class="asf-cart-head"><div><p class="eyebrow">ASF · SARVEX</p><h2 id="asf-cart-title">Кошик завантаження</h2>
-    <p id="asf-cart-summary" class="fine"></p></div><button type="button" id="asf-cart-close" class="quiet" aria-label="Закрити">✕</button></div>
-  <div class="asf-cart-toolbar"><button type="button" id="asf-cart-select-all" class="quiet">Позначити всі</button>
+    <p id="asf-cart-summary" class="fine"></p><p id="asf-cart-size" class="fine" aria-live="polite"></p></div><button type="button" id="asf-cart-close" class="quiet" aria-label="Закрити">✕</button></div>
+  <div class="asf-cart-toolbar"><button type="button" id="asf-cart-retry" class="quiet" hidden>Повторити невдалі</button><button type="button" id="asf-cart-select-all" class="quiet">Позначити всі</button>
     <button type="button" id="asf-cart-clear" class="quiet">Очистити кошик</button></div>
   <div id="asf-cart-list" class="asf-cart-list"></div>
   <div class="asf-cart-footer">
@@ -314,6 +314,7 @@
     <div class="asf-cart-confirmation" id="asf-cart-confirmation" hidden>
       <p id="asf-cart-confirm-summary"></p>
       <p class="fine" id="asf-cart-confirm-path"></p>
+      <p class="fine" id="asf-cart-confirm-disk"></p>
       <details id="asf-cart-preview-panel" hidden><summary>Деталі перевірки</summary>
         <div id="asf-cart-preview" class="asf-cart-list"></div></details>
       <div class="asf-cart-footer-actions"><button type="button" id="asf-cart-back" class="secondary">Скасувати</button>

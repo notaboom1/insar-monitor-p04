@@ -38,12 +38,19 @@ def test_project_carts_reopen_without_session_storage(tmp_path):
                 page.locator("#create-project-submit").click()
                 page.wait_for_function("window.sarvexActiveProjectId != null")
                 ids.append(page.evaluate("window.sarvexActiveProjectId"))
-                page.evaluate("n=>window.sarvexCartAdd('SAFE',[{id:'S1_SAFE_'+n,direction:'ASCENDING',relative_orbit:102}])", n)
+                page.evaluate("n=>window.sarvexCartAdd('SAFE',[{id:'S1_SAFE_'+n,direction:'ASCENDING',relative_orbit:102,bytes:n*2**30}])", n)
+                pw.expect(page.locator("#asf-cart-size")).to_contain_text(f"{n} GiB")
                 page.wait_for_function("""async () => {
                     const r=await fetch('/api/projects/'+window.sarvexActiveProjectId);
                     return (await r.json()).project.asf_cart?.entries.length===1;
                 }""")
                 if n == 1:
+                    page.evaluate("window.sarvexCartAdd('SAFE',[{id:'S1_EXTRA',bytes:2**31}])")
+                    page.evaluate("window.sarvexCartAdd('PARENT_SAFE',[{id:'S1_BURST',bytes:100}])")
+                    pw.expect(page.locator("#asf-cart-size")).to_contain_text("3 GiB")
+                    pw.expect(page.locator("#asf-cart-size")).to_contain_text("невідомий розмір: 1")
+                    for key in ("SAFE:S1_EXTRA", "PARENT_SAFE:S1_BURST"):
+                        page.locator(f'[data-key="{key}"] button[aria-label="Прибрати"]').click()
                     page.locator("#asf-cart-list input[type=checkbox]").uncheck()
                     page.wait_for_function("""async () => {
                         const r=await fetch('/api/projects/'+window.sarvexActiveProjectId);
@@ -63,6 +70,7 @@ def test_project_carts_reopen_without_session_storage(tmp_path):
                 pw.expect(page.locator("#asf-cart-list")).not_to_contain_text(f"S1_SAFE_{3-n}")
                 if n == 1:
                     pw.expect(page.locator("#asf-cart-list input[type=checkbox]")).not_to_be_checked()
+                    pw.expect(page.locator("#asf-cart-size")).to_contain_text("1 GiB")
                     page.locator('#asf-cart-list button[aria-label="Прибрати"]').click()
                     page.wait_for_function("""async () => {
                         const r=await fetch('/api/projects/'+window.sarvexActiveProjectId);

@@ -21,10 +21,35 @@
   };
   const meta=e=>({direction:e.direction,platform:e.platform,relative_orbit:e.relative_orbit,
     subswath:e.subswath,polarization:e.polarization||(e.polarizations||[]).join("+"),full_burst_id:e.full_burst_id,
-    date:e.date||e.acquired_at,bytes:e.bytes});
+    date:e.date||e.acquired_at,bytes:e.bytes??e.size_bytes});
   const stateOf=e=>jobs.get(e.job_id)?.state||e.job_state||'';
   const available=e=>!e.job_id;
   const selectedEntries=()=>entries.filter(e=>available(e)&&selected.has(identity(e)));
+  const retryable=()=>[...new Set(entries.filter(e=>e.job_id&&stateOf(e)==='FAILED'&&jobs.get(e.job_id)?.resume_available).map(e=>e.job_id))];
+  function formatBytes(bytes){
+    if(!Number.isFinite(bytes)||bytes<0)return '—';
+    const unit=bytes>=2**30?'GiB':bytes>=2**20?'MiB':'KiB';
+    const divisor=unit==='GiB'?2**30:unit==='MiB'?2**20:2**10;
+    return new Intl.NumberFormat(document.documentElement.lang||'uk',{maximumFractionDigits:2}).format(bytes/divisor)+' '+unit;
+  }
+  function totalSize(list){
+    let bytes=0,unknown=0;const seen=new Set();
+    for(const e of list){
+      const target=e.resolved||e.meta||{},kind=e.kind==='PARENT_SAFE'?'SAFE':e.kind;
+      // A burst's size cannot estimate its parent SAFE before resolution.
+      const id=e.resolved?.id||(e.kind==='PARENT_SAFE'?null:e.id);
+      const key=id?kind+':'+id:identity(e);
+      if(seen.has(key))continue;seen.add(key);
+      if((e.kind!=='PARENT_SAFE'||e.resolved)&&Number.isSafeInteger(target.bytes)&&target.bytes>0)bytes+=target.bytes;
+      else unknown++;
+    }
+    return {bytes,unknown};
+  }
+  function sizeLabel(list){
+    const {bytes,unknown}=totalSize(list);
+    return (bytes?formatBytes(bytes):unknown?'—':formatBytes(0))+
+      (unknown?' · '+tr('невідомий розмір','unknown size')+': '+unknown:'');
+  }
   function reset(){
     generation++;
     if(prepared?.token)post('/api/asf-cart/discard',{token:prepared.token}).catch(()=>{});
@@ -170,6 +195,8 @@
     el('asf-cart-count').textContent=String(entries.length);
     el('asf-cart-open').setAttribute('aria-label',tr('Кошик завантаження','Download cart')+' · '+entries.length);
     el('asf-cart-summary').textContent=tr('Файлів','Files')+': '+entries.length+' · '+tr('Вибрано','Selected')+': '+selectedEntries().length;
+    el('asf-cart-size').textContent=tr('Обсяг кошика','Cart size')+': '+sizeLabel(entries)+' · '+
+      tr('Вибрані','Selected')+': '+sizeLabel(selectedEntries());
     const list=el('asf-cart-list');
     list.replaceChildren(...(entries.length?entries.map(row):[element('p','fine',tr('Кошик порожній. Позначте знімки в каталозі й додайте їх.','The cart is empty. Select scenes in the catalogue.'))]));
     const pending=entries.filter(available);
@@ -177,6 +204,7 @@
     el('asf-cart-select-all').textContent=selectedEntries().length===pending.length&&pending.length?
       tr('Зняти позначки','Deselect all'):tr('Позначити всі','Select all');
     el('asf-cart-clear').disabled=busy||!entries.length;
+    const retry=el('asf-cart-retry');retry.hidden=!retryable().length;retry.disabled=busy;
     el('asf-cart-download').disabled=busy||!!prepared||!selectedEntries().length;
     el('asf-cart-submit').disabled=busy||!prepared;
     el('asf-cart-back').disabled=busy;
@@ -222,6 +250,20 @@
     if(entries.some(e=>e.job_id)&&!window.confirm(tr('Очистити кошик? Завдання в черзі залишаться.','Clear the cart? Queue jobs will remain.')))return;
     entries=[];selected.clear();reset();save();render();
   };
+  el('asf-cart-retry').onclick=async()=>{
+    if(busy)return;
+    const ids=retryable(),project=scope;if(!ids.length)return;
+    busy=true;render();let count=0;const errors=[];
+    for(const id of ids){
+      try{const job=await post('/api/jobs/'+encodeURIComponent(id)+'/resume',{});jobs.set(id,job);count++;}
+      catch(error){errors.push(error.message);}
+    }
+    if(scope===project){
+      window.sarvexCartJobsUpdated?.([...jobs.values()]);busy=false;render();
+      tell(tr('Повторно додано до черги','Requeued')+': '+count+(errors.length?' · '+errors.join('; '):''));
+    }
+    await window.sarvexRefresh?.();
+  };
   async function post(path,body){
     const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Insar-Request':'1'},body:JSON.stringify(body)});
     const data=await response.json();
@@ -251,6 +293,10 @@
         (unknown?' · '+tr('невідомих розмірів','unknown sizes')+': '+unknown:'');
       el('asf-cart-confirm-path').textContent=tr('Папка завдань','Job folder')+': '+(result.output_root||'—')+
         tr(' · результати у підпапці завдання / output',' · results in each job’s output subfolder');
+      const disk=result.disk||{};
+      el('asf-cart-confirm-disk').textContent=tr('Додатково на диску','Additional disk space')+': '+
+        formatBytes(disk.required_additional_bytes)+' · '+tr('вільно','free')+': '+formatBytes(disk.free_bytes)+
+        ' · '+tr('резерв','reserve')+': '+formatBytes(disk.reserve_free_bytes);
       tell(tr('Метадані ASF і місце на диску перевірено. Підтвердьте завантаження.','ASF metadata and disk space checked. Confirm the download.'));
     }catch(error){if(version===generation)tell(error.message);}
     finally{if(version===generation){busy=false;render();}}
@@ -284,6 +330,7 @@
   window.sarvexCartJobsUpdated=items=>{
     const incoming=new Map((items||[]).map(j=>[j.id,j]));
     for(const id of pendingActions)if(jobs.has(id))incoming.set(id,jobs.get(id));
+    const availabilityChanged=entries.some(e=>e.job_id&&Boolean(jobs.get(e.job_id)?.resume_available)!==Boolean(incoming.get(e.job_id)?.resume_available));
     jobs=incoming;
     let changed=false;
     for(const e of entries){
@@ -292,7 +339,7 @@
         e.job_state=state;e.pause_requested=paused;changed=true;
       }
     }
-    if(changed){save();if(dialog.open)render();}
+    if(changed||availabilityChanged){if(changed)save();if(dialog.open)render();}
     else if(dialog.open)for(const line of el('asf-cart-list').querySelectorAll('[data-key]')){
       const e=entries.find(x=>identity(x)===line.dataset.key);
       if(e?.job_id){const box=line.querySelector('.asf-cart-progress');if(box)updateProgress(box,e);}

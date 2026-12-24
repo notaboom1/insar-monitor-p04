@@ -28,6 +28,8 @@ from .provenance import atomic_json
 
 EXTRACTOR = 'sentinel1-burst.asf.alaska.edu'
 URS = 'urs.earthdata.nasa.gov'
+# ASF datapool redirects to this distribution, observed in the parent-SLC transfer.
+ASF_CLOUDFRONT_HOST = 'dy4owt9f80bz7.cloudfront.net'
 # Current ASF username/password flow: first establish an Earthdata access token,
 # then use the same Basic-authenticated OAuth request to create the ASF cookie.
 AUTH_CLIENT_ID = 'BO_n7nTIlMljdvU6kRRB3g'
@@ -214,12 +216,19 @@ def validate_source(url: str) -> None:
 
 
 def _allowed_redirect(url: str) -> None:
-    p = urlsplit(url)
-    h = p.hostname or ''
-    data_hosts = {EXTRACTOR, 'sentinel1.asf.alaska.edu', 'datapool.asf.alaska.edu', 'cumulus.asf.alaska.edu', 'auth.asf.alaska.edu', URS}
+    try:
+        p = urlsplit(url)
+        port = p.port
+        h = p.hostname or ''
+    except ValueError:
+        raise DownloadError('Provider redirected to a malformed HTTPS address') from None
+    data_hosts = {EXTRACTOR, 'sentinel1.asf.alaska.edu', 'datapool.asf.alaska.edu', 'cumulus.asf.alaska.edu', 'auth.asf.alaska.edu', URS, ASF_CLOUDFRONT_HOST}
     s3 = bool(re.fullmatch(r'(?:[a-z0-9][a-z0-9.-]*\.)?s3(?:[.-][a-z0-9-]+)?\.amazonaws\.com', h))
-    if p.scheme != 'https' or p.port not in (None, 443) or p.username or p.password or p.fragment or not (h in data_hosts or s3):
-        raise DownloadError('Provider redirected to a non-allowlisted HTTPS host')
+    if (p.scheme != 'https' or port not in (None, 443) or p.username is not None or p.password is not None
+            or p.fragment or not (h in data_hosts or s3)):
+        # Report only a DNS hostname, never a signed URL, path, or query string.
+        host = h if re.fullmatch(r'[a-z0-9.-]{1,253}', h) else 'unknown'
+        raise DownloadError(f'Provider redirected to a non-allowlisted HTTPS host ({host})')
 
 
 def file_sha256(path: Path, limit: int | None = None) -> str:
