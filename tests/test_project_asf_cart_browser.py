@@ -1,0 +1,78 @@
+"""Exercise the cart through the desktop UI without contacting ASF."""
+import json
+import os
+import subprocess
+import sys
+import time
+
+import pytest
+
+
+@pytest.mark.skipif(not os.getenv("SARVEX_TEST_BROWSER"), reason="Set SARVEX_TEST_BROWSER")
+def test_project_carts_reopen_without_session_storage(tmp_path):
+    pw = pytest.importorskip("playwright.sync_api")
+    launch = tmp_path / "launch.json"
+    server = subprocess.Popen(
+        [sys.executable, "-m", "insar_monitor.desktop", "--no-browser",
+         "--data-directory", str(tmp_path / "db"), "--connection-file", str(launch)],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    try:
+        for _ in range(300):
+            if launch.is_file():
+                break
+            assert server.poll() is None
+            time.sleep(0.1)
+        info = json.loads(launch.read_text(encoding="utf-8"))
+        with pw.sync_playwright() as runtime:
+            browser = runtime.chromium.launch(executable_path=os.environ["SARVEX_TEST_BROWSER"], headless=True)
+            page = browser.new_page(viewport={"width": 1366, "height": 768}, bypass_csp=True)
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(info["bootstrap_url"])
+            ids = []
+            for n in (1, 2):
+                page.locator("#create-project-open").click()
+                page.locator("#new-project-name").fill(f"Cart {n}")
+                page.locator("#new-project-parent").evaluate("(e,p)=>e.value=p", str(tmp_path))
+                page.locator("#create-project-submit").click()
+                page.wait_for_function("window.sarvexActiveProjectId != null")
+                ids.append(page.evaluate("window.sarvexActiveProjectId"))
+                page.evaluate("n=>window.sarvexCartAdd('SAFE',[{id:'S1_SAFE_'+n,direction:'ASCENDING',relative_orbit:102}])", n)
+                page.wait_for_function("""async () => {
+                    const r=await fetch('/api/projects/'+window.sarvexActiveProjectId);
+                    return (await r.json()).project.asf_cart?.entries.length===1;
+                }""")
+                if n == 1:
+                    page.locator("#asf-cart-list input[type=checkbox]").uncheck()
+                    page.wait_for_function("""async () => {
+                        const r=await fetch('/api/projects/'+window.sarvexActiveProjectId);
+                        return (await r.json()).project.asf_cart?.selected.length===0;
+                    }""")
+                page.locator("#asf-cart-close").click()
+                page.locator("#project-list-nav").click()
+                page.locator("#project-home").wait_for(state="visible")
+            page.evaluate("sessionStorage.clear()")
+            page.reload()
+            for n in (1, 2):
+                card = page.locator(".project-card").filter(has_text=f"Cart {n}")
+                card.locator(".project-card-open").click()
+                page.wait_for_function("id=>window.sarvexActiveProjectId===id", arg=ids[n-1])
+                page.locator("#asf-cart-open").click()
+                pw.expect(page.locator("#asf-cart-list")).to_contain_text(f"S1_SAFE_{n}")
+                pw.expect(page.locator("#asf-cart-list")).not_to_contain_text(f"S1_SAFE_{3-n}")
+                if n == 1:
+                    pw.expect(page.locator("#asf-cart-list input[type=checkbox]")).not_to_be_checked()
+                    page.locator('#asf-cart-list button[aria-label="Прибрати"]').click()
+                    page.wait_for_function("""async () => {
+                        const r=await fetch('/api/projects/'+window.sarvexActiveProjectId);
+                        return (await r.json()).project.asf_cart?.entries.length===0;
+                    }""")
+                page.locator("#asf-cart-close").click()
+                page.locator("#project-list-nav").click()
+                page.locator("#project-home").wait_for(state="visible")
+            assert not errors
+            browser.close()
+    finally:
+        server.terminate()
+        server.wait(timeout=15)

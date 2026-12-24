@@ -7,7 +7,18 @@
   const key=()=>window.sarvexActiveProjectId||'session';
   let entries=[], selected=new Set(), jobs=new Map(), pendingActions=new Set(), prepared=null, busy=false, generation=0, scope='';
   const tell=s=>{status.textContent=s;};
-  const save=()=>{try{sessionStorage.setItem('sarvex-asf-cart:'+scope,JSON.stringify(entries));}catch{}};
+  const snapshot=()=>JSON.parse(JSON.stringify({entries,selected:[...selected]}));
+  const save=()=>{
+    if(scope!=='session'&&window.sarvexSaveProjectCart){
+      const project=scope;
+      return window.sarvexSaveProjectCart(project,snapshot()).then(ok=>{
+        if(!ok&&scope===project)tell(tr('Кошик не збережено. Перевірте повідомлення проекту.','Cart was not saved. Check the project notice.'));
+        return ok;
+      }).catch(()=>{if(scope===project)tell(tr('Не вдалося зберегти кошик.','Could not save the cart.'));return false;});
+    }
+    try{sessionStorage.setItem('sarvex-asf-cart:'+scope,JSON.stringify(entries));}catch{}
+    return Promise.resolve(true);
+  };
   const meta=e=>({direction:e.direction,platform:e.platform,relative_orbit:e.relative_orbit,
     subswath:e.subswath,polarization:e.polarization||(e.polarizations||[]).join("+"),full_burst_id:e.full_burst_id,
     date:e.date||e.acquired_at,bytes:e.bytes});
@@ -106,7 +117,7 @@
     const line=element('div','asf-cart-row '+directionClass(m)+(e.job_id?' state-'+state.toLowerCase():''));line.dataset.key=identity(e);
     const check=element('input');check.type='checkbox';check.checked=selected.has(identity(e));
     check.disabled=busy||!available(e);check.setAttribute('aria-label',tr('Вибрати ','Select ')+id);
-    check.onchange=()=>{check.checked?selected.add(identity(e)):selected.delete(identity(e));reset();render();};
+    check.onchange=()=>{check.checked?selected.add(identity(e)):selected.delete(identity(e));reset();save();render();};
     const body=element('div','asf-cart-file');
     const kind=e.kind==='BURST'?tr('Бурст','Burst'):tr('Повний SAFE','Full SAFE');
     const badge=element('span','asf-cart-badge', [kind,m.direction,m.relative_orbit!=null?'R'+String(m.relative_orbit).padStart(3,'0'):null]
@@ -173,11 +184,18 @@
   function open(){if(!dialog.open)dialog.showModal();render();}
   function load(){
     scope=key();entries=[];selected=new Set();busy=false;reset();
+    let saved=scope==='session'?undefined:window.sarvexGetProjectCart?.(), legacy=false;
     try{
-      const saved=JSON.parse(sessionStorage.getItem('sarvex-asf-cart:'+scope)||'[]');
-      if(Array.isArray(saved))entries=saved.filter(e=>e&&['BURST','SAFE','PARENT_SAFE'].includes(e.kind)&&typeof e.id==='string').slice(0,200);
+      if(saved===undefined){
+        const old=JSON.parse(sessionStorage.getItem('sarvex-asf-cart:'+scope)||'[]');
+        saved={entries:old,selected:null};legacy=scope!=='session'&&old.length>0;
+      }
+      if(Array.isArray(saved?.entries))entries=saved.entries.filter(e=>e&&['BURST','SAFE','PARENT_SAFE'].includes(e.kind)&&typeof e.id==='string').slice(0,200);
     }catch{}
-    selected=new Set(entries.filter(available).map(identity));render();
+    const availableIds=entries.filter(available).map(identity);
+    selected=new Set(Array.isArray(saved?.selected)?saved.selected.filter(id=>availableIds.includes(id)):availableIds);
+    if(legacy){const project=scope;setTimeout(()=>{if(scope===project)save();},0);}
+    render();
   }
   window.sarvexCartAdd=(kind,items)=>{
     if(busy||!['BURST','SAFE','PARENT_SAFE'].includes(kind))return;
@@ -198,7 +216,7 @@
   }});
   el('asf-cart-select-all').onclick=()=>{
     selected=selectedEntries().length===entries.filter(available).length?new Set():new Set(entries.filter(available).map(identity));
-    reset();render();
+    reset();save();render();
   };
   el('asf-cart-clear').onclick=()=>{
     if(entries.some(e=>e.job_id)&&!window.confirm(tr('Очистити кошик? Завдання в черзі залишаться.','Clear the cart? Queue jobs will remain.')))return;
@@ -212,7 +230,7 @@
   }
   async function prepare(list){
     if(busy||!list.length)return;
-    reset();selected=new Set(list.map(identity));const version=generation;busy=true;render();
+    reset();selected=new Set(list.map(identity));save();const version=generation;busy=true;render();
     tell(tr('Перевіряємо метадані ASF і місце на диску…','Checking ASF metadata and disk space…'));
     try{
       const result=await post('/api/asf-cart/prepare',{entries:list.map(({kind,id})=>({kind,id}))});
@@ -247,20 +265,14 @@
       if(window.sarvexFlushProjectSave&&!await window.sarvexFlushProjectSave())throw new Error(tr('Спершу збережіть проект.','Save the project first.'));
       const response=await post('/api/asf-cart/submit',{token:result.token,confirm_download:true,project_id:project});
       if(version!==generation)return;
-      // Replace entries in place. Several selected bursts may map to one SAFE.
+      // Keep each cart entry in place even when several bursts share one SAFE job.
       const replacements=new Map();
       for(const q of response.queued){
         const resolved=result.items.find(i=>i.kind===q.kind&&i.id===q.id);
-        const entry={kind:q.kind,id:q.id,meta:meta(resolved||{}),job_id:q.job_id,job_state:'QUEUED'};
-        for(const source of resolved?.sources||[{kind:q.kind,id:q.id}])replacements.set(identity(source),entry);
+        const update={job_id:q.job_id,job_state:'QUEUED',resolved:{...meta(resolved||{}),id:q.id}};
+        for(const source of resolved?.sources||[{kind:q.kind,id:q.id}])replacements.set(identity(source),update);
       }
-      const inserted=new Set(),updated=[];
-      for(const entry of entries){
-        const replacement=replacements.get(identity(entry));
-        if(!replacement){updated.push(entry);continue;}
-        if(!inserted.has(replacement.job_id)){updated.push(replacement);inserted.add(replacement.job_id);}
-      }
-      entries=updated;
+      entries=entries.map(entry=>({...entry,...(replacements.get(identity(entry))||{})}));
       selected=new Set(entries.filter(available).map(identity));busy=false;reset();save();render();
       tell(tr('Додано до черги','Queued')+': '+response.queued.length+
         (response.failed.length?' · '+tr('Помилки','Failures')+': '+response.failed.map(x=>x.id+' '+x.error).join('; '):'')+

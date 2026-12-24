@@ -30,7 +30,7 @@ _SECRET_KEYS = {
 _EDITABLE = {
     "aoi", "aoi_label", "search_request", "discovery", "selected_products",
     "selected_stack", "method", "configuration", "display_mode",
-    "active_stage", "map_view", "map_markers", "map_marker_identity", "selected_burst_ids",
+    "active_stage", "map_view", "map_markers", "map_marker_identity", "selected_burst_ids", "asf_cart",
 }
 _STAGES = {"data", "method", "processing", "results"}
 _MODES = {"user", "advanced"}
@@ -105,6 +105,51 @@ def _validate_marker_identity(value: Any, count: int) -> None:
         raise ValueError("Map marker identifiers are invalid")
 
 
+def _validate_asf_cart(value: Any) -> None:
+    if (not isinstance(value, dict) or set(value) != {"entries", "selected"}
+            or not isinstance(value["entries"], list) or len(value["entries"]) > 200
+            or not isinstance(value["selected"], list) or len(value["selected"]) > 200):
+        raise ValueError("Invalid ASF cart")
+    identities = set()
+    kinds = {"BURST", "SAFE", "PARENT_SAFE"}
+    states = {"QUEUED", "RUNNING", "CANCELLING", "COMPLETED", "FAILED", "CANCELLED", "INTERRUPTED"}
+    fields = {"direction", "platform", "relative_orbit", "subswath", "polarization", "full_burst_id", "date", "bytes"}
+    for entry in value["entries"]:
+        if (not isinstance(entry, dict) or set(entry) - {"kind", "id", "meta", "resolved", "job_id", "job_state", "pause_requested"}
+                or not isinstance(entry.get("kind"), str) or entry["kind"] not in kinds
+                or not isinstance(entry.get("id"), str)
+                or not re.fullmatch(r"[A-Za-z0-9_.-]{1,240}", entry["id"])):
+            raise ValueError("Invalid ASF cart entry")
+        identity = entry["kind"] + ":" + entry["id"]
+        if identity in identities:
+            raise ValueError("Duplicate ASF cart entry")
+        identities.add(identity)
+        if "job_id" in entry and (not isinstance(entry["job_id"], str) or not _ID.fullmatch(entry["job_id"])):
+            raise ValueError("Invalid ASF cart job")
+        if "job_state" in entry and (not isinstance(entry["job_state"], str) or entry["job_state"] not in states):
+            raise ValueError("Invalid ASF cart job state")
+        if "pause_requested" in entry and type(entry["pause_requested"]) is not bool:
+            raise ValueError("Invalid ASF cart pause state")
+        for key in ("meta", "resolved"):
+            if key not in entry:
+                continue
+            meta = entry[key]
+            allowed = fields | ({"id"} if key == "resolved" else set())
+            if not isinstance(meta, dict) or set(meta) - allowed:
+                raise ValueError("Invalid ASF cart metadata")
+            for field, item in meta.items():
+                if item is None:
+                    continue
+                if field in {"bytes", "relative_orbit"}:
+                    if type(item) is not int or item < 0:
+                        raise ValueError("Invalid ASF cart numeric metadata")
+                elif not isinstance(item, str) or len(item) > 240:
+                    raise ValueError("Invalid ASF cart text metadata")
+    if (any(not isinstance(item, str) or item not in identities for item in value["selected"])
+            or len(set(value["selected"])) != len(value["selected"])):
+        raise ValueError("Invalid ASF cart selection")
+
+
 def _safe_directory_name(name: str) -> str:
     value = unicodedata.normalize("NFKC", name).strip()
     value = re.sub(r'[\x00-\x1f<>:"/\\|?*]+', "-", value).strip(" .-")
@@ -152,6 +197,7 @@ def _new_manifest(name: str, project_id: str) -> dict[str, Any]:
         "discovery": None,
         "selected_products": [],
         "selected_burst_ids": [],
+        "asf_cart": {"entries": [], "selected": []},
         "selected_stack": None,
         "method": None,
         "configuration": {"mode": "user", "values": {}, "automatic_decisions": None},
@@ -270,6 +316,8 @@ class LocalProjectStore:
         if manifest.get("scientific_readiness") != "NOT_VALIDATED" or manifest.get("scientific_acceptance") is not False:
             raise ValueError("Project manifest cannot promote scientific acceptance")
         _validate_map_markers(manifest.get("map_markers", []))
+        if "asf_cart" in manifest:
+            _validate_asf_cart(manifest["asf_cart"])
         if "map_marker_identity" in manifest:
             _validate_marker_identity(manifest["map_marker_identity"], len(manifest.get("map_markers", [])))
         _clone_json(manifest)

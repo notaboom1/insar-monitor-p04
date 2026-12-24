@@ -1097,6 +1097,12 @@
   window.sarvexProjectConfigurationChanged=persistConfiguration;
   window.sarvexProjectMapViewChanged=view=>queueSave({map_view:view});
   window.sarvexFlushProjectSave=flushSave;
+  window.sarvexGetProjectCart=()=>state.project?.project?.asf_cart;
+  window.sarvexSaveProjectCart=async (projectId,cart)=>{
+    if(!projectId||state.project?.project?.id!==projectId||state.restoring)return false;
+    queueSave({asf_cart:cart});
+    return flushSave();
+  };
   window.sarvexGetProjectRevision=()=>state.project?.project?.revision;
 
   const errorText=error=>error?.message||'Невідома помилка';
