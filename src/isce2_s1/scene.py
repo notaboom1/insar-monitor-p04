@@ -15,6 +15,7 @@ import time
 import numpy as np
 
 from . import __version__
+from .archive_safe_reader import ArchiveMember
 from .errors import ProcessingError
 from .filtering import goldstein_filter
 from .geometry import RegularDEM
@@ -117,7 +118,8 @@ def _layer(swath, burst_index, products, root, pair, reference_id, extra):
     return RadarLayer(f"{swath.swath}:burst:{burst_index:04d}", by_index[burst_index], swath.orbit,
                       tuple(products["looks"]), paths, tuple(pair), reference_id,
                       {"swath": swath.swath, "reference_burst": burst_index,
-                       "annotation": str(swath.annotation), "orbit_source": swath.orbit_source,
+                       "annotation": (swath.annotation.source() if isinstance(swath.annotation, ArchiveMember)
+                                      else str(swath.annotation)), "orbit_source": swath.orbit_source,
                        "acquisition_id": swath.acquisition_id, **extra})
 
 

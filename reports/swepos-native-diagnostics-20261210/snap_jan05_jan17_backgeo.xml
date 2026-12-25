@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<graph id="SWEPOS-JAN05-JAN17-back-geocoding">
+  <version>1.0</version>
+  <node id="ReadReference"><operator>Read</operator><parameters><file>C:\Users\Юрченко Микола\Downloads\insar_monitor_codex_handoff\_snap_jan05_jan17_20261210\reference_precise_orbit_remote.dim</file></parameters></node>
+  <node id="ReadSecondary"><operator>Read</operator><parameters><file>C:\Users\Юрченко Микола\Downloads\insar_monitor_codex_handoff\_snap_jan05_jan17_20261210\secondary_precise_orbit_remote.dim</file></parameters></node>
+  <node id="BackGeocoding"><operator>Back-Geocoding</operator><sources><sourceProduct.1 refid="ReadReference"/><sourceProduct.2 refid="ReadSecondary"/></sources><parameters><demName>External DEM</demName><externalDEMFile>E:\project_insar\workspace\insar_monitor_codex_handoff\insar-monitor-p04\work\snap-input\SWEPOS_expanded_ellipsoidal_N63.tif</externalDEMFile><externalDEMNoDataValue>0.0</externalDEMNoDataValue><demResamplingMethod>BILINEAR_INTERPOLATION</demResamplingMethod><resamplingType>BISINC_5_POINT_INTERPOLATION</resamplingType><maskOutAreaWithoutElevation>true</maskOutAreaWithoutElevation></parameters></node>
+  <node id="WriteCoregistered"><operator>Write</operator><sources><sourceProduct refid="BackGeocoding"/></sources><parameters><file>C:\Users\Юрченко Микола\Downloads\insar_monitor_codex_handoff\_snap_jan05_jan17_20261210\backgeocoded_two_burst.dim</file><formatName>BEAM-DIMAP</formatName></parameters></node>
+</graph>

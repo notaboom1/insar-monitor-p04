@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<graph id="SWEPOS-JAN05-JAN17-two-burst-split">
+  <version>1.0</version>
+  <node id="ReadReference"><operator>Read</operator><parameters><file>E:\project_insar\SWEPOS_2024_10epochs_20261208\B2S\epoch-0000\S1A_IW_SLC__1SSV_20240105T051445_20240105T051448_051967_064784_21F3.SAFE\manifest.safe</file></parameters></node>
+  <node id="SplitReference"><operator>TOPSAR-Split</operator><sources><sourceProduct refid="ReadReference"/></sources><parameters><subswath>IW2</subswath><selectedPolarisations>VV</selectedPolarisations><firstBurstIndex>1</firstBurstIndex><lastBurstIndex>2</lastBurstIndex></parameters></node>
+  <node id="WriteReference"><operator>Write</operator><sources><sourceProduct refid="SplitReference"/></sources><parameters><file>C:\Users\Юрченко Микола\Downloads\insar_monitor_codex_handoff\_snap_jan05_jan17_20261210\reference_iw2_vv_bursts_01_02.dim</file><formatName>BEAM-DIMAP</formatName></parameters></node>
+  <node id="ReadSecondary"><operator>Read</operator><parameters><file>E:\project_insar\SWEPOS_2024_10epochs_20261208\B2S\swepos-short-baseline-20240105-20240117-20261210\secondary-attempt-02\STWK-SECONDARY-ATTEMPT-02.SAFE\manifest.safe</file></parameters></node>
+  <node id="SplitSecondary"><operator>TOPSAR-Split</operator><sources><sourceProduct refid="ReadSecondary"/></sources><parameters><subswath>IW2</subswath><selectedPolarisations>VV</selectedPolarisations><firstBurstIndex>1</firstBurstIndex><lastBurstIndex>2</lastBurstIndex></parameters></node>
+  <node id="WriteSecondary"><operator>Write</operator><sources><sourceProduct refid="SplitSecondary"/></sources><parameters><file>C:\Users\Юрченко Микола\Downloads\insar_monitor_codex_handoff\_snap_jan05_jan17_20261210\secondary_iw2_vv_bursts_01_02.dim</file><formatName>BEAM-DIMAP</formatName></parameters></node>
+</graph>

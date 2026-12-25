@@ -430,6 +430,33 @@ def _input_path(value, *, directory=False):
         raise NativePipelineError("INPUT_PATH_INVALID", f"cannot open input {path.name}") from exc
 
 
+def _safe_path(value):
+    if isinstance(value, str) and value.lower().endswith(".zip"):
+        from isce2_s1.archive_safe_reader import SafeArchive
+        try:
+            path = _input_path(value)
+            SafeArchive(value)
+            return path
+        except (OSError, ValueError) as exc:
+            _fail("INPUT_PATH_INVALID", f"Cannot open SAFE ZIP: {exc}")
+    return _input_path(value, directory=True)
+
+
+def _archive_details(plan, acquisitions):
+    from isce2_s1.archive_safe_reader import ArchiveMember
+    archives = []
+    for _, swath, *_ in acquisitions:
+        if isinstance(swath.annotation, ArchiveMember):
+            tiff = swath.bursts[0].measurement
+            archives.append({"source": tiff.source(), "access": tiff.access(),
+                             "cache_bytes_if_selected": tiff.entry.size if tiff.entry.method else 0})
+    if archives:
+        # Runtime cache hits must not alter the frozen scientific inventory.
+        plan["safe_archives"] = archives
+        plan["resource_estimate"]["safe_cache_bytes_upper_bound"] = sum(
+            item["cache_bytes_if_selected"] for item in archives)
+
+
 def _point_id(value, label="point ID"):
     if type(value) is int:
         if abs(value) > 2**53 - 1:
@@ -553,7 +580,7 @@ def validate_native_job(spec: dict[str, Any], *, allow_missing_esd_prior: bool =
             result["acquisition_paths"][swath] = {}
             for acquisition_id, paths in sorted(acquisitions.items()):
                 _object(paths, {"safe", "orbit"}, ("safe",), "scene acquisition path")
-                normalized_paths = {"safe": _input_path(paths["safe"], directory=True)}
+                normalized_paths = {"safe": _safe_path(paths["safe"])}
                 if "orbit" in paths:
                     normalized_paths["orbit"] = _input_path(paths["orbit"])
                 result["acquisition_paths"][swath][acquisition_id] = normalized_paths
@@ -707,7 +734,7 @@ def validate_native_job(spec: dict[str, Any], *, allow_missing_esd_prior: bool =
     result["acquisitions"] = []
     for item in acquisitions:
         _object(item, ("safe", "orbit"), ("safe",), "acquisition")
-        normalized = {"safe": _input_path(item["safe"], directory=True)}
+        normalized = {"safe": _safe_path(item["safe"])}
         if "orbit" in item:
             normalized["orbit"] = _input_path(item["orbit"])
         result["acquisitions"].append(normalized)
@@ -1206,6 +1233,7 @@ def _preflight_auto_orbit_safe_job(normalized, plan):
             "pending_precise_orbit_acquisitions": pending}
         plan["resource_estimate"] = {"method": "deferred_until_precise_orbit_geometry",
             "estimated_stack_bytes": None, "awaiting_worker_preflight": bool(pending)}
+        _archive_details(plan, acquisitions)
         plan["warnings"].append({"code": "PRECISE_ORBIT_PREFLIGHT_DEFERRED",
             "message": "Worker will resolve confirmed ESA POEORB inputs and repeat full geometry, ESD and resource preflight before processing"})
     except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
@@ -1656,6 +1684,7 @@ def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
                 for settings in normalized["bursts"].values()),
             max_tile_points=execution.get("tile_config", {}).get("max_tile_points"),
             max_merge_memory_mb=execution.get("tile_config", {}).get("max_merge_memory_mb"))
+    _archive_details(plan, acquisitions)
     plan["ready"] = not plan["blocking_issues"]
     return _verify_preflight_protocol_inventory(plan)
 
@@ -1888,7 +1917,9 @@ def _ps_temporal_support(dates, reference_date, parameters, *, source):
 
 def _safe_epoch_date(directory):
     """Read only one bounded SAFE annotation timestamp; never open measurement samples."""
-    annotations = sorted((Path(directory) / "annotation").glob("*.xml"))
+    from isce2_s1.archive_safe_reader import SafeArchive
+    annotations = (SafeArchive(directory).annotations if Path(directory).is_file()
+                   else sorted((Path(directory) / "annotation").glob("*.xml")))
     if not annotations:
         _fail("ACQUISITION_IDENTITY_UNAVAILABLE", f"SAFE has no annotation XML: {Path(directory).name}")
     try:

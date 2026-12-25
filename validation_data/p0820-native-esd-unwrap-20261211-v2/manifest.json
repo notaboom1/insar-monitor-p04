@@ -1,0 +1,320 @@
+{
+  "atmosphere": {
+    "applied": false
+  },
+  "bursts": [],
+  "config": {
+    "backend": "native",
+    "coherence_estimator": "amplitude_weighted",
+    "coherence_window": [
+      5,
+      5
+    ],
+    "coregistration": "esd",
+    "esd_azimuth_step": 4,
+    "esd_maximum_iterations": 3,
+    "esd_maximum_samples": 1000000,
+    "esd_maximum_shift": 0.1,
+    "esd_minimum_coherence": 0.3,
+    "esd_minimum_samples": 32,
+    "esd_prior": {
+      "axis": "secondary_azimuth_sampling_row",
+      "pairs": [
+        {
+          "center_pixels": 0.0,
+          "half_width_pixels": 0.022,
+          "reference_acquisition_id": "20240808T051442",
+          "secondary_acquisition_id": "20240820T051443"
+        }
+      ],
+      "schema_version": "isce2-s1-esd-prior/1",
+      "source": {
+        "created_utc": "2026-12-11T09:43:03Z",
+        "evidence_path": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\insar-monitor-p04\\validation_data\\p0820_amplitude_prior_evidence_20261211.json",
+        "kind": "external_estimator",
+        "method": "Conditional pre-fit follow-up after the v1 prior was rejected by the native ambiguity preflight. The half-width 0.022 px is the symmetric envelope of the 12 saved amplitude-domain block offsets (maximum absolute offset 0.0198 px) plus 0.0022 px. No native ESD phase fit or native shift estimate informed this bound. This estimator uses the native geometry-only resampled I/Q and is not an independent processing chain.",
+        "reference": "validation_data/p0820_amplitude_prior_evidence_20261211.json"
+      }
+    },
+    "esd_range_step": 16,
+    "esd_residual_tolerance_pixels": 0.01,
+    "filter_alpha": null,
+    "filter_block_size": 32,
+    "half_width": 4,
+    "looks": [
+      3,
+      7
+    ],
+    "max_unwrap_pixels": 4000000,
+    "memory_limit_mb": 1024,
+    "minimum_output_fraction": 0.01,
+    "minimum_valid_fraction": 0.5,
+    "polarization": "VV",
+    "resampling_kernel": "lanczos",
+    "selected_bursts": [
+      0,
+      1
+    ],
+    "swath": "IW2",
+    "terrain_ceiling_m": null,
+    "terrain_max_samples_per_ray": 4096,
+    "terrain_ray_step_m": null,
+    "terrain_visibility": false,
+    "tile_rows": 16,
+    "timeout_seconds": 3600,
+    "unwrap": true,
+    "unwrap_method": "icu_tiled",
+    "unwrap_minimum_coherence": 0.3,
+    "unwrap_minimum_overlap_samples": 16,
+    "unwrap_overlap": 64,
+    "unwrap_tile_shape": [
+      1024,
+      1024
+    ]
+  },
+  "dem": {
+    "array_sha256": "75ce1b859a83a4d03b139eb82bf25512c7438f44c1b62f6b302c480a5e660c13",
+    "height_reference": "ELLIPSOIDAL_H",
+    "kind": "regular_ellipsoidal_dem",
+    "shape": [
+      2400,
+      1200
+    ]
+  },
+  "direction": "DESCENDING",
+  "elapsed_seconds": 13.969000000040978,
+  "engine": {
+    "name": "isce2-s1",
+    "upstream_commit": "b7702cfbd571681a133ebc5c3b23a10c78d52706",
+    "version": "0.4.0"
+  },
+  "engine_fingerprint": {
+    "algorithm": "sha256-canonical-json-v1",
+    "files": {
+      "__init__.py": "6cf265153f6914dc50acdc20cc706a6b1e0f9436abb43ed105447a1b1b0ad91a",
+      "__main__.py": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d",
+      "_native.py": "a0826cd45c6592dcf707644c46db4705e4ccd474b012b1f9aba19dce6a4c1d83",
+      "_vendor/__init__.py": "a7d06b97fe298bc20384ce0e72575f97c41e57eda10ffae808101f5ee1d88a35",
+      "_vendor/s1isp/__init__.py": "83b32265c21f43926cba5e05fdfb38f87894c5ac554a847f20c6cbccafe48c7a",
+      "_vendor/s1isp/_huffman.py": "9e90405181a036da789e149f4bb2ab2e2f86fbf72946629c048a1524072e37ac",
+      "_vendor/s1isp/constants.py": "8a2b425b6dcb0cdf326abea89bc58208d276273a6a3e57e9ae2a5bb0abbc85e6",
+      "_vendor/s1isp/descriptors.py": "d7615606f88c5c76c70950c2d8c9b4a6a86591c2b8ff9c846d5acfba95d74701",
+      "_vendor/s1isp/enums.py": "9ab42bae6989ca1a199439b56897e7a81b2e82b3cb3ede2fb6b8306351608c3c",
+      "_vendor/s1isp/luts.py": "eca820905d3a8987c65661f25f6c352d4dc75e5c5e61a5b59c336df2d8f42396",
+      "_vendor/s1isp/udf.py": "438ef3b43c5bbf145e686dbb6e35bc91f858dc60ef9f4b7da8fe6ceb1ca6ee8e",
+      "acceptance.py": "66e8bcce3fbc528e64e3a32fdc0be62f1cddcc2d10277dd7afcf672c0213dc5f",
+      "antenna.py": "a18ab0491a0aaca4881306cf11ef910429a5755ddb79858721cda3e99f31a852",
+      "atmosphere.py": "81452eb9344e4671770f2949dc3b70f0cc4164c7dd228e53b3d8bea6a7ea2e9a",
+      "attitude.py": "3b94d082316e25c7b0f13c2350d6ae5d130ea9517d78766d028fe704b092604a",
+      "aux_selection.py": "fe84d546a9960089a0e27f21515fbc175e1a4eae29f523476084f5b6ccb21f70",
+      "cli.py": "fd2153c2ef243adbca57629a13d7cd772f1c1a7649f1ddd0459826bf281b9e42",
+      "coregistration.py": "4c22f67fc4c0a08945450ab4eebb72c4ef32ff68a7c9f1d312f92452ad3ba283",
+      "errors.py": "e6d39c168b88b30db6a464371567253a833fe1d057c5c1b3120a6d35c9a2550c",
+      "esd.py": "2b6f6d51882e1efb285541cf5dc83e1215db1c46e2201cf870864f0fc9538a31",
+      "esd_prior.py": "c0c94fef3452a3b8fe1519d71979f3533ca647fefe9756e2220c27d2d3c5af9b",
+      "export.py": "790ef95af7a0af97ac9625bfc58f22585f253adce2af53b435fce8390350d5ea",
+      "filtering.py": "ca15599ee555476a85e9e5e2840b836245683d897c8202381a6e14e4add8b24e",
+      "focus.py": "1a8d0ba06583c3ac8949bdd42fba2b479180ee7d78726d14abebdbc4abb99d52",
+      "geometry.py": "6d2d4b751f3d5e3a20a066d880299d0215c912823edef7b5bd6367bab534b15c",
+      "icu.py": "15ea23a3992d2d1e578896d0e670d3552e259a4b17f0ea80aafc5a8f6af088f5",
+      "icu_tiled.py": "cf6b44f3d00b8414109e7c8c74a13a57553656e9aa66cb856655f38d89936869",
+      "isce2_compat.py": "9038361852bd812f57a31961bda07a8316a2cf11acf7abe2d3b3e1eccd0f31eb",
+      "lib/isce2_s1_native.dll": "69f6a7f6e75ca715af6b0703ea0500a4a099e85ff8bf0b1acd1ed44867ebeb00",
+      "models.py": "846bdce31eeee9da206c44656086808c2150d003419daebf8e74bb7d806bc03b",
+      "mosaic.py": "252661f7d88b155bafc24475cf6a453038cae044b20ac597b00cec6defe4ee3d",
+      "orbit.py": "508f1d71ccdb34c45849d88f2d1ab2099cd2ea92a18b840eb9a7f420fe3fc929",
+      "phase.py": "ddb34083454b4ad2eff54e050ba1c1e8917c5fbaae7bac697daef1e91af927b3",
+      "pipeline.py": "9d46f59c7567f73821b2e4760598d76b46b5931592db0778524d975887786c9b",
+      "radiometry.py": "434a31f53cd909d671c43115dbae6ee8f6f9cf4b0bba8595120a00713c0eff29",
+      "raw.py": "fdb5b762635db67996a95cf258cee5ab92980247078fe379154b79de228d135a",
+      "raw_auxiliary.py": "76f7be9e65db7a49c5584a290f31d527c39c2366fca48890b171e311946cb892",
+      "raw_calibration.py": "d779f3f7fba2239c8a4ba9699cb5d33600fc66e4856e5ade636c9be8ec6c3d5d",
+      "raw_models.py": "4a0bb4828e87b17c968a189d0a3595e446dbd411bc0a5e1ee59419ce4d244613",
+      "raw_preprocessing.py": "bd8438bc0fac2c458771173c848ca67abcff3ca870eb9196350756f94a5a188d",
+      "runtime.py": "15cd2c2fc7585379c8fe2debf1dc31a602716b291768646bb9f08707896a6fd7",
+      "safe.py": "9e826f8cc8eacdfeeedfcf2921a0aa52b8fddde4e7888bb0a4ad79cf552bdb64",
+      "scene.py": "e8fb9c6cbc3ae02f34166f0befb84cf8c17a672b061d9d651183ccbfda3a1800",
+      "selftest.py": "12e9efd81c267658a8d3ccb51e0f379d2efb7f75e24070559d39df01c1cdb27c",
+      "stack.py": "9bf51d998c04306dc0354aba2db9fd9e30949d80e460027d25d8b8c439f6849a",
+      "temporal.py": "36462cf05ca1f4ead4c2106e35856c70f909e812af51e59e5931d3f95b3d826d",
+      "unwrap.py": "26d5ea78769270d39ac7ed108398469e2339609d6a7ca5680b6ad966dd99dbd5",
+      "visibility.py": "116388cd78981050bb2e1b80248973318a5cbd3b4737c038543a2c10e1e87fc9"
+    },
+    "frozen_container": null,
+    "machine": "AMD64",
+    "platform": "win32",
+    "runtime": {
+      "bitstruct": "8.24.0",
+      "bpack": "1.3.1",
+      "h5py": "3.15.1",
+      "numpy": "2.3.5",
+      "pyerfa": "2.0.1.5",
+      "python": "3.12.16",
+      "scipy": "1.17.0",
+      "tifffile": "2026.5.15"
+    },
+    "schema_version": "1.0",
+    "sha256": "5f4d84eb8c875b4ed20233e9902a950c00694ba351cb510c2bb47b57fb23ba46"
+  },
+  "environment": {
+    "h5py": "3.15.1",
+    "native": {
+      "available": true,
+      "backend": "native",
+      "version": "isce2-s1-native/0.3.0;abi=1"
+    },
+    "numpy": "2.3.5",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "pyerfa": "2.0.1.5",
+    "python": "3.12.16",
+    "scipy": "1.17.0",
+    "tifffile": "2026.5.15"
+  },
+  "error": {
+    "code": "ESD_INCOHERENT",
+    "message": "ESD_INCOHERENT: Residual resultant is only 0.1105"
+  },
+  "esd_preflight": [
+    {
+      "ambiguity_clearance_pixels": 0.0030222715043090945,
+      "ambiguity_limit_pixels": 0.025022271504309093,
+      "applied_shift_pixels": 0.0,
+      "eligible_samples": 17596,
+      "minimum_samples": 32,
+      "nonzero_finite_interferogram_samples": 43122,
+      "prior": {
+        "axis": "secondary_azimuth_sampling_row",
+        "center_pixels": 0.0,
+        "half_width_pixels": 0.022,
+        "prior_authenticity": "declared_not_independently_attested",
+        "reference_acquisition_id": "20240808T051442",
+        "secondary_acquisition_id": "20240820T051443",
+        "source": {
+          "created_utc": "2026-12-11T09:43:03+00:00",
+          "evidence_path": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\insar-monitor-p04\\validation_data\\p0820_amplitude_prior_evidence_20261211.json",
+          "kind": "external_estimator",
+          "method": "Conditional pre-fit follow-up after the v1 prior was rejected by the native ambiguity preflight. The half-width 0.022 px is the symmetric envelope of the 12 saved amplitude-domain block offsets (maximum absolute offset 0.0198 px) plus 0.0022 px. No native ESD phase fit or native shift estimate informed this bound. This estimator uses the native geometry-only resampled I/Q and is not an independent processing chain.",
+          "reference": "validation_data/p0820_amplitude_prior_evidence_20261211.json"
+        }
+      },
+      "prior_half_width_pixels": 0.022,
+      "prior_unambiguous": true,
+      "sampled_samples": 72996,
+      "sensitivity_abs_rad_per_pixel": {
+        "maximum": 125.5518569946289,
+        "median": 51.59658622741699,
+        "minimum": 7.796199798583984,
+        "p05": 48.27818584442139,
+        "p95": 54.85008907318115,
+        "p99": 58.28258037567138
+      },
+      "sensitivity_supported_samples": 43122,
+      "stage": "esd_preflight",
+      "support_sufficient": true,
+      "valid_support_samples": 43137
+    }
+  ],
+  "geometry_grid": "reference_radar_per_burst",
+  "height_reference": "ELLIPSOIDAL_H",
+  "inputs": [
+    {
+      "mtime_ns": 1796897757953553300,
+      "path": "E:\\project_insar\\SWEPOS_2024_10epochs_20261208\\B2S\\p0820\\reference\\STWK-REFERENCE.SAFE\\annotation\\s1a-iw2-slc-vv-20240808t051442-20240808t051448-055117-06b755-001.xml",
+      "sha256": "bbb775b10c7edb74263ba0286064634253837a795e197e725dfb7e5d597003ec",
+      "size": 402596
+    },
+    {
+      "mtime_ns": 1796897758162778500,
+      "path": "E:\\project_insar\\SWEPOS_2024_10epochs_20261208\\B2S\\p0820\\reference\\STWK-REFERENCE.SAFE\\manifest.safe",
+      "sha256": "df252429b41dff263b6c0860c8d4eb9722988df277644958144c3bcc6572c9f0",
+      "size": 19086
+    },
+    {
+      "mtime_ns": 1796897752677052300,
+      "path": "E:\\project_insar\\SWEPOS_2024_10epochs_20261208\\B2S\\p0820\\reference\\STWK-REFERENCE.SAFE\\measurement\\s1a-iw2-slc-vv-20240808t051442-20240808t051448-055117-06b755-001.tiff",
+      "sha256": "03bdd1a64d5a54444b6f9e54ae1c4b75e8dd5aacff57a593b6f43032933d8c74",
+      "size": 322651320
+    },
+    {
+      "mtime_ns": 1796897778438566000,
+      "path": "E:\\project_insar\\SWEPOS_2024_10epochs_20261208\\B2S\\p0820\\secondary\\STWK-SECONDARY.SAFE\\annotation\\s1a-iw2-slc-vv-20240820t051443-20240820t051449-055292-06bdb8-001.xml",
+      "sha256": "320ddf2f5dca4c9ea308b3fcf13ae89bd13577e0e5facae10a5924dcc21fd0f6",
+      "size": 401711
+    },
+    {
+      "mtime_ns": 1796897778637574000,
+      "path": "E:\\project_insar\\SWEPOS_2024_10epochs_20261208\\B2S\\p0820\\secondary\\STWK-SECONDARY.SAFE\\manifest.safe",
+      "sha256": "bc41527256b1c782643247734b2bd51d946ad782546782e290869957962133d7",
+      "size": 19088
+    },
+    {
+      "mtime_ns": 1796897773190000400,
+      "path": "E:\\project_insar\\SWEPOS_2024_10epochs_20261208\\B2S\\p0820\\secondary\\STWK-SECONDARY.SAFE\\measurement\\s1a-iw2-slc-vv-20240820t051443-20240820t051449-055292-06bdb8-001.tiff",
+      "sha256": "b8ed017580f1e48cbd487a677dc898f1837b991de734707614b97cec9e7dbd8e",
+      "size": 322517648
+    },
+    {
+      "mtime_ns": 1796831861051751800,
+      "path": "E:\\project_insar\\SWEPOS_2024_10epochs_20261208\\auxiliary\\DEM\\SWEPOS_AOI_COP-DEM_GLO90_EGM2008_to_WGS84_ellipsoidal_expanded_N63.npz",
+      "sha256": "157da6a3b7a1ffb8fee8ed35c37651c56d6fd96070b9f18354a7cc984180ea67",
+      "size": 9966449
+    },
+    {
+      "mtime_ns": 1796898085510455700,
+      "path": "E:\\project_insar\\SWEPOS_2024_10epochs_20261208\\auxiliary\\POEORB\\S1A_OPER_AUX_POEORB_OPOD_20240828T070608_V20240807T225942_20240809T005942.EOF",
+      "sha256": "1e01f69ad81d3c289cf8267153977137235a73b296220b86054c1c3d0ec39ee2",
+      "size": 4653205
+    },
+    {
+      "mtime_ns": 1796817024914535500,
+      "path": "E:\\project_insar\\SWEPOS_2024_10epochs_20261208\\auxiliary\\POEORB\\S1A_OPER_AUX_POEORB_OPOD_20240909T070622_V20240819T225942_20240821T005942.EOF",
+      "sha256": "4fba481881e51049e73c0c0382174dba05546876850b0a0fea8aea46d61b20ed",
+      "size": 4653917
+    },
+    {
+      "mtime_ns": 1796980904301346900,
+      "path": "E:\\project_insar\\workspace\\insar_monitor_codex_handoff\\insar-monitor-p04\\validation_data\\p0820_amplitude_prior_evidence_20261211.json",
+      "sha256": "335e05bd4afaea991b3c6089479de68c10e36da5d9a2605f85916b17cdeb6864",
+      "size": 3001
+    }
+  ],
+  "kind": "ISCE2_S1_PAIR",
+  "limitations": [
+    "Use process_scene_pair for a combined burst/swath geographic product",
+    "Scientific qualification requires scope-bound evidence"
+  ],
+  "los_range_change": "away_positive",
+  "orbit_sources": {
+    "reference": "AUX_POEORB:S1A_OPER_AUX_POEORB_OPOD_20240828T070608_V20240807T225942_20240809T005942.EOF",
+    "secondary": "AUX_POEORB:S1A_OPER_AUX_POEORB_OPOD_20240909T070622_V20240819T225942_20240821T005942.EOF"
+  },
+  "phase_convention": "reference_times_conjugate_secondary; flat_phase_subtracted_once",
+  "phase_units": "radian",
+  "platform": "S1A",
+  "polarization": "VV",
+  "qualification_request": null,
+  "range_units": "metre",
+  "reference": "20240808T051442",
+  "reference_date": "20240808",
+  "relative_orbit": 95,
+  "required_capabilities": [
+    "geometry",
+    "coregistration",
+    "interferogram",
+    "coherence",
+    "unwrapping"
+  ],
+  "schema_version": "2.0",
+  "scientific_acceptance": false,
+  "scientific_readiness": "NOT_VALIDATED",
+  "secondary": "20240820T051443",
+  "secondary_date": "20240820",
+  "started_utc": "2026-12-11T09:47:58.792029+00:00",
+  "status": "FAILED",
+  "swath": "IW2",
+  "terrain_visibility": {
+    "applied": false,
+    "terrain_ceiling_m": null,
+    "unknown_is_excluded": false
+  }
+}

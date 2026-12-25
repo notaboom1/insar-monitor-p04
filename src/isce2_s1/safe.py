@@ -20,6 +20,7 @@ import zipfile
 
 import numpy as np
 
+from .archive_safe_reader import ArchiveMember, ArchiveOptions, SafeArchive
 from .errors import ProcessingError
 from .models import Burst, C, RangePolynomial, Swath
 from .orbit import Orbit
@@ -28,19 +29,40 @@ MAX_XML_BYTES = 32 * 1024 * 1024
 _FORBIDDEN_XML = re.compile(rb"<!\s*(?:DOCTYPE|ENTITY)\b", re.IGNORECASE)
 
 
-def _xml(path: Path) -> ET.Element:
+def _xml(path: Path | ArchiveMember) -> ET.Element:
     try:
-        if path.stat().st_size > MAX_XML_BYTES:
+        if isinstance(path, ArchiveMember):
+            raw = path.read_xml(MAX_XML_BYTES)
+        elif path.stat().st_size > MAX_XML_BYTES:
             raise ProcessingError("XML_TOO_LARGE", f"XML exceeds {MAX_XML_BYTES} bytes: {path.name}")
-        raw = path.read_bytes()
+        else:
+            raw = path.read_bytes()
         # Decode before scanning as well, preventing UTF-16 declarations from
         # bypassing the byte pattern. DTDs are unnecessary in SAFE/EOF metadata.
         if b"\x00" in raw or _FORBIDDEN_XML.search(raw):
             raise ProcessingError("XML_UNSAFE", "DTD, entities, and non-UTF-8 XML are unsupported")
-        root = ET.fromstring(raw)
+        if isinstance(path, ArchiveMember):
+            # Enforce a bound while parsing, before constructing a huge tree.
+            parser = ET.XMLPullParser(events=("start", "end"))
+            nodes = depth = 0
+            for offset in range(0, len(raw), 65536):
+                parser.feed(raw[offset:offset + 65536])
+                for event, node in parser.read_events():
+                    if event == "start":
+                        if not nodes:
+                            root = node
+                        nodes += 1
+                        depth += 1
+                        if nodes > 500000 or depth > 128:
+                            raise ProcessingError("XML_TOO_LARGE", "SAFE XML tree exceeds limits")
+                    else:
+                        depth -= 1
+            parser.close()
+        else:
+            root = ET.fromstring(raw)
     except ProcessingError:
         raise
-    except (OSError, ET.ParseError, ValueError) as exc:
+    except (OSError, ET.ParseError, ValueError, LookupError) as exc:
         raise ProcessingError("XML_INVALID", f"Cannot parse {path.name}") from exc
     for node in root.iter():
         if "}" in node.tag:
@@ -214,13 +236,18 @@ def _manifest_metadata(root: ET.Element) -> tuple[int, str, str | None]:
     return next(iter(relative)), next(iter(passes)), next(iter(versions), None)
 
 
-def _check_tiff(path: Path) -> dict[str, Any]:
+def _check_tiff(path: Path | ArchiveMember) -> dict[str, Any]:
+    return path.layout(_inspect_tiff) if isinstance(path, ArchiveMember) else _inspect_tiff(path)
+
+
+def _inspect_tiff(path: Path | ArchiveMember) -> dict[str, Any]:
     try:
         import tifffile
     except ImportError as exc:
         raise ProcessingError("TIFF_DEPENDENCY_MISSING", "Bundle tifffile with the application runtime") from exc
     try:
-        with tifffile.TiffFile(path) as tif:
+        source = path.open("rb", metadata=True) if isinstance(path, ArchiveMember) else path.open("rb")
+        with source, tifffile.TiffFile(source) as tif:
             if len(tif.pages) != 1:
                 raise ProcessingError("TIFF_LAYOUT_UNSUPPORTED", "Expected one TIFF image directory")
             p = tif.pages[0]
@@ -242,7 +269,7 @@ def _check_tiff(path: Path) -> dict[str, Any]:
             offsets, counts = tuple(p.dataoffsets), tuple(p.databytecounts)
             if min(width, height, rps) < 1 or len(offsets) != math.ceil(height / rps) or len(counts) != len(offsets):
                 raise ProcessingError("TIFF_LAYOUT_INVALID", "Inconsistent strip dimensions")
-            size = path.stat().st_size
+            size = path.entry.size if isinstance(path, ArchiveMember) else path.stat().st_size
             for i, (offset, count) in enumerate(zip(offsets, counts)):
                 required = min(rps, height - i * rps) * width * pixel_bytes
                 if offset < 0 or count < required or offset + count > size:
@@ -257,38 +284,47 @@ def _check_tiff(path: Path) -> dict[str, Any]:
 
 def read_safe(path: str | Path, swath: str = "IW2", polarization: str = "VV",
               orbit_file: str | Path | None = None, *,
-              require_orbit_coverage: bool = True) -> Swath:
-    """Read one focused IW subswath/polarization from an unpacked SAFE.
+              require_orbit_coverage: bool = True, archive_options: ArchiveOptions | None = None) -> Swath:
+    """Read one focused IW subswath/polarization from a directory or a local SAFE ZIP.
 
     External orbits override annotation vectors after mission/coverage checks.
-    Archive staging is deliberately separate so callers explicitly select disk
-    and byte limits. Calibration/noise LUTs are not needed for raw SLC phase.
+    ZIP reads default to streaming. Auto mode stages only the selected compressed
+    TIFF under the explicit project path. Calibration/noise LUTs are not needed for raw SLC phase.
     IPF 2.36 data require an antenna phase correction and are rejected here.
     """
     root_path = Path(path).resolve()
     swath, polarization = swath.upper(), polarization.upper()
     if swath not in {"IW1", "IW2", "IW3"} or polarization not in {"VV", "VH", "HH", "HV"}:
         raise ProcessingError("PRODUCT_SELECTION_INVALID", "Select IW1/IW2/IW3 and a valid polarization")
+    archive = None
     if not root_path.is_dir():
-        raise ProcessingError("SAFE_NOT_DIRECTORY", "Stage the SAFE archive before reading it")
-    manifest = _xml(root_path / "manifest.safe")
+        if root_path.suffix.lower() != ".zip" or not root_path.is_file():
+            raise ProcessingError("SAFE_NOT_DIRECTORY", "Expected a SAFE directory or ZIP")
+        archive = SafeArchive(path, options=archive_options)
+    manifest = _xml(archive.manifest if archive else root_path / "manifest.safe")
     relative_orbit, direction, version = _manifest_metadata(manifest)
     if version is not None and version.lstrip("0") in {"2.36", "2.360"}:
         raise ProcessingError("AUX_CAL_REQUIRED", "IPF 2.36 needs the elevation antenna phase correction")
     candidates = []
-    annotation_dir = root_path / "annotation"
-    if not annotation_dir.is_dir():
-        raise ProcessingError("ANNOTATION_MISSING", "SAFE annotation directory is missing")
-    for candidate in sorted(annotation_dir.iterdir()):
-        if candidate.is_file() and candidate.suffix.lower() == ".xml":
+    if archive:
+        annotations = archive.annotations
+    else:
+        annotation_dir = root_path / "annotation"
+        if not annotation_dir.is_dir():
+            raise ProcessingError("ANNOTATION_MISSING", "SAFE annotation directory is missing")
+        annotations = sorted(annotation_dir.iterdir())
+    for candidate in annotations:
+        if archive or (candidate.is_file() and candidate.suffix.lower() == ".xml"):
             annotation = _xml(candidate)
             header = annotation.find("adsHeader")
             if header is not None and _text(header, "swath").upper() == swath and _text(header, "polarisation").upper() == polarization:
+                if archive and candidates:
+                    raise ProcessingError("ANNOTATION_SELECTION_AMBIGUOUS", "Duplicate SAFE channel")
                 candidates.append((candidate, annotation))
     if len(candidates) != 1:
         raise ProcessingError("ANNOTATION_SELECTION_AMBIGUOUS", "Expected exactly one annotation for selected swath/polarization")
     annotation_path, root = candidates[0]
-    if root_path not in annotation_path.resolve().parents:
+    if not archive and root_path not in annotation_path.resolve().parents:
         raise ProcessingError("SAFE_PATH_ESCAPE", "Annotation resolves outside SAFE")
     if _text(root, "adsHeader/productType").upper() != "SLC" or _text(root, "adsHeader/mode").upper() != "IW":
         raise ProcessingError("PRODUCT_UNSUPPORTED", "Only focused Sentinel-1 IW SLC is supported")
@@ -299,15 +335,21 @@ def read_safe(path: str | Path, swath: str = "IW2", polarization: str = "VV",
     info = "generalAnnotation/productInformation/"
     if _text(root, info + "pass").upper() != direction:
         raise ProcessingError("PASS_MISMATCH", "Annotation and manifest orbit directions disagree")
-    measurements = [p for p in (root_path / "measurement").glob(annotation_path.stem + ".*")
-                    if p.suffix.lower() in {".tif", ".tiff"} and p.is_file()]
+    if archive:
+        measurements = [p for p in archive.measurements if p.stem == annotation_path.stem]
+    else:
+        measurements = [p for p in (root_path / "measurement").glob(annotation_path.stem + ".*")
+                        if p.suffix.lower() in {".tif", ".tiff"} and p.is_file()]
     if len(measurements) != 1:
         raise ProcessingError("MEASUREMENT_MISSING", "Expected one TIFF with the annotation basename")
-    measurement = measurements[0].resolve()
-    if root_path not in measurement.parents:
+    measurement = (archive.select(measurements[0], swath, polarization) if archive
+                   else measurements[0].resolve())
+    if not archive and root_path not in measurement.parents:
         raise ProcessingError("SAFE_PATH_ESCAPE", "Measurement resolves outside SAFE")
     lines = _int(root, "swathTiming/linesPerBurst", positive=True)
     samples = _int(root, "swathTiming/samplesPerBurst", positive=True)
+    if archive and (samples > 1_000_000 or lines > 1_000_000):
+        raise ProcessingError("ZIP_LIMIT", "Oversized SAFE burst dimensions")
     image = "imageAnnotation/imageInformation/"
     dt = _float(root, image + "azimuthTimeInterval", positive=True)
     r0 = _float(root, image + "slantRangeTime", positive=True) * C / 2
@@ -392,6 +434,10 @@ def read_burst(burst: Burst, row_start: int = 0, row_stop: int | None = None) ->
     layout = _check_tiff(burst.measurement)
     if layout["width"] != burst.samples or burst.line_offset + burst.lines > layout["height"]:
         raise ProcessingError("TIFF_DIMENSION_MISMATCH", "Burst does not fit measurement dimensions")
+    limits = (burst.measurement.archive.options.limits
+              if isinstance(burst.measurement, ArchiveMember) else None)
+    if limits and (row_stop - row_start) * burst.samples * 9 > limits.window_bytes:
+        raise ProcessingError("ZIP_WINDOW_LIMIT", "Request a smaller burst row window")
     output = np.empty((row_stop - row_start, burst.samples), dtype=np.complex64)
     start, stop = burst.line_offset + row_start, burst.line_offset + row_stop
     rps, row_bytes = layout["rowsperstrip"], burst.samples * layout["pixel_bytes"]
@@ -401,6 +447,8 @@ def read_burst(burst: Burst, row_start: int = 0, row_stop: int | None = None) ->
             while row < stop:
                 strip, within = divmod(row, rps)
                 nrows = min(stop - row, rps - within)
+                if limits:
+                    nrows = min(nrows, max(1, limits.read_bytes // row_bytes))
                 f.seek(layout["offsets"][strip] + within * row_bytes)
                 raw = f.read(nrows * row_bytes)
                 if len(raw) != nrows * row_bytes:

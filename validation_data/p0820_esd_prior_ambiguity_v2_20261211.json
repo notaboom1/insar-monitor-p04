@@ -1,0 +1,19 @@
+{
+  "schema_version": "isce2-s1-esd-prior/1",
+  "axis": "secondary_azimuth_sampling_row",
+  "source": {
+    "kind": "external_estimator",
+    "method": "Conditional pre-fit follow-up after the v1 prior was rejected by the native ambiguity preflight. The half-width 0.022 px is the symmetric envelope of the 12 saved amplitude-domain block offsets (maximum absolute offset 0.0198 px) plus 0.0022 px. No native ESD phase fit or native shift estimate informed this bound. This estimator uses the native geometry-only resampled I/Q and is not an independent processing chain.",
+    "reference": "validation_data/p0820_amplitude_prior_evidence_20261211.json",
+    "created_utc": "2026-12-11T09:43:03Z",
+    "evidence_path": "C:\\Users\\Юрченко Микола\\Downloads\\insar_monitor_codex_handoff\\insar-monitor-p04\\validation_data\\p0820_amplitude_prior_evidence_20261211.json"
+  },
+  "pairs": [
+    {
+      "reference_acquisition_id": "20240808T051442",
+      "secondary_acquisition_id": "20240820T051443",
+      "center_pixels": 0.0,
+      "half_width_pixels": 0.022
+    }
+  ]
+}

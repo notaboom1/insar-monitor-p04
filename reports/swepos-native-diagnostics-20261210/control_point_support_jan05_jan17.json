@@ -1,0 +1,194 @@
+{
+  "schema_version": "swepos-native-control-point-support/1",
+  "created_utc": "2026-12-10T15:45:18.027293+00:00",
+  "pair": "2024-01-05 -> 2024-01-17",
+  "processor_swath": "IW2",
+  "processor_polarization": "VV",
+  "geometry_grid": "reference_radar_per_burst",
+  "buffer_scope": "5 km geodesic radius around the selected catalogued target; pixel centers evaluated on native looked radar geolocation arrays.",
+  "distance_model": "WGS84 ellipsoidal inverse geodesic (pyproj.Geod); nearest-center search used a local metric approximation only to select the nearest candidate.",
+  "points": [
+    {
+      "point_index": 0,
+      "site": "KRAM",
+      "target_id": "KRAM-CR-0029",
+      "expected_swath": "IW2",
+      "latitude_deg": 62.875424286,
+      "longitude_deg": 17.927667557,
+      "buffer_radius_m": 5000.0,
+      "coordinate_source": "E:\\project_insar\\workspace\\SWEPOS_validation_Codex_2026-12-06_FULL (1)\\SWEPOS_validation_Codex_2026-12-06_FULL\\catalog\\originals\\calibration_sites_export\\KRAM-AT_targets.csv",
+      "coordinate_source_sha256": "8d4d8b46e0e4d6472f52931e343efac4d10099e2a3ed2e88205eb73ce6cab303",
+      "per_burst": [
+        {
+          "burst_index": 0,
+          "burst_id": "E:/project_insar/SWEPOS_2024_10epochs_20261208/B2S/swepos-short-baseline-20240105-20240117-20261210/native-geometry-unwrap-20261210/manifest.json",
+          "shape": [
+            506,
+            3829
+          ],
+          "nearest_geocoded_pixel": {
+            "row": 496,
+            "column": 1758,
+            "latitude_deg": 62.90747891566745,
+            "longitude_deg": 17.941470235612286,
+            "distance_from_target_m": 3641.1228380753646
+          },
+          "within_5km_geocoded_centers": 6237,
+          "counts_within_5km": {
+            "geocoded_grid_centers": 6237,
+            "geometric_available": 6237,
+            "product_valid": 6237,
+            "finite_ifg_and_coherence": 6237,
+            "admitted_coherence_ge_0_3": 2349,
+            "final_unwrapped": 272
+          },
+          "fractions_of_geocoded_centers_within_5km": {
+            "geometric_available": 1.0,
+            "product_valid": 1.0,
+            "finite_ifg_and_coherence": 1.0,
+            "admitted_coherence_ge_0_3": 0.37662337662337664,
+            "final_unwrapped": 0.043610710277376945
+          },
+          "within_5km_bounds": {
+            "row_min": 464,
+            "row_max": 496,
+            "column_min": 1624,
+            "column_max": 1894
+          }
+        },
+        {
+          "burst_index": 1,
+          "burst_id": "E:/project_insar/SWEPOS_2024_10epochs_20261208/B2S/swepos-short-baseline-20240105-20240117-20261210/native-geometry-unwrap-20261210/manifest.json",
+          "shape": [
+            506,
+            3829
+          ],
+          "nearest_geocoded_pixel": {
+            "row": 136,
+            "column": 1757,
+            "latitude_deg": 62.875542867351314,
+            "longitude_deg": 17.927810845436785,
+            "distance_from_target_m": 15.095018009946822
+          },
+          "within_5km_geocoded_centers": 72114,
+          "counts_within_5km": {
+            "geocoded_grid_centers": 72114,
+            "geometric_available": 72114,
+            "product_valid": 72114,
+            "finite_ifg_and_coherence": 72114,
+            "admitted_coherence_ge_0_3": 25565,
+            "final_unwrapped": 2749
+          },
+          "fractions_of_geocoded_centers_within_5km": {
+            "geometric_available": 1.0,
+            "product_valid": 1.0,
+            "finite_ifg_and_coherence": 1.0,
+            "admitted_coherence_ge_0_3": 0.3545081398896192,
+            "final_unwrapped": 0.0381201985744793
+          },
+          "within_5km_bounds": {
+            "row_min": 17,
+            "row_max": 256,
+            "column_min": 1568,
+            "column_max": 1951
+          }
+        }
+      ]
+    },
+    {
+      "point_index": 1,
+      "site": "UMEA",
+      "target_id": "UMEA-CR-0013",
+      "expected_swath": "IW1",
+      "latitude_deg": 63.578071727,
+      "longitude_deg": 19.509642647,
+      "buffer_radius_m": 5000.0,
+      "coordinate_source": "E:\\project_insar\\workspace\\SWEPOS_validation_Codex_2026-12-06_FULL (1)\\SWEPOS_validation_Codex_2026-12-06_FULL\\catalog\\originals\\calibration_sites_export\\UMEA-AT_targets.csv",
+      "coordinate_source_sha256": "d7e7cb772fc2a5ece66ee18e16639cbe892de5acd0f0c077a63a43723db15751",
+      "per_burst": [
+        {
+          "burst_index": 0,
+          "burst_id": "E:/project_insar/SWEPOS_2024_10epochs_20261208/B2S/swepos-short-baseline-20240105-20240117-20261210/native-geometry-unwrap-20261210/manifest.json",
+          "shape": [
+            506,
+            3829
+          ],
+          "nearest_geocoded_pixel": {
+            "row": 9,
+            "column": 257,
+            "latitude_deg": 63.013343898918414,
+            "longitude_deg": 18.80483761977743,
+            "distance_from_target_m": 72195.15695458507
+          },
+          "within_5km_geocoded_centers": 0,
+          "counts_within_5km": {
+            "geocoded_grid_centers": 0,
+            "geometric_available": 0,
+            "product_valid": 0,
+            "finite_ifg_and_coherence": 0,
+            "admitted_coherence_ge_0_3": 0,
+            "final_unwrapped": 0
+          },
+          "fractions_of_geocoded_centers_within_5km": {
+            "geometric_available": null,
+            "product_valid": null,
+            "finite_ifg_and_coherence": null,
+            "admitted_coherence_ge_0_3": null,
+            "final_unwrapped": null
+          },
+          "within_5km_bounds": {
+            "row_min": null,
+            "row_max": null,
+            "column_min": null,
+            "column_max": null
+          }
+        },
+        {
+          "burst_index": 1,
+          "burst_id": "E:/project_insar/SWEPOS_2024_10epochs_20261208/B2S/swepos-short-baseline-20240105-20240117-20261210/native-geometry-unwrap-20261210/manifest.json",
+          "shape": [
+            506,
+            3829
+          ],
+          "nearest_geocoded_pixel": {
+            "row": 10,
+            "column": 257,
+            "latitude_deg": 62.849521275780766,
+            "longitude_deg": 18.728889304953345,
+            "distance_from_target_m": 90204.41224108115
+          },
+          "within_5km_geocoded_centers": 0,
+          "counts_within_5km": {
+            "geocoded_grid_centers": 0,
+            "geometric_available": 0,
+            "product_valid": 0,
+            "finite_ifg_and_coherence": 0,
+            "admitted_coherence_ge_0_3": 0,
+            "final_unwrapped": 0
+          },
+          "fractions_of_geocoded_centers_within_5km": {
+            "geometric_available": null,
+            "product_valid": null,
+            "finite_ifg_and_coherence": null,
+            "admitted_coherence_ge_0_3": null,
+            "final_unwrapped": null
+          },
+          "within_5km_bounds": {
+            "row_min": null,
+            "row_max": null,
+            "column_min": null,
+            "column_max": null
+          }
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "This is raster valid-pixel and unwrap support around the catalogued targets, not a GNSS displacement comparison.",
+    "The point catalogue coordinate is target/reference location and is not proof of the installed reflector state on each acquisition.",
+    "A point assigned to IW1 is outside the configured IW2 processing scope; its absence is not an IW2 engine failure.",
+    "No ESD correction was applied; scientific acceptance remains false."
+  ],
+  "scientific_acceptance": false,
+  "elapsed_seconds": 1.8599999999860302
+}

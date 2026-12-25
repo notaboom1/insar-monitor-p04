@@ -1,0 +1,325 @@
+{
+  "schema_version": "swepos-icu-burst-stage-accounting/1",
+  "created_utc": "2026-12-10T15:37:26.796388+00:00",
+  "pair": "2024-01-05 -> 2024-01-17",
+  "burst_index": 1,
+  "grid": "native looked reference-radar grid",
+  "shape": [
+    506,
+    3829
+  ],
+  "looks": [
+    3,
+    7
+  ],
+  "coherence_window": [
+    5,
+    5
+  ],
+  "geometric_cell_min_full_pixels": 11,
+  "parameters": {
+    "minimum_coherence": 0.3,
+    "minimum_component_pixels": 16,
+    "tile_shape": [
+      1024,
+      1024
+    ],
+    "overlap": 64,
+    "core_shape": [
+      896,
+      896
+    ],
+    "num_trees": 7,
+    "max_branch_length": 64,
+    "seed": 0,
+    "minimum_overlap_samples": 16,
+    "memory_limit_mb": 1024
+  },
+  "counts": {
+    "geometric_available": 1627625,
+    "finite_ifg_and_coherence": 1627625,
+    "product_valid": 1627625,
+    "admitted_coherence_ge_0_3": 586719,
+    "after_branch_cuts_before_min_component_owned_cores": 451098,
+    "after_minimum_component_before_seam_assembly_owned_cores": 59652,
+    "current_tiled_final": 59608
+  },
+  "coverage": {
+    "after_branch_cuts_before_min_component_owned_cores": {
+      "pixels": 451098,
+      "fraction_geometric": 0.2771510636663851,
+      "fraction_admitted": 0.7688484606770873
+    },
+    "after_minimum_component_before_seam_assembly_owned_cores": {
+      "pixels": 59652,
+      "fraction_geometric": 0.03664971968358805,
+      "fraction_admitted": 0.10167047598594899
+    },
+    "current_tiled_final": {
+      "pixels": 59608,
+      "fraction_geometric": 0.0366226864296137,
+      "fraction_admitted": 0.10159548267569313
+    }
+  },
+  "unique_spatial_components_4_connected": {
+    "geometric_available": {
+      "count": 1,
+      "largest": 1627625,
+      "size_percentiles": {
+        "p50": 1627625.0,
+        "p90": 1627625.0,
+        "p95": 1627625.0,
+        "p99": 1627625.0
+      },
+      "size_sum": 1627625
+    },
+    "finite_ifg_and_coherence": {
+      "count": 1,
+      "largest": 1627625,
+      "size_percentiles": {
+        "p50": 1627625.0,
+        "p90": 1627625.0,
+        "p95": 1627625.0,
+        "p99": 1627625.0
+      },
+      "size_sum": 1627625
+    },
+    "product_valid": {
+      "count": 1,
+      "largest": 1627625,
+      "size_percentiles": {
+        "p50": 1627625.0,
+        "p90": 1627625.0,
+        "p95": 1627625.0,
+        "p99": 1627625.0
+      },
+      "size_sum": 1627625
+    },
+    "admitted_coherence_ge_0_3": {
+      "count": 121432,
+      "largest": 2544,
+      "size_percentiles": {
+        "p50": 2.0,
+        "p90": 10.0,
+        "p95": 16.0,
+        "p99": 40.0
+      },
+      "size_sum": 586719
+    },
+    "after_branch_cuts_before_min_component_owned_cores": {
+      "count": 161533,
+      "largest": 396,
+      "size_percentiles": {
+        "p50": 1.0,
+        "p90": 6.0,
+        "p95": 9.0,
+        "p99": 18.0
+      },
+      "size_sum": 451098
+    },
+    "after_minimum_component_before_seam_assembly_owned_cores": {
+      "count": 2302,
+      "largest": 396,
+      "size_percentiles": {
+        "p50": 20.0,
+        "p90": 39.0,
+        "p95": 53.0,
+        "p99": 107.92999999999847
+      },
+      "size_sum": 59652
+    },
+    "current_tiled_final": {
+      "count": 2331,
+      "largest": 396,
+      "size_percentiles": {
+        "p50": 20.0,
+        "p90": 38.0,
+        "p95": 52.5,
+        "p99": 105.89999999999873
+      },
+      "size_sum": 59608
+    }
+  },
+  "stage_losses": {
+    "admitted_pixels": 586719,
+    "after_branch_cuts": 451098,
+    "after_minimum_component_before_seams": 59652,
+    "final_after_seams": 59608,
+    "lost_to_branch_cuts": 135621,
+    "lost_to_minimum_component_size": 391446,
+    "lost_during_gauge_or_seam_assembly": 44,
+    "halo_prediction_upper_bound_after_branch_cuts": 2049,
+    "halo_prediction_upper_bound_after_minimum_component": 1300,
+    "halo_upper_bound_scope": "mask-only; not a safe fill without gauge-connectivity and phase checks",
+    "tile_core_counts_are_unique": true,
+    "tile_halo_sum_branch_cut_pixels": 254300,
+    "unique_owned_core_branch_cut_pixels_min_component_1": 226122,
+    "tile_core_algorithm_residues_with_duplicate_halos": 151996,
+    "tiles": [
+      {
+        "index": 0,
+        "core": [
+          0,
+          506,
+          0,
+          896
+        ],
+        "extent": [
+          0,
+          506,
+          0,
+          960
+        ],
+        "owned_after_cuts": 79551,
+        "owned_branch_cut_pixels": 21700,
+        "algorithm_residues": 21405,
+        "branch_cut_sum_with_halo": 23910,
+        "owned_after_minimum_component": 2980,
+        "component_count_after_minimum": 178
+      },
+      {
+        "index": 1,
+        "core": [
+          0,
+          506,
+          896,
+          1792
+        ],
+        "extent": [
+          0,
+          506,
+          832,
+          1856
+        ],
+        "owned_after_cuts": 122174,
+        "owned_branch_cut_pixels": 36839,
+        "algorithm_residues": 36126,
+        "branch_cut_sum_with_halo": 42318,
+        "owned_after_minimum_component": 12115,
+        "component_count_after_minimum": 627
+      },
+      {
+        "index": 2,
+        "core": [
+          0,
+          506,
+          1792,
+          2688
+        ],
+        "extent": [
+          0,
+          506,
+          1728,
+          2752
+        ],
+        "owned_after_cuts": 132975,
+        "owned_branch_cut_pixels": 41065,
+        "algorithm_residues": 39639,
+        "branch_cut_sum_with_halo": 47438,
+        "owned_after_minimum_component": 18353,
+        "component_count_after_minimum": 887
+      },
+      {
+        "index": 3,
+        "core": [
+          0,
+          506,
+          2688,
+          3584
+        ],
+        "extent": [
+          0,
+          506,
+          2624,
+          3648
+        ],
+        "owned_after_cuts": 113093,
+        "owned_branch_cut_pixels": 121606,
+        "algorithm_residues": 49899,
+        "branch_cut_sum_with_halo": 130084,
+        "owned_after_minimum_component": 25451,
+        "component_count_after_minimum": 855
+      },
+      {
+        "index": 4,
+        "core": [
+          0,
+          506,
+          3584,
+          3829
+        ],
+        "extent": [
+          0,
+          506,
+          3520,
+          3829
+        ],
+        "owned_after_cuts": 3305,
+        "owned_branch_cut_pixels": 4912,
+        "algorithm_residues": 4927,
+        "branch_cut_sum_with_halo": 10550,
+        "owned_after_minimum_component": 753,
+        "component_count_after_minimum": 112
+      }
+    ]
+  },
+  "production_tiled_diagnostics": {
+    "accepted_overlap_constraints": 148,
+    "branch_cut_pixels": 226166,
+    "component_count": 2318,
+    "component_semantics": "gauge-connected tile components, possibly separated spatially by excluded ownership cuts",
+    "empty_tiles": 0,
+    "estimated_peak_disk_bytes": 61753772,
+    "gauge": "integer-aligned overlap-component graph; disconnected roots retain independent native tile anchors",
+    "global_solver_equivalence": false,
+    "graph_cycle_checks": 0,
+    "inconsistent_edges": 0,
+    "insufficient_overlap_pairs": 20,
+    "maximum_assembled_edge_error_rad": 8.344650268554688e-07,
+    "maximum_overlap_fractional_residual_rad": 0.0,
+    "method": "icu_tiled_integer_gauges",
+    "minimum_overlap_samples": 16,
+    "native_version": "ICU-ISCE3;commit=edc76bfdc03259b69c265997fe24d5f2250c516d;abi=1;serial;labels=u32",
+    "output_valid_pixels": 59608,
+    "overlap": 64,
+    "overlap_component_pairs": 168,
+    "overlap_constraint_region": "new_tile_owned_core_intersect_prior_tile_extent",
+    "overlap_constraint_samples": 3638,
+    "overlap_tolerance_rad": 0.001,
+    "owned_core_shape": [
+      896,
+      896
+    ],
+    "ownership": "one tile core only; invalid core pixels are not filled from another halo",
+    "parameters": {
+      "max_branch_length": 64,
+      "max_pixels": 4000000,
+      "minimum_coherence": 0.3,
+      "minimum_component_pixels": 16,
+      "num_trees": 7,
+      "pixel_spacing_ratio": 1.0,
+      "seed": 0
+    },
+    "per_tile_phase_dtype": "float32",
+    "phase_dtype": "float64",
+    "residue_count": 10046,
+    "scientific_acceptance": false,
+    "seam_exclusion_pixels": 44,
+    "tile_algorithm_residue_count_sum": 151996,
+    "tile_branch_cut_pixel_count_sum": 254300,
+    "tile_component_nodes": 2659,
+    "tile_count": 5,
+    "tile_shape": [
+      1024,
+      1024
+    ],
+    "working_memory_estimate_bytes": 151507744
+  },
+  "limitations": [
+    "ESD correction was not applied.",
+    "No control-point coordinates are used.",
+    "Gauge-connected tile component count is not a spatial connected-component count."
+  ],
+  "scientific_acceptance": false,
+  "elapsed_seconds": 2.9530000000959262
+}

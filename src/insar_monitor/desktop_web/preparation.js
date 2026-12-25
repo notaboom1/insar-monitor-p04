@@ -104,7 +104,7 @@
       ps = kind === 'safe_ps';
     const rec = read(),
       same = rec?.identity === identity();
-    const allowed = same ? rec.allowed : indices();
+    let allowed = same ? rec.allowed : indices();
     const stored = JSON.parse(val('pixel-roi') || 'null');
     let numericDirty = false,
       radarWarning = stored?.space === 'radar';
@@ -112,6 +112,8 @@
     let record = same ? rec : null,
       selected = new Set(indices()),
       coverage = null,
+      extraZones = [],
+      zonesReady = false, manualSwath = false, switchPending = false,
       seq = 0,
       picture = 0,
       timer,
@@ -158,75 +160,88 @@
       hint = node('small', 'prep-hint');
     left.append(toolbar, view, legend, coords, summary, hint);
     view.append(canvas, credit, photo);
+    let projectBox=null;
+    try {
+      const geom=JSON.parse(val('asf-stack-aoi')||'null');
+      const pts=geom?.coordinates?.flat(geom.type==='MultiPolygon'?2:1);
+      if(pts?.length && pts.every(p=>Array.isArray(p)&&p.length>=2&&p.slice(0,2).every(Number.isFinite))){
+        const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+        projectBox=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
+        if(projectBox[0]===projectBox[2]||projectBox[1]===projectBox[3])projectBox=null;
+      }
+    } catch {}
     const map = window.sarvexPreparationMap.mount(canvas, credit, (box) => {
       roi = box;
+      manualSwath = false;
       numericDirty = radarWarning = false;
       feedback.textContent = '';
       updateBox();
       availability();
-    });
-    const draw = button(tr('Прямокутник', 'Rectangle'), () => mode('select')),
-      square = button(tr('Квадрат', 'Square'), () => mode('square')),
-      pan = button(tr('Перемістити', 'Pan'), () => mode('pan'));
-    function mode(name) {
-      map.mode(name);
-      draw.setAttribute('aria-pressed', name === 'select');
-      square.setAttribute('aria-pressed', name === 'square');
-      pan.setAttribute('aria-pressed', name === 'pan');
+    }, projectBox);
+    const iconPaths={
+      square:'M5 5h14v14H5z',point:'M4 4h16v16H4z M12 7v10 M7 12h10',
+      pan:'M12 2v20M2 12h20M12 2l-3 3m3-3 3 3M12 22l-3-3m3 3 3-3M2 12l3-3m-3 3 3 3m17-3-3-3m3 3-3 3',
+      add:'M12 22s7-7 7-13a7 7 0 0 0-14 0c0 6 7 13 7 13z M12 6v6m-3-3h6',
+      remove:'M12 22s7-7 7-13a7 7 0 0 0-14 0c0 6 7 13 7 13z M9 9h6',
+      fit:'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5',
+      satellite:'M4 9l5-5 5 5-5 5z M10 15l5-5 5 5-5 5z M3 21l5-5',
+      street:'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15m6-12v15',
+      zoomIn:'M5 12h14 M12 5v14',zoomOut:'M5 12h14',
+      lock:'M6 10h12v11H6z M8 10V7a4 4 0 0 1 8 0v3',
+      unlock:'M6 10h12v11H6z M8 10V7a4 4 0 0 1 7-3'
+    };
+    function iconButton(text,action,icon){
+      const el=button(text,action);
+      el.classList.add('prep-icon');el.dataset.tooltip=text;el.setAttribute('aria-label',text);
+      el.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+iconPaths[icon]+'"/></svg>';
+      return el;
     }
-    mode('select');
-    const base = node('input');
-    base.type = 'checkbox';
-    base.checked = true;
-    base.onchange = () => map.imageryMode(base.checked);
-    toolbar.append(
-      draw,
-      square,
-      pan,
-      button('−', () => map.scale(-1)),
-      button('+', () => map.scale(1)),
-      button(tr('До меж', 'Fit'), () => map.fit()),
-      button(tr('Весь вибір', 'Full selection'), () => map.setBox(null)),
-      label(tr('Супутник', 'Satellite'), base),
-    );
-    legend.append(
-      node('span', '', tr('Вибрані burst', 'Selected bursts')),
-      node('span', '', tr('Спільне покриття ≈', 'Common coverage ≈')),
-      node('span', '', 'AOI'),
-    );
-    const numbers = ['W', 'S', 'E', 'N'].map((name) => {
-      const input = node('input');
-      input.type = 'number';
-      input.step = 'any';
-      input.placeholder = '°';
-      input.oninput = () => {
-        numericDirty = true;
-        availability();
-      };
-      input.setAttribute('aria-label', name);
-      coords.append(label(name, input));
-      return input;
+    const addMark=iconButton(tr('Додати спільну точку карти','Add shared map marker'),()=>mode('marker-add'),'add'),
+      removeMark=iconButton(tr('Видалити спільну точку карти','Remove shared map marker'),()=>mode('marker-remove'),'remove');
+    const square=iconButton(tr('Намалювати квадрат перетягуванням','Draw square by dragging'),()=>mode('square'),'square'),
+      point=iconButton(tr('Задати центр і розмір квадрата','Set square centre and size'),()=>mode('point'),'point'),
+      pan=iconButton(tr('Перемістити','Pan'),()=>mode('pan'),'pan');
+    function mode(name){
+      map.mode(name);
+      for(const [el,key] of [[square,'square'],[point,'point'],[pan,'pan'],[addMark,'marker-add'],[removeMark,'marker-remove']])
+        el.setAttribute('aria-pressed',String(name===key));
+    }
+    mode('square');
+    let satellite=true,locked=true;
+    const base=node('select');
+    base.append(new Option(tr('Супутник','Satellite'),'satellite'),new Option(tr('Вулиці','Streets'),'streets'));
+    base.value='satellite';
+    base.onchange=()=>map.imageryMode(base.value==='satellite');
+    canvas.addEventListener('basemapchange',e=>{
+      satellite=e.detail;base.value=satellite?'satellite':'streets';
     });
-    coords.append(
-      button(tr('Задати', 'Apply'), () => {
-        const v = numbers.map((n) => n.valueAsNumber);
-        if (!(
-          v.every(Number.isFinite) &&
-          v[0] >= -180 &&
-          v[2] <= 180 &&
-          v[1] >= -85.05112878 &&
-          v[3] <= 85.05112878 &&
-          v[2] > v[0] &&
-          v[3] > v[1]
-        ))
-          return error(Error(tr('Перевірте межі W, S, E, N.', 'Check W, S, E, N bounds.')));
-        map.setBox(v);
-      }),
-    );
-    hint.textContent = tr(
-      'Тягніть мишею, щоб задати AOI заново. Shift для зсуву, колесо для масштабу. Контури орієнтовні. Маску визначають центри пікселів.',
-      'Drag to redraw. Shift to pan, scroll to zoom. Outlines are approximate. Pixel centres determine the final mask.',
-    );
+    const extentLock=iconButton(tr('Обмежити рух','Lock map extent'),()=>{
+      locked=!locked;map.setLocked(locked);extentLock.setAttribute('aria-pressed',String(locked));
+      extentLock.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+iconPaths[locked?'lock':'unlock']+'"/></svg>';
+    },'lock');
+    extentLock.setAttribute('aria-pressed','true');
+    toolbar.append(square,point,pan,addMark,removeMark,
+      iconButton(tr('Зменшити масштаб','Zoom out'),()=>map.scale(-1),'zoomOut'),iconButton(tr('Збільшити масштаб','Zoom in'),()=>map.scale(1),'zoomIn'),
+      iconButton(tr('До області','Fit area'),()=>map.fit(),'fit'),extentLock);
+    legend.append(node('span','',tr('Вибрані burst','Selected bursts')),
+      node('span','',tr('Спільне покриття ≈','Common coverage ≈')),node('span','','AOI'),
+      node('span','prep-outside',tr('Поза робочою зоною','Outside work area')));
+    const size=node('input');
+    size.type='number';size.min='10';size.max='100000';size.step='any';
+    size.value=String(roi?Math.round(window.sarvexPreparationMap.sideOf(roi)):1000);
+    const validSize=()=>Number.isFinite(size.valueAsNumber)&&size.valueAsNumber>=10&&size.valueAsNumber<=100000;
+    size.oninput=()=>{size.setCustomValidity('');if(validSize())map.setSize(size.valueAsNumber);};
+    coords.append(label(tr('Сторона квадрата, м','Square side, m'),size),
+      button(tr('Застосувати розмір','Apply size'),()=>{
+        if(!validSize()){size.reportValidity();return;}
+        map.setSize(size.valueAsNumber);
+        const centre=roi?[(roi[0]+roi[2])/2,(roi[1]+roi[3])/2]:map.getCenter();
+        const box=window.sarvexPreparationMap.squareAt(centre,size.valueAsNumber);
+        if(box)map.setBox(box);
+      }));
+    map.setSize(size.valueAsNumber);
+    hint.textContent=tr('Намалюйте квадрат або виберіть «Точка і розмір» та натисніть на карту.',
+      'Draw a square or choose Point and size, then click the map.');
     const sw = clone('swath'),
       pol = clone('safe-polarization'),
       dem = clone('dem'),
@@ -268,16 +283,44 @@
     const advanced=node('section','prep-technical');
     advanced.append(channel,
       label(tr('Завантажити точні орбіти ESA (POEORB)', 'Download precise ESA orbits (POEORB)'),precise),
-      label(tr('Метод кореєстрації', 'Coregistration method'),algorithm),esd);
+      label(tr('Метод кореєстрації', 'Coregistration method'),algorithm),esd,amplitude);
     const syncTechnical=()=>{advanced.hidden=!window.sarvexProcessingTechnical;};
     syncTechnical();
     document.addEventListener('sarvex-processing-technical',syncTechnical);
+    const markList=node('div','prep-picks'), markDetails=node('details','prep-marker-list');
+    markDetails.append(node('summary','',tr('Спільні точки карти','Shared map points')),markList);
+    function drawMarks(){
+      markList.replaceChildren();
+      const marks=window.sarvexMapGetMarkers?.()||[], ids=window.sarvexMapGetMarkerIdentity?.().ids||[];
+      marks.forEach(([lon,lat],i)=>{
+        const row=node('div','prep-file');
+        row.append(node('small','','#'+ids[i]+' · '+lat.toFixed(5)+', '+lon.toFixed(5)),
+          button(tr('Видалити','Remove'),()=>window.sarvexMapRemoveMarker?.(ids[i])));
+        markList.append(row);
+      });
+      if(!marks.length)markList.append(node('small','',tr('Точок немає','No points')));
+    }
+    window.addEventListener('sarvex-map-markers-changed',drawMarks);drawMarks();
+    const burstDetails=node('details','prep-burst-details');
+    burstDetails.append(node('summary','',tr('Вибір burst вручну','Manual burst selection')),picks);
+    const iwPicker=node('select'), iwLabel=label(tr('Підсмуга для обробки','Processing subswath'),iwPicker);
+    const iwNotice=node('small','prep-facts');
+    iwLabel.hidden=true;
+    function switchSwath(value,manual=false){
+      if(!['IW1','IW2','IW3'].includes(value)||waiting||submitting)return;
+      manualSwath=manual;
+      sw.value=value;allowed=[];selected.clear();
+      iwNotice.textContent=tr('Підсмуга для обробки','Processing subswath')+' · '+value;
+      load(true);
+    }
+    iwPicker.onchange=()=>switchSwath(iwPicker.value,true);
     right.append(
-      node('strong', '', tr('Вибір майстерзнімка', 'Master image selection')),
-      label(tr('Майстерзнімок', 'Master image'), master),
+      node('strong', '', tr('Параметри суміщення', 'Alignment settings')),
       label(tr('DEM · еліпсоїдальні висоти', 'DEM · ellipsoidal heights'), file),
-      reload,
-      facts,picks,amplitude,advanced,
+      label(tr('Підкладка карти','Map layer'),base),
+      iwLabel,iwNotice,reload,
+      facts,node('small','prep-facts',tr('Burst для обробки вибираються автоматично за квадратом.',
+        'Bursts are selected automatically from the square.')),burstDetails,markDetails,advanced,
     );
     const feedback = node('div', 'prep-feedback'),
       status = node('div', 'prep-state'),
@@ -316,11 +359,8 @@
       );
     }
     function updateBox() {
-      if (!numericDirty)
-        numbers.forEach((n, i) => {
-          n.value = roi ? String(roi[i]) : '';
-        });
-      let area = tr('Усі валідні пікселі', 'All valid pixels');
+      if(roi && !numericDirty)size.value=String(Math.round(window.sarvexPreparationMap.sideOf(roi)));
+      let area = tr('Робоча зона ≈ спільне покриття вибраних burst', 'Work area ≈ common coverage of selected bursts');
       if (roi) {
         const r = Math.PI / 180;
         area =
@@ -361,6 +401,26 @@
     }
     function availability() {
       const list = chosen();
+      const matches=roi&&zonesReady ? [
+        ...(list.length?[sw.value]:[]),
+        ...extraZones.filter(z=>z.geometry && z.list.some(b=>window.sarvexPreparationMap.intersects(b.ring,roi))).map(z=>z.swath)
+      ] : [];
+      const available=[sw.value,...extraZones.map(z=>z.swath)];
+      iwLabel.hidden=available.length<2;
+      iwPicker.replaceChildren(...available.map(v=>new Option(v+(matches.includes(v)?' · ✓':''),v)));
+      iwPicker.value=sw.value;
+      if(roi && zonesReady && !list.length && matches.length===1 && matches[0]!==sw.value &&
+          !manualSwath && !switchPending && !waiting && !submitting){
+        const next=matches[0], version=seq;
+        switchPending=true;
+        queueMicrotask(()=>{
+          switchPending=false;
+          if(version===seq && roi && !manualSwath && !waiting && !submitting && !chosen().length)
+            switchSwath(next);
+        });
+      }
+      if(matches.length>1)iwNotice.textContent=tr('AOI перетинає кілька підсмуг. Виберіть підсмугу для цього запуску.','AOI intersects multiple subswaths. Choose one for this run.');
+      else if(!matches.length && !waiting)iwNotice.textContent='';
       const adjacent = list.some((b, i) => i > 0 && b.index === list[i - 1].index + 1);
       esd.hidden = algorithm.value !== 'esd';
       preview.disabled = !coverage || !burst.value;
@@ -375,7 +435,9 @@
               'Для заміни радарного вікна виберіть AOI або «Весь вибір».',
               'Choose an AOI or Full selection to replace the radar window.',
             )
-          : !coverage
+          : !roi
+            ? tr('Виберіть квадрат на карті','Select a square on the map')
+            : !coverage
             ? tr('Завантажте контури SAFE', 'Load SAFE outlines')
             : !coverage.common
               ? tr('Немає спільного покриття дат', 'No coverage shared by all dates')
@@ -465,16 +527,18 @@
     function renderCoverage(reset) {
       const list = coverage.master.bursts.filter((b) => selected.has(b.index));
       burst.replaceChildren(...list.map((b) => new Option('B' + b.index, String(b.index))));
-      map.data(list, coverage.common, roi, reset);
+      map.data(list, coverage.common, roi, reset, extraZones, sw.value);
       updateBox();
       availability();
     }
-    async function load() {
+    async function load(preserveView=false) {
+      preserveView=preserveView===true;
+      zonesReady=false;
       const req = ++seq;
       hideImage();
       feedback.textContent = '';
-      coverage = null;
-      map.data([], null, roi);
+      coverage = null;extraZones=[];
+      map.data([], null, roi, !preserveView);
       burst.replaceChildren();
       picks.replaceChildren();
       facts.textContent = '';
@@ -487,17 +551,32 @@
         );
         return;
       }
-      const date = master.value || val('reference-date');
+      const date = val('reference-date');
       facts.textContent = tr('Читання метаданих…', 'Reading metadata…');
       try {
-        const data = await api('/api/processing/coverage', {
+        const body = {
           acquisitions: items,
           reference_date: date,
           swath: sw.value,
           polarization: pol.value,
           dem: dem.value.trim(),
           bursts: allowed,
+        };
+        let requested=[];
+        try {requested=JSON.parse(val('safe-map-swaths')||'[]');}catch{}
+        const others=Array.isArray(requested)?[...new Set(requested)].filter(x=>['IW1','IW2','IW3'].includes(x)&&x!==sw.value):[];
+        const pending=others.map(async swath=>{
+          try{
+            const result=await api('/api/processing/outlines',{...body,swath,bursts:[]});
+            return {swath,result};
+          }catch(error){return {swath,error};}
         });
+        let data;
+        try {data=await api('/api/processing/outlines',body);}
+        catch(e){
+          if(!body.dem)throw e;
+          data=await api('/api/processing/coverage',body);
+        }
         if (req !== seq || !dlg.open) return;
         coverage = data;
         master.replaceChildren(
@@ -519,16 +598,27 @@
           input.checked = selected.has(b.index);
           input.onchange = () => {
             hideImage();
+            manualSwath=true;
             if (input.checked) selected.add(b.index);
             else selected.delete(b.index);
             renderCoverage(false);
           };
           picks.append(label('B' + b.index, input));
         }
-        renderCoverage(true);
+        renderCoverage(!preserveView);
+        const results=await Promise.all(pending);
+        if(req!==seq||!dlg.open)return;
+        for(const {swath,result,error} of results){
+          if(result)extraZones.push({list:result.master.bursts,geometry:result.common,swath});
+          else facts.textContent+=' · '+swath+': '+tr('контури недоступні','outlines unavailable');
+        }
+        zonesReady=true;
+        if(results.length)renderCoverage(!preserveView);
+        else availability();
       } catch (e) {
         if (req === seq) {
-          facts.textContent = '';
+          facts.textContent = tr('Не вдалося завантажити контури SAFE. Перевірте вхідні дані й оновіть покриття.',
+            'Could not load SAFE outlines. Check inputs and refresh coverage.');
           error(e);
         }
       }
@@ -641,7 +731,8 @@
         lock(false);
       }
     }
-    for (const el of [sw, pol, master, dem]) el.onchange = load;
+    sw.onchange=()=>switchSwath(sw.value,true);
+    for (const el of [pol, dem]) el.onchange = ()=>load(true);
     for (const el of [algorithm, prior, tolerance, precise]) el.oninput = availability;
     burst.onchange = () => {
       if (!photo.hidden) {
@@ -654,6 +745,7 @@
     };
     dlg.onclose = (event) => {
       document.removeEventListener('sarvex-processing-technical',syncTechnical);
+      window.removeEventListener('sarvex-map-markers-changed',drawMarks);
       clearTimeout(timer);
       map.destroy();
       if (previous) {

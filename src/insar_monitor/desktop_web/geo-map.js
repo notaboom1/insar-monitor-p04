@@ -209,6 +209,7 @@
   const markersChanged=()=>{
     state.nextMarkerId=Math.max(0,...state.markerIds)+1;
     renderMarkers();drawOverlay();window.sarvexProjectSearchDraftChanged?.();
+    window.dispatchEvent(new Event('sarvex-map-markers-changed'));
   };
   const removeMarkersWhere=matches=>{
     let count=0;
@@ -268,7 +269,10 @@
     state.markerIds=valid?[...ids]:state.markers.map((_,i)=>i+1);
     state.nextMarkerId=Math.max(0,...state.markerIds)+1;
     renderMarkers();drawOverlay();markerStatus.textContent='';
+    window.dispatchEvent(new Event('sarvex-map-markers-changed'));
   };
+  window.sarvexMapAddMarker=point=>addMarker(point);
+  window.sarvexMapRemoveMarker=id=>removeMarkersWhere((_,i)=>state.markerIds[i]===id)>0;
   markerList.addEventListener('click',event=>{
     const button=event.target.closest?.('[data-remove-marker]');if(!button||state.readOnly)return;
     const index=Number(button.dataset.removeMarker);

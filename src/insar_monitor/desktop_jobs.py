@@ -917,6 +917,23 @@ class LocalJobQueue:
             raise ValueError("Job label must contain at most 240 characters without NUL")
         if project_id is not None and (not isinstance(project_id, str) or not re.fullmatch(r"[0-9a-f]{32}", project_id)):
             raise ValueError("Project identifier is invalid")
+        if preflight.get("safe_archives"):
+            from .project_sar_inputs import archive_source
+            if project_id and self.project_directory:
+                preflight["safe_cache_project"] = str(self.project_directory(project_id))
+            for item in preflight["safe_archives"]:
+                source = Path(item["source"]["path"])
+                # Bind an ASF download to its completed job receipt. Arbitrary
+                # locally selected ZIPs have no upstream checksum to attest.
+                if (source.parent.name == "safe-download" and source.parents[1].name == "output"
+                        and re.fullmatch("[0-9a-f]{32}", source.parents[2].name)):
+                    receipt = self.get(source.parents[2].name)
+                    if receipt["kind"] != "asf_safe" or receipt["state"] != "COMPLETED":
+                        raise ValueError("Incomplete SAFE ZIP download")
+                    archive, _, digest = archive_source(self, receipt)
+                    if not archive.samefile(source):
+                        raise ValueError("SAFE ZIP does not match its job")
+                    item["expected_sha256"] = digest
         with self._mutex:
             self._require_running()  # close() may have run concurrently with validation
             # Repeated submission of the same active request returns its existing

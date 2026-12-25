@@ -734,3 +734,7 @@ button.processing-territory:focus-visible {
 }
 .processing-module-group .processing-module strong { font-size: .85rem; }
 .processing-module-group .processing-module small { font-size: .73rem; line-height: 1.25; }
+
+.processing-territory-sets { display:flex; flex-wrap:wrap; align-items:end; gap:8px; }
+.processing-territory-sets > .processing-filter { flex:1 1 125px; }
+.processing-territory-sets > small { flex-basis:100%; }

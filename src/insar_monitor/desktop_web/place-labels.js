@@ -24,7 +24,7 @@
     }).catch(()=>{retryAfter=Date.now()+30000;}).finally(()=>{loading=null;});
   }
   function credit(root) {
-    const id=root.id==='asf-map-tiles'?'map-attribution':'result-map-attribution';
+    const id=root.dataset.placeCredit||(root.id==='asf-map-tiles'?'map-attribution':'result-map-attribution');
     const attribution=document.getElementById(id);
     if(!attribution || attribution.querySelector('.place-label-credit')) return;
     const credit=document.createElement('span');credit.className='place-label-credit';
@@ -77,6 +77,7 @@
     root.append(layer);
   }
   window.sarvexPlaceLabels={
+    remove(root){views.delete(root);},
     render(root,center,zoom,width,height,ratio=1,enabled=true) {
       if(!root)return;
       if(root.id==='result-place-labels')root.hidden=!enabled;

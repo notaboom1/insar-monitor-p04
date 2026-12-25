@@ -11,9 +11,17 @@ from pathlib import Path
 import numpy as np
 from fastapi import HTTPException
 
+from isce2_s1.archive_safe_reader import ArchiveMember
+
 from .desktop_jobs import file_identity
 
+
+def _stamp(path):
+    return path.archive.check() if isinstance(path, ArchiveMember) else file_identity(path)
+
+
 _gate = threading.BoundedSemaphore(2)
+_outline_gate = threading.BoundedSemaphore(3)
 
 
 def _swath(entry, body):
@@ -46,13 +54,13 @@ def _swath(entry, body):
     )
 
 
-def _grid(swath):
+def _grid(swath, root=None):
     from scipy.interpolate import LinearNDInterpolator
     from scipy.spatial import QhullError
 
     from isce2_s1.safe import _float, _text, _utc, _xml
 
-    grid = _xml(swath.annotation).find("geolocationGrid/geolocationGridPointList")
+    grid = (root if root is not None else _xml(swath.annotation)).find("geolocationGrid/geolocationGridPointList")
     if grid is None:
         return None
     points = grid.findall("geolocationGridPoint")
@@ -285,7 +293,7 @@ def _preview(path, stamp, offset, lines, samples, first, last):
                 )
             valid = (cols >= left[row]) & (cols <= right[row]) & np.isfinite(amp)
             values[j, valid] = np.log1p(amp[valid])
-    if file_identity(path) != stamp:
+    if _stamp(path) != stamp:
         raise ValueError("SAFE changed while reading")
     mask = np.isfinite(values)
     if not mask.any():
@@ -323,7 +331,7 @@ def master_preview(body):
     return {
         **_preview(
             b.measurement,
-            file_identity(b.measurement),
+            _stamp(b.measurement),
             b.line_offset,
             b.lines,
             b.samples,
@@ -335,14 +343,127 @@ def master_preview(body):
     }
 
 
+def outline_coverage(body):
+    """Preview geolocation grids from SAFE annotations without opening SLC TIFFs."""
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+    from shapely.geometry import Polygon, mapping
+    from shapely.ops import unary_union
+    from isce2_s1.archive_safe_reader import SafeArchive
+    from isce2_s1.safe import (_xml, _text, _int, _float, _utc, _node, _count,
+                               _valid_samples, _manifest_metadata)
+
+    entries, indices = body.get("acquisitions"), body.get("bursts", [])
+    sw, pol = body.get("swath"), body.get("polarization")
+    if not isinstance(entries, list) or not 1 <= len(entries) <= 512:
+        raise ValueError("Select local SAFE acquisitions")
+    if sw not in ("IW1", "IW2", "IW3") or pol not in ("VV", "VH", "HH", "HV"):
+        raise ValueError("Select IW and polarization")
+    if not isinstance(indices, list) or len(indices) > 256 or any(type(x) is not int or x < 0 for x in indices):
+        raise ValueError("Invalid selected burst list")
+    dates, master, common, identity = [], None, None, None
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, dict) or set(entry) - {"safe", "orbit"} or not isinstance(entry.get("safe"), str):
+            raise ValueError("Expected local SAFE acquisition")
+        path = Path(entry["safe"])
+        if not path.is_absolute():
+            raise ValueError("Select absolute local paths")
+        if path.is_dir():
+            root_path = path.resolve()
+            manifest = root_path / "manifest.safe"
+            annotations = list((root_path / "annotation").glob("*.xml"))
+            if any(root_path not in p.resolve().parents for p in annotations + [manifest]):
+                raise ValueError("SAFE path escapes product")
+        else:
+            if path.suffix.lower() != ".zip":
+                raise ValueError("Expected SAFE directory or ZIP")
+            archive = SafeArchive(path)
+            manifest, annotations = archive.manifest, archive.annotations
+        direction_orbit = _manifest_metadata(_xml(manifest))
+        candidates = [a for a in annotations if ("-" + sw.lower() + "-slc-" + pol.lower() + "-") in a.stem.lower()]
+        if len(candidates) != 1:
+            raise ValueError("Cannot identify one selected SAFE annotation")
+        annotation = candidates[0]
+        root = _xml(annotation)
+        if (_text(root, "adsHeader/swath").upper() != sw or
+                _text(root, "adsHeader/polarisation").upper() != pol or
+                _text(root, "adsHeader/productType").upper() != "SLC" or
+                _text(root, "adsHeader/mode").upper() != "IW"):
+            raise ValueError("SAFE annotation channel mismatch")
+        orbit, direction, _ = direction_orbit
+        platform = _text(root, "adsHeader/missionId").upper()
+        if _text(root, "generalAnnotation/productInformation/pass").upper() != direction:
+            raise ValueError("SAFE direction mismatch")
+        key = (orbit, direction, platform)
+        if identity is None:
+            identity = key
+        elif key != identity:
+            raise ValueError("Selected SAFE acquisitions have different orbit or platform")
+        date = datetime.fromtimestamp(_utc(_text(root, "adsHeader/startTime")), timezone.utc).strftime("%Y%m%d")
+        if any(d["date"] == date for d in dates):
+            raise ValueError("Two acquisitions share a date")
+        dates.append({"date": date, "id": date, "index": index, "platform": platform})
+        ref = body.get("reference_date")
+        is_master = date == ref if ref else index == 0
+        lines = _int(root, "swathTiming/linesPerBurst", positive=True)
+        samples = _int(root, "swathTiming/samplesPerBurst", positive=True)
+        if lines > 1000000 or samples > 1000000:
+            raise ValueError("Oversized SAFE burst dimensions")
+        dt = _float(root, "imageAnnotation/imageInformation/azimuthTimeInterval", positive=True)
+        burst_list = _node(root, "swathTiming/burstList")
+        records = burst_list.findall("burst")
+        _count(burst_list, records, "burstList")
+        if len(records) > 256:
+            raise ValueError("Too many SAFE bursts")
+        bursts = []
+        for number, record in enumerate(records):
+            first = _valid_samples(record, "firstValidSample", lines, samples)
+            last = _valid_samples(record, "lastValidSample", lines, samples)
+            if np.any((first == -1) != (last == -1)) or np.any((first >= 0) & (last < first)):
+                raise ValueError("Invalid SAFE valid samples")
+            bursts.append(SimpleNamespace(index=number, first_valid=first, last_valid=last,
+                sensing_start=_utc(_text(record, "azimuthTime")), azimuth_interval=dt))
+        swath = SimpleNamespace(annotation=annotation, bursts=bursts)
+        grid = _grid(swath, root)
+        shapes, parts = [], []
+        for burst in bursts:
+            if is_master and indices and burst.index not in indices:
+                continue
+            coordinates, source = _outline(swath, burst, grid, None)
+            shape = Polygon(coordinates)
+            if (not shape.is_valid or shape.area <= 0 or np.ptp(coordinates[:, 0]) > 180
+                    or np.abs(coordinates[:, 1]).max() > 85.05112878):
+                raise ValueError("Invalid SAFE outline")
+            shapes.append(shape)
+            if is_master:
+                parts.append({"index": burst.index, "ring": list(shape.exterior.coords), "source": source})
+        if is_master:
+            if not parts or (indices and len(parts) != len(indices)):
+                raise ValueError("Selected bursts unavailable on master")
+            master = {"date": date, "bursts": parts, "direction": direction, "track": orbit}
+        if not shapes:
+            raise ValueError("No SAFE burst outlines")
+        union = unary_union(shapes)
+        common = union if common is None else common.intersection(union)
+    if master is None:
+        raise ValueError("Selected master is absent from this stack")
+    return {"dates": sorted(dates, key=lambda d: d["date"]), "master": master,
+            "common": mapping(common) if common is not None and not common.is_empty and common.area > 0 else None,
+            "approximate": True, "scientific_acceptance": False}
+
+
 def install_coverage(app):
-    def bounded(func, body):
-        if not _gate.acquire(timeout=5):
+    def bounded(func, body, gate=_gate):
+        if not gate.acquire(timeout=5):
             raise HTTPException(503, "Preview busy")
         try:
             return func(body)
         finally:
-            _gate.release()
+            gate.release()
+
+    @app.post("/api/processing/outlines")
+    def outlines(body: dict):
+        return bounded(outline_coverage, body, _outline_gate)
 
     @app.post("/api/processing/coverage")
     def footprints(body: dict):

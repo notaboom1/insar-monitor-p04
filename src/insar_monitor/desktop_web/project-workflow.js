@@ -568,7 +568,7 @@
   function newDraft(config=blankDraft) {
     const id=globalThis.crypto?.randomUUID?.() || Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
     const prefix=window.sarvexT('Чернетка','Draft');
-    let number=1;while(draftTabs.items.some(x=>x.name===prefix+' '+number))number++;
+    let number=1;while(draftTabs.items.some(x=>x.name===prefix+' '+number || (typeof x.name==='string' && x.name.endsWith(' - '+prefix+' '+number))))number++;
     const name=prefix+' '+number;
     return {id,name,configuration:copyDraft(config)};
   }
@@ -600,6 +600,26 @@
     list:()=>draftTabs.items.map(({id,name})=>({id,name})),active:()=>draftTabs.active,
     select:activateDraft,
     add:()=>{storeActiveDraft();const item=newDraft();draftTabs.items.push(item);return activateDraft(item.id);},
+    addChannels:(channels,masterDate)=>{
+      if(!Array.isArray(channels)||!channels.length)return;
+      storeActiveDraft();
+      const base=draftTabs.items.find(x=>x.id===draftTabs.active)?.configuration;
+      if(!base)return;
+      for(const channel of channels){
+        const config=copyDraft(base), values=config.values;
+        values.swath=channel.swath;values['safe-polarization']=channel.polarization;
+        values['reference-date']=masterDate;
+        for(const id of ['coreg-stage','pixel-roi','esd-prior','esd-residual-tolerance','project-asf-source'])values[id]='';
+        values.bursts='{}';values['project-asf-epochs']='[]';
+        config.acquisitions=channel.paths.map(safe=>({safe,orbit:''}));
+        config.automatic_decisions={schema_version:'sarvex-ui-guidance-state/2'};
+        const item=newDraft(config);
+        item.name=channel.swath+' '+channel.polarization+' - '+item.name;
+        draftTabs.items.push(item);
+      }
+      persistConfiguration();
+      window.dispatchEvent(new Event('sarvex-draft-tabs-changed'));
+    },
     close:id=>{
       const item=draftTabs.items.find(x=>x.id===id);if(!item)return false;
       if(!window.confirm(window.sarvexT('Закрити й видалити цю чернетку?','Close and delete this draft?')))return false;

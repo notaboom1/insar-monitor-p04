@@ -63,6 +63,16 @@ def _span(swath):
 
 def _safe_identity(safe_path: str, swath) -> dict[str, Any]:
     safe = Path(safe_path).resolve(strict=True)
+    from isce2_s1.archive_safe_reader import ArchiveMember
+    if isinstance(swath.annotation, ArchiveMember):
+        archive = swath.annotation.archive
+        if safe != archive.path or archive.manifest.entry.size > 16 * 1024**2:
+            raise AutomaticInputError("AUTO_ORBIT_INPUT_INVALID", "Unexpected SAFE ZIP or oversized manifest")
+        start, stop = _span(swath)
+        return {"safe_path": str(safe), "acquisition_id": swath.acquisition_id,
+                "platform": swath.platform, "manifest_sha256": archive.manifest.sha256(),
+                "annotation_source": swath.annotation.source(), "annotation_sha256": swath.annotation.sha256(),
+                "start_utc": start.isoformat(), "stop_utc": stop.isoformat()}
     manifest = safe / "manifest.safe"
     annotation = Path(swath.annotation).resolve(strict=True)
     if not annotation.is_relative_to(safe):

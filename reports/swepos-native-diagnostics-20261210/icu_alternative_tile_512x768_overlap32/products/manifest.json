@@ -1,0 +1,83 @@
+{
+  "artifacts": {
+    "components.npy": {
+      "bytes": 7750024,
+      "sha256": "831040a865f270eb7a506ef1da4dbb2b06e5cc5eb451d11843ce69a51f693b52"
+    },
+    "cuts.npy": {
+      "bytes": 1937602,
+      "sha256": "e58098fa5680aaf3be848317c4182ce25dcecd3802467d94fcdba15535bfecdf"
+    },
+    "phase.npy": {
+      "bytes": 15499920,
+      "sha256": "bd90dbc38bd9e349cf81146f85b9276c97abd5b421989af63a069aa9a248a3f9"
+    }
+  },
+  "diagnostics": {
+    "accepted_overlap_constraints": 303,
+    "branch_cut_pixels": 218000,
+    "component_count": 3065,
+    "component_semantics": "gauge-connected tile components, possibly separated spatially by excluded ownership cuts",
+    "empty_tiles": 0,
+    "estimated_peak_disk_bytes": 63297900,
+    "gauge": "integer-aligned overlap-component graph; disconnected roots retain independent native tile anchors",
+    "global_solver_equivalence": false,
+    "graph_cycle_checks": 0,
+    "inconsistent_edges": 0,
+    "insufficient_overlap_pairs": 82,
+    "maximum_assembled_edge_error_rad": 8.344650268554688e-07,
+    "maximum_overlap_fractional_residual_rad": 2.344502050277697e-07,
+    "method": "icu_tiled_integer_gauges",
+    "minimum_overlap_samples": 16,
+    "native_version": "ICU-ISCE3;commit=edc76bfdc03259b69c265997fe24d5f2250c516d;abi=1;serial;labels=u32",
+    "output_valid_pixels": 83375,
+    "overlap": 32,
+    "overlap_component_pairs": 385,
+    "overlap_constraint_region": "new_tile_owned_core_intersect_prior_tile_extent",
+    "overlap_constraint_samples": 8587,
+    "overlap_tolerance_rad": 0.001,
+    "owned_core_shape": [
+      448,
+      704
+    ],
+    "ownership": "one tile core only; invalid core pixels are not filled from another halo",
+    "parameters": {
+      "max_branch_length": 64,
+      "max_pixels": 4000000,
+      "minimum_coherence": 0.3,
+      "minimum_component_pixels": 16,
+      "num_trees": 7,
+      "pixel_spacing_ratio": 1.0,
+      "seed": 0
+    },
+    "per_tile_phase_dtype": "float32",
+    "phase_dtype": "float64",
+    "residue_count": 10990,
+    "scientific_acceptance": false,
+    "seam_exclusion_pixels": 142,
+    "tile_algorithm_residue_count_sum": 177854,
+    "tile_branch_cut_pixel_count_sum": 264342,
+    "tile_component_nodes": 3707,
+    "tile_count": 12,
+    "tile_shape": [
+      512,
+      768
+    ],
+    "working_memory_estimate_bytes": 108747552
+  },
+  "estimated_peak_disk_bytes": 63297900,
+  "kind": "TILED_ICU_UNWRAPPING",
+  "method": "icu_tiled_integer_gauges",
+  "paths": {
+    "components": "products/components.npy",
+    "cuts": "products/cuts.npy",
+    "phase": "products/phase.npy"
+  },
+  "schema_version": "1.0",
+  "scientific_acceptance": false,
+  "shape": [
+    506,
+    3829
+  ],
+  "status": "COMPLETED"
+}

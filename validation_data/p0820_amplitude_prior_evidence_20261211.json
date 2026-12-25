@@ -1,0 +1,47 @@
+{
+  "schema_version": "1.0",
+  "purpose": "Independent-method coarse azimuth-shift evidence before the native ESD run",
+  "created_local": "2026-12-11T11:20:00+02:00",
+  "pair": {
+    "reference_acquisition_id": "20240808T051442",
+    "secondary_acquisition_id": "20240820T051443",
+    "platform": "S1A",
+    "swath": "IW2",
+    "polarization": "VV",
+    "selected_bursts": [0, 1]
+  },
+  "source_data": {
+    "kind": "saved_geometry_only_coregistered_iq",
+    "path": "E:\\project_insar\\SWEPOS_2024_10epochs_20261208\\B2S\\p0820-native-geometry",
+    "manifest_sha256": "dafdf83c6b0ec3297e1aa895dbd0f6a73fde570532465abdeac69f77f9d34af1",
+    "limitations": "The estimator uses the native geometry-only coregistration samples, so it is a separate amplitude-domain method but not a separate processing engine or independent raw-data chain."
+  },
+  "estimator": {
+    "method": "For each burst, compare log1p(abs(reference IQ)) and log1p(abs(secondary IQ)) over 6 adjacent 1000-range-sample blocks; use common valid pixels, integer azimuth lags -1, 0, +1, then a parabolic peak fit.",
+    "rows_used": [101, 1418],
+    "range_sample_blocks": [[8000, 8999], [9000, 9999], [10000, 10999], [11000, 11999], [12000, 12999], [13000, 13999]],
+    "burst_0000": [
+      {"corr_lag_minus1": 0.30359, "corr_lag_0": 0.33348, "corr_lag_plus1": 0.30477, "offset_pixels": 0.0101},
+      {"corr_lag_minus1": 0.21814, "corr_lag_0": 0.25347, "corr_lag_plus1": 0.21598, "offset_pixels": -0.0148},
+      {"corr_lag_minus1": 0.24857, "corr_lag_0": 0.28209, "corr_lag_plus1": 0.24787, "offset_pixels": -0.0052},
+      {"corr_lag_minus1": 0.29780, "corr_lag_0": 0.32724, "corr_lag_plus1": 0.29643, "offset_pixels": -0.0114},
+      {"corr_lag_minus1": 0.26049, "corr_lag_0": 0.29329, "corr_lag_plus1": 0.26062, "offset_pixels": 0.0010},
+      {"corr_lag_minus1": 0.26212, "corr_lag_0": 0.29327, "corr_lag_plus1": 0.26320, "offset_pixels": 0.0088}
+    ],
+    "burst_0001": [
+      {"corr_lag_minus1": 0.49403, "corr_lag_0": 0.51147, "corr_lag_plus1": 0.49284, "offset_pixels": -0.0165},
+      {"corr_lag_minus1": 0.45997, "corr_lag_0": 0.47777, "corr_lag_plus1": 0.45850, "offset_pixels": -0.0198},
+      {"corr_lag_minus1": 0.49563, "corr_lag_0": 0.51111, "corr_lag_plus1": 0.49476, "offset_pixels": -0.0137},
+      {"corr_lag_minus1": 0.40712, "corr_lag_0": 0.43206, "corr_lag_plus1": 0.40553, "offset_pixels": -0.0155},
+      {"corr_lag_minus1": 0.46677, "corr_lag_0": 0.49084, "corr_lag_plus1": 0.46549, "offset_pixels": -0.0130},
+      {"corr_lag_minus1": 0.24551, "corr_lag_0": 0.28169, "corr_lag_plus1": 0.24288, "offset_pixels": -0.0175}
+    ]
+  },
+  "summary": {
+    "n_blocks": 12,
+    "median_offset_pixels": -0.01335,
+    "median_absolute_deviation_pixels": 0.00365,
+    "block_offset_range_pixels": [-0.0198, 0.0101],
+    "interpretation": "All 12 amplitude-only block estimates lie within +/-0.02 px of zero. This supports, but does not independently attest, a broad geometry-centered +/-0.1 px ESD prior."
+  }
+}

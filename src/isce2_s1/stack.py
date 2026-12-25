@@ -31,6 +31,7 @@ from .temporal import build_closure_products
 from .phase import interferogram
 from .runtime import (Deadline, assert_inputs_unchanged, check_cancelled, close_memmaps,
                       input_fingerprints, managed_memmaps, reserve_output, sha256_file, write_json)
+from .archive_safe_reader import record_archive_inputs
 from .safe import read_burst
 from .filtering import multilook
 
@@ -439,6 +440,7 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
         if config.esd_prior and config.esd_prior['source'].get('evidence_path'):
             files.append(Path(config.esd_prior['source']['evidence_path']))
         files.extend(atmosphere_paths)
+        record_archive_inputs(record, (sw for _, sw in by_date.values()), deadline)
         record['inputs']=input_fingerprints(files,cancelled=deadline)
         if parent_esd_prior is not None:
             evidence_path=parent_esd_prior['source'].get('evidence_path')

@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 if TYPE_CHECKING:
+    from .archive_safe_reader import ArchiveMember
     from .orbit import Orbit
 
 C = 299792458.0
@@ -32,7 +33,7 @@ class RangePolynomial:
 @dataclass(frozen=True)
 class Burst:
     index: int
-    measurement: Path
+    measurement: Path | ArchiveMember
     line_offset: int
     lines: int
     samples: int
@@ -71,7 +72,7 @@ class Burst:
 @dataclass(frozen=True)
 class Swath:
     safe_path: Path
-    annotation: Path
+    annotation: Path | ArchiveMember
     acquisition_id: str
     platform: str
     mode: str

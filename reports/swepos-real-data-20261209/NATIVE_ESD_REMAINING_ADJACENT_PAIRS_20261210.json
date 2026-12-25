@@ -1,0 +1,261 @@
+{
+  "schema_version": "swepos-native-esd-existing-epochs/1",
+  "pairs_attempted": 5,
+  "search": "remaining adjacent epochs among already assembled real SAFE files; no network or new SAFE generation",
+  "outer_bound_pixels": 0.1,
+  "minimum_coherence": 0.3,
+  "results": [
+    {
+      "reference_date": "2024-03-17",
+      "secondary_date": "2024-05-04",
+      "prior_status": "NONE_DIAGNOSTIC_DEFAULT_OUTER_BOUND",
+      "matched_bursts": [
+        {
+          "reference": 0,
+          "secondary": 0,
+          "lines": 1519,
+          "samples": 26803
+        },
+        {
+          "reference": 1,
+          "secondary": 1,
+          "lines": 1519,
+          "samples": 26803
+        }
+      ],
+      "esd": {
+        "status": "REJECTED",
+        "code": "ESD_AMBIGUITY",
+        "message": "ESD_AMBIGUITY: max_abs_shift must be < 0.0256570268 pixels for these sensitivities"
+      },
+      "preflight": {
+        "stage": "esd_preflight",
+        "sampled_samples": 73700,
+        "valid_support_samples": 43177,
+        "nonzero_finite_interferogram_samples": 43163,
+        "sensitivity_supported_samples": 43163,
+        "eligible_samples": 12663,
+        "minimum_samples": 32,
+        "sensitivity_abs_rad_per_pixel": {
+          "minimum": 0.3752088248729706,
+          "p05": 48.46593894958496,
+          "median": 51.694889068603516,
+          "p95": 55.059623336791994,
+          "p99": 58.5325232696533,
+          "maximum": 122.4457015991211
+        },
+        "ambiguity_limit_pixels": 0.02565702684995145,
+        "support_sufficient": true,
+        "prior_half_width_pixels": 0.1,
+        "ambiguity_clearance_pixels": -0.07434297315004856,
+        "prior_unambiguous": false,
+        "applied_shift_pixels": 0.0
+      }
+    },
+    {
+      "reference_date": "2024-05-04",
+      "secondary_date": "2024-06-09",
+      "prior_status": "NONE_DIAGNOSTIC_DEFAULT_OUTER_BOUND",
+      "matched_bursts": [
+        {
+          "reference": 0,
+          "secondary": 0,
+          "lines": 1519,
+          "samples": 26804
+        },
+        {
+          "reference": 1,
+          "secondary": 1,
+          "lines": 1519,
+          "samples": 26804
+        }
+      ],
+      "esd": {
+        "status": "REJECTED",
+        "code": "ESD_AMBIGUITY",
+        "message": "ESD_AMBIGUITY: max_abs_shift must be < 0.0195004101 pixels for these sensitivities"
+      },
+      "preflight": {
+        "stage": "esd_preflight",
+        "sampled_samples": 75375,
+        "valid_support_samples": 44557,
+        "nonzero_finite_interferogram_samples": 44537,
+        "sensitivity_supported_samples": 44537,
+        "eligible_samples": 13635,
+        "minimum_samples": 32,
+        "sensitivity_abs_rad_per_pixel": {
+          "minimum": 2.723140001296997,
+          "p05": 48.50169792175293,
+          "median": 51.686214447021484,
+          "p95": 54.8368278503418,
+          "p99": 58.4851342010498,
+          "maximum": 161.1039276123047
+        },
+        "ambiguity_limit_pixels": 0.01950041007783504,
+        "support_sufficient": true,
+        "prior_half_width_pixels": 0.1,
+        "ambiguity_clearance_pixels": -0.08049958992216497,
+        "prior_unambiguous": false,
+        "applied_shift_pixels": 0.0
+      }
+    },
+    {
+      "reference_date": "2024-06-09",
+      "secondary_date": "2024-07-15",
+      "prior_status": "NONE_DIAGNOSTIC_DEFAULT_OUTER_BOUND",
+      "matched_bursts": [
+        {
+          "reference": 0,
+          "secondary": 0,
+          "lines": 1519,
+          "samples": 26804
+        },
+        {
+          "reference": 1,
+          "secondary": 1,
+          "lines": 1519,
+          "samples": 26804
+        }
+      ],
+      "esd": {
+        "status": "REJECTED",
+        "code": "ESD_AMBIGUITY",
+        "message": "ESD_AMBIGUITY: max_abs_shift must be < 0.0266019519 pixels for these sensitivities"
+      },
+      "preflight": {
+        "stage": "esd_preflight",
+        "sampled_samples": 73700,
+        "valid_support_samples": 43061,
+        "nonzero_finite_interferogram_samples": 43050,
+        "sensitivity_supported_samples": 43050,
+        "eligible_samples": 13003,
+        "minimum_samples": 32,
+        "sensitivity_abs_rad_per_pixel": {
+          "minimum": 12.305255889892578,
+          "p05": 48.43594245910644,
+          "median": 51.65376281738281,
+          "p95": 54.89178199768067,
+          "p99": 58.26466239929199,
+          "maximum": 118.09632110595703
+        },
+        "ambiguity_limit_pixels": 0.026601951899679663,
+        "support_sufficient": true,
+        "prior_half_width_pixels": 0.1,
+        "ambiguity_clearance_pixels": -0.07339804810032034,
+        "prior_unambiguous": false,
+        "applied_shift_pixels": 0.0
+      }
+    },
+    {
+      "reference_date": "2024-07-15",
+      "secondary_date": "2024-08-20",
+      "prior_status": "NONE_DIAGNOSTIC_DEFAULT_OUTER_BOUND",
+      "matched_bursts": [
+        {
+          "reference": 0,
+          "secondary": 0,
+          "lines": 1519,
+          "samples": 26547
+        },
+        {
+          "reference": 1,
+          "secondary": 1,
+          "lines": 1519,
+          "samples": 26547
+        }
+      ],
+      "esd": {
+        "status": "REJECTED",
+        "code": "ESD_AMBIGUITY",
+        "message": "ESD_AMBIGUITY: max_abs_shift must be < 0.0115323217 pixels for these sensitivities"
+      },
+      "preflight": {
+        "stage": "esd_preflight",
+        "sampled_samples": 72996,
+        "valid_support_samples": 43087,
+        "nonzero_finite_interferogram_samples": 43075,
+        "sensitivity_supported_samples": 43075,
+        "eligible_samples": 13726,
+        "minimum_samples": 32,
+        "sensitivity_abs_rad_per_pixel": {
+          "minimum": 9.97702693939209,
+          "p05": 48.44507122039795,
+          "median": 51.67037582397461,
+          "p95": 55.12111949920654,
+          "p99": 59.25236892700195,
+          "maximum": 272.41632080078125
+        },
+        "ambiguity_limit_pixels": 0.011532321721235078,
+        "support_sufficient": true,
+        "prior_half_width_pixels": 0.1,
+        "ambiguity_clearance_pixels": -0.08846767827876492,
+        "prior_unambiguous": false,
+        "applied_shift_pixels": 0.0
+      }
+    },
+    {
+      "reference_date": "2024-10-07",
+      "secondary_date": "2024-11-24",
+      "prior_status": "NONE_DIAGNOSTIC_DEFAULT_OUTER_BOUND",
+      "matched_bursts": [
+        {
+          "reference": 0,
+          "secondary": 0,
+          "lines": 1519,
+          "samples": 26804
+        },
+        {
+          "reference": 1,
+          "secondary": 1,
+          "lines": 1519,
+          "samples": 26804
+        }
+      ],
+      "esd": {
+        "status": "REJECTED",
+        "code": "ESD_AMBIGUITY",
+        "message": "ESD_AMBIGUITY: max_abs_shift must be < 0.0369804333 pixels for these sensitivities"
+      },
+      "preflight": {
+        "stage": "esd_preflight",
+        "sampled_samples": 73700,
+        "valid_support_samples": 43241,
+        "nonzero_finite_interferogram_samples": 43226,
+        "sensitivity_supported_samples": 43226,
+        "eligible_samples": 13077,
+        "minimum_samples": 32,
+        "sensitivity_abs_rad_per_pixel": {
+          "minimum": 5.450715065002441,
+          "p05": 48.47107162475586,
+          "median": 51.6773567199707,
+          "p95": 54.9199104309082,
+          "p99": 58.55193435668945,
+          "maximum": 84.95283508300781
+        },
+        "ambiguity_limit_pixels": 0.036980433325387294,
+        "support_sufficient": true,
+        "prior_half_width_pixels": 0.1,
+        "ambiguity_clearance_pixels": -0.06301956667461271,
+        "prior_unambiguous": false,
+        "applied_shift_pixels": 0.0
+      },
+      "elapsed_seconds": 14.0
+    }
+  ],
+  "elapsed_seconds": 70.171,
+  "notes": [
+    "A repeated 2024-08-20\u21922024-10-07 diagnostic was excluded from this distinct-pair list; it is already covered in the existing report."
+  ],
+  "summary": {
+    "all_default_outer_bound_results": "ESD_AMBIGUITY",
+    "outer_bound_pixels": 0.1,
+    "unique_new_adjacent_pairs": 5,
+    "alias_limit_pixels": [
+      0.02565702684995145,
+      0.01950041007783504,
+      0.026601951899679663,
+      0.011532321721235078,
+      0.036980433325387294
+    ]
+  }
+}

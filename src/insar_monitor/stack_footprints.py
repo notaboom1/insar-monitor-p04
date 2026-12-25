@@ -94,6 +94,22 @@ def annotation_footprints(root):
 def safe_annotation(safe_path, swath, polarization):
     if swath not in ("IW1", "IW2", "IW3") or polarization not in ("VV", "VH", "HH", "HV"):
         raise ValueError("Invalid SAFE swath or polarization")
+    if safe_path.is_file() and safe_path.suffix.lower() == ".zip":
+        from isce2_s1.archive_safe_reader import SafeArchive
+        from isce2_s1.safe import _xml as parse
+        matches = []
+        for member in SafeArchive(safe_path).annotations:
+            if member.entry.size > 16 * 1024**2:
+                raise ValueError("Oversized annotation")
+            root = parse(member)
+            if (root.find("adsHeader") is not None and _text(root, "adsHeader/swath").upper() == swath
+                    and _text(root, "adsHeader/polarisation").upper() == polarization):
+                matches.append(root)
+                if len(matches) > 1:
+                    raise ValueError("Duplicate SAFE channel")
+        if not matches:
+            raise ValueError("Missing SAFE channel")
+        return matches[0]
     directory = safe_path / "annotation"
     if directory.is_symlink() or is_junction(directory) or not directory.is_dir():
         raise ValueError("SAFE annotation directory is unavailable")
@@ -116,9 +132,9 @@ def safe_burst_footprints(safe_path, swath, polarization):
 
 
 def local_safe_inventory(values, swath, polarization, reference=None):
-    """Read only annotation metadata from explicitly selected unpacked SAFE directories."""
+    """Read only annotation metadata from explicitly selected SAFE directories or ZIPs."""
     if not isinstance(values, list) or not 2 <= len(values) <= 512:
-        raise ValueError("Select between 2 and 512 unpacked SAFE directories")
+        raise ValueError("Select between 2 and 512 SAFE directories or ZIPs")
     if reference is not None and (not isinstance(reference, str) or len(reference) != 8 or not reference.isdigit()):
         raise ValueError("Invalid reference date")
     by_date = {}
@@ -131,9 +147,10 @@ def local_safe_inventory(values, swath, polarization, reference=None):
         elif value.startswith(("\\\\", "//")):
             raise ValueError("Expected a local SAFE directory")
         path = Path(value)
-        if (not path.is_absolute() or path.suffix.upper() != ".SAFE" or path.is_symlink()
-                or is_junction(path) or not path.is_dir()):
-            raise ValueError("Expected an unpacked local SAFE directory")
+        if (not path.is_absolute() or path.is_symlink() or is_junction(path)
+                or not ((path.suffix.upper() == ".SAFE" and path.is_dir())
+                        or (path.suffix.upper() == ".ZIP" and path.is_file()))):
+            raise ValueError("Expected a local SAFE directory or ZIP")
         root = safe_annotation(path, swath, polarization)
         if _text(root, "adsHeader/productType").upper() != "SLC" or _text(root, "adsHeader/mode").upper() != "IW":
             raise ValueError("Only Sentinel-1 IW SLC SAFE is supported")

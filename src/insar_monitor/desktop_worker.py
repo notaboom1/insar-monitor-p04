@@ -17,6 +17,36 @@ from .desktop_progress import DesktopProgress
 from .path_safety import is_junction
 
 
+def _archive_options(directory, record, specification, cancelled):
+    from isce2_s1.archive_safe_reader import ArchiveMember, ArchiveOptions, check_cache_space
+    from isce2_s1.runtime import sha256_file
+
+    if not any(item["safe"].lower().endswith(".zip") for item in specification.get("acquisitions", [])):
+        return ArchiveOptions(cancelled=cancelled)
+    path = directory / "preflight.json"
+    if sha256_file(path, cancelled=cancelled) != record["preflight_sha256"]:
+        raise ValueError("SAFE archive preflight changed")
+    plan = read_json(path, limit=32 * 1024**2)
+    project = plan.get("safe_cache_project")
+    pending = {item["safe"] for item in specification["acquisitions"] if item["safe"].lower().endswith(".zip")}
+    members = []
+    for item in plan.get("safe_archives", []):
+        member = ArchiveMember.restore(item["source"])
+        members.append(member)
+        pending.remove(str(member.archive.path))
+        expected = item.get("expected_sha256")
+        if expected and sha256_file(member.archive.path, cancelled=cancelled) != expected:
+            raise ValueError("ASF SAFE ZIP checksum changed")
+        member.archive.check()
+    if pending:
+        raise ValueError("Missing SAFE archive source in preflight")
+    options = ArchiveOptions(mode="auto" if project else "stream",
+                             project=Path(project) if project else None, cancelled=cancelled,
+                             expected_identities=tuple((m.archive.path, m.archive.identity) for m in members))
+    check_cache_space(members, options)
+    return options
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--job-directory", type=Path, required=True)
@@ -353,6 +383,7 @@ def main(argv=None):
         if cancelled():
             raise InterruptedError("Processing cancelled before launch")
         print("Native processing started", flush=True)
+        options = _archive_options(directory, record, specification, cancelled)
         checkpoint = None
         if "coreg_source" in specification:
             from .desktop_preparation import approved_source
@@ -372,8 +403,10 @@ def main(argv=None):
                 specification, directory / "auxiliary", confirmed=True,
                 progress=progress, cancelled=cancelled)
             print("POEORB manifest " + orbit_manifest["manifest_sha256"] + " verified", flush=True)
-        result = run_native_job(specification, directory / "output", progress=progress,
-                                cancel=cancelled, resume=args.resume, coreg_checkpoint=checkpoint)
+        from isce2_s1.archive_safe_reader import archive_session
+        with archive_session(options):
+            result = run_native_job(specification, directory / "output", progress=progress,
+                                    cancel=cancelled, resume=args.resume, coreg_checkpoint=checkpoint)
         if result.get("state") != "COMPLETED":
             raise RuntimeError("Pipeline did not return a completed receipt")
         print("Native processing completed", flush=True)

@@ -1,0 +1,131 @@
+{
+  "schema_version": "swepos-kram-local-unwrapping-support/1",
+  "created_utc": "2026-12-10T15:57:09.609415+00:00",
+  "pair": "2024-01-05 -> 2024-01-17",
+  "point_index": 0,
+  "site": "KRAM",
+  "target_id": "KRAM-CR-0029",
+  "target_coordinate_deg": {
+    "latitude": 62.875424286,
+    "longitude": 17.927667557
+  },
+  "coordinate_source": "E:\\project_insar\\workspace\\SWEPOS_validation_Codex_2026-12-06_FULL (1)\\SWEPOS_validation_Codex_2026-12-06_FULL\\catalog\\originals\\calibration_sites_export\\KRAM-AT_targets.csv",
+  "coordinate_source_sha256": "8d4d8b46e0e4d6472f52931e343efac4d10099e2a3ed2e88205eb73ce6cab303",
+  "burst_index": 1,
+  "burst_id": "095_202604_IW2",
+  "roi": "same looked reference-radar grid, shape [506, 3829]",
+  "nearest_grid_center": {
+    "row": 136,
+    "column": 1757,
+    "distance_m": 15.095018009946822,
+    "latitude_deg": 62.875542867351314,
+    "longitude_deg": 17.927810845436785,
+    "geometric_available": true,
+    "product_valid": true,
+    "coherence": 0.5748410224914551,
+    "admitted_coherence_ge_0_3": true,
+    "finite_interferogram": true,
+    "branch_cut_stage_kept": true,
+    "branch_cut_mask_value": false,
+    "tile_component_label_before_minimum_filter": 13076,
+    "tile_component_pixels_before_minimum_filter": 7,
+    "native_component_threshold_pixels": 16,
+    "survives_component_minimum_in_reproduction": false,
+    "final_unwrapped_in_production": false,
+    "production_component_id": 0,
+    "production_unwrapped_phase_rad": null
+  },
+  "radius_support": [
+    {
+      "radius_m": 100,
+      "geocoded_centers": 29,
+      "stage_counts": {
+        "geometric_available": 29,
+        "product_valid": 29,
+        "finite_ifg_and_coherence": 29,
+        "admitted_coherence_ge_0_3": 11,
+        "after_branch_cuts_before_min_component": 11,
+        "after_minimum_component": 0,
+        "final_unwrapped": 0
+      }
+    },
+    {
+      "radius_m": 250,
+      "geocoded_centers": 188,
+      "stage_counts": {
+        "geometric_available": 188,
+        "product_valid": 188,
+        "finite_ifg_and_coherence": 188,
+        "admitted_coherence_ge_0_3": 68,
+        "after_branch_cuts_before_min_component": 61,
+        "after_minimum_component": 0,
+        "final_unwrapped": 0
+      }
+    },
+    {
+      "radius_m": 500,
+      "geocoded_centers": 756,
+      "stage_counts": {
+        "geometric_available": 756,
+        "product_valid": 756,
+        "finite_ifg_and_coherence": 756,
+        "admitted_coherence_ge_0_3": 260,
+        "after_branch_cuts_before_min_component": 213,
+        "after_minimum_component": 28,
+        "final_unwrapped": 28
+      }
+    },
+    {
+      "radius_m": 1000,
+      "geocoded_centers": 3020,
+      "stage_counts": {
+        "geometric_available": 3020,
+        "product_valid": 3020,
+        "finite_ifg_and_coherence": 3020,
+        "admitted_coherence_ge_0_3": 1151,
+        "after_branch_cuts_before_min_component": 915,
+        "after_minimum_component": 184,
+        "final_unwrapped": 184
+      }
+    },
+    {
+      "radius_m": 5000,
+      "geocoded_centers": 72114,
+      "stage_counts": {
+        "geometric_available": 72114,
+        "product_valid": 72114,
+        "finite_ifg_and_coherence": 72114,
+        "admitted_coherence_ge_0_3": 25565,
+        "after_branch_cuts_before_min_component": 21225,
+        "after_minimum_component": 2754,
+        "final_unwrapped": 2749
+      }
+    }
+  ],
+  "tile_reproduction": {
+    "tile_extent": [
+      0,
+      506,
+      832,
+      1856
+    ],
+    "tile_shape": [
+      1024,
+      1024
+    ],
+    "overlap": 64,
+    "seed": 0,
+    "minimum_coherence": 0.3,
+    "minimum_component_pixels": 16,
+    "reproduced_component_label": 13076,
+    "component_size_before_filter": 7,
+    "retained_with_minimum_1": true,
+    "retained_with_minimum_16": false
+  },
+  "limitations": [
+    "Geometry-only IFG; ESD correction was not applied.",
+    "This is point-target pixel support, not a displacement or GNSS comparison.",
+    "Scientific acceptance remains false."
+  ],
+  "scientific_acceptance": false
+}

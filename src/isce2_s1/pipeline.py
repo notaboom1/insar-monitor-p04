@@ -29,6 +29,7 @@ from .runtime import (Deadline, assert_inputs_unchanged, check_cancelled,
                       environment_record, input_fingerprints, reserve_output,
                       sha256_file, write_json, track_memmap, managed_memmaps,
                       close_memmaps)
+from .archive_safe_reader import ArchiveMember, record_archive_inputs
 from .safe import read_burst, read_safe
 from .unwrap import unwrap_phase
 from .acceptance import engine_fingerprint, prepare_qualification, finalize_qualification
@@ -242,6 +243,10 @@ def _dem_identity(dem):
 
 
 def _signal_sources(swath):
+    if isinstance(swath.annotation, ArchiveMember):
+        # Fingerprint the immutable container once, never the disposable cache.
+        swath.annotation.archive.check()
+        return [swath.safe_path]
     return [swath.safe_path/'manifest.safe',swath.annotation,
             *(burst.measurement for burst in swath.bursts)]
 
@@ -494,6 +499,7 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
             files.append(Path(qualification_policy))
         if esd_prior and esd_prior['source'].get('evidence_path'):
             files.append(Path(esd_prior['source']['evidence_path']))
+        record_archive_inputs(record, (reference, secondary), deadline)
         record['inputs'] = input_fingerprints(files,cancelled=deadline)
         if coregistration_only:
             # Persist only the common-grid SLC, validity, measured phase and

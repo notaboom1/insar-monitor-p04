@@ -657,7 +657,7 @@
     lastRender='';render();
   });
   const areaBurstConfigs=new Map();
-  const inputRequests=new Map(), inputChoices=new Map(), inputAutoAttempt=new Set();
+  const inputRequests=new Map(), inputChoices=new Map(), inputAutoAttempt=new Set(), inputChannelChoices=new Map();
   function projectInputPanel(kind) {
     const project=window.sarvexActiveProjectId;
     if(!project)return null;
@@ -746,64 +746,109 @@
         preview.addEventListener('pointerenter',()=>clearTimeout(closeTimer));
         preview.addEventListener('pointerleave',scheduleClose);
         panel.addEventListener('keydown',e=>{if(e.key==='Escape' && previewTarget){hidePreview();e.stopPropagation();}});
-        panel.append(el('small',setupText('Території згруповано за приблизним перекриттям контурів. Для обробки виберіть один напрямок і набір.',
-          'Areas are grouped by approximate footprint overlap. Select one direction and set for processing.')));
-        const chooseGroup=g=>{
-          hidePreview();
-          group=g;inputChoices.set(scope,g.key);drawInventory();draw();
-        };
         const territoryKey=g=>g.territory_id||g.key;
+        const familyKey=g=>JSON.stringify([g.identity,g.platform,g.direction,g.orbit,
+          g.burst_id||(g.unverified_burst?g.key:'')]);
+        let selection=inputChannelChoices.get(scope);
+        if(!selection || !ordered.some(g=>territoryKey(g)===selection.area && familyKey(g)===selection.family))
+          selection={area:territoryKey(group),family:familyKey(group),swath:group.swath,pol:group.polarization};
+        let selectedGroups=[group], channelSelectionEdited=false;
+        const selectionFeedback=el('small','','processing-warning');
+        selectionFeedback.setAttribute('role','status');
+        const selectField=(title,options,value,onChange)=>{
+          const label=el('label',undefined,'processing-filter'), control=el('select');
+          for(const [key,text] of options)control.append(new Option(text,key));
+          control.value=value;control.onchange=()=>onChange(control.value);
+          label.append(el('span',title),control);return label;
+        };
         const directionName=d=>d==='ASCENDING'?setupText('Висхідна','Ascending'):setupText('Низхідна','Descending');
         function drawInventory(){
           hidePreview();tabs.replaceChildren();cards.replaceChildren();setPicker.replaceChildren();
-          for(const [type,title] of [['BURST',setupText('Бурсти','Bursts')],['SAFE','SAFE']]){
-            const members=ordered.filter(g=>g.identity===type);
-            const count=new Set(members.flatMap(g=>g.items.map(i=>i.path))).size;
-            const tab=button(title+' · '+count,()=>{if(members.length)chooseGroup(members[0]);},'secondary');
-            tab.disabled=!count;tab.dataset.inputType=type;
-            tab.setAttribute('aria-pressed',String(group.identity===type));tabs.append(tab);
-          }
-          const members=ordered.filter(g=>g.identity===group.identity);
+          const identities=[...new Set(ordered.map(g=>g.identity))];
+          if(identities.length>1){
+            tabs.hidden=false;
+            for(const type of identities){
+              const members=ordered.filter(g=>g.identity===type);
+              const count=new Set(members.flatMap(g=>g.items.map(i=>i.path))).size;
+              const tab=button((type==='BURST'?setupText('Бурсти','Bursts'):'SAFE')+' · '+count,()=>{
+                const next=members[0];channelSelectionEdited=true;group=next;selection={area:territoryKey(next),family:familyKey(next),swath:next.swath,pol:next.polarization};
+                drawInventory();draw();
+              },'secondary');
+              tab.setAttribute('aria-pressed',String(group.identity===type));tabs.append(tab);
+            }
+          }else tabs.hidden=true;
+          let members=ordered.filter(g=>g.identity===group.identity);
           const areas=[...new Set(members.map(territoryKey))];
+          if(!areas.includes(selection.area))selection.area=areas[0];
           for(const [index,tid] of areas.entries()){
             const sets=members.filter(g=>territoryKey(g)===tid);
             const centre=(data.territories||[]).find(t=>t.id===tid)?.center;
             const count=new Set(sets.flatMap(g=>g.items.map(i=>i.path))).size;
             const title=setupText('Територія ','Area ')+(index+1);
-            const selected=territoryKey(group)===tid;
-            const area=button('',e=>{
-              if(selected){hidePreview();return;}
-              const next=sets.find(g=>g.key===areaSelections.get(tid))||sets[0];
-              chooseGroup(next);
-              if(e.detail===0) [...cards.querySelectorAll('[data-territory-id]')].find(b=>b.dataset.territoryId===tid)?.focus();
+            const area=button('',()=>{
+              if(selection.area===tid)return;
+              const next=sets[0];channelSelectionEdited=true;group=next;
+              selection={area:tid,family:familyKey(next),swath:next.swath,pol:next.polarization};
+              drawInventory();draw();
             },'secondary processing-territory');
-            area.dataset.territoryId=tid;
-            area.setAttribute('aria-pressed',String(selected));
-            area.append(el('strong',title),el('small',count+' '+setupText('файлів','files')));
-            area.append(el('small',centre?centre.map(v=>Number(v).toFixed(3)+'°').join(', '):
-              setupText('Координати покриття невідомі','Footprint coordinates unavailable')));
+            area.dataset.territoryId=tid;area.setAttribute('aria-pressed',String(selection.area===tid));
+            area.append(el('strong',title),el('small',count+' '+setupText('файлів','files')),
+              el('small',centre?centre.map(v=>Number(v).toFixed(3)+'°').join(', '):setupText('Координати невідомі','Coordinates unavailable')));
             area.addEventListener('pointerenter',()=>showPreview(area,sets,title));
             area.addEventListener('pointerleave',scheduleClose);
             area.addEventListener('focus',()=>showPreview(area,sets,title));
-            area.addEventListener('blur',scheduleClose);
-            cards.append(area);
-            if(!selected)continue;
-            areaSelections.set(tid,group.key);
-            for(const direction of ['ASCENDING','DESCENDING']){
-              const options=sets.filter(g=>g.direction===direction);
-              if(!options.length)continue;
-              const section=el('div',undefined,'processing-direction-group');
-              section.append(el('small',directionName(direction),'processing-direction-title'));
-              for(const g of options){
-                const detail=[g.platform,'R'+String(g.orbit).padStart(3,'0'),g.swath,g.polarization,g.burst_id,
-                  g.unverified_burst?g.items[0]?.name:'',g.date_count+' '+setupText('дат','dates')].filter(Boolean).join(' · ');
-                const b=button(detail,()=>chooseGroup(g),'secondary processing-group-choice');
-                b.dataset.groupKey=g.key;b.dataset.direction=direction;
-                b.setAttribute('aria-pressed',String(g.key===group.key));section.append(b);
-              }
-              setPicker.append(section);
-            }
+            area.addEventListener('blur',scheduleClose);cards.append(area);
           }
+          members=members.filter(g=>territoryKey(g)===selection.area);
+          const families=[...new Set(members.map(familyKey))];
+          if(!families.includes(selection.family))selection.family=families[0];
+          if(families.length>1){
+            const options=families.map(key=>{
+              const g=members.find(x=>familyKey(x)===key);
+              return [key,[g.platform,directionName(g.direction),'R'+String(g.orbit).padStart(3,'0'),g.burst_id].filter(Boolean).join(' · ')];
+            });
+            setPicker.append(selectField(setupText('Напрямок і орбіта','Direction and orbit'),options,selection.family,value=>{
+              channelSelectionEdited=true;selection.family=value;selection.swath='';selection.pol='';drawInventory();draw();
+            }));
+          }
+          const family=members.filter(g=>familyKey(g)===selection.family);
+          const swathValues=['IW1','IW2','IW3'].filter(s=>family.some(g=>g.swath===s));
+          const polValues=['VV','VH','HH','HV'].filter(p=>family.some(g=>g.polarization===p));
+          if(!swathValues.includes(selection.swath) && selection.swath!=='ALL')selection.swath=swathValues[0];
+          if(!polValues.includes(selection.pol) && selection.pol!=='BOTH')selection.pol=polValues[0];
+          const matches=(g,sw,pol)=>(sw==='ALL'||g.swath===sw)&&(pol==='BOTH'||g.polarization===pol);
+          if(!family.some(g=>matches(g,selection.swath,selection.pol))){
+            selection.swath=swathValues[0];
+            selection.pol=family.find(g=>g.swath===selection.swath)?.polarization||polValues[0];
+          }
+          selectedGroups=family.filter(g=>matches(g,selection.swath,selection.pol))
+            .sort((a,b)=>a.swath.localeCompare(b.swath)||polValues.indexOf(a.polarization)-polValues.indexOf(b.polarization));
+          group=selectedGroups[0]||group;
+          inputChannelChoices.set(scope,{...selection});inputChoices.set(scope,group.key);
+          const swOptions=swathValues.map(s=>[s,s]);
+          if(swathValues.length>1)swOptions.push(['ALL',setupText('Усі доступні','All available')]);
+          const polOptions=polValues.map(p=>[p,p]);
+          if(polValues.length===2)polOptions.push(['BOTH',setupText('Обидві','Both')]);
+          let savedSwaths=[]; try { savedSwaths=JSON.parse(valueOf('safe-map-swaths')||'[]'); } catch {}
+          const displayedSwath=!channelSelectionEdited && savedSwaths.length>1 && swathValues.every(s=>savedSwaths.includes(s)) && swathValues.length===savedSwaths.length ? 'ALL' : selection.swath;
+          setPicker.append(selectField(setupText('Вибір підсмуги','Subswath selection'),swOptions,displayedSwath,value=>{
+            channelSelectionEdited=true;selection.swath=value;
+            if(!family.some(g=>matches(g,selection.swath,selection.pol)))
+              selection.pol=family.find(g=>value==='ALL'||g.swath===value)?.polarization||selection.pol;
+            drawInventory();draw();
+          }),selectField(setupText('Поляризація','Polarization'),polOptions,selection.pol,value=>{
+            channelSelectionEdited=true;selection.pol=value;
+            if(!family.some(g=>matches(g,selection.swath,selection.pol)))
+              selection.swath=family.find(g=>value==='BOTH'||g.polarization===value)?.swath||selection.swath;
+            drawInventory();draw();
+          }));
+          selectionFeedback.textContent=selectedGroups.length>1?setupText(
+            'Для кожної комбінації буде створено окрему чернетку з власною перевіркою суміщення.',
+            'Each combination gets a separate draft and alignment review.'):'';
+          if(selectedGroups.length>1 && !group.items.some(i=>selectedGroups.every(g=>g.items.some(x=>x.date===i.date)))){
+            selectionFeedback.textContent=setupText('\u041d\u0435\u043c\u0430\u0454 \u0441\u043f\u0456\u043b\u044c\u043d\u0438\u0445 \u0434\u0430\u0442 \u0434\u043b\u044f \u0432\u0438\u0431\u0440\u0430\u043d\u0438\u0445 \u043a\u0430\u043d\u0430\u043b\u0456\u0432.','No common dates for the selected channels.');
+          }
+          setPicker.append(selectionFeedback);
         }
         const masterPanel=el('section',undefined,'processing-master-panel');
         const masterLabel=el('label',undefined,'processing-filter');
@@ -822,27 +867,57 @@
           if(!chosen.length)return false;
           const dates=[...new Set(chosen.map(i=>i.date))].sort();
           const nextMaster=dates.includes(masterDate)?masterDate:dates[Math.floor((dates.length-1)/2)];
+          const plans=[];
+          for(const channel of selectedGroups){
+            const items=[];
+            for(const item of chosen){
+              const candidates=channel.items.filter(i=>i.date===item.date);
+              const match=channel===group?item:candidates.find(i=>i.path===item.path)||(candidates.length===1?candidates[0]:null);
+              if(!match){selectionFeedback.textContent=setupText('Для вибраних дат немає однозначного файлу в кожному каналі.',
+                'Each selected date needs one unambiguous file per channel.');return false;}
+              items.push(match);
+            }
+            plans.push({swath:channel.swath,polarization:channel.polarization,paths:items.map(i=>i.path)});
+          }
+          if(plans.length>1&&!window.sarvexDraftTabs?.addChannels)return false;
+          if(channelSelectionEdited||plans.length>1||!valueOf('safe-map-swaths')){
+            byId('safe-map-swaths').value=JSON.stringify([...new Set(selectedGroups.map(g=>g.swath))]);
+            notifyForm('safe-map-swaths');channelSelectionEdited=false;
+          }
           const paths=chosen.map(i=>i.path), previous=(window.sarvexGetAcquisitions?.()||[]).map(i=>i.safe);
           const changed=JSON.stringify(paths)!==JSON.stringify(previous)||valueOf('swath')!==group.swath||
             valueOf('safe-polarization')!==group.polarization||!!valueOf('project-asf-source');
-          if(!changed && valueOf('reference-date')===nextMaster)return true;
           if(!changed){
-            byId('reference-date').value=nextMaster;notifyForm('reference-date');lastRender='';render();return true;
+            if(valueOf('reference-date')!==nextMaster){
+              byId('reference-date').value=nextMaster;notifyForm('reference-date');
+            }
+            if(plans.length>1){
+              inputChannelChoices.set(scope,{area:selection.area,family:selection.family,swath:group.swath,pol:group.polarization});
+              window.sarvexDraftTabs.addChannels(plans.slice(1),nextMaster);
+            }
+            lastRender='';render();return true;
           }
           byId('project-asf-source').value='';byId('project-asf-epochs').value='[]';
           byId('swath').value=group.swath;byId('safe-polarization').value=group.polarization;
           window.sarvexSetAcquisitions?.(paths.map(safe=>({safe,orbit:''})));
           acquisitionSignature=JSON.stringify(window.sarvexGetAcquisitions?.()||[]);
             clearAreaSelection();
+            for(const id of ['coreg-stage','pixel-roi','esd-residual-tolerance']){
+              byId(id).value='';notifyForm(id);
+            }
             byId('reference-date').value=nextMaster;
-            notifyForm('reference-date');notifyForm('swath');notifyForm('safe-polarization');lastRender='';render();
-            return true;
+            notifyForm('reference-date');notifyForm('swath');notifyForm('safe-polarization');
+            if(plans.length>1){
+              inputChannelChoices.set(scope,{area:selection.area,family:selection.family,swath:group.swath,pol:group.polarization});
+              window.sarvexDraftTabs.addChannels(plans.slice(1),nextMaster);
+            }
+            lastRender='';render();return true;
         };
         panel.applySelection=apply;
         const draw=()=>{
           rows.replaceChildren();choices=[];
           const dates=new Map();
-          for(const item of group.items){if(!dates.has(item.date))dates.set(item.date,[]);dates.get(item.date).push(item);}
+          for(const item of group.items.filter(i=>selectedGroups.every(g=>g.items.some(x=>x.date===i.date)))){if(!dates.has(item.date))dates.set(item.date,[]);dates.get(item.date).push(item);}
           const orderedDates=[...dates.keys()].sort();
           if(!dates.has(masterDate))masterDate=orderedDates[Math.floor((orderedDates.length-1)/2)];
           const syncMaster=()=>{
@@ -885,49 +960,19 @@
           syncMaster();
         };
         drawInventory();draw();
+        panel.append(button(setupText('Використати вибір','Use selection'),apply,'secondary'));
         dateDetails.append(button(setupText('Використати вибрані дати','Use selected dates'),apply));
-        panel.append(el('small',setupText('Один стек містить один напрямок, орбіту, супутник, підсмугу й поляризацію. Бурсти додатково розділені за ID.',
-          'A stack uses one direction, orbit, satellite, subswath and polarization. Bursts are also separated by ID.')));
         if(group.unverified_burst)panel.append(el('small',setupText('Для цього локального burst немає підтвердженого ID. Він показаний окремо.',
           'This local burst has no verified ID and is shown separately.'),'processing-warning'));
         panel.append(el('small',setupText('Для PS потрібно щонайменше 4 дати, для SBAS — 2. Список дат можна змінити вище.','PS needs at least 4 dates, SBAS 2. Adjust the dates above.')));
         const uniqueDates=new Set(group.items.map(i=>i.date)).size===group.items.length;
-        if(uniqueDates&&!current.length&&!valueOf('project-asf-source')&&!projectStacks().length&&!inputAutoAttempt.has(scope)){
+        if(selectedGroups.length===1&&uniqueDates&&!current.length&&!valueOf('project-asf-source')&&!projectStacks().length&&!inputAutoAttempt.has(scope)){
           inputAutoAttempt.add(scope);inputChoices.set(scope,group.key);setTimeout(()=>{if(panel.isConnected)apply();},0);
         }
       }else panel.append(el('small',setupText('Готових SAFE або burst у проекті поки немає.','No ready SAFE or bursts in this project yet.')));
-      const archives=data.archives||[];
-      if(archives.length)panel.append(el('strong',setupText('Архіви SAFE · очікують розпакування','SAFE archives · awaiting unpacking')));
-      const archiveAreas=new Map();
-      for(const archive of archives){
-        const tid=archive.territory_id||'unknown-'+archive.job_id;
-        if(!archiveAreas.has(tid))archiveAreas.set(tid,[]);
-        archiveAreas.get(tid).push(archive);
-      }
-      for(const [tid,entries] of archiveAreas){
-        const area=el('section',undefined,'processing-territory');
-        const centre=(data.territories||[]).find(t=>t.id===tid)?.center;
-        area.append(el('strong',setupText('Архіви · територія ','Archives · area ')+(archiveAreas.size>1?[...archiveAreas.keys()].indexOf(tid)+1:'')+
-          (centre?' · '+centre.map(v=>Number(v).toFixed(3)+'°').join(', '):'')));
-        for(const archive of entries){
-        const row=el('div',undefined,'processing-acquisition');
-        const direction=archive.direction==='ASCENDING'?setupText('Висхідна','Ascending'):
-          archive.direction==='DESCENDING'?setupText('Низхідна','Descending'):setupText('Напрямок невідомий','Direction unknown');
-        row.append(el('small',[direction,archive.orbit?'R'+String(archive.orbit).padStart(3,'0'):'',
-          archive.date.slice(0,4)+'-'+archive.date.slice(4,6)+'-'+archive.date.slice(6),archive.name,
-          (archive.bytes/1024**3).toFixed(2)+' GiB'].filter(Boolean).join(' · ')));
-        const prepare=button(setupText('Розпакувати SAFE на диск','Unpack SAFE to disk'),async()=>{
-          prepare.disabled=true;status.textContent=setupText('Додаємо до черги…','Queuing…');panel.append(status);
-          try{await api('/api/projects/'+encodeURIComponent(project)+'/sar-inputs/unpack',{source_job_id:archive.job_id,confirm:true});
-            await window.sarvexRefresh?.();status.textContent=setupText('Додано до черги.','Queued.');
-          }catch(e){status.textContent=e.message;prepare.disabled=false;}
-        });
-        prepare.disabled=(data.unpacking||[]).length>0;row.append(prepare);area.append(row);
-        }
-        panel.append(area);
-      }
-      if((data.unpacking||[]).length)panel.append(el('small',setupText('SAFE розпаковується в локальній черзі.','SAFE unpacking is running in the local queue.')));
-      if((data.issues||[]).length)panel.append(el('small',setupText('Частину записів не вдалося перевірити.','Some records could not be verified.')));
+      if(!groups.length && ((data.archives||[]).length || (data.issues||[]).length))
+        panel.append(el('small',setupText('Не вдалося підготувати канали SAFE. Оновіть список даних.',
+          'SAFE channels could not be prepared. Refresh the data list.'),'processing-warning'));
     }).catch(e=>{if(panel.isConnected)status.textContent=e.message;});
     return panel;
   }
@@ -1488,7 +1533,7 @@
           row.append(actions);inventory.append(row);
         }
         if(items.length) body.append(inventory);
-        if(!projectSourceReady(kind))body.append(button(setupText('Додати SAFE','Add SAFE'),()=>byId('add-safe')?.click()));
+        if(!projectSourceReady(kind))body.append(button(setupText('Додати SAFE або ZIP','Add SAFE or ZIP'),()=>byId('add-safe')?.click()));
         body.append(el('small',setupText('Додайте щонайменше два різні знімки.','Add at least two distinct acquisitions.')));
       }
       if(technicalVisible || source!=='safe')

@@ -261,10 +261,17 @@ def _match_safe(acquisition, entry, root, cache, config, cancelled):
     slc_assets = [asset for asset in assets if asset.get("kind") == "SLC_BURST"]
     if sorted(a.get("burst_id", "") for a in slc_assets) != sorted(layout):
         _reject("BURST_ASSET_MISMATCH", "Prepared SLC assets must exactly cover the declared burst identifiers")
-    sources = [(safe / "manifest.safe", "MANIFEST"), (swath.annotation, "ANNOTATION")]
+    from isce2_s1.archive_safe_reader import ArchiveMember
+    if isinstance(swath.annotation, ArchiveMember):
+        _fingerprint(safe, cache, cancelled)
+        manifest = swath.annotation.archive.manifest
+    else:
+        manifest = safe / "manifest.safe"
+    sources = [(manifest, "MANIFEST"), (swath.annotation, "ANNOTATION")]
     sources.extend((path, "SLC_BURST") for path in sorted({b.measurement for b in swath.bursts}))
     for path, kind in sources:
-        digest = _fingerprint(path, cache, cancelled)["sha256"]
+        digest = (path.sha256(cancelled=cancelled) if isinstance(path, ArchiveMember)
+                  else _fingerprint(path, cache, cancelled)["sha256"])
         candidates = [a for a in assets if a.get("kind") == kind and a.get("sha256") == digest]
         if not candidates:
             _reject("STAGED_SAFE_NOT_BOUND", "Consumed SAFE bytes differ from prepared assets; prepare the assembled SAFE explicitly")

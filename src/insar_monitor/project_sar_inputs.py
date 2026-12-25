@@ -13,6 +13,8 @@ import stat
 import uuid
 import zipfile
 
+from isce2_s1.archive_safe_reader import SafeArchive
+
 from .desktop_jobs import read_json, sha256_file
 from .path_safety import is_junction, windows_extended_path
 from .safe_validation import safe_member
@@ -48,51 +50,70 @@ def annotation_footprint(xml):
     return mapping(hull)
 
 
-@lru_cache(maxsize=128)
 def archive_footprint(path, size, modified_ns, parent):
-    """Read bounded metadata from a checked SAFE ZIP without unpacking it."""
-    from defusedxml import ElementTree
-    from isce2_s1.safe import _manifest_metadata
+    """Keep inventory refresh cheap while invalidating on file replacement."""
+    info = Path(path).lstat()
+    if (info.st_size, info.st_mtime_ns) != (size, modified_ns):
+        raise ValueError("SAFE ZIP changed before inventory")
+    return _zip_metadata(path, size, modified_ns, info.st_dev, info.st_ino, info.st_ctime_ns, parent)
+
+
+@lru_cache(maxsize=128)
+def _zip_metadata(path, size, modified_ns, device, inode, changed_ns, parent):
+    from isce2_s1.safe import _manifest_metadata, _xml
     from shapely.geometry import mapping, shape
     from shapely.ops import unary_union
 
-    _, members = inspect_archive(path, parent)
-    def parse(archive, name, limit):
-        entry = archive.getinfo(name)
-        if entry.file_size > limit:
-            raise ValueError("Oversized SAFE metadata")
-        try:
-            root = ElementTree.fromstring(archive.read(entry), forbid_dtd=True,
-                                         forbid_entities=True, forbid_external=True)
-        except Exception as exc:
-            raise ValueError("Invalid SAFE metadata XML") from exc
-        for index, node in enumerate(root.iter()):
-            if index > 500000:
-                raise ValueError("Oversized SAFE metadata tree")
-            node.tag = node.tag.rsplit("}", 1)[-1]
-        return root
-    with zipfile.ZipFile(path) as archive:
-        prefix = parent + ".SAFE/"
-        manifest = parse(archive, prefix + "manifest.safe", 32 * 1024**2)
-        orbit, direction, _ = _manifest_metadata(manifest)
-        annotations = [str(p) for p in members if len(p.parts) == 3 and
-                       p.parts[:2] == (parent + ".SAFE", "annotation") and p.suffix.lower() == ".xml"]
-        if not 1 <= len(annotations) <= 24:
-            raise ValueError("SAFE annotation count unavailable")
-        if sum(archive.getinfo(name).file_size for name in annotations) > 64 * 1024**2:
-            raise ValueError("Oversized SAFE annotations")
-        footprints = []
-        for name in annotations:
-            xml = parse(archive, name, 16 * 1024**2)
-            header = xml.find("adsHeader")
-            if (header is None or header.findtext("productType") != "SLC" or
-                    header.findtext("mode") != "IW" or platform_id(header.findtext("missionId")) != parent_info(parent)["platform"]):
-                raise ValueError("Invalid SAFE annotation")
-            footprint = annotation_footprint(xml)
-            if footprint:
-                footprints.append(shape(footprint))
-        return {"direction": direction, "orbit": orbit,
-                "footprint": mapping(unary_union(footprints)) if footprints else None}
+    archive = SafeArchive(path)
+    if archive.identity != (device, inode, size, modified_ns, changed_ns):
+        raise ValueError("SAFE ZIP changed during inventory")
+    if parent is not None and archive.root != parent + ".SAFE":
+        raise ValueError("Unexpected SAFE ZIP root")
+    orbit, direction, _ = _manifest_metadata(_xml(archive.manifest))
+    if not archive.annotations or sum(m.entry.size for m in archive.annotations) > 64 * 1024**2:
+        raise ValueError("Missing or oversized SAFE annotations")
+    footprints, channels = [], {}
+    for member in archive.annotations:
+        if member.entry.size > 16 * 1024**2:
+            raise ValueError("Oversized SAFE annotation")
+        xml = _xml(member)
+        header = xml.find("adsHeader")
+        if header is None or header.findtext("productType") != "SLC" or header.findtext("mode") != "IW":
+            raise ValueError("Invalid SAFE annotation")
+        platform = platform_id(header.findtext("missionId"))
+        if parent and platform != parent_info(parent)["platform"]:
+            raise ValueError("SAFE annotation differs from product identity")
+        footprint = annotation_footprint(xml)
+        if footprint:
+            footprints.append(shape(footprint))
+        images = [m for m in archive.measurements if m.stem == member.stem]
+        count = len(xml.findall("swathTiming/burstList/burst"))
+        if not images or not count:
+            continue  # A footprint alone is not a processable channel.
+        iw = header.findtext("swath")
+        pol = header.findtext("polarisation")
+        if (len(images) != 1 or iw not in ("IW1", "IW2", "IW3") or pol not in ("VV", "VH", "HH", "HV")
+                or (parent and pol not in parent_info(parent)["polarizations"]) or (iw, pol) in channels):
+            raise ValueError("Invalid or ambiguous SAFE channel")
+        instant = datetime.fromisoformat((header.findtext("startTime") or "").removeprefix("UTC=").replace("Z", "+00:00"))
+        date = (instant.astimezone(timezone.utc) if instant.tzinfo else instant).strftime("%Y%m%d")
+        image = images[0].entry
+        channels[iw, pol] = dict(date=date, swath=iw, polarization=pol, platform=platform,
+            footprint=footprint, bursts=count, cache_bytes=image.size if image.method else 0)
+    archive.check()
+    return {"direction": direction, "orbit": orbit, "channels": list(channels.values()),
+            "footprint": mapping(unary_union(footprints)) if footprints else None}
+
+
+def _zip_channels(path, metadata, job_id=None):
+    for c in metadata["channels"]:
+        key = hashlib.sha256(f"{path}|{c['swath']}|{c['polarization']}".encode()).hexdigest()
+        identity = "BURST" if c["bursts"] == 1 else "SAFE"
+        item = {"job_id": job_id or "local-" + key, "date": c["date"], "name": path.name,
+                "path": str(path), "kind": identity, "_footprint": c["footprint"],
+                "zip_cache_bytes": c["cache_bytes"]}
+        yield (item, metadata["direction"], metadata["orbit"], c["swath"], c["polarization"],
+               identity, c["platform"], "local-" + key if identity == "BURST" else None)
 
 
 def inventory_territories(groups):
@@ -230,7 +251,7 @@ def archive_source(queue, record):
 
 
 def folder_inputs(directory):
-    """Discover unpacked SAFE directories beneath the selected project only."""
+    """Discover SAFE ZIPs and directories beneath the selected project only."""
     from .safe_validation import _xml
     from isce2_s1.safe import _manifest_metadata
 
@@ -248,7 +269,17 @@ def folder_inputs(directory):
             if visited > 5000 or len(found) >= 512:
                 issues.append({"message": "Project folder scan limit reached"})
                 return found, issues
-            if path.is_symlink() or is_junction(path) or not path.is_dir():
+            if path.is_symlink() or is_junction(path):
+                continue
+            if path.suffix.lower() == ".zip" and path.is_file():
+                try:
+                    info = path.stat()
+                    metadata = archive_footprint(str(path), info.st_size, info.st_mtime_ns, None)
+                    found.extend(_zip_channels(path, metadata))
+                except (ValueError, OSError, RuntimeError) as exc:
+                    issues.append({"message": str(exc), "name": path.name})
+                continue
+            if not path.is_dir() or path.name == ".sarvex-safe-v1":
                 continue
             if path.suffix.upper() != ".SAFE":
                 if depth < 3 and path.name not in {".git", ".venv", "node_modules", "__pycache__"}:
@@ -352,6 +383,8 @@ def project_inputs(queue, records, project_directory=None):
                     archives.append(entry)
                     metadata = archive_footprint(str(archive), stat_info.st_size, stat_info.st_mtime_ns, parent)
                     entry.update(direction=metadata["direction"], orbit=metadata["orbit"])
+                    for channel in _zip_channels(archive, metadata, record["id"]):
+                        add(*channel)
                     archive_groups.append({"key": "archive|" + record["id"], "identity": "SAFE",
                         "archive": True, "direction": metadata["direction"], "orbit": metadata["orbit"],
                         "platform": info["platform"], "items": [{"job_id": record["id"], "date": info["date"],
@@ -399,6 +432,7 @@ def project_inputs(queue, records, project_directory=None):
 
 def inspect_archive(archive, parent):
     parent_info(parent)
+    SafeArchive(archive)  # Also check local headers before explicit legacy extraction.
     with zipfile.ZipFile(archive) as z:
         entries = z.infolist()
         if not entries or len(entries) > 10000:

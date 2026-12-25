@@ -1,0 +1,74 @@
+{
+  "schema_version": "swepos-native-esd-diagnostic/1",
+  "pair": "2024-01-05/2024-01-17",
+  "engine_version": "0.4.0",
+  "backend": {
+    "available": true,
+    "backend": "native",
+    "version": "isce2-s1-native/0.3.0;abi=1"
+  },
+  "prior_status": "NONE_DIAGNOSTIC_ONLY",
+  "default_maximum_shift_pixels": 0.1,
+  "minimum_coherence": 0.3,
+  "inputs": {
+    "reference_safe": "E:\\project_insar\\SWEPOS_2024_10epochs_20261208\\B2S\\epoch-0000\\S1A_IW_SLC__1SSV_20240105T051445_20240105T051448_051967_064784_21F3.SAFE",
+    "secondary_safe": "E:\\project_insar\\SWEPOS_2024_10epochs_20261208\\B2S\\swepos-short-baseline-20240105-20240117-20261210\\secondary-attempt-02\\STWK-SECONDARY-ATTEMPT-02.SAFE",
+    "reference_orbit": "E:\\project_insar\\SWEPOS_2024_10epochs_20261208\\auxiliary\\POEORB\\S1A_OPER_AUX_POEORB_OPOD_20240125T070901_V20240104T225942_20240106T005942.EOF",
+    "secondary_orbit": "E:\\project_insar\\SWEPOS_2024_10epochs_20261208\\auxiliary\\POEORB\\S1A_OPER_AUX_POEORB_OPOD_20240206T070749_V20240116T225942_20240118T005942.EOF",
+    "ellipsoidal_dem": "E:\\project_insar\\SWEPOS_2024_10epochs_20261208\\auxiliary\\DEM\\SWEPOS_AOI_COP-DEM_GLO90_EGM2008_to_WGS84_ellipsoidal_expanded_N63.npz"
+  },
+  "events": [
+    {
+      "stage": "esd_overlap",
+      "burst": 0,
+      "sampled_pixels": 75375
+    },
+    {
+      "stage": "esd_preflight",
+      "sampled_samples": 75375,
+      "valid_support_samples": 44800,
+      "nonzero_finite_interferogram_samples": 44788,
+      "sensitivity_supported_samples": 44788,
+      "eligible_samples": 13434,
+      "minimum_samples": 32,
+      "sensitivity_abs_rad_per_pixel": {
+        "minimum": 10.596435546875,
+        "p05": 48.43730010986328,
+        "median": 51.641788482666016,
+        "p95": 54.808055305480956,
+        "p99": 58.78405784606934,
+        "maximum": 281.02130126953125
+      },
+      "ambiguity_limit_pixels": 0.011179197588928142,
+      "support_sufficient": true,
+      "prior_half_width_pixels": 0.1,
+      "ambiguity_clearance_pixels": -0.08882080241107186,
+      "prior_unambiguous": false,
+      "applied_shift_pixels": 0.0
+    }
+  ],
+  "matched_bursts": [
+    {
+      "reference_index": 0,
+      "secondary_index": 0,
+      "reference_lines": 1519,
+      "reference_samples": 26804,
+      "secondary_lines": 1519,
+      "secondary_samples": 26804
+    },
+    {
+      "reference_index": 1,
+      "secondary_index": 1,
+      "reference_lines": 1519,
+      "reference_samples": 26804,
+      "secondary_lines": 1519,
+      "secondary_samples": 26804
+    }
+  ],
+  "esd_result": {
+    "status": "REJECTED",
+    "code": "ESD_AMBIGUITY",
+    "message": "ESD_AMBIGUITY: max_abs_shift must be < 0.0111791976 pixels for these sensitivities"
+  },
+  "elapsed_seconds": 12.594
+}
