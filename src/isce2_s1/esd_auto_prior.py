@@ -130,7 +130,7 @@ def _envelope(observations, max_shift, tolerance):
                 interpretation="empirical_screen_not_validated_coverage")
 
 
-def estimate_pair(reference, secondary, matches, dem, config, windows=None, roi=None, cancelled=None, progress=None):
+def estimate_pair(reference, secondary, matches, dem, config, windows=None, roi=None, cancelled=None, progress=None, sampling_attempt=0):
     """Read bounded patches within requested reference windows; never use ESD phase."""
     py, px = AZ_SEARCH+2, RANGE_SEARCH+2
     candidates = []
@@ -138,8 +138,16 @@ def estimate_pair(reference, secondary, matches, dem, config, windows=None, roi=
         y0, y1, x0, x1 = (windows or {}).get(rb.index, (0, rb.lines, 0, rb.samples))
         # Leave both the search halo and interpolation kernel inside the source.
         hy, hx = py + config.half_width + 2, px + config.half_width + 2
-        ys = np.linspace(y0+hy, y1-hy-PATCH_ROWS, 4).astype(int)
-        xs = np.linspace(x0+hx, x1-hx-PATCH_COLS, 4).astype(int)
+        if sampling_attempt == 0:
+            ys = np.linspace(y0+hy, y1-hy-PATCH_ROWS, 4).astype(int)
+            xs = np.linspace(x0+hx, x1-hx-PATCH_COLS, 4).astype(int)
+        elif sampling_attempt == 1:
+            # Shift the grid without changing patch size, gates or search bounds.
+            fractions = (np.arange(4)+0.5)/4
+            ys = (y0+hy + fractions*(y1-y0-2*hy-PATCH_ROWS)).astype(int)
+            xs = (x0+hx + fractions*(x1-x0-2*hx-PATCH_COLS)).astype(int)
+        else:
+            raise ValueError('Only two ESD sampling attempts are supported')
         if y1-y0 < PATCH_ROWS+2*hy or x1-x0 < PATCH_COLS+2*hx:
             continue
         for y in ys:
@@ -202,16 +210,52 @@ def estimate_pair(reference, secondary, matches, dem, config, windows=None, roi=
 
 def make_prior(reference, secondaries, matches_by_date, dem, config, windows, evidence_path,
                *, roi=None, cancelled=None, progress=None):
-    reports = []
+    from .esd_auto_retry import resolve_pair
+    reports, failures = [], []
+    diagnostic_path = Path(evidence_path).with_name('esd-auto-retry.json')
+    diagnostics = dict(schema_version='sarvex-esd-auto-retry/1', scientific_acceptance=False,
+                       status='IN_PROGRESS', pairs=[])
+    write_json(diagnostic_path, diagnostics)
     for date, secondary in secondaries:
+        item = dict(reference_acquisition_id=reference.acquisition_id,
+                    secondary_acquisition_id=secondary.acquisition_id, attempts=[])
+        diagnostics['pairs'].append(item)
+        def record_attempt(entry):
+            item['attempts'].append(entry)
+            write_json(diagnostic_path, diagnostics)
+        def pair_progress(event):
+            if progress:
+                progress({**event, 'reference_acquisition_id': reference.acquisition_id,
+                          'secondary_acquisition_id': secondary.acquisition_id})
+        def estimate(attempt):
+            def sampling_progress(event):
+                pair_progress({**event, 'attempt': attempt+1})
+            return estimate_pair(reference, secondary, matches_by_date[date], dem, config,
+                windows=windows, roi=roi, cancelled=cancelled, progress=sampling_progress, sampling_attempt=attempt)
         try:
-            reports.append(estimate_pair(reference, secondary, matches_by_date[date], dem, config,
-                windows=windows, roi=roi, cancelled=cancelled, progress=progress))
+            reports.append(resolve_pair(reference, secondary, matches_by_date[date], dem, config, estimate,
+                cancelled=cancelled, progress=pair_progress, record_attempt=record_attempt))
+            item['status'] = 'ACCEPTED'
+            write_json(diagnostic_path, diagnostics)
         except ProcessingError as exc:
-            raise ProcessingError(exc.code, f"{reference.acquisition_id} → {secondary.acquisition_id}: {exc}") from exc
+            item['status'] = 'FAILED'
+            item['error'] = dict(code=exc.code, message=str(exc))
+            diagnostics['status'] = 'FAILED'
+            write_json(diagnostic_path, diagnostics)
+            if exc.code == 'ESD_AUTO_RETRY_FAILED':
+                # Evaluate remaining pairs for diagnostics; a complete stack is
+                # still required before any joint inversion can be published.
+                failures.append(secondary.acquisition_id)
+                continue
+            raise ProcessingError(exc.code, f'{reference.acquisition_id} → {secondary.acquisition_id}: {exc}') from exc
+    if failures:
+        raise ProcessingError('ESD_AUTO_RETRY_FAILED',
+            f'{len(failures)} required pair(s) rejected: {", ".join(failures)}. See esd-auto-retry.json')
+    diagnostics['status'] = 'COMPLETED'
+    write_json(diagnostic_path, diagnostics)
     report = dict(schema_version="sarvex-esd-amplitude-evidence/1", method=METHOD,
                   created_utc=datetime.now(timezone.utc).isoformat(),
-                  scientific_acceptance=False, pairs=reports)
+                  scientific_acceptance=False, pairs=reports, retry_diagnostics=diagnostics)
     write_json(evidence_path, report)
     digest = hashlib.sha256(Path(evidence_path).read_bytes()).hexdigest()
     return dict(schema_version="isce2-s1-esd-prior/1", axis="secondary_azimuth_sampling_row",

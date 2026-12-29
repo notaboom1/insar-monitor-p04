@@ -76,6 +76,7 @@ class DesktopProgress:
         self.floor = 0.0
         self.operation = None
         self.operation_fraction = None
+        self.operation_detail = None
         self.reused = set()
         self.checks = {}
 
@@ -101,7 +102,7 @@ class DesktopProgress:
                 "overall_exact": done or pending or known is not None,
                 "completed_steps": sum(s["state"] == "done" for s in steps),
                 "total_steps": len(steps), "operation": self.operation,
-                "operation_fraction": self.operation_fraction,
+                "operation_fraction": self.operation_fraction, "operation_detail": self.operation_detail,
                 "current_step": self.steps[self.index], "error": error if stopped else None}
 
     def update(self, event):
@@ -131,7 +132,7 @@ class DesktopProgress:
                 target = f"{target}:{event['burst']}"
         if self.kind in ("safe_ps", "safe_sbas", "safe_coreg") and event.get("component") == "safe":
             target = {"dem_prepare": "dem", "common_reference": "reference", "coregister_acquisition": "coreg",
-                      "roi_plan": "roi", "reference_tile": "reference", "resampling": "coreg", "esd_auto_prior": "coreg",
+                      "roi_plan": "roi", "reference_tile": "reference", "resampling": "coreg", "esd_auto_prior": "coreg", "esd_auto_verify": "coreg", "esd_auto_retry": "coreg",
                       "ps_amplitude_dispersion": "sar_products",
                       "stack_interferogram": "sar_products", "temporal_closure": "sar_products",
                       "hdf5_export": "sar_products"}.get(stage, target)
@@ -150,7 +151,7 @@ class DesktopProgress:
             i,n = event.get("burst_position"),event.get("burst_total")
             if type(i) is int and type(n) is int and 0 <= i < n and local is not None:
                 fraction = (i+local)/n
-        elif stage == "esd_auto_prior" and step == "coreg":
+        elif stage in ("esd_auto_prior", "esd_auto_verify", "esd_auto_retry") and step == "coreg":
             fraction = None  # Pair-local patch counts do not measure the whole stack.
         elif stage == "resampling" and step == "coreg":
             a,na = event.get("acquisition_index"),event.get("acquisition_total")
@@ -186,6 +187,8 @@ class DesktopProgress:
         if stage not in {"WORKFLOW_STEP", "WORKFLOW_CHECK"}:
             self.operation = stage or None
             self.operation_fraction = local if self.operation else None
+            self.operation_detail = ({k: event[k] for k in ("attempt", "code") if k in event}
+                                     if stage.startswith("esd_auto_") else None)
         return self.snapshot()
 
     def pending(self):

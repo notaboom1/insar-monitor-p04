@@ -345,6 +345,11 @@
         parts.push(meter(tr('Поточний етап','Current stage') + ' · ' + iw + ' · ' + stepName(w?.current_step),
           step?.fraction, Number.isFinite(step?.fraction),
           w ? tr('Етапи','Stages') + ' ' + w.completed_steps + '/' + w.total_steps : ''));
+        if (w?.operation?.startsWith('esd_auto_') && w.operation_detail?.attempt) {
+          const detail = w.operation_detail;
+          parts.push(node('small','',tr('Автоматична перевірка ESD · спроба ','Automatic ESD check · attempt ') +
+            detail.attempt + '/2' + (detail.code ? ' · ' + detail.code : '')));
+        }
         if (Number.isFinite(w?.operation_fraction))
           parts.push(meter(tr('Поточна операція','Current operation') + ' · ' + w.operation, w.operation_fraction, true));
       }

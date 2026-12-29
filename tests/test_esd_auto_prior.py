@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from isce2_s1 import esd_auto_retry as retry
 from scipy.ndimage import gaussian_filter, map_coordinates
 
 from isce2_s1 import esd_auto_prior as auto
@@ -51,6 +52,7 @@ def test_empirical_envelope_checks_holdout_range_and_budget():
 
 
 def test_generated_evidence_is_bound_to_pair_and_detects_tampering(tmp_path, monkeypatch):
+    monkeypatch.setattr(retry, 'verify_candidate', lambda *a, **kw: {'history': []})
     ref = SimpleNamespace(acquisition_id='20240101T010101')
     sec = SimpleNamespace(acquisition_id='20240201T010101')
     monkeypatch.setattr(auto, 'estimate_pair', lambda *a, **kw: dict(
@@ -110,6 +112,7 @@ def test_pair_estimator_uses_bounded_roi_and_checks_real_amplitudes(monkeypatch)
 
 
 def test_stack_persists_generated_prior_before_coregistration(tmp_path, monkeypatch):
+    monkeypatch.setattr(retry, 'verify_candidate', lambda *a, **kw: {'history': []})
     from isce2_s1 import stack
     from test_native_pipeline import _safe_input
 
