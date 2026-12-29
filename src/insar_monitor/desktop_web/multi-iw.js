@@ -310,6 +310,27 @@
       if (detail) box.append(node('small','',detail));
       return box;
     }
+    function exclusionSummary(batch) {
+      const info = batch?.esd_exclusions, control = batch?.auto_esd;
+      if (!info && !control?.reason && !batch?.auto_esd_pending) return null;
+      const box = node('section', 'iw-fields');
+      if (batch.auto_esd_pending) box.append(node('small', '', tr(
+        'Автоматична перевірка заблокованих пар…', 'Automatically reviewing blocked pairs…')));
+      if (info?.dates?.length) {
+        box.append(node('strong', '', tr('Виключені пари ESD', 'Excluded ESD pairs')));
+        for (const day of info.dates) {
+          const reasons = Object.entries(info.reasons?.[day] || {}).map(([iw, reason]) => iw + ' · ' + reason).join(' | ');
+          box.append(node('small', 'iw-gap', (info.reference_date ? info.reference_date + ' → ' : '') + day + ' · ' + reasons));
+        }
+      }
+      if (control?.reason) box.append(node('small', 'iw-gap', tr('Автоматичний повтор зупинено', 'Automatic retry stopped') + ' · ' + control.reason));
+      if (control?.state === 'STOPPED') for (const [day, reasons] of Object.entries(control.rejected || {})) {
+        box.append(node('small', 'iw-gap', tr('Відхилена пара', 'Rejected pair') + ' · ' +
+          (batch.reference_date ? batch.reference_date + ' → ' : '') + day + ' · ' +
+          Object.entries(reasons).map(([iw, reason]) => iw + ' · ' + reason).join(' | ')));
+      }
+      return box;
+    }
     function renderProgress() {
       const batch = launchBusy || launchError ? null : current;
       const children = Object.entries(batch?.children || {});
@@ -363,6 +384,8 @@
       }
       for (const [iw,msg] of Object.entries(batch?.blocked || {}))
         parts.push(node('small','iw-gap',iw + ' · ' + msg));
+      const exclusions = exclusionSummary(batch);
+      if (exclusions) parts.push(exclusions);
       progressBody.replaceChildren(...parts);
       cancelProgress.hidden = current?.state !== 'ACTIVE';
       progressButton.hidden = !current && !launchBusy && !launchError;
@@ -990,11 +1013,9 @@
         }
         history.append(row);
       }
-      if (batch.esd_exclusions) {
-        history.append(node('small', 'iw-gap', tr('Виключені дати ESD', 'Excluded ESD dates') + ' · ' +
-          batch.esd_exclusions.dates.join(', ')));
-      }
-      if (batch.state !== 'ACTIVE' && Object.values(batch.children).some(j =>
+      const exclusions = exclusionSummary(batch);
+      if (exclusions) history.append(exclusions);
+      if (!batch.auto_esd && batch.state !== 'ACTIVE' && Object.values(batch.children).some(j =>
         j.state === 'FAILED' && j.error?.code === 'ESD_AUTO_RETRY_FAILED')) {
         const recovery = node('section', 'iw-fields');
         const review = button(tr('Переглянути заблоковані дати', 'Review blocked dates'), async () => {

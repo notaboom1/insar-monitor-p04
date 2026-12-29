@@ -19,7 +19,7 @@ def test_aoi_modal(tmp_path, lang, method):
     data = inputs(tmp_path, method=method)
     spec, area = data["specification"], data["area"]
     errors, submitted = [], []
-    simulate_exclusion, exclusion_sent = [False], []
+    simulate_exclusion = [False]
     fields = {
         "kind": "safe_" + method,
         "swath": "IW1",
@@ -68,15 +68,12 @@ def test_aoi_modal(tmp_path, lang, method):
         def request(path, payload=None):
             if simulate_exclusion[0]:
                 if path == '/api/processing/iw-runs' and payload:
-                    return dict(id='excluded', state='BLOCKED', blocked={},
-                        children={'IW1': {'state': 'FAILED', 'error': {'code': 'ESD_AUTO_RETRY_FAILED', 'message': 'TEST_ESD'}}},
-                        bbox=area['bbox'], created_utc='2024-01-01', merge='INCOMPLETE_IW')
-                if path == '/api/processing/iw-runs/excluded/esd-exclusions':
-                    return {'candidates': {'20240113': {'IW1': 'ESD_BOUND'}}}
-                if path == '/api/processing/iw-runs/excluded/retry-without-dates':
-                    exclusion_sent.append(payload)
-                    return dict(id='recovered', state='COMPLETED', blocked={}, children={},
-                        esd_exclusions={'dates': payload['dates']}, bbox=area['bbox'],
+                    return dict(id='auto-root', state='ACTIVE', blocked={}, children={},
+                        auto_esd={'state': 'WAITING'}, bbox=area['bbox'], created_utc='2024-01-01', merge='INCOMPLETE_IW')
+                if path == '/api/processing/iw-runs/auto-root' and payload is None:
+                    return dict(id='auto-child', state='COMPLETED', blocked={}, children={}, auto_esd={'state': 'DONE'},
+                        esd_exclusions={'reference_date': '20240101', 'dates': ['20240113'],
+                                        'reasons': {'20240113': {'IW1': 'ESD_BOUND'}}}, bbox=area['bbox'],
                         created_utc='2024-01-01', merge='SINGLE_IW')
             if path == "/api/processing/initial-dem":
                 # Deliberate network failure exercises manual fallback.
@@ -232,10 +229,8 @@ def test_aoi_modal(tmp_path, lang, method):
                 el.dispatchEvent(new Event('input',{bubbles:true}));}""")
             page.locator("[data-action=run-all-iw]").click()
             page.locator(".aoi-progress-dialog button").first.click()
-            page.get_by_role('button', name='Review blocked dates' if lang == 'en' else 'Переглянути заблоковані дати').click()
-            page.get_by_role('button', name='Exclude selected dates and retry' if lang == 'en' else 'Виключити вибрані дати й повторити').click()
             page.locator('.iw-history').filter(has_text='20240113').wait_for()
-            assert exclusion_sent == [{'dates': ['20240113']}]
+            assert 'ESD_BOUND' in page.locator('.iw-history').inner_text()
             browser.close()
             return
         second = page.locator(".iw-reference").nth(1)

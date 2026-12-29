@@ -325,6 +325,7 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
     """
     config=PairConfig() if config is None else config
     config.validate()
+    automatic_esd = config.coregistration == 'esd' and config.esd_prior is None and config.esd_prior_mode == 'auto'
     if pixel_roi is not None:
         from .pixel_roi import normalize_roi, prepare_window
         pixel_roi=normalize_roi(pixel_roi)
@@ -583,13 +584,26 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
                 import json
                 result=json.loads((pair_dir/'manifest.json').read_text(encoding='utf-8'))
             else:
-                result=process_pair(ref_item['safe'],item['safe'],terrain,pair_dir,
-                    reference_orbit=ref_item.get('orbit'),secondary_orbit=item.get('orbit'),
-                    config=coreg_config,atmospheric_files=atmospheric_files,progress=pair_progress,
-                    cancelled=deadline,coregistration_only=ps_only,
-                    **({'crop_windows':{i:p['storage_window'] for i,p in crop_plans.items()},
-                        'crop_masks':{i:reference_dirs[i]/'roi_mask.npy' for i in crop_plans}} if crop_plans else {}),
-                    **({'retain_coreg_geometry':True} if retain_coreg_geometry else {}))
+                try:
+                    result=process_pair(ref_item['safe'],item['safe'],terrain,pair_dir,
+                        reference_orbit=ref_item.get('orbit'),secondary_orbit=item.get('orbit'),
+                        config=coreg_config,atmospheric_files=atmospheric_files,progress=pair_progress,
+                        cancelled=deadline,coregistration_only=ps_only,
+                        **({'crop_windows':{i:p['storage_window'] for i,p in crop_plans.items()},
+                            'crop_masks':{i:reference_dirs[i]/'roi_mask.npy' for i in crop_plans}} if crop_plans else {}),
+                        **({'retain_coreg_geometry':True} if retain_coreg_geometry else {}))
+                except ProcessingError as exc:
+                    from .esd_auto_retry import RETRYABLE
+                    if not automatic_esd or exc.code not in RETRYABLE:
+                        raise
+                    # The pair can still fail its final ESD gate after the precheck.
+                    write_json(root/'esd-coreg-rejection.json', dict(
+                        schema_version='sarvex-esd-coreg-rejection/1', status='REJECTED',
+                        reference_acquisition_id=reference.acquisition_id,
+                        secondary_acquisition_id=by_date[date][1].acquisition_id,
+                        code=exc.code, message=str(exc)))
+                    raise ProcessingError('ESD_PAIR_REJECTED',
+                        f'{reference.acquisition_id} → {by_date[date][1].acquisition_id}: {exc}') from exc
             if {b['reference_burst'] for b in result['bursts']}!={b.index for b in bursts}:
                 raise ProcessingError('COMMON_GRID_MISMATCH','Epochs do not cover identical reference bursts')
             epoch_sources[date]={}

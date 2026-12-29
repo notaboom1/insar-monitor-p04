@@ -3,6 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 from threading import RLock
+import time
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -83,6 +84,7 @@ def test_retry_endpoint_retains_old_run_and_excludes_across_iws(tmp_path, monkey
     saved.write_text(json.dumps(body), encoding='utf-8')
     initial = dict(id=old, project_id=None, fingerprint=None, state='BLOCKED',
         request_sha256=hashlib.sha256(saved.read_bytes()).hexdigest(), jobs={'IW1': jid},
+        planned={'IW1': [0]}, blocked={},
         children={'IW1': dict(state='FAILED', error={'code': 'ESD_AUTO_RETRY_FAILED'})})
 
     class Queue:
@@ -100,7 +102,7 @@ def test_retry_endpoint_retains_old_run_and_excludes_across_iws(tmp_path, monkey
         return dict(module.read_json(module._journal(q, batch)), state='ACTIVE')
     monkeypatch.setattr(module, '_status', status)
     monkeypatch.setattr(native_pipeline, '_safe_epoch_date', lambda path: path.removeprefix('safe-'))
-    monkeypatch.setattr(module, 'plan_area', lambda area: dict(id='new', iw={'IW1': dict(state='READY', bursts=[0])},
+    monkeypatch.setattr(module, 'plan_area', lambda area, **kw: dict(id='new', iw={'IW1': dict(state='READY', bursts=[0])},
         overlap_km2=0, gap_km2=0, covered_km2=1, bbox=[0, 0, 1, 1]))
     monkeypatch.setattr(module, 'split_requests', lambda plan, area, spec, settings: {'IW1': spec})
     app = FastAPI()
@@ -138,3 +140,11 @@ def test_real_worker_writes_rejected_pair_report(tmp_path, monkeypatch):
         assert preview.status_code == 200, preview.text
         assert len(preview.json()['candidates']) == 2
         assert preview.json()['retry_warning']
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            final = client.get('/api/processing/iw-runs/' + run['id'], headers=headers).json()
+            if final.get('auto_esd', {}).get('state') == 'STOPPED':
+                break
+            time.sleep(0.2)
+        assert final['auto_esd']['state'] == 'STOPPED'
+        assert len(final['auto_esd']['rejected']) == 2

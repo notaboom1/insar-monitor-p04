@@ -290,9 +290,11 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
     @asynccontextmanager
     async def lifespan(app):
         queue.start()
+        app.state.iw_supervisor.start()
         try:
             yield
         finally:
+            app.state.iw_supervisor.close()
             with export_lock:
                 tasks = list(export_tasks.values())
             for task in tasks:

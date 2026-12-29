@@ -47,7 +47,7 @@ def _geometry(geometry):
     return mapping(unary_union(list(_polygons(geometry)))) if geometry.area else None
 
 
-def plan_area(body):
+def plan_area(body, *, fixed_selection=None):
     from isce2_s1.pixel_roi import normalize_roi
 
     if (
@@ -62,6 +62,11 @@ def plan_area(body):
     bbox = normalize_roi({"space": "wgs84", "bbox": body["bbox"]})["bbox"]
     if bbox[2] - bbox[0] > 180 or max(abs(bbox[1]), abs(bbox[3])) > 85.05112878:
         raise ValueError("Split AOI at the dateline or Web Mercator limit")
+    if fixed_selection is not None and (not isinstance(fixed_selection, dict) or not fixed_selection
+            or set(fixed_selection) - set(IW) or any(not isinstance(ids, (list, tuple)) or not ids
+            or len(set(ids)) != len(ids) or any(type(i) is not int or i < 0 for i in ids)
+            for ids in fixed_selection.values())):
+        raise ValueError("ESD_EXCLUSION_GEOMETRY: invalid retained burst selection")
     aoi = box(*bbox)
     km2 = _area(aoi)
     if not km2:
@@ -95,6 +100,12 @@ def plan_area(body):
             hit = unary_union(list(parts.values())).intersection(aoi)
             common = shape(data["common"]).intersection(aoi) if data["common"] else Polygon()
             selected = [i for i, p in parts.items() if p.intersection(common).area > 0]
+            if fixed_selection is not None:
+                wanted = fixed_selection.get(iw, [])
+                if not set(wanted) <= set(selected):
+                    raise ValueError("ESD_EXCLUSION_GEOMETRY: retained bursts no longer cover the AOI")
+                selected = list(wanted)
+                common = common.intersection(unary_union([parts[i] for i in selected])) if selected else Polygon()
             state = "READY" if selected else "NO_COMMON_DATES" if hit.area else "OUTSIDE"
             if selected:
                 regions[iw] = common
@@ -110,6 +121,8 @@ def plan_area(body):
             )
     finally:
         _outline_gate.release()
+    if fixed_selection is not None and set(regions) != set(fixed_selection):
+        raise ValueError("ESD_EXCLUSION_GEOMETRY: retained IW coverage is unavailable")
     covered = unary_union(list(regions.values()))
     gaps = aoi.difference(covered)
     ties = [a.intersection(b) for a, b in itertools.combinations(regions.values(), 2)]
@@ -130,9 +143,10 @@ def plan_area(body):
         scientific_acceptance=False,
         dem_bounds=list(unary_union(support).bounds),
     )
-    plan["id"] = hashlib.sha256(
-        json.dumps([body, plan, inventories], sort_keys=True, allow_nan=False).encode()
-    ).hexdigest()
+    identity = [body, plan, inventories]
+    if fixed_selection is not None:
+        identity.append(fixed_selection)
+    plan["id"] = hashlib.sha256(json.dumps(identity, sort_keys=True, allow_nan=False).encode()).hexdigest()
     return plan
 
 
@@ -579,11 +593,10 @@ def install_multi_iw(app, queue, require_project, add_run, fingerprint):
         spec = dict(kind="initial_dem", base=str(base), bounds=plan["dem_bounds"])
         return _auxiliary(queue, spec, pid, "Copernicus GLO-30 · EGM2008")
 
-    @app.post("/api/processing/iw-runs", status_code=201)
-    def submit(body: dict):
+    def submit_run(body, *, batch=None, lineage=None, selection=None):
         pid, stamp = context(body)
         area = body.get("area")
-        plan = plan_area(area)
+        plan = plan_area(area, fixed_selection=selection) if selection is not None else plan_area(area)
         if body.get("plan_id") != plan["id"]:
             raise ValueError("IW_PLAN_CHANGED: refresh the AOI")
         scene = None
@@ -618,8 +631,14 @@ def install_multi_iw(app, queue, require_project, add_run, fingerprint):
                 raise ValueError("DEM job does not match this project and AOI")
             verify_auxiliary(queue._directory(dem_id), dem, dem["result"])
             dem_hash = dem["completion"]["artifact_sha256"]
-        batch = uuid.uuid4().hex
+        batch = batch or uuid.uuid4().hex
         journal = _journal(queue, batch)
+        saved_request = journal.with_suffix(".request")
+        if journal.exists() or (saved_request.exists() and
+                (not lineage or read_json(saved_request, limit=8 * 1024**2) != body)):
+            raise ValueError("AOI batch already exists")
+        pair = body["specification"].get("pair_config", {})
+        automatic = pair.get("coregistration") == "esd" and pair.get("esd_prior_mode") == "auto"
         group = dict(
             id=batch,
             created_utc=utc_now(),
@@ -629,6 +648,7 @@ def install_multi_iw(app, queue, require_project, add_run, fingerprint):
             planned=_ready(plan),
             fingerprint=stamp,
             kind=body["specification"]["kind"],
+            reference_date=body["specification"]["reference_date"],
             jobs={},
             blocked={},
             overlap_km2=plan["overlap_km2"],
@@ -638,7 +658,14 @@ def install_multi_iw(app, queue, require_project, add_run, fingerprint):
             tie_issue=tie_issue,
             joint=bool(scene),
             ties=None,
+            submission_complete=False,
         )
+        if automatic:
+            group["auto_esd"] = {"state": "BUILDING", "root_batch": (lineage or {}).get("root_batch", batch)}
+        if lineage:
+            group["esd_exclusions"] = lineage
+        if selection is not None:
+            group["fixed_selection"] = selection
         # All members use the existing native preflight, lease and resume checks.
         # A rejected IW must not remove another IW's completed products.
         request_path = journal.with_suffix(".request")
@@ -676,12 +703,19 @@ def install_multi_iw(app, queue, require_project, add_run, fingerprint):
         if seconds is not None and plan["overlap_km2"] and not group["blocked"] and len(jobs) > 1:
             tie = dict(kind="iw_ties", jobs=group["jobs"], project_id=pid, bbox=plan["bbox"], seconds=seconds)
             group["ties"] = _auxiliary(queue, tie, pid, "IFG · AOI " + batch)["id"]
+        group["submission_complete"] = True
+        if automatic:
+            group["auto_esd"]["state"] = "WAITING"
         atomic_json(journal, group)
         return _status(queue, batch)
 
+    @app.post("/api/processing/iw-runs", status_code=201)
+    def submit(body: dict):
+        return submit_run(body)
+
     @app.get("/api/processing/iw-runs/{batch}")
     def status(batch: str):
-        return _status(queue, batch)
+        return visible_status(batch)
 
     @app.get("/api/processing/iw-runs")
     def recent(project_id: str | None = None):
@@ -712,16 +746,18 @@ def install_multi_iw(app, queue, require_project, add_run, fingerprint):
             body["project_revision"] = manifest["revision"]
         if group.get("prior_scenes"):
             body["joint"]["esd_control"] = queue.request(group["scene"])["esd_control"]
-        return submit(body)
+        return submit_run(body, selection=group.get("fixed_selection"))
 
     def exclusion_context(batch):
         """Read only the failed children's fixed, local ESD reports."""
-        from .desktop_esd_exclusions import rejected_pairs
+        from .desktop_esd_exclusions import rejected_pairs, rejected_coreg_pair
         from .processing.native_pipeline import _safe_epoch_date
         from .desktop_jobs import owned_product_directory
         current = _status(queue, batch)
         if current["state"] == "ACTIVE":
             raise ValueError("Wait for the current run to finish")
+        if current.get("blocked") or set(current["jobs"]) != set(current["planned"]):
+            raise ValueError("ESD_EXCLUSION_SCOPE: an IW was not submitted")
         saved = _journal(queue, batch).with_suffix(".request")
         if sha256_file(saved) != current["request_sha256"]:
             raise ValueError("AOI configuration changed")
@@ -734,15 +770,17 @@ def install_multi_iw(app, queue, require_project, add_run, fingerprint):
             job = current["children"][iw]
             if job["state"] == "COMPLETED":
                 continue
-            if job["state"] != "FAILED" or (job.get("error") or {}).get("code") != "ESD_AUTO_RETRY_FAILED":
+            code = (job.get("error") or {}).get("code")
+            if job["state"] != "FAILED" or code not in ("ESD_AUTO_RETRY_FAILED", "ESD_PAIR_REJECTED"):
                 raise ValueError("ESD_EXCLUSION_SCOPE: another failure needs attention first")
             root = owned_product_directory(queue._directory(job_id), "output/safe_stack")
-            report_path = root / "esd-auto-retry.json"
+            report_path = root / ("esd-coreg-rejection.json" if code == "ESD_PAIR_REJECTED" else "esd-auto-retry.json")
             from .path_safety import is_junction
             if report_path.is_symlink() or is_junction(report_path):
                 raise ValueError("ESD_EXCLUSION_REPORT: linked report")
             report = read_json(report_path, limit=32 * 1024**2)
-            for day, message in rejected_pairs(report, body["specification"]["reference_date"], dates).items():
+            parse = rejected_coreg_pair if code == "ESD_PAIR_REJECTED" else rejected_pairs
+            for day, message in parse(report, body["specification"]["reference_date"], dates).items():
                 candidates.setdefault(day, {})[iw] = message
         if not candidates:
             raise ValueError("ESD_EXCLUSION_SCOPE: no rejected automatic ESD pairs")
@@ -761,31 +799,111 @@ def install_multi_iw(app, queue, require_project, add_run, fingerprint):
 
     @app.post("/api/processing/iw-runs/{batch}/retry-without-dates", status_code=201)
     def retry_without_dates(batch: str, selection: dict):
-        from .desktop_esd_exclusions import exclusion_request
         if set(selection) != {"dates"}:
             raise ValueError("Select rejected dates")
         current, body, dates, candidates = exclusion_context(batch)
+        if (current.get("auto_esd") or {}).get("state") in ("WAITING", "SUBMITTING", "LINKED"):
+            raise ValueError("Automatic ESD retry is already enabled")
+        revised = prepare_exclusion(current, body, dates, candidates, selection["dates"])
+        return submit_run(revised, lineage=exclusion_lineage(current, candidates, selection["dates"]),
+                          selection=current["planned"])
+
+    def exclusion_lineage(current, candidates, selected):
+        previous = current.get("esd_exclusions") or {}
+        reasons = dict(previous.get("reasons", {}))
+        reasons.update({d: candidates[d] for d in selected})
+        return dict(previous_batch=current["id"],
+                    root_batch=(current.get("auto_esd") or {}).get("root_batch", current["id"]),
+                    reference_date=current.get("reference_date"),
+                    dates=sorted(reasons), reasons=reasons)
+
+    def prepare_exclusion(current, body, dates, candidates, selected):
+        from .desktop_esd_exclusions import exclusion_request
         pid = current["project_id"]
         if pid and fingerprint(require_project(pid)[0]) != current["fingerprint"]:
             raise ValueError("Project inputs changed. Refresh the AOI.")
-        revised = exclusion_request(body, dates, selection["dates"], candidates)
-        plan = plan_area(revised["area"])
+        revised = exclusion_request(body, dates, selected, candidates)
         # Do not silently change the spatial selection when the date set changes.
         previous = {iw: sorted(queue.request(j)["pair_config"]["selected_bursts"])
                     for iw, j in current["jobs"].items()}
+        plan = plan_area(revised["area"], fixed_selection=previous)
         if {iw: sorted(ids) for iw, ids in _ready(plan).items()} != previous:
             raise ValueError("ESD_EXCLUSION_GEOMETRY: IW/burst selection changed; review the AOI manually")
         revised["plan_id"] = plan["id"]
         if pid:
             revised["project_revision"] = require_project(pid)[0]["revision"]
-        result = submit(revised)
-        path = _journal(queue, result["id"])
-        with queue._mutex:
-            group = read_json(path)
-            group["esd_exclusions"] = {"previous_batch": batch, "dates": sorted(selection["dates"]),
-                                       "reasons": {d: candidates[d] for d in selection["dates"]}}
-            atomic_json(path, group)
-        return _status(queue, result["id"])
+        return revised
+
+    def visible_status(batch):
+        """Follow automatic retries while retaining each original batch on disk."""
+        seen = set()
+        while batch not in seen:
+            seen.add(batch)
+            current = _status(queue, batch)
+            control = current.get("auto_esd") or {}
+            if control.get("state") == "LINKED":
+                batch = control["next_batch"]
+                continue
+            if control.get("state") in ("WAITING", "SUBMITTING") and current["state"] != "ACTIVE":
+                return {**current, "state": "ACTIVE", "auto_esd_pending": True}
+            return current
+        raise ValueError("ESD_EXCLUSION_LINEAGE: cyclic batch history")
+
+    def advance_automatic():
+        """Schedule at most one new batch per rejected set, outside the worker queue."""
+        def save_control(path, control):
+            # Other queue callbacks may have updated the group while a worker finished.
+            with queue._mutex:
+                latest = read_json(path)
+                latest["auto_esd"] = control
+                atomic_json(path, latest)
+        for path in sorted(queue.root.glob("iw-*.json")):
+            try:
+                group = read_json(path)
+            except (OSError, ValueError):
+                continue
+            control = group.get("auto_esd") or {}
+            state = control.get("state")
+            if state not in ("WAITING", "SUBMITTING"):
+                continue
+            batch = group["id"]
+            try:
+                current = _status(queue, batch)
+                if state == "WAITING":
+                    if current["state"] == "ACTIVE":
+                        continue
+                    failed = any(j["state"] == "FAILED" and
+                                 (j.get("error") or {}).get("code") in ("ESD_AUTO_RETRY_FAILED", "ESD_PAIR_REJECTED")
+                                 for j in current["children"].values())
+                    if not failed:
+                        control.update(state="DONE", outcome=current["state"])
+                        save_control(path, control)
+                        continue
+                    _, _, _, candidates = exclusion_context(batch)
+                    control.update(state="SUBMITTING", next_batch=uuid.uuid4().hex,
+                                   selected=sorted(candidates), rejected=candidates)
+                    save_control(path, control)
+                next_batch = control["next_batch"]
+                next_path = _journal(queue, next_batch)
+                if next_path.exists():
+                    child = read_json(next_path)
+                    if (not child.get("submission_complete") or
+                            (child.get("esd_exclusions") or {}).get("previous_batch") != batch):
+                        raise ValueError("ESD_EXCLUSION_INTERRUPTED: retry submission was incomplete")
+                else:
+                    current, body, dates, candidates = exclusion_context(batch)
+                    selected = control["selected"]
+                    revised = prepare_exclusion(current, body, dates, candidates, selected)
+                    submit_run(revised, batch=next_batch, selection=current["planned"],
+                               lineage=exclusion_lineage(current, candidates, selected))
+                control["state"] = "LINKED"
+                save_control(path, control)
+            except Exception as exc:
+                control.update(state="STOPPED", reason=str(exc))
+                save_control(path, control)
+
+    from .desktop_esd_exclusions import AutoEsdSupervisor
+    app.state.iw_supervisor = AutoEsdSupervisor(advance_automatic)
 
     @app.post("/api/processing/iw-runs/{batch}/esd-check", status_code=201)
     def check_again(batch: str, body: dict):
@@ -827,8 +945,14 @@ def install_multi_iw(app, queue, require_project, add_run, fingerprint):
     def change(batch: str, action: str):
         if action not in ("cancel", "resume"):
             raise ValueError("Expected cancel or resume")
-        with queue._mutex:
-            status = _status(queue, batch)
+        with app.state.iw_supervisor.lock, queue._mutex:
+            status = visible_status(batch)
+            path = _journal(queue, status["id"])
+            group = read_json(path)
+            control = group.get("auto_esd")
+            if action == "cancel" and control and control["state"] in ("WAITING", "SUBMITTING"):
+                control.update(state="STOPPED", reason="CANCELLED")
+                atomic_json(path, group)
             for child in status["children"].values():
                 if action == "cancel" and child["state"] in ("QUEUED", "RUNNING"):
                     queue.cancel(child["id"])
@@ -836,4 +960,8 @@ def install_multi_iw(app, queue, require_project, add_run, fingerprint):
                     continue
                 if action == "resume" and child["resume_available"]:
                     queue.resume(child["id"])
-            return _status(queue, batch)
+                    if control and control.get("reason") == "CANCELLED":
+                        control.update(state="WAITING")
+                        control.pop("reason", None)
+                        atomic_json(path, group)
+            return visible_status(status["id"])

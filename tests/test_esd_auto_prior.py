@@ -138,3 +138,30 @@ def test_stack_persists_generated_prior_before_coregistration(tmp_path, monkeypa
     assert manifest['esd_prior_parent']['evidence']['bytes'] == evidence['size']
     assert manifest['config']['esd_prior']['source']['reference'] == 'sha256:' + evidence['sha256']
     assert manifest['scientific_acceptance'] is False
+
+
+@pytest.mark.parametrize('code,expected', [('ESD_BOUND', 'ESD_PAIR_REJECTED'), ('CANCELLED', 'CANCELLED')])
+def test_final_coreg_gate_identifies_only_rejectable_auto_pairs(tmp_path, monkeypatch, code, expected):
+    from isce2_s1 import stack
+    from test_native_pipeline import _safe_input
+
+    spec = _safe_input(tmp_path, epochs=2, bursts=2)
+    monkeypatch.setattr(retry, 'verify_candidate', lambda *a, **kw: {'history': []})
+    def estimate(reference, secondary, *args, **kwargs):
+        return dict(reference_acquisition_id=reference.acquisition_id,
+                    secondary_acquisition_id=secondary.acquisition_id,
+                    center_pixels=0.0, half_width_pixels=0.03, patches=observations())
+    monkeypatch.setattr(auto, 'estimate_pair', estimate)
+    def fail(*args, **kwargs):
+        raise ProcessingError(code, 'gate failed')
+    monkeypatch.setattr(stack, 'process_pair', fail)
+    root = tmp_path / 'result'
+    with pytest.raises(ProcessingError) as exc:
+        stack.process_stack(spec['acquisitions'], spec['dem'], root,
+            config=PairConfig(coregistration='esd', esd_prior_mode='auto', backend='python'), ps_only=True)
+    assert exc.value.code == expected
+    report = root / 'esd-coreg-rejection.json'
+    if code == 'ESD_BOUND':
+        assert json.loads(report.read_text(encoding='utf-8'))['code'] == code
+    else:
+        assert not report.exists()
