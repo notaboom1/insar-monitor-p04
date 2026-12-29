@@ -158,7 +158,16 @@
     const coords = node('div', 'prep-coords'),
       summary = node('output', 'prep-summary'),
       hint = node('small', 'prep-hint');
-    left.append(toolbar, view, legend, coords, summary, hint);
+    const toolArea = node('div', 'prep-tool-area');
+    const popover = node('div', 'prep-tool-popover');
+    const closeToolPanel = button(tr('Закрити панель', 'Close panel'), () => {
+      panelPinned=false;previewTool=null;renderToolPanel();
+    });
+    closeToolPanel.classList.add('prep-tool-close');
+    popover.hidden=true;
+    popover.append(closeToolPanel, coords);
+    toolArea.append(toolbar, popover);
+    left.append(toolArea, view, legend, summary, hint);
     view.append(canvas, credit, photo);
     let projectBox=null;
     try {
@@ -201,12 +210,14 @@
     const square=iconButton(tr('Намалювати квадрат перетягуванням','Draw square by dragging'),()=>mode('square'),'square'),
       point=iconButton(tr('Задати центр і розмір квадрата','Set square centre and size'),()=>mode('point'),'point'),
       pan=iconButton(tr('Перемістити','Pan'),()=>mode('pan'),'pan');
-    function mode(name){
+    let selectedTool = 'square', previewTool = null, panelPinned = false;
+    function mode(name, pin=true){
+      selectedTool = name;panelPinned=pin;previewTool=null;
       map.mode(name);
       for(const [el,key] of [[square,'square'],[point,'point'],[pan,'pan'],[addMark,'marker-add'],[removeMark,'marker-remove']])
         el.setAttribute('aria-pressed',String(name===key));
+      renderToolPanel();
     }
-    mode('square');
     let satellite=true,locked=true;
     const base=node('select');
     base.append(new Option(tr('Супутник','Satellite'),'satellite'),new Option(tr('Вулиці','Streets'),'streets'));
@@ -232,14 +243,16 @@
     size.value=String(roi?Math.round(window.sarvexPreparationMap.sideOf(roi)):1000);
     const validSize=()=>Number.isFinite(size.valueAsNumber)&&size.valueAsNumber>=10&&size.valueAsNumber<=100000;
     size.oninput=()=>{size.setCustomValidity('');if(validSize())map.setSize(size.valueAsNumber);};
-    coords.append(label(tr('Сторона квадрата, м','Square side, m'),size),
-      button(tr('Застосувати розмір','Apply size'),()=>{
-        if(!validSize()){size.reportValidity();return;}
-        map.setSize(size.valueAsNumber);
-        const centre=roi?[(roi[0]+roi[2])/2,(roi[1]+roi[3])/2]:map.getCenter();
-        const box=window.sarvexPreparationMap.squareAt(centre,size.valueAsNumber);
-        if(box)map.setBox(box);
-      }));
+    function applySize(){
+      if(!validSize()){size.reportValidity();return;}
+      map.setSize(size.valueAsNumber);
+      const centre=roi?[(roi[0]+roi[2])/2,(roi[1]+roi[3])/2]:map.getCenter();
+      const box=window.sarvexPreparationMap.squareAt(centre,size.valueAsNumber);
+      if(box)map.setBox(box);
+    }
+    size.onchange=applySize;
+    size.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();applySize();}};
+    coords.append(label(tr('Сторона квадрата, м','Square side, m'),size));
     map.setSize(size.valueAsNumber);
     hint.textContent=tr('Намалюйте квадрат або виберіть «Точка і розмір» та натисніть на карту.',
       'Draw a square or choose Point and size, then click the map.');
@@ -288,8 +301,37 @@
     const syncTechnical=()=>{advanced.hidden=!window.sarvexProcessingTechnical;};
     syncTechnical();
     document.addEventListener('sarvex-processing-technical',syncTechnical);
-    const markList=node('div','prep-picks'), markDetails=node('details','prep-marker-list');
-    markDetails.append(node('summary','',tr('Спільні точки карти','Shared map points')),markList);
+    const markList=node('div','prep-picks'), markDetails=node('section','prep-marker-list');
+    const markHint=node('small','prep-facts');
+    markDetails.append(markHint,markList);
+    popover.append(markDetails);
+    function renderToolPanel(){
+      const tool=previewTool||(panelPinned?selectedTool:null);
+      const buttons={square,point,pan,'marker-add':addMark,'marker-remove':removeMark};
+      popover.hidden=!['square','point','marker-add','marker-remove'].includes(tool);
+      if(!popover.hidden){
+        const anchor=buttons[tool].getBoundingClientRect(), host=toolArea.getBoundingClientRect();
+        const width=Math.min(280,host.width);
+        popover.style.left=Math.max(0,Math.min(anchor.left-host.left,host.width-width))+'px';
+        popover.style.width=width+'px';
+      }
+      coords.hidden=!['square','point'].includes(tool);
+      markDetails.hidden=!['marker-add','marker-remove'].includes(tool);
+      markHint.textContent=tool==='marker-remove'
+        ?tr('Виберіть точку на карті або видаліть зі списку.','Select a map point or remove it from the list.')
+        :tr('Натисніть карту, щоб додати спільну точку.','Click the map to add a shared point.');
+    }
+    for(const [el,tool] of [[square,'square'],[point,'point'],[pan,'pan'],[addMark,'marker-add'],[removeMark,'marker-remove']]){
+      el.addEventListener('pointerenter',()=>{previewTool=tool;renderToolPanel();});
+      el.addEventListener('focus',()=>{previewTool=tool;renderToolPanel();});
+    }
+    toolArea.addEventListener('pointerleave',()=>{previewTool=null;renderToolPanel();});
+    toolArea.addEventListener('focusout',e=>{
+      if(e.relatedTarget && !toolArea.contains(e.relatedTarget)){
+        previewTool=null;renderToolPanel();
+      }
+    });
+    mode('square',false);
     function drawMarks(){
       markList.replaceChildren();
       const marks=window.sarvexMapGetMarkers?.()||[], ids=window.sarvexMapGetMarkerIdentity?.().ids||[];
@@ -319,7 +361,7 @@
       node('strong', '', tr('Параметри суміщення', 'Alignment settings')),
       iwLabel,iwNotice,reload,
       facts,node('small','prep-facts',tr('Burst для обробки вибираються автоматично за квадратом.',
-        'Bursts are selected automatically from the square.')),burstDetails,markDetails,advanced,
+        'Bursts are selected automatically from the square.')),burstDetails,advanced,
     );
     const feedback = node('div', 'prep-feedback'),
       status = node('div', 'prep-state'),

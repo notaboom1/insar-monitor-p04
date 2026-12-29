@@ -593,7 +593,7 @@ def install_multi_iw(app, queue, require_project, add_run, fingerprint):
         spec = dict(kind="initial_dem", base=str(base), bounds=plan["dem_bounds"])
         return _auxiliary(queue, spec, pid, "Copernicus GLO-30 · EGM2008")
 
-    def submit_run(body, *, batch=None, lineage=None, selection=None):
+    def submit_run(body, *, batch=None, lineage=None, selection=None, progress=None):
         pid, stamp = context(body)
         area = body.get("area")
         plan = plan_area(area, fixed_selection=selection) if selection is not None else plan_area(area)
@@ -672,7 +672,9 @@ def install_multi_iw(app, queue, require_project, add_run, fingerprint):
         atomic_json(request_path, body)
         group["request_sha256"] = sha256_file(request_path)
         atomic_json(journal, group)
-        for iw, child in jobs.items():
+        for index, (iw, child) in enumerate(jobs.items()):
+            if progress:
+                progress('preflight', current=index, total=len(jobs), iw=iw)
             try:
                 job = queue.submit(
                     child, label=f"{iw} · AOI {batch}", project_id=pid, initial_dem_sha256=dem_hash
@@ -687,6 +689,8 @@ def install_multi_iw(app, queue, require_project, add_run, fingerprint):
                     except (OSError, ValueError, KeyError):
                         group["project_saved"] = False
             atomic_json(journal, group)
+        if progress:
+            progress('finalize', current=len(jobs), total=len(jobs))
         if scene and not group["blocked"]:
             scene.update(
                 project_id=pid,
@@ -708,6 +712,26 @@ def install_multi_iw(app, queue, require_project, add_run, fingerprint):
             group["auto_esd"]["state"] = "WAITING"
         atomic_json(journal, group)
         return _status(queue, batch)
+
+    from .desktop_aoi_submissions import AoiSubmissions
+
+    def submission_completed(key):
+        path = _journal(queue, key)
+        return path.exists() and read_json(path).get('submission_complete') is True
+
+    submissions = AoiSubmissions(queue.root, submission_completed)
+    app.state.aoi_submissions = submissions
+
+    @app.post('/api/processing/iw-submissions/{key}', status_code=202)
+    def begin_submission(key: str, body: dict):
+        return submissions.begin(key, body, submit_run)
+
+    @app.get('/api/processing/iw-submissions/{key}')
+    def submission_status(key: str):
+        try:
+            return submissions.status(key)
+        except KeyError as exc:
+            raise HTTPException(404, 'Unknown AOI submission') from exc
 
     @app.post("/api/processing/iw-runs", status_code=201)
     def submit(body: dict):

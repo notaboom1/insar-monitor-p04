@@ -294,6 +294,7 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         try:
             yield
         finally:
+            app.state.aoi_submissions.close()
             app.state.iw_supervisor.close()
             with export_lock:
                 tasks = list(export_tasks.values())

@@ -20,6 +20,8 @@ def test_aoi_modal(tmp_path, lang, method):
     spec, area = data["specification"], data["area"]
     errors, submitted = [], []
     simulate_exclusion = [False]
+    submission_results = {}
+    pending_once = [True]
     fields = {
         "kind": "safe_" + method,
         "swath": "IW1",
@@ -66,6 +68,17 @@ def test_aoi_modal(tmp_path, lang, method):
         )
 
         def request(path, payload=None):
+            if path.startswith('/api/processing/iw-submissions/'):
+                if payload is not None:
+                    result = request('/api/processing/iw-runs', payload)
+                    submission_results['/api/processing/iw-runs/' + result['id']] = result
+                    if pending_once[0]:
+                        pending_once[0] = False
+                        return dict(state='VALIDATING', stage='coverage')
+                    return dict(state='COMPLETED', stage='done', batch_id=result['id'])
+                return dict(state='COMPLETED', stage='done', batch_id='blocked')
+            if payload is None and path in submission_results:
+                return submission_results.pop(path)
             if simulate_exclusion[0]:
                 if path == '/api/processing/iw-runs' and payload:
                     return dict(id='auto-root', state='ACTIVE', blocked={}, children={},
@@ -127,6 +140,7 @@ def test_aoi_modal(tmp_path, lang, method):
         page.evaluate("""()=>{window.api=async (path,body)=>{
           const response=await bridge(path,body??null);
           if(response.failure)throw Error(response.failure);
+          if(path.startsWith('/api/processing/iw-submissions/') && body)window.testSubmissions=(window.testSubmissions||0)+1;
           return response;
         }}""")
         app = (WEB / "app.js").read_text(encoding="utf-8")
@@ -136,23 +150,77 @@ def test_aoi_modal(tmp_path, lang, method):
             page.add_script_tag(path=WEB / (name + ".js"))
         page.evaluate("sarvexPreparation.open()")
         assert page.locator("#prep-coregistration").input_value() == "esd"
-        page.locator("#prep-coregistration").evaluate("""el=>{el.value='geometry';
-            el.dispatchEvent(new Event('input',{bubbles:true}));}""")
         page.wait_for_function("document.querySelector('#prep-master').value==='20240101'")
+        map_box = page.locator(".prep-view").bounding_box()
+        page.get_by_label("Set square centre and size" if lang == "en" else "Задати центр і розмір квадрата").hover()
+        page.locator(".prep-coords input").wait_for(state="visible")
+        assert page.locator(".prep-view").bounding_box() == map_box
         page.locator(".prep-coords input").fill("6000")
-        page.locator(".prep-coords button").click()
+        page.locator(".prep-coords input").press("Enter")
+        assert page.locator(".prep-coords button").count() == 0
+        page.get_by_label("Add shared map marker" if lang == "en" else "Додати спільну точку карти").hover()
+        page.locator(".prep-marker-list").wait_for(state="visible")
+        assert page.locator(".prep-view").bounding_box() == map_box
+        page.evaluate("""()=>{
+          let points=[[18,60]];
+          window.sarvexMapGetMarkers=()=>points;
+          window.sarvexMapGetMarkerIdentity=()=>({ids:[1]});
+          window.sarvexMapRemoveMarker=()=>{points=[];window.dispatchEvent(new Event('sarvex-map-markers-changed'));};
+          window.dispatchEvent(new Event('sarvex-map-markers-changed'));
+        }""")
+        page.locator(".prep-marker-list button").click()
+        assert ("No points" if lang == "en" else "Точок немає") in page.locator(".prep-marker-list").inner_text()
+        page.get_by_label("Set square centre and size" if lang == "en" else "Задати центр і розмір квадрата").click()
+        assert page.locator(".prep-coords").is_visible()
         page.locator(".iw-status").filter(has_text="DEM_NETWORK").wait_for()
         page.locator("[data-action=run-all-iw]").click()
         page.locator(".aoi-progress-dialog[open]").wait_for()
+        assert page.locator(".aoi-progress-dialog button").filter(
+            has_text="Close" if lang == "en" else "Закрити").count() == 1
         assert ("initial DEM" if lang == "en" else "початковий DEM") in page.locator(".aoi-progress-dialog").inner_text()
         assert not submitted
         page.locator(".aoi-progress-dialog button").first.click()
         text = page.locator(".iw-coverage").inner_text()
         assert "IW1" in text and "IW2" in text and "IW3" in text and "%" in text
+        assert page.get_by_label("Processing" if lang == "en" else "Обробка", exact=True).count() == 0
         assert ("Overlap" if lang == "en" else "Перекриття") in text
         page.locator("#prep-dem").fill(spec["dem"])
         page.locator("#prep-dem").blur()
         page.locator(".iw-fields details > summary").filter(has_text="IW2 · VV").wait_for(state="attached")
+        # Returning from technical settings restores the automatic workflow.
+        page.evaluate("""()=>{
+          document.querySelector('#prep-coregistration').value='geometry';
+          document.querySelector('#prep-esd-residual-tolerance').value='0';
+          document.querySelector('[data-action=joint-iw]').checked=false;
+          window.sarvexProcessingTechnical=false;
+          document.dispatchEvent(new Event('sarvex-processing-technical'));
+        }""")
+        assert page.locator("#prep-coregistration").input_value() == "esd"
+        assert page.locator("#prep-esd-residual-tolerance").input_value() == "0.01"
+        assert page.locator("#prep-coregistration").is_hidden()
+        assert page.locator("#prep-esd-residual-tolerance").is_hidden()
+        assert page.locator("[data-action=joint-iw]").is_checked()
+        assert page.locator("[data-action=joint-iw]").is_hidden()
+        assert page.locator(".iw-esd-prior:visible").count() == 0
+        page.locator("[data-action=run-all-iw]").click()
+        page.locator(".aoi-progress-dialog[open]").wait_for()
+        page.locator(".aoi-progress-dialog").filter(has_text=("Checking SAFE outlines" if lang == "en" else "Перевірка контурів SAFE")).wait_for()
+        page.locator(".aoi-progress-dialog button").first.click()
+        page.locator(".iw-history").filter(has_text="TEST_ONLY").wait_for()
+        assert submitted[0]["specification"]["pair_config"]["coregistration"] == "esd"
+        assert submitted[0]["specification"]["pair_config"]["esd_prior_mode"] == "auto"
+        assert submitted[0]["specification"]["pair_config"]["esd_residual_tolerance_pixels"] == 0.01
+        assert submitted[0]["joint"]["reference"] == "auto"
+        assert submitted[0]["joint"]["fallback"] is True
+        if method == "ps":
+            assert submitted[0]["specification"]["ps_execution"]["mode"] == "tiled"
+        assert all("esd_prior" not in v for v in submitted[0]["settings"].values())
+        submitted.clear()
+        page.evaluate("""()=>{window.sarvexProcessingTechnical=true;
+          document.dispatchEvent(new Event('sarvex-processing-technical'));}""")
+        page.locator("[data-action=joint-iw]").uncheck()
+        page.locator("#prep-coregistration").evaluate("""el=>{el.value='geometry';
+          el.dispatchEvent(new Event('input',{bubbles:true}));}""")
         if method == "ps":
             page.locator("#prep-coregistration").evaluate("""el=>{el.value='esd';
                 el.dispatchEvent(new Event('input',{bubbles:true}));}""")
@@ -204,9 +272,11 @@ def test_aoi_modal(tmp_path, lang, method):
             page.evaluate("""()=>{window.sarvexProcessingTechnical=false;
               document.dispatchEvent(new Event('sarvex-processing-technical'));}""")
             assert page.locator(".iw-fields [data-iw-technical]").first.is_hidden()
-            assert page.locator(".iw-fields [data-iw-automatic]").is_visible()
+            assert page.locator(".iw-fields").is_hidden()
+            assert page.locator("[data-action=joint-iw]").is_checked()
             page.evaluate("""()=>{window.sarvexProcessingTechnical=true;
               document.dispatchEvent(new Event('sarvex-processing-technical'));}""")
+            page.locator("[data-action=joint-iw]").uncheck()
             assert page.locator(".iw-fields .iw-reference").first.is_visible()
             assert page.locator(".iw-fields [data-iw-technical] details").first.is_visible()
             page.evaluate("""()=>{window.sarvexProcessingTechnical=false;
@@ -221,9 +291,8 @@ def test_aoi_modal(tmp_path, lang, method):
             page.locator(".aoi-progress-dialog button").first.click()
             page.locator(".iw-history").filter(has_text="TEST_ONLY").wait_for()
             assert set(submitted[0]["settings"]) == {"IW1", "IW2"}
-            for channel in submitted[0]["settings"].values():
-                for burst in channel["bursts"].values():
-                    assert burst["parameters"].get("reference_point_id") is None
+            assert submitted[0]["settings"] == {"IW1": {}, "IW2": {}}
+            assert submitted[0]["specification"]["ps_execution"]["mode"] == "tiled"
             simulate_exclusion[0] = True
             page.locator("#prep-coregistration").evaluate("""el=>{el.value='esd';
                 el.dispatchEvent(new Event('input',{bubbles:true}));}""")
@@ -233,13 +302,14 @@ def test_aoi_modal(tmp_path, lang, method):
             assert 'ESD_BOUND' in page.locator('.iw-history').inner_text()
             browser.close()
             return
-        second = page.locator(".iw-reference").nth(1)
-        assert second.locator("input").first.input_value() == ""
-        for j, value in enumerate(["20", "20", "0"]):
-            second.locator("input").nth(j).fill(value)
-        second.locator("select").select_option("none")
+        for reference in page.locator(".iw-fields .iw-reference").all():
+            for j, value in enumerate(["20", "20", "0"]):
+                reference.locator("input").nth(j).fill(value)
+            reference.locator("select").select_option("none")
+        page.evaluate("window.testSubmissions=0")
         page.locator("[data-action=run-all-iw]").click()
         page.locator(".aoi-progress-dialog[open]").wait_for()
+        page.wait_for_function("window.testSubmissions===1")
         page.locator(".aoi-progress-dialog button").first.click()
         page.locator(".iw-history").filter(has_text="TEST_ONLY").wait_for()
         assert set(submitted[0]["settings"]) == {"IW1", "IW2"}
@@ -249,6 +319,7 @@ def test_aoi_modal(tmp_path, lang, method):
         assert page.locator(".iw-fields").is_hidden()
         page.locator("[data-action=run-all-iw]").click()
         page.locator(".aoi-progress-dialog[open]").wait_for()
+        page.wait_for_function("window.testSubmissions===2")
         page.locator(".aoi-progress-dialog button").first.click()
         page.wait_for_function("document.querySelector('[data-action=run-all-iw]').disabled === false")
         assert submitted[1]["joint"]["reference"] == "auto" and submitted[1]["joint"]["fallback"]
@@ -264,10 +335,7 @@ def test_aoi_modal(tmp_path, lang, method):
         assert page.locator(".iw-shared .iw-reference").is_visible()
         page.locator("[data-action=joint-iw]").uncheck()
         assert page.locator(".iw-fields .iw-reference").nth(1).locator("input").first.input_value() == "20"
-        page.locator(".iw-panel select").first.select_option("manual")
-        assert page.locator("[data-action=run-all-iw]").is_hidden()
-        page.get_by_text(
-            "Start coregistration" if lang == "en" else "Запустити кореєстрацію", exact=True
-        ).wait_for()
+        assert page.get_by_label("Processing" if lang == "en" else "Обробка", exact=True).count() == 0
+        assert page.locator("[data-action=run-all-iw]").is_visible()
         assert not errors
         browser.close()

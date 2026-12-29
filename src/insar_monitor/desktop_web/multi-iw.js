@@ -70,15 +70,11 @@
       reason = '',
       lastMode;
     const ps = kind === 'safe_ps';
-    const automatic = node('select'),
-      terrain = node('select');
-    automatic.add(new Option(tr('Усі IW в AOI', 'All IWs in AOI'), 'all'));
-    automatic.add(new Option(tr('Одна IW з переглядом', 'Single IW with review'), 'manual'));
-    if (c.original) automatic.value = 'manual';
+    const terrain = node('select');
     terrain.add(new Option('Copernicus GLO-30 · EGM2008', 'auto'));
     terrain.add(new Option(tr('Власний DEM', 'Manual DEM'), 'manual'));
     if (dem.value.trim() || c.original) terrain.value = 'manual';
-    const all = () => automatic.value === 'all';
+    const all = () => true;
     const pane = node('section', 'iw-panel'),
       summary = node('div', 'iw-coverage'),
       fields = node('div', 'iw-fields'),
@@ -142,6 +138,7 @@
       gridInfo = node('small'),
       solver = node('textarea');
     merged.type = 'checkbox';
+    merged.checked = true;
     merged.dataset.action = 'joint-iw';
     const mergeLabel = label(
       tr('Одна карта й часовий ряд для всієї AOI', 'One map and time series for the AOI'),
@@ -243,7 +240,6 @@
         'One launch runs coregistration and analysis without pausing. Specify each IW and burst reference.',
       ),
     );
-    const modeLabel = label(tr('Обробка', 'Processing'), automatic);
     const demLabel = label(tr('Початковий DEM', 'Initial DEM'), terrain);
     const chooseManual=button(tr('Вибрати файл DEM','Choose DEM file'),()=>pickDEM());
     const methodLabel = label(tr('Метод кореєстрації', 'Coregistration method'), algorithm);
@@ -252,18 +248,37 @@
     const priorMode = node('select'), priorModeLabel = label(tr('Оцінка ESD prior','ESD prior estimation'), priorMode);
     priorMode.add(new Option(tr('Автоматично','Automatic'),'auto'));
     priorMode.add(new Option(tr('Власний prior','Explicit prior'),'explicit'));
-    if (prior.value.trim()) priorMode.value = 'explicit';
-    if (!tolerance.value) tolerance.value = '0.01'; // existing PairConfig default, in pixels
+    const defaultTolerance = '0.01'; // PairConfig default, in pixels
+    if (window.sarvexProcessingTechnical && prior.value.trim()) priorMode.value = 'explicit';
+    if (!window.sarvexProcessingTechnical) algorithm.value = 'esd';
+    if (!window.sarvexProcessingTechnical || !(Number(tolerance.value) > 0)) tolerance.value = defaultTolerance;
     priorMode.onchange = () => { if (plan) references(); availability(); };
     const modeNote = node('small','prep-facts');
-    pane.append(modeLabel, summary, demLabel, chooseManual, credit, demStatus, demMeter, demTools,
+    pane.append(summary, demLabel, chooseManual, credit, demStatus, demMeter, demTools,
       methodLabel, modeNote, priorModeLabel, toleranceLabel, singlePriorLabel);
     right.prepend(pane);
     const body = node('section', 'iw-panel');
     body.append(mergeLabel, review, fields, sceneControls, joint);
     right.append(body);
     pane.after(history);
-    let launchBusy = false, launchError = '', progressIssue = '';
+    let launchBusy = false, launchError = '', progressIssue = '', submissionProgress = null;
+    const submissionKey = 'sarvex-aoi-submission:' + (pid || 'local') + ':' + kind;
+    let pendingSubmission;
+    try { pendingSubmission = sessionStorage.getItem(submissionKey); } catch {}
+    function rememberSubmission(id) {
+      pendingSubmission = id;
+      try {
+        if (id) sessionStorage.setItem(submissionKey, id);
+        else sessionStorage.removeItem(submissionKey);
+      } catch {}
+    }
+    function deadline(promise, ms) {
+      let timer;
+      return Promise.race([promise, new Promise((_, reject) => {
+        timer=setTimeout(()=>reject(Error(tr('Локальний сервер не відповідає. Перевірте стан запуску.',
+          'Local server did not respond. Check the submission status.'))), ms);
+      })]).finally(()=>clearTimeout(timer));
+    }
     const progressDialog = node('dialog', 'aoi-progress-dialog');
     progressDialog.setAttribute('aria-label', tr('Прогрес обробки AOI', 'AOI processing progress'));
     const progressBody = node('div', 'aoi-progress-body');
@@ -274,10 +289,13 @@
     const cancelProgress = button(tr('Скасувати завдання','Cancel jobs'), async () => {
       if (current?.state === 'ACTIVE') await follow(current.id, 'cancel');
     });
-    progressFooter.append(cancelProgress, button(tr('Закрити','Close'), () => progressDialog.close()));
+    progressFooter.append(cancelProgress);
     progressDialog.append(progressHeader, progressBody, progressFooter);
     c.dlg.append(progressDialog);
-    const progressButton = button(tr('Прогрес','Progress'), () => openProgress());
+    const progressButton = button(tr('Прогрес','Progress'), () => {
+      openProgress();
+      if (pendingSubmission && !launchBusy) resumeSubmission();
+    });
     progressButton.hidden = true;
     actions.append(progressButton);
     const stepNames = {
@@ -349,7 +367,16 @@
       const overall = allDone ? 1 : known && weight ? Math.min(.99,done/weight) : null;
       const parts = [];
       if (launchError) parts.push(node('div','iw-gap',launchError));
-      else if (launchBusy) parts.push(node('div','',tr('Перевірка параметрів і постановка в чергу…','Validating and submitting jobs…')));
+      else if (launchBusy) {
+        const stage=submissionProgress?.stage;
+        const names={save:tr('Збереження проекту…','Saving project…'), queued:tr('Очікує перевірки…','Waiting for validation…'),
+          coverage:tr('Перевірка контурів SAFE та покриття…','Checking SAFE outlines and coverage…'),
+          preflight:tr('Перевірка входів і постановка IW у чергу','Validating inputs and queueing IW'),
+          finalize:tr('Підготовка спільного завдання…','Preparing combined job…')};
+        const p=submissionProgress;
+        parts.push(node('div','',names[stage] || tr('Підготовка запуску…','Preparing submission…')));
+        if (p?.total) parts.push(node('small','', (p.iw ? p.iw+' · ' : '') + p.current + '/' + p.total));
+      }
       else if (batch) parts.push(node('div','',states[batch.state] || batch.state));
       if (progressIssue) parts.push(node('small','iw-gap',progressIssue));
       parts.push(meter(tr('Загальний прогрес','Overall progress'),overall,allDone || exact,
@@ -388,7 +415,8 @@
       if (exclusions) parts.push(exclusions);
       progressBody.replaceChildren(...parts);
       cancelProgress.hidden = current?.state !== 'ACTIVE';
-      progressButton.hidden = !current && !launchBusy && !launchError;
+      progressFooter.hidden = cancelProgress.hidden;
+      progressButton.hidden = !current && !launchBusy && !launchError && !pendingSubmission;
     }
     function openProgress() {
       renderProgress();
@@ -397,14 +425,34 @@
     actions.prepend(run);
     const syncTechnical=()=>{
       const technical = !!window.sarvexProcessingTechnical;
-      methodLabel.hidden = priorModeLabel.hidden = !technical;
+      methodLabel.hidden = priorModeLabel.hidden = modeNote.hidden = mergeLabel.hidden = !technical;
       toleranceLabel.hidden = !technical || algorithm.value !== 'esd';
       singlePriorLabel.hidden = !technical || algorithm.value !== 'esd' || all() || priorMode.value !== 'explicit';
+      evidenceLabel.hidden = !technical || algorithm.value !== 'esd';
+      review.hidden = !technical || merged.checked;
       sceneControls.hidden = !merged.checked || !technical;
       fields.querySelectorAll('[data-iw-technical]').forEach(el => { el.hidden = !technical; });
       fields.querySelectorAll('[data-iw-automatic]').forEach(el => { el.hidden = technical; });
     };
-    document.addEventListener('sarvex-processing-technical',syncTechnical);
+    function technicalChanged() {
+      if (!window.sarvexProcessingTechnical) {
+        algorithm.value = 'esd';
+        priorMode.value = 'auto';
+        tolerance.value = defaultTolerance;
+        merged.checked = true;
+        datum.value = 'auto';
+        fallback.checked = true;
+        spacing.value = '1';
+        evidence.value = '';
+        solver.value = JSON.stringify(ps
+          ? { parameters: {}, ps_points: { window: null, stride: [1, 1] } }
+          : { parameters: { uncertainty_mode: 'none' } }, null, 2);
+        if (plan) references();
+      }
+      syncTechnical();
+      availability();
+    }
+    document.addEventListener('sarvex-processing-technical',technicalChanged);
     const ok = (g) => !disposed && active() && generation === g;
     const ready = () => Object.entries(plan?.iw || {}).filter(([, x]) => x.state === 'READY');
     const pct = (n) => (n * 100).toFixed(1) + '%';
@@ -773,17 +821,11 @@
       chooseManual.hidden = terrain.value !== 'manual';
       run.hidden = !all();
       body.hidden = !all() || !plan;
-      automatic.disabled = busy || locked;
       syncTechnical();
-      review.hidden = merged.checked;
-      const technical = !!window.sarvexProcessingTechnical;
-      methodLabel.hidden = priorModeLabel.hidden = !technical;
-      toleranceLabel.hidden = !technical || algorithm.value !== 'esd';
-      singlePriorLabel.hidden = !technical || algorithm.value !== 'esd' || all() || priorMode.value !== 'explicit';
       modeNote.textContent = algorithm.value === 'esd' ? (priorMode.value === 'auto'
         ? tr('ESD · початковий зсув оцінюється автоматично','ESD · automatic coarse shift')
         : tr('ESD · власний prior','ESD · explicit prior')) : tr('Лише геометрія','Geometry only');
-      evidenceLabel.hidden = algorithm.value !== 'esd';
+      syncTechnical();
       fields.hidden = merged.checked && (algorithm.value !== 'esd' || priorMode.value === 'auto');
       joint.hidden = merged.checked || !(plan?.overlap_km2 > 0) || algorithm.value !== 'geometry';
       const explicitESD = algorithm.value === 'esd' && priorMode.value === 'explicit';
@@ -809,15 +851,12 @@
       run.title = reason || tr('Запустити обробку вибраної AOI', 'Run the selected AOI');
       run.textContent = current?.state === 'ACTIVE' ? tr('Переглянути прогрес','View progress') :
         tr('Запустити всю AOI','Run entire AOI');
-      progressButton.hidden = !current && !launchBusy && !launchError;
+      progressButton.hidden = !current && !launchBusy && !launchError && !pendingSubmission;
       if (lastMode !== all()) {
         lastMode = all();
         map.refresh();
       }
     }
-    automatic.onchange = () => {
-      c.reload();
-    };
     terrain.onchange = () => {
       if (terrain.value === 'manual') manualDEM();
       else {
@@ -827,9 +866,52 @@
       availability();
     };
 
+    const submissions='/api/processing/iw-submissions/';
+    async function watchSubmission(id, initial) {
+      let state=initial, failures=0;
+      while (!disposed && active()) {
+        if (!state) {
+          try { state=await deadline(api(submissions+id),20000); failures=0; }
+          catch (e) {
+            if (++failures >= 3 || /Unknown AOI submission/.test(e.message)) throw e;
+            await new Promise(resolve=>setTimeout(resolve,2000));
+            continue;
+          }
+        }
+        submissionProgress=state;
+        renderProgress();
+        if (state.state==='COMPLETED') {
+          const batch=await deadline(api(runs+'/'+state.batch_id),20000);
+          rememberSubmission(null);
+          return batch;
+        }
+        if (['FAILED','INTERRUPTED'].includes(state.state)) {
+          rememberSubmission(null);
+          throw Error(state.error || state.state);
+        }
+        await new Promise(resolve=>setTimeout(resolve,1200));
+        state=null;
+      }
+      return null;
+    }
+    async function resumeSubmission() {
+      if (!pendingSubmission || launchBusy || disposed) return;
+      launchBusy=true; launchError=''; submissionProgress=null;
+      openProgress();
+      try {
+        const batch=await watchSubmission(pendingSubmission);
+        if (batch && !disposed) { pollVersion++; showRun(batch); }
+      } catch(e) {
+        if (/Unknown AOI submission/.test(e.message)) rememberSubmission(null);
+        launchError=e.message || String(e); error(e);
+      } finally {
+        launchBusy=false; renderProgress(); if (active()) availability();
+      }
+    }
     async function start() {
       if (!active()) return;
       if (busy || current?.state === 'ACTIVE') { openProgress(); return; }
+      if (pendingSubmission) { await resumeSubmission(); return; }
       launchError = '';
       if (reason) { launchError = reason; openProgress(); return; }
       launchBusy = true;
@@ -854,7 +936,7 @@
             seconds: Number(spacing.value),
             reference: datum.value === 'auto' ? 'auto' : [Number(row.value), Number(col.value)],
           };
-          if (algorithm.value === 'esd' && evidence.files.length)
+          if (window.sarvexProcessingTechnical && algorithm.value === 'esd' && evidence.files.length)
             shared.esd_control = await readControl(evidence);
         }
         const timeout = Number(val('timeout') || 60) * 60;
@@ -919,11 +1001,12 @@
         };
         if (precise.checked) spec.auto_fetch_precise_orbits = true;
         if (val('qualification-policy')) spec.qualification_policy = val('qualification-policy');
-        if (ps) spec.ps_execution = psExecution();
+        if (ps) spec.ps_execution = window.sarvexProcessingTechnical ? psExecution() : { mode: 'tiled' };
         else if (val('sbas-connections')) spec.connections = Number(val('sbas-connections'));
-        await flush();
+        submissionProgress={stage:'save'}; renderProgress();
+        await deadline(flush(),30000);
         if (!ok(g) || !plan) throw Error(tr('Область змінилася', 'AOI changed'));
-        const batch = await api(runs, {
+        const request = {
           area,
           plan_id: plan.id,
           settings: resolved,
@@ -933,12 +1016,16 @@
           project_revision: pid ? window.sarvexGetProjectRevision?.() : undefined,
           dem_job: automaticPath ? demJob.id : undefined,
           tie_grid_arcsec: !joint.hidden && ties.checked ? Number(step.value) : undefined,
-        });
-        if (!disposed) {
+        };
+        const id=Array.from(crypto.getRandomValues(new Uint8Array(16)), b=>b.toString(16).padStart(2,'0')).join('');
+        rememberSubmission(id);
+        const initial=await deadline(api(submissions+id,request),20000);
+        const batch=await watchSubmission(id,initial);
+        if (batch && !disposed) {
           pollVersion++;
           showRun(batch);
         }
-        if (pid) await window.sarvexReloadRunHistory?.(pid);
+        if (batch && pid) await window.sarvexReloadRunHistory?.(pid);
         await window.sarvexProcessing?.refresh?.();
       } catch (e) {
         launchError = e.message || String(e);
@@ -1063,7 +1150,7 @@
             'small',
             'iw-gap',
             tr(
-              'Історію проєкту не оновлено. Завдання є в черзі.',
+              'Історію проекту не оновлено. Завдання є в черзі.',
               'Project history not updated. Jobs remain in the queue.',
             ),
           ),
@@ -1214,6 +1301,7 @@
       }
       availability();
     }
+    if (pendingSubmission) setTimeout(()=>resumeSubmission(),0);
     api(runs + (pid ? '?project_id=' + encodeURIComponent(pid) : ''))
       .then((data) => {
         const recent = data.runs.find((g) => g.kind === kind);
@@ -1230,7 +1318,7 @@
         if (progressDialog.open) progressDialog.close();
         progressDialog.remove();
         progressButton.remove();
-        document.removeEventListener('sarvex-processing-technical',syncTechnical);
+        document.removeEventListener('sarvex-processing-technical',technicalChanged);
         clearTimeout(pendingPlan);
         clearTimeout(pendingDem);
         clearTimeout(pendingRun);
