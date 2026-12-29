@@ -5,10 +5,13 @@ import hashlib
 import json
 from pathlib import Path
 import platform
+import os
 import sys
+import tempfile
 import threading
 import time
 from contextvars import ContextVar
+from contextlib import contextmanager
 from functools import wraps
 
 import numpy as np
@@ -73,16 +76,53 @@ def sha256_file(path, *, cancelled=None):
     return digest.hexdigest()
 
 
+def _windows_long_path(path):
+    path = Path(path)
+    if os.name != "nt":
+        return path
+    value = os.path.abspath(path)
+    prefix = "\\\\?\\"
+    if value.startswith(prefix):
+        return Path(value)
+    if value.startswith("\\\\"):
+        return Path(prefix + "UNC\\" + value[2:])
+    return Path(prefix + value)
+
+
+def _replace_json_with_retry(temporary, path):
+    # Windows can briefly deny replacement while a reader or scanner holds
+    # the destination without delete sharing. Other errors remain immediate.
+    for attempt in range(9):
+        try:
+            temporary.replace(path)
+            return
+        except OSError as exc:
+            if getattr(exc, "winerror", None) not in (5, 32, 33) or attempt == 8:
+                raise
+            time.sleep(min(0.02 * 2**attempt, 0.32))
+
+
 def write_json(path, body):
     """Atomically replace one UTF-8 JSON journal, with no NaN or object pickle."""
-    path = Path(path)
-    temporary = path.with_name(path.name+'.writing')
+    path = _windows_long_path(path)
     encoded = json.dumps(body, ensure_ascii=False, indent=2, sort_keys=True,
                          allow_nan=False) + '\n'
-    with temporary.open('w', encoding='utf-8', newline='\n') as stream:
-        stream.write(encoded)
-        stream.flush()
-    temporary.replace(path)
+    temporary = None
+    try:
+        # Each writer owns a distinct file even when journals are updated
+        # concurrently. The final rename remains atomic on the same volume.
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="\n",
+                dir=path.parent, prefix=".json-", suffix=".writing", delete=False) as stream:
+            temporary = Path(stream.name)
+            stream.write(encoded)
+            stream.flush()
+        _replace_json_with_retry(temporary, path)
+    finally:
+        if temporary is not None:
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError:
+                pass
 
 
 def reserve_output(path, inputs=()):
@@ -102,12 +142,60 @@ def reserve_output(path, inputs=()):
     return root
 
 
+_SOURCE_DIGESTS = ContextVar("isce2_s1_source_digests", default=None)
+
+
+def _source_identity(path):
+    value = path.stat()
+    return (value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns, value.st_ctime_ns)
+
+
+@contextmanager
+def source_digest_session():
+    """Share complete hashes of explicitly checked sources for one scene only.
+
+    The regular SHA-256 and artifact verification functions always read the
+    entire file. Input reuse is never persisted or inherited by a later worker.
+    """
+    checked = {}
+
+    def current(path, identity):
+        if _source_identity(path) != identity:
+            raise ProcessingError("INPUT_CHANGED", "A verified scene source changed during processing")
+
+    def verify(source, *, cancelled=None):
+        check_cancelled(cancelled)
+        path = Path(source).resolve(strict=True)
+        if path in checked:
+            identity, value = checked[path]
+            current(path, identity)
+            return value
+        before = _source_identity(path)
+        value = sha256_file(path, cancelled=cancelled)
+        current(path, before)
+        checked[path] = (before, value)
+        return value
+
+    def cached(path, *, cancelled=None):
+        if path in checked:
+            return verify(path, cancelled=cancelled)
+        return sha256_file(path, cancelled=cancelled)
+
+    token = _SOURCE_DIGESTS.set(cached)
+    try:
+        yield verify
+        for path, (identity, _) in checked.items():
+            current(path, identity)
+    finally:
+        _SOURCE_DIGESTS.reset(token)
+
+
 def input_fingerprints(paths, *, cancelled=None):
     entries = []
     for path in sorted({Path(p).resolve() for p in paths}, key=str):
         check_cancelled(cancelled)
         before = path.stat()
-        digest = sha256_file(path, cancelled=cancelled)
+        digest = (_SOURCE_DIGESTS.get() or sha256_file)(path, cancelled=cancelled)
         after = path.stat()
         if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
             raise ProcessingError('INPUT_CHANGED', 'An input changed while computing its checksum')

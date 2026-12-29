@@ -767,7 +767,7 @@ def validate_native_job(spec: dict[str, Any], *, allow_missing_esd_prior: bool =
         _fail("COREG_ONLY", "Unwrapping belongs to the later analysis")
     if kind == "safe_sbas" and not pair.unwrap:
         _fail("UNWRAPPING_REQUIRED", "SAFE SBAS requires pair_config.unwrap=true")
-    if pair.coregistration == "esd" and pair.esd_prior is None and not allow_missing_esd_prior:
+    if pair.coregistration == "esd" and pair.esd_prior is None and pair.esd_prior_mode != "auto" and not allow_missing_esd_prior:
         _fail("ESD_PRIOR_MISSING", "ESD jobs require a declared acquisition-bound prior; choose geometry to disable ESD explicitly")
     if pair.esd_prior is not None:
         from isce2_s1.esd_prior import normalize_esd_prior
@@ -813,8 +813,6 @@ def validate_native_job(spec: dict[str, Any], *, allow_missing_esd_prior: bool =
                 ("parameters", "points") if method == "ps" else ("parameters",), "burst settings")
         entry = {"parameters": _parameters(settings["parameters"], method)}
         if method == "ps":
-            if entry["parameters"]["reference_point_id"] is None:
-                _fail("REFERENCE_REQUIRED", "SAFE PS requires an explicit reference_point_id for each burst")
             points = settings["points"]
             _object(points, ("window", "stride"), ("window", "stride"), "points")
             window, stride = points["window"], points["stride"]
@@ -1060,14 +1058,17 @@ def _preflight_scene_job(normalized, plan):
                     if date in by_swath[swath]:
                         _fail("ACQUISITION_EPOCH_DUPLICATE", f"Scene {swath} has more than one SAFE for {date}")
                     by_swath[swath][date] = (acquisition, observed)
-            parent_prior, pairs_by_swath, all_pairs = _scene_esd_prior_scopes(
-                by_swath, scene_request["swaths"], scene_request["reference_date"], pair_config.esd_prior)
-            for reference_id, secondary_id in all_pairs:
-                prior_for_pair(parent_prior, reference_id, secondary_id, pair_config.esd_maximum_shift)
-            esd_prior_scope = {"sha256": esd_prior_sha256(parent_prior),
-                "pairs_by_swath": {name: [list(pair) for pair in values]
-                    for name, values in pairs_by_swath.items()},
-                "all_pairs": [list(pair) for pair in all_pairs]}
+            if pair_config.esd_prior_mode == "auto" and pair_config.esd_prior is None:
+                _fail("ESD_AUTO_REQUIRES_PREPARATION", "Automatic scene priors require verified IW preparations")
+            else:
+                parent_prior, pairs_by_swath, all_pairs = _scene_esd_prior_scopes(
+                    by_swath, scene_request["swaths"], scene_request["reference_date"], pair_config.esd_prior)
+                for reference_id, secondary_id in all_pairs:
+                    prior_for_pair(parent_prior, reference_id, secondary_id, pair_config.esd_maximum_shift)
+                esd_prior_scope = {"sha256": esd_prior_sha256(parent_prior),
+                    "pairs_by_swath": {name: [list(pair) for pair in values]
+                        for name, values in pairs_by_swath.items()},
+                    "all_pairs": [list(pair) for pair in all_pairs]}
         if normalized["kind"] == "scene_sbas":
             normalized["parameters"]["reference_epoch"] = _scene_reference_instant(
                 scene_request, normalized["parameters"]["reference_epoch"])
@@ -1197,11 +1198,12 @@ def _preflight_auto_orbit_safe_job(normalized, plan):
                 _fail("MIXED_STACK", "Acquisitions differ in platform, relative orbit, direction or polarization")
         RegularDEM.load(normalized["dem"])
         if pair.coregistration == "esd":
-            if pair.esd_prior is None:
-                _fail("ESD_PRIOR_MISSING", "Supply an acquisition-bound ESD prior or explicitly select geometry coregistration")
-            from isce2_s1.esd_prior import validate_esd_prior_scope
-            validate_esd_prior_scope(pair.esd_prior, [(reference.acquisition_id, swath.acquisition_id)
-                for _, swath, _ in acquisitions if swath.acquisition_id != reference.acquisition_id])
+            if pair.esd_prior is None and pair.esd_prior_mode != "auto":
+                _fail("ESD_PRIOR_MISSING", "Supply an acquisition-bound ESD prior or enable automatic estimation")
+            if pair.esd_prior is not None:
+                from isce2_s1.esd_prior import validate_esd_prior_scope
+                validate_esd_prior_scope(pair.esd_prior, [(reference.acquisition_id, swath.acquisition_id)
+                    for _, swath, _ in acquisitions if swath.acquisition_id != reference.acquisition_id])
         edges = _network(sorted(dates), normalized.get("pairs"), normalized.get("connections", 2))
         capabilities = processing_capabilities(pair, None, cycle_count=0 if normalized["kind"] == "safe_coreg" else max(0, len(edges) - len(dates) + 1))
         if normalized.get("qualification_policy"):
@@ -1498,10 +1500,10 @@ def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
 
     esd_overlap_inventory = {}
     if pair.coregistration == "esd":
-        if pair.esd_prior is None:
+        if pair.esd_prior is None and pair.esd_prior_mode != "auto":
             plan["ready"] = False
-            plan["blocking_issues"].append({"code": "ESD_PRIOR_MISSING", "message": "Supply an acquisition-bound ESD prior or explicitly select geometry coregistration"})
-        else:
+            plan["blocking_issues"].append({"code": "ESD_PRIOR_MISSING", "message": "Supply an acquisition-bound ESD prior or enable automatic estimation"})
+        elif pair.esd_prior is not None:
             from isce2_s1.esd_prior import validate_esd_prior_scope
             expected_pairs=[(reference.acquisition_id,swath.acquisition_id)
                             for date,(_,swath) in by_date.items() if date!=reference_date]
@@ -1634,6 +1636,8 @@ def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
                     continue
                 params = normalized["bursts"][str(i)]["parameters"]
                 if normalized["kind"] == "safe_ps":
+                    if params["reference_point_id"] is None:
+                        continue
                     row, col = divmod(int(params["reference_point_id"]), grid.samples)
                     supported = y0 <= row < y1 and x0 <= col < x1
                 else:
@@ -2207,6 +2211,30 @@ def _run_ps(stack, settings, directory, job, burst=None, *, execution=None, resu
         from psinsar.pipeline import run
         result = run(stack, config, output_dir=directory, resume=resume,
                      stable_control_mask=controls, cancel=job.cancelled, progress=progress)
+    contract = stack.metadata.get("geometry_time_contract")
+    if contract is not None and config.reference_point_id is None:
+        # The solver selects actual PS points after quality selection. Preserve
+        # separate datums for disconnected components in the published contract.
+        import h5py
+        with h5py.File(directory / "result.h5", "r") as handle:
+            manifest = json.loads(handle.attrs["manifest_json"])
+        refs = manifest.get("reference_point_ids")
+        if not isinstance(refs, dict) or not refs:
+            _fail("REFERENCE_RESULT_INVALID", "PS solver did not report its reference points")
+        refs = {str(label): str(_point_id(value, "solver reference ID")) for label, value in refs.items()}
+        unique = set(refs.values())
+        # Geographic scene exports carry the grid and time axis without a
+        # preselected spatial datum. Record the actual solver-selected datum.
+        reference = contract.setdefault("spatial_reference", {
+            "point_id": None, "epoch_index": int(stack.reference_epoch),
+            "epoch_date": str(stack.dates[stack.reference_epoch]).replace("-", ""),
+            "physically_stable": "NOT_ESTABLISHED",
+            "selection": "automatic_pending_ps_selection",
+        })
+        reference.update(point_id=int(next(iter(unique))) if len(unique) == 1 else None,
+                         selection="internal_computational_datum",
+                         reference_point_ids_by_component=refs,
+                         datum_scope="single" if len(unique) == 1 else "independent_components")
     records = [_record(Path(path), job) for path in result.artifacts.values()]
     return {"kind": "ps", "scientific_readiness": "NOT_VALIDATED", "scientific_acceptance": False,
             "stamps_parity": "NOT_ESTABLISHED", "input_points": stack.shape[0], "epochs": stack.shape[1],
@@ -2466,7 +2494,16 @@ def _safe_ps_stack(root, manifest, burst, settings, job, *, working_directory,
             sources[epoch][key] = path
     if geometry_info is None:
         _fail("SAFE_STACK_INVALID", "secondary acquisition geometry is missing")
-    h, w = geometry_info["full_shape"]
+    stored_shape = tuple(geometry_info["full_shape"])
+    crop = manifest.get("roi_windows", {}).get(str(burst), {})
+    if "storage_window" in crop:
+        h, w = crop["source_shape"]
+        sy, ey, sx, ex = crop["storage_window"]
+        if stored_shape != (ey-sy, ex-sx):
+            _fail("SAFE_STACK_INVALID", "cropped storage shape disagrees with parent window")
+    else:
+        h, w = stored_shape
+        sy = sx = 0
     y0, y1, x0, x1 = settings["points"]["window"] or [0, h, 0, w]
     dy, dx = settings["points"]["stride"]
     if y1 > h or x1 > w or h * w >= 2**63:
@@ -2476,9 +2513,10 @@ def _safe_ps_stack(root, manifest, burst, settings, job, *, working_directory,
     if roi is not None:
         from isce2_s1.pixel_roi import inside, sample_window
         bounds = manifest["roi_windows"][str(burst)]["window"]
-        r, c = divmod(config.reference_point_id, w)
-        if not (bounds[0] <= r < bounds[1] and bounds[2] <= c < bounds[3]):
-            _fail("ROI_REFERENCE_OUTSIDE", "PS reference point outside the selected rectangle")
+        if config.reference_point_id is not None:
+            r, c = divmod(config.reference_point_id, w)
+            if not (bounds[0] <= r < bounds[1] and bounds[2] <= c < bounds[3]):
+                _fail("ROI_REFERENCE_OUTSIDE", "PS reference point outside the selected rectangle")
         y0, y1, x0, x1 = sample_window((y0, y1, x0, x1), (dy, dx), bounds)
     row_count, column_count = len(range(y0, y1, dy)), len(range(x0, x1, dx))
     count = row_count * column_count
@@ -2489,13 +2527,15 @@ def _safe_ps_stack(root, manifest, burst, settings, job, *, working_directory,
     candidate_capacity = min(count, 16384,
         max(3, int(config.max_working_memory_mb * 1024**2 // max(1, len(dates) * 96))))
     reference_id = config.reference_point_id
-    if reference_id is None or not 0 <= reference_id < h * w:
-        _fail("REFERENCE_NOT_SAMPLED", "reference_point_id is outside the common reference grid")
-    anchor_row, anchor_col = divmod(reference_id, w)
-    if (anchor_row < y0 or anchor_row >= y1 or anchor_col < x0 or anchor_col >= x1
-            or (anchor_row-y0) % dy or (anchor_col-x0) % dx):
-        _fail("REFERENCE_NOT_SAMPLED", "reference_point_id is outside the requested point window/stride")
-    anchor_candidate = ((anchor_row-y0)//dy)*column_count + (anchor_col-x0)//dx
+    anchor_candidate = None
+    if reference_id is not None:
+        if not 0 <= reference_id < h * w:
+            _fail("REFERENCE_NOT_SAMPLED", "reference_point_id is outside the common reference grid")
+        anchor_row, anchor_col = divmod(reference_id, w)
+        if (anchor_row < y0 or anchor_row >= y1 or anchor_col < x0 or anchor_col >= x1
+                or (anchor_row-y0) % dy or (anchor_col-x0) % dx):
+            _fail("REFERENCE_NOT_SAMPLED", "reference_point_id is outside the requested point window/stride")
+        anchor_candidate = ((anchor_row-y0)//dy)*column_count + (anchor_col-x0)//dx
     work = Path(working_directory).absolute()
     if work.is_symlink() or work.exists():
         _fail("OUTPUT_NOT_NEW", "prepared SAFE PS stack directory already exists")
@@ -2510,7 +2550,7 @@ def _safe_ps_stack(root, manifest, burst, settings, job, *, working_directory,
             track(path)
             array = np.load(path, mmap_mode="r", allow_pickle=False)
             opened.append(array)
-            if array.shape != (h, w):
+            if array.shape != stored_shape:
                 _fail("SAFE_STACK_INVALID", "coregistered array shape disagrees with reference-grid metadata")
             maps[epoch][key] = array
     maps["geometry"] = {}
@@ -2518,7 +2558,7 @@ def _safe_ps_stack(root, manifest, burst, settings, job, *, working_directory,
         track(path)
         array = np.load(path, mmap_mode="r", allow_pickle=False)
         opened.append(array)
-        if array.shape != (h, w) or array.dtype.kind != "f":
+        if array.shape != stored_shape or array.dtype.kind != "f":
             _fail("SAFE_STACK_INVALID", "measured geometry shape/dtype disagrees with reference-grid metadata")
         maps["geometry"][name] = array
     for epoch, items in maps.items():
@@ -2532,7 +2572,7 @@ def _safe_ps_stack(root, manifest, burst, settings, job, *, working_directory,
     def sample(array, rows, cols, kinds):
         if array.dtype.kind not in kinds:
             _fail("SAFE_STACK_INVALID", "sampled array dtype is invalid")
-        return np.asarray(array[rows, cols])
+        return np.asarray(array[rows-sy, cols-sx])
 
     excluded_by_roi = requested - count
     admission_path = work / "admitted.npy"
@@ -2563,11 +2603,16 @@ def _safe_ps_stack(root, manifest, burst, settings, job, *, working_directory,
             if roi is not None:
                 keep = inside(roi, rows, cols, lat, lon)
                 excluded_by_roi += len(keep) - int(keep.sum())
-                if start <= anchor_candidate < stop and not keep[anchor_candidate-start]:
+                if anchor_candidate is not None and start <= anchor_candidate < stop and not keep[anchor_candidate-start]:
                     _fail("ROI_REFERENCE_OUTSIDE", "PS reference point outside the selected rectangle")
                 good &= keep
             admitted[start:stop] = good
-            if start <= anchor_candidate < stop and good[anchor_candidate-start]:
+            if anchor_candidate is None:
+                # The ENU coordinate origin is independent of the PS datum.
+                if origin is None and np.any(good):
+                    idx = int(np.flatnonzero(good)[0])
+                    origin = [float(lat[idx]), float(lon[idx]), float(height[idx])]
+            elif start <= anchor_candidate < stop and good[anchor_candidate-start]:
                 idx = anchor_candidate-start
                 origin = [float(lat[idx]), float(lon[idx]), float(height[idx])]
         admitted.flush()
@@ -2607,7 +2652,7 @@ def _safe_ps_stack(root, manifest, burst, settings, job, *, working_directory,
                 lon = sample(maps["geometry"]["longitude"], rows, cols, "f")
                 height = sample(maps["geometry"]["height"], rows, cols, "f")
                 inc = sample(maps["geometry"]["incidenceAngle"], rows, cols, "f")
-                distance = geometry_info["starting_range"] + cols*geometry_info["range_pixel_spacing"]
+                distance = geometry_info["starting_range"] + (cols-sx)*geometry_info["range_pixel_spacing"]
                 if not np.all(np.isfinite(distance)) or np.any(distance <= 0):
                     _fail("SAFE_STACK_INVALID", "actual slant-range geometry is invalid")
                 scale = -4*np.pi/(wavelength*distance*np.sin(np.deg2rad(inc)))
@@ -2665,8 +2710,9 @@ def _safe_ps_stack(root, manifest, burst, settings, job, *, working_directory,
             "los":{"positive":"toward_satellite","incidence_deg":"measured per-point reference geometry",
                 "azimuth_deg":"measured per-point reference geometry","phase_convention":"secondary_minus_reference",
                 "vertical_conversion":"not_applied"},
-            "spatial_reference":{"point_id":int(config.reference_point_id),"epoch_index":int(ref_index),
-                "epoch_date":ref_date,"physically_stable":"NOT_ESTABLISHED"},
+            "spatial_reference":{"point_id":int(reference_id) if reference_id is not None else None,
+                "epoch_index":int(ref_index),"epoch_date":ref_date,"physically_stable":"NOT_ESTABLISHED",
+                "selection":"user_selected" if reference_id is not None else "automatic_pending_ps_selection"},
             "mask_semantics":{"support":"finite measured geometry in every epoch and valid reference signal",
                 "component_datum":"PS output relative to selected reference point; independent components not merged"},
             "units":{"coordinates":"degree and local ENU metre","displacement":"mm","velocity":"mm/year"}}
@@ -2957,6 +3003,13 @@ def _run_scene_job(spec, target, job, *, resume, state, commit_stage, records, p
         if current["sha256"] != source.get("sha256") or current["bytes"] != source.get("size_bytes"):
             _fail("INPUT_CHANGED", "A scene source changed after its verified mosaic stage")
 
+    _solve_scene_products(spec, target, job, execution, resume=resume, state=state,
+                          commit_stage=commit_stage, records=records, products=products)
+
+
+def _solve_scene_products(spec, target, job, execution, *, resume, state, commit_stage, records, products):
+    """Invert a verified geographic stack through the same solver and contract for both entry points."""
+    scene_root = target / "scene"
     if spec["kind"] == "scene_sbas":
         from .native_sbas_workflow import NativeSBASConfig, run_native_sbas
         job.step("input")

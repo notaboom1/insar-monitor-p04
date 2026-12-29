@@ -222,7 +222,8 @@
     extentLock.setAttribute('aria-pressed','true');
     toolbar.append(square,point,pan,addMark,removeMark,
       iconButton(tr('Зменшити масштаб','Zoom out'),()=>map.scale(-1),'zoomOut'),iconButton(tr('Збільшити масштаб','Zoom in'),()=>map.scale(1),'zoomIn'),
-      iconButton(tr('До області','Fit area'),()=>map.fit(),'fit'),extentLock);
+      iconButton(tr('До області','Fit area'),()=>map.fit(),'fit'),extentLock,
+      label(tr('Підкладка карти','Map layer'),base));
     legend.append(node('span','',tr('Вибрані burst','Selected bursts')),
       node('span','',tr('Спільне покриття ≈','Common coverage ≈')),node('span','','AOI'),
       node('span','prep-outside',tr('Поза робочою зоною','Outside work area')));
@@ -248,8 +249,10 @@
       algorithm = clone('coregistration'),
       prior = clone('esd-prior'),
       tolerance = clone('esd-residual-tolerance');
+    if (!algorithm.value) algorithm.value = 'esd';
     const precise = clone('auto-precise-orbits');
     precise.checked = field('auto-precise-orbits').checked;
+    let chosenDate=val('reference-date');
     const master = node('select'),
       burst = node('select'),
       picks = node('div', 'prep-picks'),
@@ -261,15 +264,12 @@
       file = node('div', 'prep-file'),
       amplitude = node('div', 'prep-file');
     channel.append(label('IW', sw), label(tr('Поляризація', 'Polarization'), pol));
-    file.append(
-      dem,
-      button('…', () =>
-        window.sarvexBrowseFile?.((path) => {
-          dem.value = path;
-          load();
-        }),
-      ),
-    );
+    const pickDEM=()=>window.sarvexBrowseFile?.((path)=>{
+      dem.value=path;
+      multi.manualDEM(false);
+      load(true);
+    });
+    file.append(dem,button('…',pickDEM));
     const preview = button(tr('Амплітуда master', 'Master amplitude'), showAmplitude);
     const back = button(tr('До карти', 'Back to map'), hideImage);
     photo.prepend(back);
@@ -281,9 +281,10 @@
     );
     const reload = button(tr('Оновити покриття', 'Refresh coverage'), load);
     const advanced=node('section','prep-technical');
-    advanced.append(channel,
+    advanced.append(label(tr('Майстерзнімок','Master image'),master),
+      label(tr('DEM · еліпсоїдальні висоти','DEM · ellipsoidal heights'),file),channel,
       label(tr('Завантажити точні орбіти ESA (POEORB)', 'Download precise ESA orbits (POEORB)'),precise),
-      label(tr('Метод кореєстрації', 'Coregistration method'),algorithm),esd,amplitude);
+      amplitude);
     const syncTechnical=()=>{advanced.hidden=!window.sarvexProcessingTechnical;};
     syncTechnical();
     document.addEventListener('sarvex-processing-technical',syncTechnical);
@@ -316,8 +317,6 @@
     iwPicker.onchange=()=>switchSwath(iwPicker.value,true);
     right.append(
       node('strong', '', tr('Параметри суміщення', 'Alignment settings')),
-      label(tr('DEM · еліпсоїдальні висоти', 'DEM · ellipsoidal heights'), file),
-      label(tr('Підкладка карти','Map layer'),base),
       iwLabel,iwNotice,reload,
       facts,node('small','prep-facts',tr('Burst для обробки вибираються автоматично за квадратом.',
         'Bursts are selected automatically from the square.')),burstDetails,markDetails,advanced,
@@ -347,9 +346,18 @@
     const approve = button(tr('Підтвердити й далі', 'Confirm and continue'), confirm, 'primary');
     cancel.hidden = review.hidden = approve.hidden = true;
     actions.append(cancel, run, review, approve);
-    const messages = node('div');
-    messages.append(feedback, status);
+    const messages = node('div'), coregMeter=node('div');
+    messages.append(feedback, status, coregMeter);
     footer.append(messages, actions);
+    const multi = window.sarvexMultiIW.mount({
+      tr, node, button, label, map, right, run, actions, dem, algorithm, prior, tolerance,
+      master, pol, precise, kind, pid, items, val, flush, error, dlg, availability, pickDEM,
+      reload:()=>{selected=new Set(indices());load(true);},
+      launchBlock: () => numericDirty ? tr('Застосуйте введені координати','Apply the entered coordinates') :
+        radarWarning ? tr('Замініть радарне вікно на AOI','Replace the radar window with an AOI') :
+        waiting || submitting ? tr('Зачекайте завершення поточної перевірки','Wait for the current check') : '',
+      original: !!rec || radarWarning, active: () => dlg.open && project() === pid,
+    });
     function error(e) {
       feedback.textContent = e.message || String(e);
     }
@@ -376,7 +384,7 @@
       summary.textContent =
         area +
         '   ·   ' +
-        tr('До обробки', 'To process') +
+        (multi.all()?tr('Перегляд','Preview')+' '+sw.value:tr('До обробки', 'To process')) +
         '  ' +
         (chosen()
           .map((x) => 'B' + x.index)
@@ -410,7 +418,7 @@
       iwPicker.replaceChildren(...available.map(v=>new Option(v+(matches.includes(v)?' · ✓':''),v)));
       iwPicker.value=sw.value;
       if(roi && zonesReady && !list.length && matches.length===1 && matches[0]!==sw.value &&
-          !manualSwath && !switchPending && !waiting && !submitting){
+          !multi.all() && !manualSwath && !switchPending && !waiting && !submitting){
         const next=matches[0], version=seq;
         switchPending=true;
         queueMicrotask(()=>{
@@ -419,7 +427,7 @@
             switchSwath(next);
         });
       }
-      if(matches.length>1)iwNotice.textContent=tr('AOI перетинає кілька підсмуг. Виберіть підсмугу для цього запуску.','AOI intersects multiple subswaths. Choose one for this run.');
+      if(matches.length>1)iwNotice.textContent=tr('Перетин із master','Master intersection')+' · '+matches.join(', ');
       else if(!matches.length && !waiting)iwNotice.textContent='';
       const adjacent = list.some((b, i) => i > 0 && b.index === list[i - 1].index + 1);
       esd.hidden = algorithm.value !== 'esd';
@@ -461,11 +469,17 @@
       run.title = reason;
       approve.disabled = !!reason || submitting || !link || !reviewed || !currentSettings();
       run.hidden = !!link && currentSettings();
+      multi.update(roi, zonesReady, waiting || submitting || numericDirty || radarWarning);
+      iwLabel.hidden ||= multi.all();
+      burstDetails.hidden = multi.all();
+      if(multi.all())run.hidden = approve.hidden = review.hidden = true;
+      else if(link)review.hidden = approve.hidden = false;
       cancel.hidden = !waiting;
-      if (!record && !submitting)
+      if (multi.all()) status.textContent = multi.message();
+      else if (!record && !submitting)
         status.textContent =
           reason || tr('Цей запуск лише сумістить знімки.', 'This run only coregisters images.');
-      if (link)
+      if (link && !multi.all())
         status.textContent =
           reason ||
           (!currentSettings()
@@ -551,7 +565,7 @@
         );
         return;
       }
-      const date = val('reference-date');
+      const date = chosenDate;
       facts.textContent = tr('Читання метаданих…', 'Reading metadata…');
       try {
         const body = {
@@ -560,10 +574,10 @@
           swath: sw.value,
           polarization: pol.value,
           dem: dem.value.trim(),
-          bursts: allowed,
+          bursts: multi.all()?[]:allowed,
         };
-        let requested=[];
-        try {requested=JSON.parse(val('safe-map-swaths')||'[]');}catch{}
+        let requested=['IW1','IW2','IW3'];
+        if(!multi.all())try {requested=JSON.parse(val('safe-map-swaths')||'[]');}catch{}
         const others=Array.isArray(requested)?[...new Set(requested)].filter(x=>['IW1','IW2','IW3'].includes(x)&&x!==sw.value):[];
         const pending=others.map(async swath=>{
           try{
@@ -574,6 +588,11 @@
         let data;
         try {data=await api('/api/processing/outlines',body);}
         catch(e){
+          if(multi.all()){
+            const fallback=(await Promise.all(pending)).find(x=>x.result);
+            if(req!==seq||!dlg.open)return;
+            if(fallback){switchSwath(fallback.swath);return;}
+          }
           if(!body.dem)throw e;
           data=await api('/api/processing/coverage',body);
         }
@@ -583,7 +602,8 @@
           ...data.dates.map((d) => new Option(d.date + '   ·   ' + d.platform, d.date)),
         );
         master.value = data.master.date;
-        if (!selected.size) selected = new Set(data.master.bursts.map((b) => b.index));
+        chosenDate = data.master.date;
+        if (multi.all() || !selected.size) selected = new Set(data.master.bursts.map((b) => b.index));
         facts.textContent = [
           data.master.direction,
           data.master.track ? 'R' + data.master.track : '',
@@ -668,6 +688,7 @@
           project_revision: pid ? window.sarvexGetProjectRevision?.() : undefined,
           label: tr('Кореєстрація', 'Coregistration') + ' · ' + master.value,
         });
+        coregMeter.replaceChildren(window.sarvexJobMeter(job));
         record = { id: job.id, allowed, identity: identity(), signature: stamp };
         reviewed = false;
         link = null;
@@ -691,6 +712,9 @@
         if (!dlg.open || id !== record.id) return;
         waiting = ['QUEUED', 'RUNNING', 'CANCELLING'].includes(data.state);
         link = data.coreg_source;
+        coregMeter.replaceChildren(window.sarvexJobMeter(data,{
+          done:data.completed_pairs,total:data.total_pairs
+        }));
         status.textContent =
           data.state +
           '   ·   ' +
@@ -732,7 +756,10 @@
       }
     }
     sw.onchange=()=>switchSwath(sw.value,true);
-    for (const el of [pol, dem]) el.onchange = ()=>load(true);
+    pol.onchange=()=>load(true);
+    dem.oninput=()=>{multi.manualDEM();availability();};
+    dem.onchange=()=>load(true);
+    master.onchange=()=>{chosenDate=master.value;allowed=[];selected.clear();load(true);};
     for (const el of [algorithm, prior, tolerance, precise]) el.oninput = availability;
     burst.onchange = () => {
       if (!photo.hidden) {
@@ -747,6 +774,7 @@
       document.removeEventListener('sarvex-processing-technical',syncTechnical);
       window.removeEventListener('sarvex-map-markers-changed',drawMarks);
       clearTimeout(timer);
+      multi.dispose();
       map.destroy();
       if (previous) {
         dlg.className = previous.className;

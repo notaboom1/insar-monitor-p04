@@ -227,12 +227,12 @@ def build_ps_stack_from_scene_export(paths, output_directory: Path, *,
                 valid = (np.isfinite(lon) & np.isfinite(lat) & np.isfinite(amplitude) & (amplitude >= 0)
                          & np.isfinite(slant_range) & (slant_range > 0)
                          & np.isfinite(incidence) & (incidence > 0) & (incidence < np.pi / 2))
-                observations = np.zeros(valid.shape, dtype=np.uint8)
+                observations = np.zeros(valid.shape, dtype=np.uint16)
                 for pair_index in epoch_by_date.values():
                     component = np.asarray(components_ds[pair_index, start:stop, x0:x1], dtype=np.int64)
                     phase = np.asarray(phase_ds[pair_index, start:stop, x0:x1], dtype=np.float64)
                     coherence = np.asarray(coherence_ds[pair_index, start:stop, x0:x1], dtype=np.float64)
-                    observations += ((component > 0) & np.isfinite(phase) & np.isfinite(coherence)).astype(np.uint8)
+                    observations += ((component > 0) & np.isfinite(phase) & np.isfinite(coherence)).astype(np.uint16)
                 global_rows = np.arange(start, stop)
                 global_columns = np.arange(x0, x1)
                 selected = (((global_rows - y0) % dy == 0)[:, None]

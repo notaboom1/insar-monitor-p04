@@ -31,6 +31,8 @@ def test_incremental_receipt_is_readable_before_stack_completion(tmp_path):
         assert not doc.get("artifacts")
         index = _index({"state": "RUNNING"}, spec, doc)
         assert index["dates"] == ["20240113"]
+        assert index["completed_pairs"] == 1
+        assert index["total_pairs"] == 2
         files, details = _assets(root, doc, "20240113", 0)
         assert (
             _image(files, details["shape"], tuple(details["window"]), None, 64)[
@@ -71,22 +73,23 @@ def test_local_job_preview_pixel_masks_and_corruption(tmp_path, monkeypatch, met
         sec = root / "coregistered/20240113/burst_0000/full"
         source = np.load(sec / "secondary.npy")
         a, b, c, d = img["window"]
+        sy, _, sx, _ = img["storage_window"]
         valid = (
             np.load(ref / ("roi_mask.npy" if method == "ps" else "valid.npy")) != 0
         ) & (np.load(sec / "valid.npy") != 0)
         rgba = np.asarray(Image.open(BytesIO(b64decode(img["png"]))))
-        np.testing.assert_array_equal(rgba[:, :, 3], valid[a:b, c:d] * 255)
+        np.testing.assert_array_equal(rgba[:, :, 3], valid[a-sy:b-sy, c-sx:d-sx] * 255)
         assert img["valid_samples"] == int(valid.sum())
         assert client.get(url).json() == img
         sample = client.get(url + "?row=24&col=30").json()
         assert sample["valid"]
         assert sample["secondary_amplitude"] == pytest.approx(
-            abs(complex(source[24, 30]))
+            abs(complex(source[24-sy, 30-sx]))
         )
-        assert sample["latitude"] == np.load(ref / "latitude.npy")[24, 30]
+        assert sample["latitude"] == np.load(ref / "latitude.npy")[24-sy, 30-sx]
         if method == "sbas":
             r, c = np.argwhere(~valid)[0]
-            missing = client.get(url + f"?row={r}&col={c}").json()
+            missing = client.get(url + f"?row={r+sy}&col={c+sx}").json()
             assert not missing["valid"] and missing["master_amplitude"] is None
             assert (
                 missing["longitude"] is None and missing["secondary_amplitude"] is None

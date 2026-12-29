@@ -60,6 +60,7 @@
       parts = [],
       common = [],
       zones = [],
+      masks = [],
       drag = null,
       mode = 'select',
       satellite = true,
@@ -228,6 +229,16 @@
       common.forEach(path);
       ctx.stroke();
       ctx.restore();
+      for (const [color, geometry] of masks) {
+        const polygons = geometry?.type === 'Polygon' ? [geometry.coordinates] :
+          geometry?.type === 'MultiPolygon' ? geometry.coordinates : [];
+        ctx.fillStyle = color;
+        for (const polygon of polygons) {
+          ctx.beginPath();
+          polygon.forEach(path);
+          ctx.fill('evenodd');
+        }
+      }
       const markers=window.sarvexMapGetMarkers?.()||[], ids=window.sarvexMapGetMarkerIdentity?.().ids||[];
       for(const [i,m] of markers.entries()){
         const [x,y]=local(project(m));
@@ -379,6 +390,10 @@
         parts=zones.flatMap(z=>z.parts);common=zones.flatMap(z=>z.common);
         box=roi;drag=null;
         if (reset) fit();
+        redraw();
+      },
+      coverageMasks(gaps, overlaps) {
+        masks = [['rgba(255,65,70,.55)', gaps], ['rgba(40,190,255,.55)', overlaps]];
         redraw();
       },
       setBox(next) {

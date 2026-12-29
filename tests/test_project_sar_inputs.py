@@ -243,3 +243,37 @@ def test_archive_metadata_is_grouped_without_unpacking(tmp_path, monkeypatch):
     assert len(result["groups"]) == 1
     assert result["archives"][0]["territory_id"] == result["groups"][0]["territory_id"]
     assert archive.exists()
+
+
+def test_project_discovers_completed_managed_safe_cache(tmp_path):
+    import json
+    url, filename = "https://example.invalid/product", PARENT + ".zip"
+    key = hashlib.sha256((url + "\0" + filename).encode()).hexdigest()
+    entry = tmp_path / "SAR/ASF/cache/asf-safe-cache" / key
+    entry.mkdir(parents=True)
+    archive = entry / "asset.zip"
+    with zipfile.ZipFile(archive, "w") as z:
+        z.writestr(PARENT + ".SAFE/manifest.safe",
+                   "<root><relativeOrbitNumber>29</relativeOrbitNumber><pass>ASCENDING</pass></root>")
+        for swath in ("IW1", "IW2", "IW3"):
+            stem = swath.lower()
+            z.writestr(PARENT + ".SAFE/annotation/" + stem + ".xml",
+                "<root><adsHeader><missionId>S1C</missionId><productType>SLC</productType>"
+                "<mode>IW</mode><swath>" + swath + "</swath><polarisation>VV</polarisation>"
+                "<startTime>2026-12-16T16:19:13</startTime></adsHeader>"
+                "<swathTiming><burstList><burst/><burst/></burstList></swathTiming></root>")
+            z.writestr(PARENT + ".SAFE/measurement/" + stem + ".tiff", b"sample")
+    receipt = {"filename": filename, "source_url": url, "status": "ARCHIVE_COMPLETE_UNVALIDATED",
+               "bytes": archive.stat().st_size, "sha256": hashlib.sha256(archive.read_bytes()).hexdigest()}
+    (entry / "receipt.json").write_text(json.dumps(receipt), encoding="utf-8")
+    result = inputs.project_inputs(None, [], tmp_path)
+    assert not result["issues"]
+    assert {g["swath"] for g in result["groups"]} == {"IW1", "IW2", "IW3"}
+    assert all(g["items"][0]["name"] == filename for g in result["groups"])
+    assert all(g["items"][0]["path"] == str(archive.resolve()) for g in result["groups"])
+    receipt["bytes"] += 1
+    (entry / "receipt.json").write_text(json.dumps(receipt), encoding="utf-8")
+    result = inputs.project_inputs(None, [], tmp_path)
+    assert not result["groups"]
+    assert result["issues"]
+    assert archive.exists()

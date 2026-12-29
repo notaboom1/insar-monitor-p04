@@ -597,7 +597,8 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
             "versions": versions}
 
     @app.get("/api/files")
-    def files(directory: str = ""):
+    def files(directory: str = "", projects_only: bool = False):
+        from .local_projects import PROJECT_FILENAME, _is_junction
         path = Path(directory or Path.home()).expanduser().resolve(strict=True)
         if not path.is_dir():
             path = path.parent
@@ -610,8 +611,17 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
             try:
                 is_directory = entry.is_dir()
                 if is_directory or entry.suffix.lower() in (".h5", ".hdf5", ".npz", ".json", ".geojson", ".mbtiles", ".npy", ".tif", ".tiff", ".eof", ".zip", ".safe", ".mat", ".csv"):
-                    entries.append({"name": entry.name, "path": str(entry), "directory": is_directory,
-                                    "bytes": None if is_directory else entry.stat().st_size})
+                    item = {"name": entry.name, "path": str(entry), "directory": is_directory,
+                            "bytes": None if is_directory else entry.stat().st_size}
+                    if projects_only:
+                        if entry.is_symlink() or _is_junction(entry):
+                            continue
+                        if not is_directory and entry.name.casefold() != PROJECT_FILENAME.casefold():
+                            continue
+                        marker = entry / PROJECT_FILENAME if is_directory else entry
+                        item["is_project"] = (marker.is_file() and not marker.is_symlink()
+                                              and not _is_junction(marker))
+                    entries.append(item)
             except OSError:
                 continue
         drives = [str(Path(f"{c}:/")) for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if os.name == "nt" and Path(f"{c}:/").exists()]
@@ -1002,6 +1012,8 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
     install_approval(app, queue)
     from .desktop_coverage import install_coverage
     install_coverage(app)
+    from .desktop_multi_iw import install_multi_iw
+    install_multi_iw(app, queue, require_project, project_store.add_run, project_input_fingerprint)
 
     @app.get("/api/jobs")
     def jobs():

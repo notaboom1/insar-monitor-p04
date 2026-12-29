@@ -17,7 +17,7 @@ def _fraction(value):
 def operation_fraction(event):
     """Accept only valid counters or an explicit engine fraction."""
     for unit in ("bytes", "pixels", "points", "epochs", "tiles", "rows", "windows",
-                 "files", "ifgrams", "pulses", "acquisitions", "products"):
+                 "files", "ifgrams", "pulses", "acquisitions", "products", "items"):
         done, total = event.get("completed_" + unit), event.get("total_" + unit)
         if type(done) in (int, float) and type(total) in (int, float) and 0 <= done <= total and total > 0:
             value = _fraction(done / total)
@@ -33,9 +33,9 @@ def stage_plan(spec):
     if spec.get("auto_fetch_precise_orbits") is True:
         steps.append("orbits")
     if kind == "safe_coreg":
-        return steps + ["safe","dem","reference","coreg","stack_verify","publish"]
+        return steps + ["safe","dem"] + (["roi"] if spec.get("pixel_roi") else []) + ["reference","coreg","stack_verify","publish"]
     if kind in ("safe_ps", "safe_sbas"):
-        steps += ["safe", "dem", "reference", "coreg"]
+        steps += ["safe", "dem"] + (["roi"] if spec.get("pixel_roi") else []) + ["reference", "coreg"]
         steps.append("sar_products")
         steps.append("stack_verify")
         for burst in sorted(spec.get("bursts") or {}, key=int):
@@ -44,7 +44,9 @@ def stage_plan(spec):
                       else (["solve:" + str(burst)] if (spec.get("ps_execution") or {}).get("mode") == "tiled"
                             else [name + ":" + str(burst) for name in ("select", "unwrap", "estimate", "write")]))
     elif kind in ("scene_ps", "scene_sbas"):
-        steps += ["scene", "input"]
+        if spec.get("iw_scene"):
+            steps.append("stack_verify")
+        steps += (["scene_prepare", "scene_ties", "scene_mosaic", "scene_export", "input"] if spec.get("iw_scene") else ["scene", "input"])
         steps += ["solve"] if kind == "scene_ps" else ["invert", "verify"]
     elif kind == "ps":
         steps.append("input")
@@ -54,7 +56,9 @@ def stage_plan(spec):
         steps += ["input", "invert", "verify"]
     elif kind in ("asf_stack", "asf_burst", "asf_safe", "asf_unpack"):
         steps.append("transfer")
-    elif kind == "ps_dem":
+    elif kind == "iw_ties":
+        steps.append("scene")
+    elif kind in ("ps_dem", "initial_dem"):
         steps.append("build_dem")
     elif kind == "comparison":
         steps.append("compare")
@@ -127,9 +131,12 @@ class DesktopProgress:
                 target = f"{target}:{event['burst']}"
         if self.kind in ("safe_ps", "safe_sbas", "safe_coreg") and event.get("component") == "safe":
             target = {"dem_prepare": "dem", "common_reference": "reference", "coregister_acquisition": "coreg",
+                      "roi_plan": "roi", "reference_tile": "reference", "resampling": "coreg", "esd_auto_prior": "coreg",
                       "ps_amplitude_dispersion": "sar_products",
                       "stack_interferogram": "sar_products", "temporal_closure": "sar_products",
                       "hdf5_export": "sar_products"}.get(stage, target)
+        if self.kind in ("scene_ps","scene_sbas") and target == "scene" and "scene_prepare" in self.steps:
+            target = "scene_prepare"
         if target in self.steps:
             index = self.steps.index(target)
             if index > self.index:
@@ -139,7 +146,23 @@ class DesktopProgress:
         step = self.steps[self.index]
         local = operation_fraction(event)
         fraction = None
-        if (step == "invert" or step.startswith("invert:")) and stage == "INVERTING":
+        if stage in ("roi_plan","reference_tile") and step in ("roi","reference"):
+            i,n = event.get("burst_position"),event.get("burst_total")
+            if type(i) is int and type(n) is int and 0 <= i < n and local is not None:
+                fraction = (i+local)/n
+        elif stage == "esd_auto_prior" and step == "coreg":
+            fraction = None  # Pair-local patch counts do not measure the whole stack.
+        elif stage == "resampling" and step == "coreg":
+            a,na = event.get("acquisition_index"),event.get("acquisition_total")
+            b,nb = event.get("burst_position"),event.get("burst_total")
+            if (all(type(v) is int for v in (a,na,b,nb)) and 0 <= a < na and 0 <= b < nb
+                    and local is not None):
+                fraction = (a+(b+local)/nb)/na
+        elif stage == "SCENE_PHASE" and step.startswith("scene_"):
+            fraction = local
+        elif (step == "invert" or step.startswith("invert:")) and stage == "INVERTING":
+            fraction = local
+        elif step == "build_dem" and stage == "INITIAL_DEM":
             fraction = local
         elif step == "coreg" and stage == "coregister_acquisition":
             index, total = event.get("index"), event.get("total")

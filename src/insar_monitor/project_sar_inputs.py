@@ -105,11 +105,11 @@ def _zip_metadata(path, size, modified_ns, device, inode, changed_ns, parent):
             "footprint": mapping(unary_union(footprints)) if footprints else None}
 
 
-def _zip_channels(path, metadata, job_id=None):
+def _zip_channels(path, metadata, job_id=None, display_name=None):
     for c in metadata["channels"]:
         key = hashlib.sha256(f"{path}|{c['swath']}|{c['polarization']}".encode()).hexdigest()
         identity = "BURST" if c["bursts"] == 1 else "SAFE"
-        item = {"job_id": job_id or "local-" + key, "date": c["date"], "name": path.name,
+        item = {"job_id": job_id or "local-" + key, "date": c["date"], "name": display_name or path.name,
                 "path": str(path), "kind": identity, "_footprint": c["footprint"],
                 "zip_cache_bytes": c["cache_bytes"]}
         yield (item, metadata["direction"], metadata["orbit"], c["swath"], c["polarization"],
@@ -250,6 +250,66 @@ def archive_source(queue, record):
     return archive, parent, digest
 
 
+def managed_safe_cache_inputs(root):
+    """Read completed ASF cache entries without unpacking or hashing multi-GB SLCs.
+
+    The receipt binds the original product name to the cache key. ZIP structure
+    and channel metadata are checked separately. The processing admission path
+    performs its own input integrity checks.
+    """
+    root = Path(root).resolve(strict=True)
+    found, issues = [], []
+    folder = root
+    try:
+        for part in ("SAR", "ASF", "cache", "asf-safe-cache"):
+            folder = folder / part
+            if folder.is_symlink() or is_junction(folder):
+                raise ValueError("Linked SAFE cache directories are unsupported")
+            if not folder.exists():
+                return found, issues
+            if not folder.is_dir():
+                raise ValueError("Invalid SAFE cache directory")
+        from itertools import islice
+        entries = list(islice(folder.iterdir(), 513))
+        if len(entries) > 512:
+            raise ValueError("SAFE cache scan limit reached")
+        for entry in sorted(entries):
+            if not re.fullmatch(r"[0-9a-f]{64}", entry.name):
+                continue
+            try:
+                if entry.is_symlink() or is_junction(entry) or not entry.is_dir():
+                    raise ValueError("Linked or invalid SAFE cache entry")
+                archive, receipt_path = entry / "asset.zip", entry / "receipt.json"
+                if not archive.exists():
+                    continue  # A download may still be in progress.
+                if any(p.is_symlink() or is_junction(p) or not p.is_file()
+                       for p in (archive, receipt_path)):
+                    raise ValueError("SAFE cache archive or receipt is missing or linked")
+                receipt = read_json(receipt_path, limit=64 * 1024)
+                if not isinstance(receipt, dict):
+                    raise ValueError("Invalid SAFE cache receipt")
+                filename, url = receipt.get("filename"), receipt.get("source_url")
+                if (not isinstance(filename, str) or not filename.endswith(".zip")
+                        or not isinstance(url, str) or len(url) > 8192):
+                    raise ValueError("Invalid SAFE cache identity")
+                parent = filename[:-4]
+                parent_info(parent)
+                key = hashlib.sha256((url + "\0" + filename).encode()).hexdigest()
+                info = archive.stat()
+                if (key != entry.name or receipt.get("status") != "ARCHIVE_COMPLETE_UNVALIDATED"
+                        or type(receipt.get("bytes")) is not int or receipt["bytes"] != info.st_size
+                        or not isinstance(receipt.get("sha256"), str)
+                        or not re.fullmatch(r"[0-9a-f]{64}", receipt["sha256"])):
+                    raise ValueError("SAFE cache receipt does not match archive")
+                metadata = archive_footprint(str(archive), info.st_size, info.st_mtime_ns, parent)
+                found.extend(_zip_channels(archive, metadata, display_name=filename))
+            except (ValueError, OSError, RuntimeError) as exc:
+                issues.append({"name": entry.name, "message": str(exc)})
+    except (ValueError, OSError, RuntimeError) as exc:
+        issues.append({"name": folder.name, "message": str(exc)})
+    return found, issues
+
+
 def folder_inputs(directory):
     """Discover SAFE ZIPs and directories beneath the selected project only."""
     from .safe_validation import _xml
@@ -326,6 +386,9 @@ def folder_inputs(directory):
                 found.extend(entries)
             except (ValueError, RuntimeError, OSError) as exc:
                 issues.append({"message": str(exc), "name": path.name})
+    cached, cache_issues = managed_safe_cache_inputs(root)
+    found.extend(cached)
+    issues.extend(cache_issues)
     return found, issues
 
 

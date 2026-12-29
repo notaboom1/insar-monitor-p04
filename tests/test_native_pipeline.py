@@ -596,6 +596,10 @@ def test_safe_ps_preflight_reports_supported_temporal_design(tmp_path):
     assert support["unique_dates"] == 5
     assert support["temporal_rank_preflight"] == "PASSED"
     assert support["available_nonreference_observations"] >= support["required_nonreference_observations"]
+    del spec["bursts"]["0"]["parameters"]["reference_point_id"]
+    automatic = preflight_native_job(spec)
+    assert automatic["ready"] is True
+    assert automatic["inventory"]["temporal_support"]["ps_support_by_burst"]["0"] == support
 
 
 def test_esd_safe_preflight_blocks_without_exact_acquisition_prior(tmp_path):
@@ -813,6 +817,14 @@ def test_safe_ps_adapter_removes_nonzero_geometry_once_and_preserves_signed_base
     assert stack.reference_epoch == 1
     assert stack.metadata["excluded_points_missing_common_geometry"] == 1
     assert stack.metadata["phase_formula"] == "wrap(angle(secondary * conj(reference)) + geometric_phase)"
+    # Automatic mode uses the same measured geometry and leaves datum selection
+    # to the PS solver after its quality checks.
+    automatic = {"parameters": _ps_config(None, 3), "points": {"window": None, "stride": [1, 1]}}
+    automatic["parameters"]["estimation"]["min_observations"] = 4
+    auto_stack, _ = _safe_ps_stack(root, manifest, 0, automatic, _Job(60, None, None),
+                                   working_directory=tmp_path / "prepared_auto")
+    np.testing.assert_array_equal(auto_stack.point_ids, stack.point_ids)
+    assert auto_stack.metadata["geometry_time_contract"]["spatial_reference"]["point_id"] is None
     tampered = root / "coregistered" / dates[0] / "full" / "bperp.npy"
     np.save(tampered, np.full((3, 3), 999.))
     with pytest.raises(NativePipelineError, match="SAFE_STACK_INVALID"):
@@ -924,3 +936,25 @@ def test_safe_jobs_require_complete_explicit_burst_reference_contract(tmp_path):
     spec["pair_config"]["unwrap"] = False
     with pytest.raises(NativePipelineError, match="UNWRAPPING_REQUIRED"):
         validate_native_job(spec)
+
+
+def test_ps_solver_publishes_automatic_reference_contract(tmp_path):
+    from psinsar.io import read_stack
+    from insar_monitor.processing.native_pipeline import _run_ps
+    spec, _ = _ps_input(tmp_path, parameters=_ps_config(None, 8))
+    stack = read_stack(spec["input"])
+    stack.metadata["geometry_time_contract"] = {
+        "schema_version": "insar-geometry-time-contract/1",
+        "units": {"displacement": "mm", "velocity": "mm/year"},
+        "time": {"axis_time_basis": "UTC_DATE", "acquisition_instants_utc": None,
+                 "date_labels": [str(date).replace("-", "") for date in stack.dates]},
+        "spatial_reference": {"point_id": None, "physically_stable": "NOT_ESTABLISHED"},
+    }
+    product = _run_ps(stack, {"parameters": spec["parameters"]}, tmp_path / "auto_result", _Job(60, None, None))
+    ref = stack.metadata["geometry_time_contract"]["spatial_reference"]
+    with h5py.File(tmp_path / "auto_result" / "result.h5", "r") as handle:
+        actual = json.loads(handle.attrs["manifest_json"])["reference_point_ids"]
+    assert ref["reference_point_ids_by_component"] == actual
+    assert all(int(value) in stack.point_ids for value in actual.values())
+    assert ref["physically_stable"] == "NOT_ESTABLISHED"
+    assert product["scientific_acceptance"] is False

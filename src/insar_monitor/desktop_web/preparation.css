@@ -322,6 +322,8 @@
 
 .prep-dialog .prep-coords { grid-template-columns: minmax(130px, 220px) auto; justify-content: start; }
 .prep-tools .prep-field { flex-direction: column; align-items: start; }
+.prep-tools .prep-field:has(select) { margin-inline-start: auto; }
+.prep-tools .prep-field span { font-size: 11px; }
 .prep-tools .prep-field select { width: auto; }
 
 .prep-place-labels { position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:1; }
@@ -362,3 +364,55 @@
     visibility:visible;
     transition:opacity .12s .2s;
 }
+
+.prep-dialog .iw-panel,
+.prep-dialog .iw-history,
+.prep-dialog .iw-fields,
+.prep-dialog .iw-coverage {
+    display: grid;
+    gap: 7px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.prep-dialog .iw-panel[hidden],
+.prep-dialog .iw-history:empty,
+.prep-dialog .iw-coverage:empty {display:none}
+.prep-dialog .iw-coverage, .prep-dialog .iw-history {
+    padding: 10px;
+    background: color-mix(in srgb, var(--action) 6%, transparent);
+    border: 1px solid color-mix(in srgb, var(--action) 28%, transparent);
+    border-radius: 9px;
+    font-variant-numeric: tabular-nums;
+}
+.prep-dialog .iw-panel summary {cursor:pointer;}
+.prep-dialog .iw-line {font-weight:600;}
+.prep-dialog .iw-line small {display:block;}
+.prep-dialog .iw-reference {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-block:8px;}
+.prep-dialog .iw-reference strong {grid-column:1/-1;}
+.prep-dialog .iw-fields textarea {width:100%;font:12px monospace;}
+.prep-dialog .iw-gap::before,.prep-dialog .iw-overlap::before {
+    content:"";display:inline-block;width:9px;height:9px;border-radius:3px;
+    background:#ee5257;margin-inline-end:6px;
+}
+.prep-dialog .iw-overlap::before {background:#29bafa;}
+.prep-dialog .iw-status {font-size:12px;overflow-wrap:anywhere;}
+.prep-job-meter {display:grid;gap:4px;min-width:180px;max-width:100%;margin-block:5px;}
+.prep-job-meter small {color:var(--muted);font-weight:400;}
+.prep-job-meter progress {width:100%;height:9px;accent-color:var(--action);}
+
+.prep-dialog .iw-line button {margin-inline-start:8px;}
+
+.aoi-progress-dialog {
+  color: var(--text, #e5edf4); background: #16212b; border: 1px solid #35495a;
+  border-radius: 14px; width: min(600px, 92vw); max-height: 85vh; padding: 18px;
+}
+.aoi-progress-dialog::backdrop { background: #0009; }
+.aoi-progress-dialog header, .aoi-progress-dialog footer {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+}
+.aoi-progress-dialog footer { justify-content:flex-end; margin-top:16px; }
+.aoi-progress-body, .aoi-progress-meter, .aoi-progress-jobs { display:grid; gap:8px; }
+.aoi-progress-body { margin-top:16px; overflow:auto; max-height:60vh; }
+.aoi-progress-meter progress { width:100%; height:12px; accent-color:var(--action, #18bdb1); }
+.aoi-progress-body small { color:var(--muted, #a8bac9); overflow-wrap:anywhere; }
+.aoi-progress-jobs { border-top:1px solid #35495a; padding-top:8px; }

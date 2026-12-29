@@ -343,7 +343,7 @@ def master_preview(body):
     }
 
 
-def outline_coverage(body):
+def outline_coverage(body, *, inventory=None):
     """Preview geolocation grids from SAFE annotations without opening SLC TIFFs."""
     from datetime import datetime, timezone
     from types import SimpleNamespace
@@ -381,6 +381,9 @@ def outline_coverage(body):
             manifest, annotations = archive.manifest, archive.annotations
         direction_orbit = _manifest_metadata(_xml(manifest))
         candidates = [a for a in annotations if ("-" + sw.lower() + "-slc-" + pol.lower() + "-") in a.stem.lower()]
+        if inventory is not None and not candidates:
+            inventory["missing"].append(index)
+            continue
         if len(candidates) != 1:
             raise ValueError("Cannot identify one selected SAFE annotation")
         annotation = candidates[0]
@@ -402,6 +405,9 @@ def outline_coverage(body):
         date = datetime.fromtimestamp(_utc(_text(root, "adsHeader/startTime")), timezone.utc).strftime("%Y%m%d")
         if any(d["date"] == date for d in dates):
             raise ValueError("Two acquisitions share a date")
+        if inventory is not None:
+            inventory["orbits"][date] = _int(root, "adsHeader/absoluteOrbitNumber", positive=True)
+            inventory["sources"].append([_stamp(manifest), _stamp(annotation)])
         dates.append({"date": date, "id": date, "index": index, "platform": platform})
         ref = body.get("reference_date")
         is_master = date == ref if ref else index == 0
@@ -447,6 +453,8 @@ def outline_coverage(body):
         common = union if common is None else common.intersection(union)
     if master is None:
         raise ValueError("Selected master is absent from this stack")
+    if inventory is not None and inventory["missing"]:
+        common = None
     return {"dates": sorted(dates, key=lambda d: d["date"]), "master": master,
             "common": mapping(common) if common is not None and not common.is_empty and common.area > 0 else None,
             "approximate": True, "scientific_acceptance": False}

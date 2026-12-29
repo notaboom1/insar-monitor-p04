@@ -419,7 +419,7 @@ def read_safe(path: str | Path, swath: str = "IW2", polarization: str = "VV",
                  absolute_orbit=absolute_orbit, acquisition_instant_utc=acquisition_instant_utc)
 
 
-def read_burst(burst: Burst, row_start: int = 0, row_stop: int | None = None) -> tuple[np.ndarray, np.ndarray]:
+def read_burst(burst: Burst, row_start: int = 0, row_stop: int | None = None, *, col_start: int = 0, col_stop: int | None = None) -> tuple[np.ndarray, np.ndarray]:
     """Read a row-bounded burst as complex64 and an explicit support mask.
 
     Only requested strip byte ranges are read. Valid zero complex samples remain
@@ -431,14 +431,19 @@ def read_burst(burst: Burst, row_start: int = 0, row_stop: int | None = None) ->
     if (isinstance(row_start, bool) or isinstance(row_stop, bool) or not isinstance(row_start, int)
             or not isinstance(row_stop, int) or not 0 <= row_start <= row_stop <= burst.lines):
         raise ProcessingError("ROW_WINDOW_INVALID", "Requested rows must be within the burst")
+    if col_stop is None: col_stop = burst.samples
+    if (type(col_start) is not int or type(col_stop) is not int
+            or not 0 <= col_start <= col_stop <= burst.samples):
+        raise ProcessingError("COLUMN_WINDOW_INVALID", "Requested columns must be within the burst")
+    width = col_stop-col_start
     layout = _check_tiff(burst.measurement)
     if layout["width"] != burst.samples or burst.line_offset + burst.lines > layout["height"]:
         raise ProcessingError("TIFF_DIMENSION_MISMATCH", "Burst does not fit measurement dimensions")
     limits = (burst.measurement.archive.options.limits
               if isinstance(burst.measurement, ArchiveMember) else None)
-    if limits and (row_stop - row_start) * burst.samples * 9 > limits.window_bytes:
+    if limits and (row_stop - row_start) * width * 9 > limits.window_bytes:
         raise ProcessingError("ZIP_WINDOW_LIMIT", "Request a smaller burst row window")
-    output = np.empty((row_stop - row_start, burst.samples), dtype=np.complex64)
+    output = np.empty((row_stop - row_start, width), dtype=np.complex64)
     start, stop = burst.line_offset + row_start, burst.line_offset + row_stop
     rps, row_bytes = layout["rowsperstrip"], burst.samples * layout["pixel_bytes"]
     try:
@@ -449,20 +454,31 @@ def read_burst(burst: Burst, row_start: int = 0, row_stop: int | None = None) ->
                 nrows = min(stop - row, rps - within)
                 if limits:
                     nrows = min(nrows, max(1, limits.read_bytes // row_bytes))
-                f.seek(layout["offsets"][strip] + within * row_bytes)
-                raw = f.read(nrows * row_bytes)
-                if len(raw) != nrows * row_bytes:
+                pixel_bytes = layout["pixel_bytes"]
+                if col_start == 0 and col_stop == burst.samples:
+                    f.seek(layout["offsets"][strip] + within * row_bytes)
+                    raw = f.read(nrows * row_bytes)
+                else:
+                    pieces = []
+                    for j in range(nrows):
+                        f.seek(layout["offsets"][strip] + (within+j)*row_bytes + col_start*pixel_bytes)
+                        pieces.append(f.read(width*pixel_bytes))
+                    raw = b''.join(pieces)
+                if len(raw) != nrows * width * layout['pixel_bytes']:
                     raise ProcessingError("TIFF_TRUNCATED", "Measurement changed or is truncated")
                 if layout["encoding"] == "ci16":
-                    values = np.frombuffer(raw, dtype=layout["byteorder"] + "i2").reshape(nrows, burst.samples, 2)
+                    values = np.frombuffer(raw, dtype=layout["byteorder"] + "i2").reshape(nrows, width, 2)
                     decoded = values[..., 0].astype(np.float32) + 1j * values[..., 1].astype(np.float32)
                 else:
-                    decoded = np.frombuffer(raw, dtype=layout["byteorder"] + layout["encoding"].replace("cf", "c")).reshape(nrows, burst.samples)
+                    decoded = np.frombuffer(raw, dtype=layout["byteorder"] + layout["encoding"].replace("cf", "c")).reshape(nrows, width)
                 output[row - start:row - start + nrows] = decoded
                 row += nrows
     except OSError as exc:
         raise ProcessingError("TIFF_READ_FAILED", "Cannot read measurement sample window") from exc
-    valid = burst.valid_mask(row_start, row_stop) & np.isfinite(output)
+    cols = np.arange(col_start,col_stop)[None,:]
+    first = burst.first_valid[row_start:row_stop,None]
+    last = burst.last_valid[row_start:row_stop,None]
+    valid = (first >= 0) & (cols >= first) & (cols <= last) & np.isfinite(output)
     output[~valid] = 0
     return output, valid
 

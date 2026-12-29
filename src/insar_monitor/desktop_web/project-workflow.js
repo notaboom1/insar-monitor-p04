@@ -1007,12 +1007,12 @@
   }
   async function openProject(id) { await loadProject(id); }
   async function relinkProject() {
-    if(!window.sarvexBrowseDirectory){projectNotice('Локальний вибір теки недоступний.',true);return;}
+    if(!window.sarvexBrowseProject){projectNotice('Локальний вибір теки недоступний.',true);return;}
     try {
-      window.sarvexBrowseDirectory(async path=>{
-        if(!path)return;
-        try { const payload=await api('/api/projects/open',{path}); await loadProject(payload.project.id); await loadProjects(); }
-        catch(error){projectNotice(`Не вдалося повторно прив’язати проект: ${error.message}. Дані не змінено.`,true);}
+      await window.sarvexBrowseProject(async path=>{
+        const payload=await api('/api/projects/open',{path});
+        await loadProject(payload.project.id);
+        await loadProjects();
       });
     } catch(error){projectNotice(error.message,true);}
   }
@@ -1122,6 +1122,13 @@
     if(!projectId||state.project?.project?.id!==projectId||state.restoring)return false;
     queueSave({asf_cart:cart});
     return flushSave();
+  };
+  window.sarvexReloadRunHistory=async (id)=>{
+    const fresh=await api('/api/projects/'+id);
+    if(state.project?.project?.id!==id || fresh.project.revision<state.project.project.revision)return;
+    state.project=fresh;
+    updateHeader();
+    window.sarvexSetProjectContext?.(id,(fresh.runs||[]).map(run=>run.id));
   };
   window.sarvexGetProjectRevision=()=>state.project?.project?.revision;
 

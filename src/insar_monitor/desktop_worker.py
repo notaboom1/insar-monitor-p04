@@ -17,7 +17,39 @@ from .desktop_progress import DesktopProgress
 from .path_safety import is_junction
 
 
-def _archive_options(directory, record, specification, cancelled):
+def _wait_for_parent_pipe(finished):
+    """Wait for EOF without holding Windows' CRT stdin lock during DLL imports."""
+    fd = sys.stdin.fileno()
+    if os.name != "nt":
+        while not finished.is_set() and os.read(fd, 1):
+            pass
+        return
+
+    import ctypes
+    from ctypes import wintypes
+    import msvcrt
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    peek = kernel.PeekNamedPipe
+    peek.argtypes = (wintypes.HANDLE, wintypes.LPVOID, wintypes.DWORD,
+                     wintypes.LPDWORD, wintypes.LPDWORD, wintypes.LPDWORD)
+    peek.restype = wintypes.BOOL
+    handle = wintypes.HANDLE(msvcrt.get_osfhandle(fd))
+    available = wintypes.DWORD()
+    while not finished.is_set():
+        if not peek(handle, None, 0, None, ctypes.byref(available), None):
+            error = ctypes.get_last_error()
+            if error in (109, 232, 233):  # Broken/disconnected pipe
+                return
+            raise ctypes.WinError(error)
+        if available.value:
+            if not os.read(fd, min(available.value, 4096)):
+                return
+        else:
+            finished.wait(0.1)
+
+
+def _archive_options(directory, record, specification, cancelled, *, verify_source=None):
     from isce2_s1.archive_safe_reader import ArchiveMember, ArchiveOptions, check_cache_space
     from isce2_s1.runtime import sha256_file
 
@@ -35,7 +67,7 @@ def _archive_options(directory, record, specification, cancelled):
         members.append(member)
         pending.remove(str(member.archive.path))
         expected = item.get("expected_sha256")
-        if expected and sha256_file(member.archive.path, cancelled=cancelled) != expected:
+        if expected and (verify_source or sha256_file)(member.archive.path, cancelled=cancelled) != expected:
             raise ValueError("ASF SAFE ZIP checksum changed")
         member.archive.check()
     if pending:
@@ -72,10 +104,7 @@ def main(argv=None):
 
     def watch_parent():
         try:
-            # Raw OS reads avoid a daemon BufferedReader lock during Python
-            # shutdown. The parent keeps this pipe open for the entire job.
-            while os.read(sys.stdin.fileno(), 1):
-                pass
+            _wait_for_parent_pipe(finished)
         except OSError:
             pass
         if finished.is_set():
@@ -114,7 +143,7 @@ def main(argv=None):
             raise ValueError("Progress event must be a JSON object")
         now = time.monotonic()
         workflow = tracker.update(event) if tracker is not None else None
-        if now-last_write[0] >= 0.1 or event.get("stage") != "INVERTING":
+        if now-last_write[0] >= 0.1 or event.get("stage") not in ("INVERTING", "INITIAL_DEM", "roi_plan", "reference_tile", "resampling"):
             snapshot = {**event, **attempt_identity, "workflow": workflow, "updated_utc": utc_now()}
             if attempt_identity:
                 attempt_dir = directory / "attempts" / f"{attempt_identity['attempt']:04d}"
@@ -309,6 +338,42 @@ def main(argv=None):
             atomic_json(output / "job.json", result)
             atomic_json(directory / "result.json", result)
             return 0
+        if record.get("iw_scene"):
+            from .desktop_joint import run_joint
+            from .desktop_jobs import sha256_file
+            if (kind not in ("scene_ps", "scene_sbas") or record["kind"] != kind
+                    or sha256_file(directory / "request.json") != record["request_sha256"]
+                    or specification["project_id"] != record.get("project_id")):
+                raise ValueError("AOI scene request changed")
+            threading.Thread(target=watch_parent, name="desktop-parent-watch", daemon=True).start()
+            result = run_joint(directory, specification, progress, cancelled)
+            if cancelled():
+                raise InterruptedError("Cancelled before publication")
+            atomic_json(directory / "result.json", result)
+            return 0
+        if kind in ("initial_dem", "iw_ties"):
+            from .initial_dem import build_dem
+            from .desktop_multi_iw import run_ties
+            from .desktop_jobs import sha256_file
+            if sha256_file(directory / "request.json") != record["request_sha256"] or kind != record["kind"]:
+                raise ValueError("AOI request changed")
+            (directory / "output").mkdir(exist_ok=True)
+            threading.Thread(target=watch_parent, name="desktop-parent-watch", daemon=True).start()
+            if kind == "initial_dem":
+                progress({"stage": "INITIAL_DEM", "workflow_step": "build_dem"})
+                report = build_dem(specification, progress, cancelled)
+            else:
+                progress({"stage": "IW_TIES", "workflow_step": "scene"})
+                report = run_ties(directory, specification, progress, cancelled)
+            if cancelled():
+                raise InterruptedError("Cancelled before publication")
+            progress({"stage": "WORKFLOW_STEP", "workflow_step": "publish"})
+            result = {"schema_version": "insar-native-job-result/1", "state": "COMPLETED",
+                      "kind": kind, "scientific_readiness": "NOT_VALIDATED",
+                      "scientific_acceptance": False, "products": [], "report": report}
+            atomic_json(directory / "output" / "job.json", result)
+            atomic_json(directory / "result.json", result)
+            return 0
         if kind == "ps_dem":
             from .desktop_dem import run_dem
             # Load numerical extensions before the Windows stdin watchdog.
@@ -383,6 +448,13 @@ def main(argv=None):
         if cancelled():
             raise InterruptedError("Processing cancelled before launch")
         print("Native processing started", flush=True)
+        if record.get("initial_dem_sha256"):
+            from isce2_s1.runtime import sha256_file as digest
+            preflight = directory / "preflight.json"
+            if (digest(preflight, cancelled=cancelled) != record["preflight_sha256"]
+                    or read_json(preflight, limit=32*1024**2).get("initial_dem_sha256") != record["initial_dem_sha256"]
+                    or digest(specification["dem"], cancelled=cancelled) != record["initial_dem_sha256"]):
+                raise ValueError("Initial DEM changed after AOI admission")
         options = _archive_options(directory, record, specification, cancelled)
         checkpoint = None
         if "coreg_source" in specification:

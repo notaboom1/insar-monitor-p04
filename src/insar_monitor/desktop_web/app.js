@@ -529,16 +529,71 @@ $('preflight').onclick=async()=>{try{const specification=normalizePointIds($('us
 $('job-form').onsubmit=async event=>{event.preventDefault();$('submit').disabled=true;message('');try{if(window.sarvexFlushProjectSave&&!await window.sarvexFlushProjectSave())throw new Error('Чернетку проекту не збережено. Перевірте повідомлення перед запуском.');const projectRevision=window.sarvexGetProjectRevision?.();let specification=normalizePointIds($('use-json').checked?JSON.parse($('specification').value):buildSpec());let decisionRecord=window.sarvexCollectDecisionProvenance?.(specification);const plan=await preflightSpecification(specification);if(!plan.ready){const error=new Error('Передзапускова перевірка заблокувала задачу: '+plan.blocking_issues.map(x=>x.code).join(', '));error.preflight=plan;throw error;};specification=plan.normalized_specification;const protocolId=$('validation-protocol-id').value.trim(),policyText=$('validation-policy-input').value.trim(),planText=$('validation-plan-input').value.trim(),bindRequested=$('preregister-validation').checked;if(bindRequested){if(!protocolId||!policyText||!planText)throw new Error('Для preregistration заповніть Protocol ID, policy та observation plan.');if(specification.validation_protocol)throw new Error('Цей JSON уже має validation protocol; повторне прив’язування заборонене.');const bound=await api('/api/validation-protocol/bind',{specification,protocol_id:protocolId,policy:JSON.parse(policyText),plan:JSON.parse(planText)});specification=bound.normalized_specification;$('specification').value=JSON.stringify(specification,null,2);$('use-json').checked=true;$('preregister-validation').checked=false;decisionRecord={schema_version:'sarvex-parameter-decisions/2',policy_version:GUIDANCE_POLICY_VERSION,mode:'advanced',entries:[{parameter:'job_specification',selected_value:null,source:'advanced_json',basis_code:'PREREGISTERED_JSON_SPEC'}]};$('preflight-summary').textContent=JSON.stringify({ready:true,validation_protocol:bound.validation_protocol,inventory:plan.inventory,resource_estimate:plan.resource_estimate},null,2);}const created=await api('/api/jobs',{specification,label:$('label').value,project_id:window.sarvexActiveProjectId||undefined,project_revision:projectRevision,decision_provenance:decisionRecord});message(specification.validation_protocol?'Candidate із preregistered protocol додано до локальної черги.':'Exploratory candidate додано до черги; для numerical comparison його потрібно запустити з protocol, прив’язаним наперед.');await refresh();return created;}catch(e){message(e.message,true);if(event.sarvexThrow)throw e;}finally{$('submit').disabled=state.queueFailed;}};
 $('inspect').onclick=async()=>{try{const input=$('input').value.trim(),format=$('format').value,data=await api('/api/inspect',{input,input_format:format});$('input-summary').textContent=`${data.dates.length} епох · ${data.shape[0]} інтерферограм · ${data.shape[1]} × ${data.shape[2]} пікселів · ${data.time_basis}`;const previous=$('ref-epoch').value,placeholder=element('option','Оберіть епоху');placeholder.value='';placeholder.disabled=true;placeholder.selected=true;$('ref-epoch').replaceChildren(placeholder,...data.dates.map(date=>{const option=element('option',date);option.value=date;return option;}));$('ref-epoch').value=data.dates.includes(previous)?previous:'';state.guidanceInputSignature=JSON.stringify({input,format});state.guidanceApplied={};state.decisionTouched.clear();renderSbasGuidance(data.guidance);message('Заголовок прочитано. Перегляньте джерела підказок і оберіть параметри явно.');window.sarvexProjectConfigurationChanged?.();}catch(e){message(e.message,true);}};
 $('inspect-ps').onclick=async()=>{try{const input=$('input').value.trim(),data=await api('/api/inspect',{input,kind:'ps'});state.psGuidanceSignature=JSON.stringify({input,kind:'ps'});state.psGuidanceApplied={};state.decisionTouched.clear();renderPsGuidance(data.guidance);message('Заголовки PS прочитано без сканування фазових значень. Перегляньте ресурсну рекомендацію та виберіть reference ID незалежно.');window.sarvexProjectConfigurationChanged?.();}catch(e){message(e.message,true);}};
-let directoryHistory=[];
-async function browse(callback,{directory=false}={}){state.browserSelect=callback;directoryHistory=[];$('select-directory').hidden=!directory;$('file-dialog').showModal();await openDirectory(state.directory,{initial:true});}
+let directoryHistory=[], browserProjectMode=false, directoryRequest=0, directoryEdit=0, selectingProject=false;
+async function browse(callback,{directory=false,project=false}={}){
+ state.browserSelect=callback;directoryHistory=[];browserProjectMode=project;selectingProject=false;
+ $('select-directory').hidden=!directory;
+ $('select-directory').textContent=project?'Відкрити проєкт з цієї теки':'Вибрати цю теку';
+ $('file-browser-title').textContent=project?'Відкрити проєкт SARVEX':'Вибрати локальні дані';
+ $('file-browser-hint').hidden=!project;
+ $('file-browser-hint').textContent=project?'Виберіть теку, у якій є sarvex-project.json. Можна вставити шлях у поле вище.':'';
+ $('file-browser-status').hidden=true;
+ $('directory').value=state.directory||'';
+ $('file-dialog').showModal();
+ try { await openDirectory(state.directory,{initial:true}); }
+ catch(error){ if(project)await openDirectory('',{initial:true});else throw error; }
+}
 window.sarvexBrowseDirectory=callback=>browse(callback,{directory:true});
+window.sarvexBrowseProject=callback=>browse(callback,{directory:true,project:true});
 window.sarvexBrowseFile=callback=>browse(callback);
-async function openDirectory(directory,{initial=false,back=false}={}){const data=await api('/api/files?directory='+encodeURIComponent(directory));if(back)directoryHistory.pop();else if(!initial&&state.directory&&state.directory!==data.directory)directoryHistory.push(state.directory);state.directory=data.directory;$('directory').value=data.directory;$('parent-directory').disabled=!directoryHistory.length;$('parent-directory').onclick=()=>{if(directoryHistory.length)openDirectory(directoryHistory[directoryHistory.length-1],{back:true}).catch(e=>message(e.message,true));};const list=$('file-list');list.replaceChildren();for(const item of data.entries){const row=element('div',undefined,'file');const choose=()=>{state.browserSelect(item.path);$('file-dialog').close();};row.append(button((item.directory?'▸  ':'·  ')+item.name,item.directory?()=>openDirectory(item.path):choose));if(item.directory&&!$('select-directory').hidden)row.append(button('Вибрати',choose));else if(!item.directory)row.append(element('span',format(item.bytes/1024/1024,1)+' MB','hint'));list.append(row);}if(data.drives.length){$('drives').hidden=false;$('drives').replaceChildren(...data.drives.map(d=>{const e=element('option',d);e.value=d;return e;}));}}
+async function selectProjectFolder(path){
+ if(selectingProject)return;
+ path=path.trim().replace(/^"(.*)"$/, '$1');
+ const status=$('file-browser-status');
+ if(!path){status.hidden=false;status.textContent='Вкажіть шлях до теки проєкту.';return;}
+ selectingProject=true;status.hidden=false;status.textContent='Відкриваємо проєкт…';
+ ++directoryRequest;
+ $('select-directory').disabled=true;
+ try{
+  await state.browserSelect(path);
+  $('file-dialog').close();
+ }catch(error){
+  status.textContent=/not a SARVEX project|not a directory|No such file|cannot find|inaccessible/i.test(error.message)
+   ?'У вибраній теці немає sarvex-project.json або шлях недоступний. Виберіть теку проєкту.'
+   :'Не вдалося відкрити проєкт: '+error.message;
+ }finally{selectingProject=false;$('select-directory').disabled=false;}
+}
+async function openDirectory(directory,{initial=false,back=false}={}){
+ const request=++directoryRequest, edit=directoryEdit;
+ const data=await api('/api/files?directory='+encodeURIComponent(directory||'')+(browserProjectMode?'&projects_only=true':''));
+ if(request!==directoryRequest)return;
+ if(back)directoryHistory.pop();else if(!initial&&state.directory&&state.directory!==data.directory)directoryHistory.push(state.directory);
+ state.directory=data.directory;if(edit===directoryEdit)$('directory').value=data.directory;$('parent-directory').disabled=!directoryHistory.length;
+ $('parent-directory').onclick=()=>{if(directoryHistory.length)openDirectory(directoryHistory[directoryHistory.length-1],{back:true}).catch(e=>message(e.message,true));};
+ const list=$('file-list');list.replaceChildren();
+ for(const item of data.entries){
+  const row=element('div',undefined,'file');
+  if(browserProjectMode){
+   const navigate=()=>openDirectory(item.path).catch(e=>message(e.message,true));
+   const choose=()=>selectProjectFolder(item.path);
+   row.append(button((item.directory?'▸  ':'·  ')+item.name,item.directory?navigate:choose));
+   if(item.is_project)row.append(button('Відкрити проєкт',choose));
+  }else{
+   const choose=()=>{state.browserSelect(item.path);$('file-dialog').close();};
+   row.append(button((item.directory?'▸  ':'·  ')+item.name,item.directory?()=>openDirectory(item.path):choose));
+   if(item.directory&&!$('select-directory').hidden)row.append(button('Вибрати',choose));
+   else if(!item.directory)row.append(element('span',format(item.bytes/1024/1024,1)+' MB','hint'));
+  }
+  list.append(row);
+ }
+ if(data.drives.length){$('drives').hidden=false;$('drives').replaceChildren(...data.drives.map(d=>{const e=element('option',d);e.value=d;return e;}));}
+}
 $('choose-input').onclick=()=>browse(path=>{$('input').value=path;}).catch(e=>message(e.message,true));
 $('choose-dem').onclick=()=>browse(path=>{$('dem').value=path;}).catch(e=>message(e.message,true));
 $('add-correction').onclick=()=>browse(path=>{$('corrections').value+=($('corrections').value?'\n':'')+path;}).catch(e=>message(e.message,true));
+$('directory').oninput=()=>{directoryEdit++;};
 $('open-directory').onclick=()=>openDirectory($('directory').value).catch(e=>message(e.message,true));$('directory').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('open-directory').click();}};
-$('select-directory').onclick=()=>{state.browserSelect(state.directory);$('file-dialog').close();};$('close-dialog').onclick=()=>$('file-dialog').close();$('drives').onchange=()=>openDirectory($('drives').value).catch(e=>message(e.message,true));
+$('select-directory').onclick=()=>{if(browserProjectMode){selectProjectFolder($('directory').value);return;}state.browserSelect(state.directory);$('file-dialog').close();};$('close-dialog').onclick=()=>$('file-dialog').close();$('drives').onchange=()=>openDirectory($('drives').value).catch(e=>message(e.message,true));
  function renderAcquisitions(){$('acquisitions').replaceChildren();state.acquisitions.forEach((item,index)=>{const row=element('div',undefined,'acquisition');row.append(element('p',item.safe),element('p',item.orbit?'Орбіта: '+item.orbit:'Орбіта з SAFE або окремий EOF'));const actions=element('div',undefined,'acquisition-actions');actions.append(button('Вибрати EOF',()=>browse(path=>{item.orbit=path;invalidateSafeGuidance();renderAcquisitions();})),button('Прибрати',()=>{state.acquisitions.splice(index,1);invalidateSafeGuidance();renderAcquisitions();}));row.append(actions);$('acquisitions').append(row);});}
 function invalidateSafeGuidance(){if(!state.safeGuidance)return;state.safeGuidance=null;state.safeGuidanceApplied={};state.safeGuidanceSignature=null;renderSafeGuidance(null);}
 window.sarvexGetAcquisitions=()=>state.acquisitions.map(item=>({safe:item.safe,orbit:item.orbit||''}));

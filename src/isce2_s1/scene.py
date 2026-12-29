@@ -110,12 +110,16 @@ def _prepare_stack_sources(acquisitions, swaths, config, cancelled):
     return per_swath, by_swath, dates, inputs
 
 
-def _layer(swath, burst_index, products, root, pair, reference_id, extra):
+def _layer(swath, burst_index, products, root, pair, reference_id, extra, crop_window=None):
     by_index = {burst.index: burst for burst in swath.bursts}
     if burst_index not in by_index:
         raise ProcessingError("SCENE_BURST_IDENTITY", "A child product identifies an unknown reference burst")
     paths = {key: str(Path(root) / path) for key, path in products["paths"].items()}
-    return RadarLayer(f"{swath.swath}:burst:{burst_index:04d}", by_index[burst_index], swath.orbit,
+    burst=by_index[burst_index]
+    if crop_window is not None:
+        from .crop import cropped_burst
+        burst=cropped_burst(burst,crop_window)
+    return RadarLayer(f"{swath.swath}:burst:{burst_index:04d}", burst, swath.orbit,
                       tuple(products["looks"]), paths, tuple(pair), reference_id,
                       {"swath": swath.swath, "reference_burst": burst_index,
                        "annotation": (swath.annotation.source() if isinstance(swath.annotation, ArchiveMember)
@@ -513,8 +517,19 @@ def process_scene_pair(reference_safe, secondary_safe, dem, output_directory, *,
 def process_scene_stack(acquisitions, dem, output_directory, *, grid, swaths=("IW1", "IW2", "IW3"),
                         reference_date=None, pairs=None, connections=2, config=None, mosaic_config=None,
                         atmospheric_files=None, export_mintpy=False, export_ps_candidates=False, qualification_policy=None,
-                        qualification_evidence=None, progress=None, cancelled=None):
+                        qualification_evidence=None, progress=None, cancelled=None, selected_by_swath=None,
+                        prepared_by_swath=None, pixel_roi=None):
     """Create a common-grid scene stack with joint epoch-by-layer phase ties."""
+    if prepared_by_swath is not None and (
+            selected_by_swath is None or set(prepared_by_swath) != set(swaths)):
+        raise ProcessingError("COREG_SOURCE_MISMATCH", "One verified preparation per selected IW required")
+    if selected_by_swath is not None:
+        if (not isinstance(selected_by_swath, dict) or set(selected_by_swath) != set(swaths)
+                or getattr(config, "selected_bursts", None) is not None
+                or any(not isinstance(v, (list, tuple)) or not v
+                       or any(type(i) is not int or i < 0 for i in v) or sorted(set(v)) != list(v)
+                       for v in selected_by_swath.values())):
+            raise ProcessingError("BURST_SELECTION", "Select one ordered burst list per subswath")
     config, mosaic_config, swaths, terrain, dem_path = _options(config, mosaic_config, grid, swaths, dem, export_mintpy)
     deadline = Deadline(cancelled, config.timeout_seconds)
     per_swath, by_swath, dates, inputs = _prepare_stack_sources(acquisitions, swaths, config, deadline)
@@ -539,7 +554,13 @@ def process_scene_stack(acquisitions, dem, output_directory, *, grid, swaths=("I
     record = _start_record("ISCE2_S1_GEOGRAPHIC_SCENE_STACK", root, config, mosaic_config, grid, swaths, terrain, qualification)
     esd_pairs_by_swath = {}
     parent_esd_prior = None
-    if config.coregistration == "esd":
+    if config.coregistration == "esd" and prepared_by_swath is not None:
+        record["config"]["esd_prior"] = None
+        record["esd_prior_by_swath"] = {
+            name: {"scope": "prepared_swath", "sha256": esd_prior_sha256(prepared_by_swath[name]["esd_prior"]),
+                   "job_id": prepared_by_swath[name]["link"]["job_id"]}
+            for name in swaths}
+    if config.coregistration == "esd" and prepared_by_swath is None:
         parent_esd_prior, esd_pairs_by_swath, all_esd_pairs = _scene_esd_prior_scopes(
             by_swath, swaths, reference_date, config.esd_prior)
         record["esd_prior_parent"] = {"scope": "complete_scene_stack_by_swath",
@@ -558,18 +579,34 @@ def process_scene_stack(acquisitions, dem, output_directory, *, grid, swaths=("I
         if dem_path is not None:
             _merge_inputs(record, input_fingerprints([dem_path], cancelled=deadline))
         all_layers = {tuple(edge): [] for edge in edges}
-        for name in swaths:
+        for swath_index,name in enumerate(swaths):
             check_cancelled(deadline)
+            if progress: progress(dict(stage="SCENE_PHASE",workflow_step="scene_prepare",
+                completed_items=swath_index,total_items=len(swaths),swath=name))
             directory = root / "subswaths" / name
             child_config = replace(config, swath=name, unwrap=False, filter_alpha=None)
+            if selected_by_swath is not None:
+                child_config = replace(child_config, selected_bursts=tuple(selected_by_swath[name]))
             if parent_esd_prior is not None:
                 child_config = replace(child_config,
                     esd_prior=subset_esd_prior(parent_esd_prior, esd_pairs_by_swath[name],
                                                parent_pairs=all_esd_pairs))
-            result = process_stack(per_swath[name], terrain, directory, reference_date=reference_date,
+            reuse = {}
+            if prepared_by_swath is not None:
+                # The checkpoint importer independently revalidates each IW's UTC
+                # scope, geometry settings, DEM, orbits and artifact fingerprints.
+                prepared = prepared_by_swath[name]
+                child_config = replace(child_config, selected_bursts=list(selected_by_swath[name]),
+                                       esd_prior=prepared["esd_prior"])
+                reuse = dict(coreg_checkpoint=prepared["path"], coreg_source=prepared["link"],
+                             qualification_policy=qualification_policy)
+                record.setdefault("prepared_swaths", {})[name] = prepared["link"]
+            result = process_stack(per_swath[name], dem if reuse else terrain, directory,
+                reference_date=reference_date, **reuse,
                 pairs=edges, connections=connections, config=child_config,
                 atmospheric_files=atmospheric_files, export_mintpy=False,
                 export_ps_candidates=export_ps_candidates,
+                pixel_roi=pixel_roi if prepared_by_swath is None else prepared_by_swath[name].get('pixel_roi'),
                 progress=_tagged_progress(progress, swath=name), cancelled=deadline)
             if result["status"] != "COMPLETED" or result["dates"] != dates or result["pairs"] != [list(e) for e in edges]:
                 raise ProcessingError("SCENE_CHILD_RESULT", "A subswath did not return the requested completed common-reference network")
@@ -588,7 +625,8 @@ def process_scene_stack(acquisitions, dem, output_directory, *, grid, swaths=("I
                     all_layers[pair].append(_layer(references[name], int(burst_index), layer_products, directory,
                         pair, reference_id, {"stack_manifest": str(directory / "manifest.json"),
                             "atmosphere": result.get("atmosphere"), "terrain_visibility": result.get("terrain_visibility"),
-                            "terrain_visibility_applied": config.terrain_visibility}))
+                            "terrain_visibility_applied": config.terrain_visibility},
+                            crop_window=result.get("roi_windows",{}).get(str(burst_index),{}).get("storage_window")))
             write_json(root / "manifest.json", record)
         if parent_esd_prior is not None:
             evidence_path = parent_esd_prior["source"].get("evidence_path")
@@ -599,25 +637,39 @@ def process_scene_stack(acquisitions, dem, output_directory, *, grid, swaths=("I
                 if evidence is None:
                     raise ProcessingError("ESD_PRIOR_EVIDENCE_MISSING",
                         "Full parent ESD prior evidence was not included in the scene input inventory")
-                record["esd_prior_parent"]["evidence"] = {key: evidence[key]
-                    for key in ("path", "bytes", "sha256")}
-        measurements = [measure_overlaps(all_layers[tuple(edge)], terrain, grid, mosaic_config,
-                        cancelled=deadline, progress=_tagged_progress(progress, pair=list(edge))) for edge in edges]
+                record["esd_prior_parent"]["evidence"] = {"path": evidence["path"], "bytes": evidence["size"], "sha256": evidence["sha256"]}
+        measurements = []
+        for edge_index,edge in enumerate(edges):
+            if progress: progress(dict(stage="SCENE_PHASE",workflow_step="scene_ties",
+                completed_items=edge_index,total_items=len(edges),pair=list(edge)))
+            measurements.append(measure_overlaps(all_layers[tuple(edge)], terrain, grid, mosaic_config,
+                cancelled=deadline, progress=_tagged_progress(progress, pair=list(edge))))
         record["overlap_measurements"] = measurements
         write_json(root / "manifest.json", record)
+        if selected_by_swath is not None:
+            expected = {f"{name}:burst:{b:04d}" for name in swaths for b in selected_by_swath[name]}
+            for measurement in measurements:
+                sampled = {layer for layer, count in measurement["coverage_pixels"].items() if count > 0}
+                if sampled != expected:
+                    raise ProcessingError("MOSAIC_LAYER_SUPPORT", "Selected layers lack support on a common edge")
         calibration = solve_stack_phase_offsets(measurements, dates, mosaic_config, cancelled=deadline)
         record["phase_calibration"] = calibration
         write_json(root / "manifest.json", record)
         mosaics = []
-        for edge, measurement in zip(edges, measurements):
+        for edge_index,(edge, measurement) in enumerate(zip(edges, measurements)):
+            if progress: progress(dict(stage="SCENE_PHASE",workflow_step="scene_mosaic",
+                completed_items=edge_index,total_items=len(edges),pair=list(edge)))
             name = "_".join(edge)
             combined = mosaic_pair(all_layers[tuple(edge)], terrain, grid, root / "pairs" / name,
                 config=mosaic_config, calibration=calibration["pair_calibrations"][name], measurement=measurement,
-                cancelled=deadline, progress=_tagged_progress(progress, pair=list(edge)))
+                cancelled=deadline, progress=_tagged_progress(progress, pair=list(edge)),
+                report_iw=prepared_by_swath is not None)
             combined = _finish_mosaic(combined, config, cancelled=deadline)
             record["mosaics"][name] = combined
             mosaics.append(combined)
             write_json(root / "manifest.json", record)
+        if progress: progress(dict(stage="SCENE_PHASE",workflow_step="scene_export",
+            completed_items=0,total_items=2))
         from .temporal import build_closure_products
         record["temporal_closure"] = build_closure_products(root / "temporal_closure", dates, edges,
             [m["paths"] for m in mosaics], tile_rows=config.tile_rows, cancelled=deadline)
@@ -626,6 +678,8 @@ def process_scene_stack(acquisitions, dem, output_directory, *, grid, swaths=("I
         if export_mintpy:
             record["exports"] = _export_scene(root, mosaics, dates, edges, references[swaths[0]],
                 reference_date, grid, acquisition_instants_utc=acquisition_instants, cancelled=deadline)
+        if progress: progress(dict(stage="SCENE_PHASE",workflow_step="scene_export",
+            completed_items=1,total_items=2))
         record.update(status="COMPLETED", elapsed_seconds=time.monotonic() - started,
                       artifacts=_artifacts(root, cancelled=deadline))
         from .acceptance import finalize_qualification

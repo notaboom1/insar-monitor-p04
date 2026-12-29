@@ -46,17 +46,17 @@ def carrier_phase(burst: Burst, speed: float, rows, columns):
         return np.pi * kt * np.square(eta - eta_ref)
 
 
-def deramp(data, burst: Burst, speed: float, *, row_offset: int = 0):
+def deramp(data, burst: Burst, speed: float, *, row_offset: int = 0, column_offset: int = 0):
     data = np.asarray(data)
-    if data.ndim != 2 or data.shape[1] != burst.samples:
-        raise ProcessingError("SLC_SHAPE", "SLC tile must span the complete range width")
+    if data.ndim != 2 or not 0 <= column_offset <= column_offset+data.shape[1] <= burst.samples:
+        raise ProcessingError("SLC_SHAPE", "SLC tile must lie within the original range width")
     rows = np.arange(data.shape[0], dtype=float)[:, None] + row_offset
-    cols = np.arange(data.shape[1], dtype=float)[None, :]
+    cols = np.arange(data.shape[1], dtype=float)[None, :] + column_offset
     return (data * np.exp(-1j * carrier_phase(burst, speed, rows, cols))).astype(np.complex64)
 
 
 def resample_tops(data, burst: Burst, speed: float, rows, columns, *,
-                  valid_mask=None, row_offset: int = 0, half_width: int = 4,
+                  valid_mask=None, row_offset: int = 0, column_offset: int = 0, half_width: int = 4,
                   backend: str = "auto", resampling_kernel: str = 'lanczos',
                   memory_limit_mb: int = 256, cancelled=None):
     """Deramp, Doppler-aware sinc resample, then restore the secondary carrier.
@@ -71,19 +71,19 @@ def resample_tops(data, burst: Burst, speed: float, rows, columns, *,
 
     check_cancelled(cancelled)
     rows, columns = np.broadcast_arrays(np.asarray(rows, float), np.asarray(columns, float))
-    baseband = deramp(data, burst, speed, row_offset=row_offset)
+    baseband = deramp(data, burst, speed, row_offset=row_offset, column_offset=column_offset)
     ranges = burst.starting_range + columns * burst.range_pixel_spacing
     doppler = 2 * np.pi * burst.doppler(ranges) * burst.azimuth_interval
     if resampling_kernel=='isce2_table':
         if half_width!=4:
             raise ProcessingError('INVALID_SINC_WIDTH','The ISCE2 table uses eight taps')
         from .isce2_compat import resample_complex_isce2
-        interpolated,valid=resample_complex_isce2(baseband,rows-row_offset,columns,
+        interpolated,valid=resample_complex_isce2(baseband,rows-row_offset,columns-column_offset,
             valid=valid_mask,doppler=doppler,memory_limit_mb=memory_limit_mb,
             cancelled=cancelled)
     elif resampling_kernel=='lanczos':
         interpolated, valid = resample_complex(
-            baseband, rows - row_offset, columns, valid_mask=valid_mask,
+            baseband, rows - row_offset, columns - column_offset, valid_mask=valid_mask,
             half_width=half_width, backend=backend, doppler=doppler)
     else:
         raise ProcessingError('RESAMPLING_KERNEL','Unknown TOPS resampling kernel')

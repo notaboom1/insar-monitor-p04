@@ -557,7 +557,7 @@ def solve_stack_phase_offsets(measurements, dates, config=None, *, cancelled=Non
 
 
 def mosaic_pair(layers, dem, grid, output_directory, *, config=None, calibration=None,
-                measurement=None, cancelled=None, progress=None):
+                measurement=None, cancelled=None, progress=None, report_iw=False):
     """Create one common-grid wrapped scene; never merge unwrapped phase arrays."""
     config = MosaicConfig() if config is None else config
     config.validate(grid)
@@ -618,6 +618,15 @@ def mosaic_pair(layers, dem, grid, output_directory, *, config=None, calibration
         scene_time_bounds = (min(layer.burst.sensing_start for layer in layers),
                              max(layer.burst.sensing_stop for layer in layers))
         total_valid = 0
+        if report_iw:
+            # Diagnostic counters only. Multiple bursts in the same IW share
+            # one bit, so an intra-IW overlap cannot count as a second swath.
+            iw_bits = {"IW1": 1, "IW2": 2, "IW3": 4}
+            layer_iw = {layer.layer_id: layer.layer_id.split(":", 1)[0] for layer in layers}
+            if not set(layer_iw.values()) <= set(iw_bits):
+                raise ProcessingError("MOSAIC_LAYER_SUPPORT", "Expected Sentinel-1 IW layer identifiers")
+            contributions = {iw: 0 for iw in sorted(set(layer_iw.values()))}
+            overlap_cells = 0
         with _open_layers(layers) as opened:
             for start in range(0, grid.height, tile):
                 check_cancelled(deadline)
@@ -632,6 +641,8 @@ def mosaic_pair(layers, dem, grid, output_directory, *, config=None, calibration
                 phasors = np.zeros(shape, np.complex128)
                 weights, coherence, baseline = (np.zeros(shape) for _ in range(3))
                 count = np.zeros(shape, np.uint16)
+                if report_iw:
+                    contributors = np.zeros(shape, np.uint8)
                 component = np.zeros(shape, np.uint32)
                 disagreement = np.zeros(shape, bool)
                 excluded = {key: np.zeros(shape, bool) for key in exclusion_names}
@@ -668,6 +679,8 @@ def mosaic_pair(layers, dem, grid, output_directory, *, config=None, calibration
                             extras[key] += weight * np.where(present, sample[key], 0.)
                             extra_weights[key] += weight * present
                     count += good
+                    if report_iw:
+                        contributors[good] |= iw_bits[layer_iw[layer.layer_id]]
                 denominator = np.maximum(weights, 1e-30)
                 resultant = np.abs(phasors) / denominator
                 valid = (weights > 0) & ~disagreement & ~enforced & (resultant >= config.minimum_blend_resultant)
@@ -690,9 +703,19 @@ def mosaic_pair(layers, dem, grid, output_directory, *, config=None, calibration
                     output["visibilityReason"][sl] = reason
                 for key, values in extras.items():
                     output[key][sl] = np.where(valid & (extra_weights[key] > 0), values / np.maximum(extra_weights[key], 1e-30), np.nan)
+                if report_iw:
+                    contributors[~valid] = 0
+                    for iw in contributions:
+                        contributions[iw] += int(np.count_nonzero(contributors & iw_bits[iw]))
+                    overlap_cells += int(np.count_nonzero((contributors == 3) | (contributors >= 5)))
                 total_valid += int(np.count_nonzero(valid))
                 if progress:
                     progress({"stage": "mosaic_blend", "completed_rows": stop, "total_rows": grid.height})
+        if report_iw:
+            record["iw_support"] = {"by_swath": contributions, "overlap_cells": overlap_cells,
+                                    "valid_cells": total_valid, "gap_cells": grid.width * grid.height - total_valid}
+            if not all(contributions.values()):
+                raise ProcessingError("MOSAIC_LAYER_SUPPORT", "A requested IW has no accepted wrapped pixels")
         if not total_valid:
             raise ProcessingError("MOSAIC_EMPTY", "No valid common-grid output remains after support and seam checks")
         assert_inputs_unchanged(record["inputs"])

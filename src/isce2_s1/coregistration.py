@@ -124,13 +124,15 @@ def sample_burst(swath, burst, rows, columns, *, half_width=4, backend='auto', m
         return np.zeros(rows.shape, np.complex64), np.zeros(rows.shape, bool)
     start = max(0, int(np.floor(rows[in_bounds].min()))-half_width-1)
     stop = min(burst.lines, int(np.ceil(rows[in_bounds].max()))+half_width+2)
-    if (stop-start)*burst.samples > max_source_pixels:
+    left = max(0, int(np.floor(columns[in_bounds].min()))-half_width-1)
+    right = min(burst.samples, int(np.ceil(columns[in_bounds].max()))+half_width+2)
+    if (stop-start)*(right-left) > max_source_pixels:
         raise ProcessingError('SOURCE_TILE_RESOURCE_LIMIT', 'Mapped secondary tile exceeds the memory budget; reduce tile_rows')
-    data, valid = read_burst(burst, start, stop)
+    data, valid = read_burst(burst, start, stop, col_start=left, col_stop=right)
     _, velocity = swath.orbit.interpolate(burst.sensing_mid)
     values, mask = resample_tops(data, burst, float(np.linalg.norm(velocity)),
         np.where(in_bounds, rows, np.nan), np.where(in_bounds, columns, np.nan),
-        valid_mask=valid, row_offset=start, half_width=half_width, backend=backend,
+        valid_mask=valid, row_offset=start, column_offset=left, half_width=half_width, backend=backend,
         resampling_kernel=resampling_kernel,memory_limit_mb=memory_limit_mb,cancelled=cancelled)
     return values, mask & in_bounds
 

@@ -104,7 +104,10 @@ def test_method_project_data_and_technical_toggle(tmp_path):
             assert abs(method_box["height"] - input_box["height"]) < 2
             assert method_box["width"] <= 260 and input_box["width"] <= 260
             assert method_box["height"] <= 70 and input_box["height"] <= 70
-            pw.expect(dialog.locator('[data-input-type="BURST"]')).to_be_visible()
+            tabs = dialog.locator(".processing-inventory-tabs")
+            bursts = tabs.get_by_role("button", name="Бурсти", exact=False)
+            safe = tabs.get_by_role("button", name="SAFE", exact=False)
+            pw.expect(bursts).to_be_visible()
             other = dialog.locator('[data-territory-id="other-area"]')
             other.hover()
             pw.expect(dialog.locator(".processing-territory-preview")).to_contain_text("other-burst")
@@ -113,13 +116,15 @@ def test_method_project_data_and_technical_toggle(tmp_path):
             pw.expect(other).to_have_attribute("aria-pressed", "true")
             dialog.locator('[data-territory-id="BURST-area"]').click()
             pw.expect(dialog.locator('[data-territory-id="BURST-area"]')).to_have_attribute("aria-pressed", "true")
-            dialog.locator('[data-group-key="DESC"]').click()
-            pw.expect(dialog.locator('[data-group-key="DESC"]')).to_have_attribute("aria-pressed", "true")
+            direction = dialog.get_by_label("Напрямок і орбіта")
+            descending = direction.locator("option").filter(has_text="Низхідна").get_attribute("value")
+            ascending = direction.locator("option").filter(has_text="Висхідна").get_attribute("value")
+            direction.select_option(descending)
             dialog.locator(".processing-date-details").evaluate("el=>el.open=true")
             pw.expect(dialog.locator(".processing-input-name").filter(has_text="descending-burst")).to_be_visible()
-            dialog.locator('[data-group-key="BURST"]').click()
-            dialog.locator('[data-input-type="SAFE"]').click()
-            pw.expect(dialog.locator('[data-group-key="SAFE"]')).to_have_attribute("aria-pressed", "true")
+            direction.select_option(ascending)
+            safe.click()
+            pw.expect(safe).to_have_attribute("aria-pressed", "true")
             page.wait_for_function("window.sarvexGetAcquisitions().length === 4")
             assert page.locator("#kind").input_value() == "safe_ps"
             assert not page.get_by_text("Джерело даних і JSON").is_visible()

@@ -15,7 +15,7 @@ import time
 import numpy as np
 
 from . import __version__
-from .coregistration import Mapping, mapping_geometry, validate_pair
+from .coregistration import Mapping, mapping_geometry, match_bursts, validate_pair
 from .errors import ProcessingError
 from .geometry import RegularDEM, ecef_to_llh, rdr2geo
 from .models import UPSTREAM_COMMIT
@@ -62,12 +62,14 @@ def _network(dates, pairs, connections):
 
 
 @managed_memmaps
-def _write_reference(reference, bursts, dem, directory, config, cancelled):
+def _write_reference(reference, bursts, dem, directory, config, cancelled, windows=None, progress=None):
     records={}
-    for rb in bursts:
+    for burst_position,rb in enumerate(bursts):
         target=directory/f'burst_{rb.index:04d}'
         target.mkdir(parents=True)
-        shape=(rb.lines,rb.samples)
+        window = windows[rb.index]["storage_window"] if windows else [0,rb.lines,0,rb.samples]
+        y0,y1,x0,x1 = window
+        shape=(y1-y0,x1-x0)
         out={name:_mmap(target/(name+'.npy'),shape,dtype) for name,dtype in [
             ('slc','<c8'),('valid','|u1'),('geometric_phase','<f8'),('flattening_phase','<f8'),
             ('atmospheric_phase','<f8'),*[(key,'|u1') for key in VISIBILITY_KEYS],
@@ -76,40 +78,44 @@ def _write_reference(reference, bursts, dem, directory, config, cancelled):
         if config.retain_ecef:
             out['ecef']=_mmap(target/'ecef.npy',(*shape,3),'<f8',np.nan)
         tile=_tile_rows(config,rb.samples)
-        for start in range(0,rb.lines,tile):
+        for start in range(y0, y1, tile):
             check_cancelled(cancelled)
-            stop=min(rb.lines,start+tile)
-            rows,cols=np.broadcast_arrays(np.arange(start,stop)[:,None],np.arange(rb.samples)[None,:])
+            stop=min(y1,start+tile)
+            dest=slice(start-y0,stop-y0)
+            if progress: progress({'stage':'reference_tile','burst':rb.index,
+                'burst_position':burst_position,'burst_total':len(bursts),
+                'completed_rows':start-y0,'total_rows':y1-y0})
+            rows,cols=np.broadcast_arrays(np.arange(start,stop)[:,None],np.arange(x0,x1)[None,:])
             times=rb.sensing_start+rows*rb.azimuth_interval
             ranges=rb.starting_range+cols*rb.range_pixel_spacing
             xyz,valid=rdr2geo(reference.orbit,times,ranges,dem,cancelled=cancelled)
-            signal,support=read_burst(rb,start,stop)
+            signal,support=read_burst(rb,start,stop,col_start=x0,col_stop=x1)
             valid &= support
             if config.terrain_visibility:
                 visibility=_visibility(reference.orbit,times,xyz,dem,config,cancelled)
-                out['shadowMask'][start:stop]=visibility.shadow
-                out['layoverMask'][start:stop]=visibility.layover
-                out['visibilityUnknown'][start:stop]=visibility.unknown
-                out['visibilityReason'][start:stop]=visibility.reason_codes
-                out['localIncidenceAngle'][start:stop]=visibility.local_incidence_angle
+                out['shadowMask'][dest]=visibility.shadow
+                out['layoverMask'][dest]=visibility.layover
+                out['visibilityUnknown'][dest]=visibility.unknown
+                out['visibilityReason'][dest]=visibility.reason_codes
+                out['localIncidenceAngle'][dest]=visibility.local_incidence_angle
                 valid &= visibility.usable
             else:
-                out['shadowMask'][start:stop]=0;out['layoverMask'][start:stop]=0
-                out['visibilityUnknown'][start:stop]=1;out['visibilityReason'][start:stop]=0
-                out['localIncidenceAngle'][start:stop]=np.nan
+                out['shadowMask'][dest]=0;out['layoverMask'][dest]=0
+                out['visibilityUnknown'][dest]=1;out['visibilityReason'][dest]=0
+                out['localIncidenceAngle'][dest]=np.nan
             # Identity reference geometry gives exactly zero relative baseline
             # and zero flatten phase, not a substituted secondary measurement.
             mapping=Mapping(rows,cols,xyz,times,ranges,times,ranges,rows,cols,valid,np.zeros(rows.shape))
             geo=mapping_geometry(reference,reference,mapping,cancelled=cancelled)
-            out['slc'][start:stop]=np.where(valid,signal,0)
-            out['valid'][start:stop]=valid
+            out['slc'][dest]=np.where(valid,signal,0)
+            out['valid'][dest]=valid
             if config.retain_ecef:
-                out['ecef'][start:stop]=np.where(valid[...,None],xyz,np.nan)
-            out['geometric_phase'][start:stop]=np.where(valid,0.,np.nan)
-            out['flattening_phase'][start:stop]=np.where(valid,0.,np.nan)
-            out['atmospheric_phase'][start:stop]=np.where(valid,0.,np.nan)
+                out['ecef'][dest]=np.where(valid[...,None],xyz,np.nan)
+            out['geometric_phase'][dest]=np.where(valid,0.,np.nan)
+            out['flattening_phase'][dest]=np.where(valid,0.,np.nan)
+            out['atmospheric_phase'][dest]=np.where(valid,0.,np.nan)
             for key in GEOMETRY_KEYS:
-                out[key][start:stop]=np.where(valid,geo[key],np.nan)
+                out[key][dest]=np.where(valid,geo[key],np.nan)
         close_memmaps(out)
         records[rb.index]=target
     return records
@@ -126,11 +132,12 @@ def _form_edge(a,b,geometry,output,config,*,cancelled=None,roi_window=None):
         raise ProcessingError('COMMON_GRID_MISMATCH','Coregistered epoch shapes disagree')
     membership=None
     if roi_window is not None:
-        y0,y1,x0,x1=roi_window['processing_window']
-        membership=load_mmap(Path(geometry['latitude']).parent/'roi_mask.npy')[y0:y1,x0:x1]
+        from .crop import storage_slices
+        ys,xs=storage_slices(roi_window)
+        membership=load_mmap(Path(geometry['latitude']).parent/'roi_mask.npy')[ys,xs]
         for group in (source_a,source_b,geom):
             for key in group:
-                group[key]=group[key][y0:y1,x0:x1]
+                group[key]=group[key][ys,xs]
         shape=membership.shape
     output.mkdir(parents=True)
     out={name:_mmap(output/(name+'.npy'),shape,dtype) for name,dtype in [
@@ -259,9 +266,10 @@ def _look_reference_geometry(source,config,*,diagnostic_sources=None,cancelled=N
     inputs={key:load_mmap(source/(key+'.npy')) for key in keys}
     ay,rx=config.looks
     if roi_window is not None:
-        y0,y1,x0,x1=roi_window['processing_window']
-        mask=mask[y0:y1,x0:x1]
-        inputs={k:v[y0:y1,x0:x1] for k,v in inputs.items()}
+        from .crop import storage_slices
+        ys,xs=storage_slices(roi_window)
+        mask=mask[ys,xs]
+        inputs={k:v[ys,xs] for k,v in inputs.items()}
     shape=(mask.shape[0]//ay,mask.shape[1]//rx)
     out={key:_mmap(target/(key+'.npy'),shape,'<f8' if key in {'latitude','longitude'} else '<f4') for key in keys}
     diagnostics={}
@@ -320,8 +328,6 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
     if pixel_roi is not None:
         from .pixel_roi import normalize_roi, prepare_window
         pixel_roi=normalize_roi(pixel_roi)
-        if export_ps_candidates:
-            raise ProcessingError('ROI_UNSUPPORTED','Candidate export does not support a clipped stack')
     if type(ps_only) is not bool:
         raise ProcessingError('CONFIG_INVALID','ps_only must be boolean')
     if ps_only and (export_mintpy or export_ps_candidates):
@@ -359,16 +365,18 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
     ref_item,reference=by_date[reference_date]
     esd_priors={}
     parent_esd_prior=None
-    if config.coregistration=='esd':
-        if config.esd_prior is None:
-            raise ProcessingError('ESD_PRIOR_MISSING','ESD stacks require a declared prior for every exact reference/secondary acquisition pair')
-        expected_pairs=[(reference.acquisition_id,swath.acquisition_id)
-                        for date,(_,swath) in by_date.items() if date!=reference_date]
+    expected_pairs=[(reference.acquisition_id,swath.acquisition_id)
+                    for date,(_,swath) in by_date.items() if date!=reference_date]
+    if config.coregistration=='esd' and config.esd_prior is not None:
         parent_esd_prior=validate_esd_prior_scope(config.esd_prior,expected_pairs)
         for date,(_,swath) in by_date.items():
             if date!=reference_date:
                 esd_priors[date]=prior_for_pair(config.esd_prior,reference.acquisition_id,swath.acquisition_id,
                                                 config.esd_maximum_shift)
+    elif config.coregistration=='esd' and config.esd_prior_mode!='auto':
+        raise ProcessingError('ESD_PRIOR_MISSING','ESD stacks require a declared prior or automatic prior mode')
+    elif config.coregistration=='esd' and coreg_source is not None:
+        raise ProcessingError('ESD_PRIOR_MISSING','Prepared coregistration requires its resolved prior')
     for date,(_,swath) in by_date.items():
         if date!=reference_date:
             validate_pair(reference,swath)
@@ -451,19 +459,56 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
                 if evidence is None:
                     raise ProcessingError('ESD_PRIOR_EVIDENCE_MISSING',
                         'Full parent ESD prior evidence was not included in the input inventory')
-                record['esd_prior_parent']['evidence']={key:evidence[key]
-                    for key in ('path','bytes','sha256')}
+                record['esd_prior_parent']['evidence']={'path':evidence['path'],'bytes':evidence['size'],'sha256':evidence['sha256']}
         # In PS-only mode retain the common-reference SLC/geometric inputs but
         # skip network IFGs, looked products, closure and unwrap work arrays.
-        pixels=sum(b.lines*b.samples for b in bursts)
-        looked=sum((b.lines//config.looks[0])*(b.samples//config.looks[1]) for b in bursts)
+        crop_plans={}
+        # Imported checkpoints retain their original storage contract.
+        if pixel_roi is not None and coreg_source is None:
+            from .crop import plan_window
+            for index,burst in enumerate(bursts):
+                emit({'stage':'roi_plan','burst':burst.index,'completed':index,'total':len(bursts)})
+                crop_plans[burst.index]=plan_window(reference,burst,terrain,pixel_roi,
+                    (1,1) if ps_only and not retain_coreg_geometry else config.looks,_tile_rows(config,burst.samples),
+                    cancelled=deadline,progress=lambda done,total,b=burst,i=index: emit({
+                        'stage':'roi_plan','burst':b.index,'burst_position':i,'burst_total':len(bursts),
+                        'completed_rows':done,'total_rows':total}))
+        if config.coregistration=='esd' and parent_esd_prior is None:
+            from .esd_auto_prior import make_prior
+            windows={i:p['storage_window'] for i,p in crop_plans.items()}
+            secondaries=[(date,sw) for date,(_,sw) in by_date.items() if date!=reference_date]
+            matches_by_date={date:match_bursts(reference,sw,terrain,selected=config.selected_bursts,
+                                               cancelled=deadline) for date,sw in secondaries}
+            generated=make_prior(reference,secondaries,matches_by_date,terrain,config,windows,
+                                 root/'esd-amplitude-evidence.json',roi=pixel_roi,cancelled=deadline,progress=emit)
+            parent_esd_prior=validate_esd_prior_scope(generated,expected_pairs)
+            config=replace(config,esd_prior=parent_esd_prior)
+            for date,sw in secondaries:
+                esd_priors[date]=prior_for_pair(parent_esd_prior,reference.acquisition_id,
+                                               sw.acquisition_id,config.esd_maximum_shift)
+            record['config']=asdict(config)
+            record['esd_priors']=esd_priors
+            record['esd_prior_parent']={'scope':'complete_reference_stack',
+                'sha256':esd_prior_sha256(parent_esd_prior),'pair_count':len(parent_esd_prior['pairs']),
+                'table':parent_esd_prior}
+            evidence=input_fingerprints([parent_esd_prior['source']['evidence_path']],cancelled=deadline)[0]
+            record['inputs'].append(evidence)
+            record['inputs'].sort(key=lambda item:item['path'])
+            record['esd_prior_parent']['evidence']={'path':evidence['path'],'bytes':evidence['size'],'sha256':evidence['sha256']}
+            write_json(root/'manifest.json',record)
+        def dimensions(b):
+            if b.index not in crop_plans: return b.lines,b.samples
+            y0,y1,x0,x1=crop_plans[b.index]['storage_window']
+            return y1-y0,x1-x0
+        pixels=sum(dimensions(b)[0]*dimensions(b)[1] for b in bursts)
+        looked=sum((dimensions(b)[0]//config.looks[0])*(dimensions(b)[1]//config.looks[1]) for b in bursts)
         product_bytes=_product_disk_bytes(config)
         if ps_only:
             needed=pixels*(110+(80 if retain_coreg_geometry or coreg_source else 49)*(len(dates)-1))
         else:
             needed=(pixels*(102+118*(len(dates)-1+len(edges)))+
                     looked*(66*(len(dates)-1)+product_bytes*len(edges)+9*max(0,len(edges)-len(dates)+1)))
-            needed+=max((_unwrap_work_disk_bytes(config,(b.lines//config.looks[0],b.samples//config.looks[1]))
+            needed+=max((_unwrap_work_disk_bytes(config,(dimensions(b)[0]//config.looks[0],dimensions(b)[1]//config.looks[1]))
                          for b in bursts),default=0)
         if export_mintpy:
             needed += looked*(16*len(edges)+64)
@@ -484,14 +529,25 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
             record['esd_preflight']=imported.get('esd_preflight',{})
             record['esd_progress']=imported.get('esd_progress',{})
         else:
-            reference_dirs=_write_reference(reference,bursts,terrain,root/'reference',config,deadline)
+            reference_dirs=_write_reference(reference,bursts,terrain,root/'reference',config,deadline,crop_plans or None,emit)
         roi_windows={}
         if pixel_roi is not None:
             record['pixel_roi']=pixel_roi
             for burst in bursts:
-                roi_windows[str(burst.index)]=prepare_window(
-                    reference_dirs[burst.index],pixel_roi,(1,1) if ps_only else config.looks,
-                    _tile_rows(config,burst.samples,geometry=False),cancelled=deadline)
+                imported_plan=(imported.get('roi_windows',{}).get(str(burst.index),{})
+                               if coreg_source is not None else {})
+                if 'storage_window' in imported_plan:
+                    if imported_plan['looks'] != list(config.looks) and not ps_only:
+                        raise ProcessingError('COREG_SOURCE_MISMATCH','Prepared crop uses a different look lattice')
+                    roi_windows[str(burst.index)]=imported_plan
+                elif burst.index in crop_plans:
+                    from .crop import write_crop_mask
+                    roi_windows[str(burst.index)]=write_crop_mask(reference_dirs[burst.index],
+                        pixel_roi,crop_plans[burst.index],cancelled=deadline)
+                else:
+                    roi_windows[str(burst.index)]=prepare_window(
+                        reference_dirs[burst.index],pixel_roi,(1,1) if ps_only else config.looks,
+                        _tile_rows(config,burst.samples,geometry=False),cancelled=deadline)
             record['roi_windows']=roi_windows
             write_json(root/'manifest.json',record)
         if publish_coreg:
@@ -514,7 +570,8 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
                 [(reference.acquisition_id,by_date[date][1].acquisition_id)], parent_pairs=expected_pairs)
                 if parent_esd_prior is not None else config.esd_prior)
             coreg_config=replace(config,unwrap=False,filter_alpha=None,esd_prior=child_prior)
-            def pair_progress(event, acquisition_date=date):
+            def pair_progress(event, acquisition_date=date, acquisition_index=index):
+                event={**event,'acquisition_index':acquisition_index,'acquisition_total':len(dates)-1}
                 if event.get('stage') in {'esd_preflight','esd_estimate'}:
                     diagnostic={**event,'date':acquisition_date,'prior':esd_priors.get(acquisition_date)}
                     section='esd_preflight' if event['stage']=='esd_preflight' else 'esd_progress'
@@ -530,6 +587,8 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
                     reference_orbit=ref_item.get('orbit'),secondary_orbit=item.get('orbit'),
                     config=coreg_config,atmospheric_files=atmospheric_files,progress=pair_progress,
                     cancelled=deadline,coregistration_only=ps_only,
+                    **({'crop_windows':{i:p['storage_window'] for i,p in crop_plans.items()},
+                        'crop_masks':{i:reference_dirs[i]/'roi_mask.npy' for i in crop_plans}} if crop_plans else {}),
                     **({'retain_coreg_geometry':True} if retain_coreg_geometry else {}))
             if {b['reference_burst'] for b in result['bursts']}!={b.index for b in bursts}:
                 raise ProcessingError('COMMON_GRID_MISMATCH','Epochs do not cover identical reference bursts')

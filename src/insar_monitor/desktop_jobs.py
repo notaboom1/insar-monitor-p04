@@ -107,7 +107,7 @@ def file_identity(path):
     return (value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns, value.st_ctime_ns)
 
 
-def sha256_file(path):
+def sha256_file(path, *, cancelled=None):
     before = file_identity(path)
     digest = hashlib.sha256()
     with Path(path).open("rb") as stream:
@@ -121,6 +121,8 @@ def sha256_file(path):
         if opened_identity[:len(expected_open_identity)] != expected_open_identity:
             raise ValueError("Artifact changed before hashing")
         while chunk := stream.read(1024**2):
+            if cancelled is not None and cancelled():
+                raise InterruptedError("Checksum verification cancelled")
             digest.update(chunk)
     if file_identity(path) != before:
         raise ValueError("Artifact changed while hashing")
@@ -365,6 +367,9 @@ def owned_product_directory(base, relative):
 def _completion_inventory(directory, record, result):
     from .asf_storage import job_output
     output = job_output(directory, record)
+    if record.get("kind") in ("initial_dem", "iw_ties"):
+        from .desktop_multi_iw import verify_auxiliary
+        return verify_auxiliary(directory, record, result)
     if record.get("kind") == "ps_dem":
         from .desktop_dem import verify_dem
         verify_dem(directory, record, result)
@@ -899,7 +904,8 @@ class LocalJobQueue:
         if self._thread is None or not self._thread.is_alive() or self._stop.is_set() or self._fatal:
             raise QueueUnavailableError("The local queue is stopped or failed; restart the desktop application")
 
-    def submit(self, specification, *, label="", project_id=None, decision_provenance=None):
+    def submit(self, specification, *, label="", project_id=None, decision_provenance=None,
+               initial_dem_sha256=None):
         from .processing.native_pipeline import _input_paths, preflight_native_job
         decision_provenance = validate_decision_provenance(decision_provenance)
         preflight = preflight_native_job(specification)
@@ -907,6 +913,10 @@ class LocalJobQueue:
             reasons = "; ".join(f"{item['code']}: {item['message']}" for item in preflight["blocking_issues"])
             raise ValueError("JOB_PREFLIGHT_BLOCKED: " + reasons)
         specification = preflight["normalized_specification"]
+        if initial_dem_sha256 is not None:
+            if specification["kind"] not in ("safe_ps", "safe_sbas", "safe_coreg") or not re.fullmatch("[0-9a-f]{64}", initial_dem_sha256):
+                raise ValueError("Invalid initial DEM binding")
+            preflight["initial_dem_sha256"] = initial_dem_sha256
         if "coreg_source" in specification:
             from .desktop_preparation import approved_source
             approved_source(self.root, specification, project_id)
@@ -946,6 +956,7 @@ class LocalJobQueue:
                     if (existing.get("state") in {"QUEUED", "RUNNING", "CANCELLING"}
                             and existing.get("project_id") == project_id
                             and existing.get("label") == (label.strip() or specification["kind"].upper())
+                            and existing.get("initial_dem_sha256") == initial_dem_sha256
                             and existing.get("decision_provenance") == decision_provenance
                             and self.request(candidate.name) == specification):
                         return self.get(candidate.name)
@@ -963,6 +974,8 @@ class LocalJobQueue:
                 "attempt": 0, "attempts": [],
                 "request_sha256": sha256_file(directory / "request.json"),
                 "preflight_sha256": sha256_file(directory / "preflight.json")}
+            if initial_dem_sha256 is not None:
+                record["initial_dem_sha256"] = initial_dem_sha256
             if decision_provenance is not None:
                 record["decision_provenance"] = decision_provenance
                 record["decision_provenance_sha256"] = decision_provenance_sha256(decision_provenance)
@@ -1698,6 +1711,17 @@ class LocalJobQueue:
                 continue
             if record["state"] != "QUEUED":
                 continue
+            if record.get("kind") == "iw_ties" or record.get("iw_scene"):
+                # Filesystem timestamp precision can tie the queue sort keys on Windows.
+                # Never start a phase pass while a dependent worker is still queued.
+                try:
+                    if any(self._record(j)["state"] not in TERMINAL
+                           for j in self.request(record["id"])["jobs"].values()):
+                        continue
+                except (OSError, ValueError, KeyError, TypeError):
+                    # _launch and the worker reject corrupt requests/dependencies
+                    # as individual failures without stopping unrelated workers.
+                    pass
             if active:
                 if (record.get("kind") not in transfer_kinds or any(
                         slot._record(slot._active_id).get("kind") not in transfer_kinds for slot in active)):
@@ -1758,6 +1782,17 @@ class LocalJobQueue:
                 return
             record = self._record(self._active_id)
             try:
+                if record.get("iw_scene"):
+                    # Bind a checkpoint to the attempt which actually produced it.
+                    # Never re-pin files after edits during a later resume.
+                    pins = record.setdefault("iw_checkpoints", {})
+                    for name in ("joint-scene.json", "joint-solver.json"):
+                        path = directory / "output" / name
+                        if name not in pins and path.is_file():
+                            digest = sha256_file(path)
+                            if (read_json(path, limit=16*1024**2).get("attempt") == record["attempt"]
+                                    and sha256_file(path) == digest):
+                                pins[name] = digest
                 # An accepted cancel wins even if work finishes before this poll.
                 if (directory / "cancel.request").exists():
                     record["state"] = "CANCELLED"
@@ -1781,6 +1816,13 @@ class LocalJobQueue:
             atomic_json(directory / "job.json", record)
             job_id = self._active_id
             self._release_active()
+            if record.get("iw_scene") and record["state"] == "FAILED" and not self._owner._stop.is_set():
+                try:
+                    from .desktop_joint import phase_fallback
+                    phase_fallback(self._owner, record)
+                except (OSError, ValueError, TypeError, KeyError, QueueUnavailableError) as exc:
+                    record["fallback_error"] = str(exc)
+                    atomic_json(directory / "job.json", record)
             if record["state"] == "CANCELLED" and record.get("resume_after_pause") and not self._owner._stop.is_set():
                 try:
                     self._owner.resume(job_id)

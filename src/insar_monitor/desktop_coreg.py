@@ -95,6 +95,11 @@ def _index(job, spec, doc):
         dates = []
     return {
         "state": job["state"],
+        "started_utc": job.get("started_utc"),
+        "finished_utc": job.get("finished_utc"),
+        "progress": job.get("progress"),
+        "completed_pairs": sum(d != spec["reference_date"] for d in dates),
+        "total_pairs": max(0, len(spec.get("acquisitions") or []) - 1),
         "coreg_source": (job.get("completion") or {}).get("coreg_source"),
         "error": (job.get("error") or {}).get("message"),
         "reference": spec["reference_date"],
@@ -140,11 +145,16 @@ def _assets(root, doc, date, burst):
         str(burst), {}
     ):
         raise ValueError("Clipped stack lacks a recorded pixel window")
-    win = (
-        doc.get("roi_windows", {})
-        .get(str(burst), {})
-        .get("window", [0, shape[0], 0, shape[1]])
-    )
+    crop = doc.get("roi_windows", {}).get(str(burst), {})
+    storage = crop.get("storage_window", [0, shape[0], 0, shape[1]])
+    parent = crop.get("source_shape", list(shape))
+    if (len(storage)!=4 or len(parent)!=2 or not
+            (0<=storage[0]<storage[1]<=parent[0] and 0<=storage[2]<storage[3]<=parent[1])
+            or shape!=(storage[1]-storage[0],storage[3]-storage[2])):
+        raise ValueError("Invalid cropped reference grid")
+    win = crop.get("window", [0, shape[0], 0, shape[1]])
+    win = [max(win[0],storage[0]),min(win[1],storage[1]),
+           max(win[2],storage[2]),min(win[3],storage[3])]
     files = []
     for filename in ("slc", "valid", "latitude", "longitude"):
         path = ref / (filename + ".npy")
@@ -163,13 +173,15 @@ def _assets(root, doc, date, burst):
         "esd_applied": pair_doc["esd"].get("applied", False),
         "esd_residual_px": pair_doc["esd"].get("residual_offset_pixels"),
         "method": pair_doc["config"]["coregistration"],
-        "shape": shape,
+        "shape": tuple(parent),
+        "storage_window": tuple(storage),
         "window": win,
     }
     return tuple(files), details
 
 
-def _values(files, shape, roi, rows, cols):
+def _values(files, shape, roi, rows, cols, storage_window=None):
+    sy,ey,sx,ex = storage_window or (0,shape[0],0,shape[1])
     with ExitStack() as stack:
         arrays = []
         for (path, stamp), kind in zip(
@@ -177,9 +189,9 @@ def _values(files, shape, roi, rows, cols):
         ):
             arr = np.load(path, mmap_mode="r", allow_pickle=False)
             stack.callback(arr._mmap.close)
-            if arr.shape != shape or arr.dtype.kind not in kind:
+            if arr.shape != (ey-sy,ex-sx) or arr.dtype.kind not in kind:
                 raise ValueError("Incompatible coregistration array")
-            arrays.append(arr[rows, cols])
+            arrays.append(arr[rows-sy, cols-sx])
         ref, rm, lat, lon, sec, sm = arrays
         valid = (
             (rm != 0)
@@ -201,7 +213,7 @@ def _values(files, shape, roi, rows, cols):
 
 
 @lru_cache(maxsize=8)
-def _image(files, shape, box, roi_tuple, side):
+def _image(files, shape, box, roi_tuple, side, storage_window=None):
     from PIL import Image
 
     y0, y1, x0, x1 = box
@@ -213,7 +225,7 @@ def _image(files, shape, box, roi_tuple, side):
     roi = (
         None if not roi_tuple else {"space": roi_tuple[0], roi_tuple[1]: roi_tuple[2:]}
     )
-    ref, sec, valid, _, _ = _values(files, shape, roi, rows, cols)
+    ref, sec, valid, _, _ = _values(files, shape, roi, rows, cols, storage_window)
     rgba = np.zeros((ny, nx, 4), np.uint8)
     bounds = None
     if valid.any():
@@ -278,7 +290,7 @@ def install_coreg_routes(app, queue):
                 ):
                     raise ValueError("Pixel outside the selected window")
                 a, b, valid, lat, lon = _values(
-                    files, details["shape"], roi, np.array([row]), np.array([col])
+                    files, details["shape"], roi, np.array([row]), np.array([col]), details["storage_window"]
                 )
                 return {
                     "row": row,
@@ -303,7 +315,7 @@ def install_coreg_routes(app, queue):
             if roi:
                 field = "bbox" if roi["space"] == "wgs84" else "window"
                 roi_key = (roi["space"], field, *roi[field])
-            result = _image(files, details["shape"], bounds, roi_key, side)
+            result = _image(files, details["shape"], bounds, roi_key, side, details["storage_window"])
             return {**details, **result, "scientific_acceptance": False}
         except (
             KeyError,

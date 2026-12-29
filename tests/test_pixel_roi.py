@@ -92,7 +92,9 @@ def test_sbas_pixel_window_preserves_parent_reference_and_sign(tmp_path):
         root / "reference/burst_0000/slc.npy",
         root / "coregistered/20240113/burst_0000/full/secondary.npy",
     ]:
-        assert np.load(source).shape == (48, 60)
+        assert np.load(source).shape == (32, 42)
+    assert win["source_shape"] == [48, 60]
+    assert win["storage_window"] == [8, 40, 10, 52]
     edge = root / "bursts/burst_0000/pairs/20240101_20240113/full"
     valid = np.load(edge / "valid.npy")
     assert valid.shape == (32, 42) and valid.sum() > 0
@@ -126,9 +128,15 @@ def test_ps_rectangle_filters_measured_points_and_keeps_ids(tmp_path, roi):
     if roi["space"] == "radar":
         keep = (rows >= 17) & (rows < 32) & (cols >= 22) & (cols < 41)
     else:
-        lat = np.load(ref / "latitude.npy")[rows, cols]
-        lon = np.load(ref / "longitude.npy")[rows, cols]
-        keep = (lon >= 4.078) & (lon <= 4.085) & (lat >= 0.578) & (lat <= 0.5813)
+        win = json.loads((out / "safe_stack/manifest.json").read_text())["roi_windows"]["0"]
+        y0,y1,x0,x1 = win["storage_window"]
+        lat = np.load(ref / "latitude.npy")
+        lon = np.load(ref / "longitude.npy")
+        keep = np.zeros(rows.shape, dtype=bool)
+        within = (rows >= y0) & (rows < y1) & (cols >= x0) & (cols < x1)
+        r,c = rows[within]-y0, cols[within]-x0
+        keep[within] = ((lon[r,c] >= 4.078) & (lon[r,c] <= 4.085)
+                        & (lat[r,c] >= 0.578) & (lat[r,c] <= 0.5813))
     ids = read_result(out / entry["directory"] / "result.h5").arrays["point_ids"]
     np.testing.assert_array_equal(ids, (rows * 60 + cols)[keep])
     assert 24 * 60 + 30 in ids and len(ids) < 25
@@ -164,10 +172,10 @@ def test_geo_sbas_clips_each_edge_using_master_centres(tmp_path):
         & (np.load(ref / "valid.npy") != 0)
     )
     y0, y1, x0, x1 = grid["roi_window"]["processing_window"]
-    assert not mask[y0:y1, x0:x1].all()
+    assert mask.shape == (y1-y0, x1-x0) and not mask.all()
     for pair in (root / "bursts/burst_0000/pairs").iterdir():
         valid = np.load(pair / "full/valid.npy") != 0
-        assert valid.any() and not np.any(valid & ~mask[y0:y1, x0:x1])
+        assert valid.any() and not np.any(valid & ~mask)
 
 
 def test_roi_preserves_esd_overlap_and_reports_actual_shift(tmp_path):
@@ -206,3 +214,4 @@ def test_roi_preserves_esd_overlap_and_reports_actual_shift(tmp_path):
         assert abs(info["esd_residual_px"]) < cfg.esd_residual_tolerance_pixels
         assert info["window"] == roi["window"]
         assert info["shape"] == (80, 96)
+        assert info["storage_window"] == (30, 52, 15, 84)

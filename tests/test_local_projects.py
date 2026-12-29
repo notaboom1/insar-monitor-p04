@@ -190,3 +190,15 @@ def test_project_summary_prefers_any_active_run_over_a_newer_terminal_run(tmp_pa
     ])
     assert summary["processing_state"] == "RUNNING"
     assert summary["active_job_id"] == active_id
+
+
+def test_open_project_by_manifest_or_directory(tmp_path):
+    store = LocalProjectStore(tmp_path / "app-data")
+    project = store.create("Folder selection", tmp_path)
+    _, folder = store.get(project["id"])
+    before = (folder / PROJECT_FILENAME).read_bytes()
+    assert store.open_path(folder)["id"] == project["id"]
+    assert store.open_path(folder / PROJECT_FILENAME)["id"] == project["id"]
+    assert (folder / PROJECT_FILENAME).read_bytes() == before
+    with pytest.raises(ValueError, match="not a SARVEX project"):
+        store.open_path(tmp_path)

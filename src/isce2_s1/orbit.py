@@ -71,9 +71,11 @@ class Orbit:
                 for k in range(4):
                     if k != i and k != j:
                         product *= (tau-t[:, k])/(t[:, i]-t[:, k])
-                hd[:, i] += product/(t[:, i]-t[:, j])
+                # Preserve orbitHermite.c operation order. Even one ulp can
+                # change validity at a burst's inclusive first/last time.
+                hd[:, i] += (1.0/(t[:, i]-t[:, j]))*product
         g1 = h+2*f1*hd
         g0 = 2*(f0*hd-h*sums)
-        pos = np.sum((p*f0[..., None]+v*f1[..., None])*h[..., None]**2, axis=1)
+        pos = np.sum((p*f0[..., None]+v*f1[..., None])*h[..., None]*h[..., None], axis=1)
         vel = np.sum((p*g0[..., None]+v*g1[..., None])*h[..., None], axis=1)
         return pos, vel

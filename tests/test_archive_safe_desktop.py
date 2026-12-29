@@ -131,13 +131,13 @@ def test_queue_coreg_uses_project_cache_and_original_hashes(tmp_path, monkeypatc
         done = finish(queue, job["id"], timeout=60)
         assert done["state"] == "COMPLETED", done.get("error")
         root = Path(done["output_directory"]) / "safe_stack"
-        doc = json.loads((root / "manifest.json").read_text())
+        doc = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
         assert len(doc["safe_archives"]) == 3
         assert [a["access"]["mode"] for a in doc["safe_archives"]] == ["stored", "cache", "cache"]
         for item in archived["acquisitions"]:
             path = Path(item["safe"])
             digest = hashlib.sha256(path.read_bytes()).hexdigest()
-            assert any(v["sha256"] == digest and v["path"] == str(path) for v in doc["inputs"])
+            assert any(v["sha256"] == digest and Path(v["path"]).resolve() == path.resolve() for v in doc["inputs"])
         assert not list(project.rglob("*.SAFE"))
         assert len(list((project / ".sarvex-safe-v1").glob("*.tiff"))) == 2
         assert not list((tmp_path / "desktop").rglob("*.tiff"))

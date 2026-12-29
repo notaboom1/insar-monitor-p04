@@ -18,7 +18,7 @@ import numpy as np
 
 from .errors import ProcessingError
 from .icu import ICUResult, _integer, _number, icu_unwrap
-from .runtime import (check_cancelled, close_memmaps, reserve_output,
+from .runtime import (_windows_long_path, check_cancelled, close_memmaps, reserve_output,
                       sha256_file, track_memmap, write_json)
 from .unwrap import phase_residues
 
@@ -308,7 +308,7 @@ def icu_unwrap_tiled(phase, coherence, output_directory, *, valid=None,
     disk_bytes = 9*tile_pixels+13*int(p.size)+4096*len(layout)+16*1024**2
     input_paths = [Path(value.filename) for value in (phase, coherence, valid)
                    if isinstance(value, np.memmap) and getattr(value, 'filename', None)]
-    root = reserve_output(output_directory, input_paths)
+    root = _windows_long_path(reserve_output(output_directory, input_paths))
     tiles_directory, staging, published = root/'tiles', root/'products.partial', root/'products'
     arrays, returned = {}, {}
     record = {'schema_version': '1.0', 'kind': 'TILED_ICU_UNWRAPPING', 'status': 'IN_PROGRESS',

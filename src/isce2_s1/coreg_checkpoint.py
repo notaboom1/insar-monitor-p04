@@ -23,6 +23,7 @@ def geometry_config(pair):
         "unwrap",
         "timeout_seconds",
     }
+    pair = {"esd_prior_mode": "explicit", **pair}
     return {
         k: v
         for k, v in pair.items()
@@ -76,11 +77,14 @@ def import_preparation(directory, link, target, record, roi, cancelled):
         rel = Path(name)
         if rel.is_absolute() or rel.drive or ".." in rel.parts or not rel.parts:
             raise ProcessingError("COREG_SOURCE_INVALID", "Invalid artifact path")
-        if (
-            rel.parts[0] not in ("reference", "coregistered")
-            or rel.name == "roi_mask.npy"
-        ):
+        if rel.parts[0] not in ("reference", "coregistered"):
             continue
+        if rel.name == "roi_mask.npy":
+            # Legacy full-grid masks are rebuilt; cropped masks are immutable
+            # and needed to interpret the stored parent-grid window.
+            burst_key = rel.parent.name.removeprefix("burst_").lstrip("0") or "0"
+            if "storage_window" not in doc.get("roi_windows", {}).get(burst_key, {}):
+                continue
         source = root
         for part in rel.parts:
             source /= part

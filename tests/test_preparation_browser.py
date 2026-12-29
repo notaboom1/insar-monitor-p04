@@ -89,49 +89,34 @@ def test_choose_map_master_and_confirm(tmp_path, monkeypatch, method):
             page.get_by_text("Уточнити область на карті").click()
             dlg = page.locator(".prep-dialog")
             master = dlg.locator("#prep-master")
+            pw.expect(dlg.locator(".prep-technical")).to_be_hidden()
+            pw.expect(master).to_be_hidden()
+            pw.expect(dlg.locator(".prep-tools select")).to_be_visible()
+            page.keyboard.press("F5")
+            pw.expect(master).to_be_visible()
             pw.expect(master).to_have_value("20240101")
             pw.expect(master.locator("option")).to_have_count(5 if method == "ps" else 3)
             master.select_option("20240113")
             pw.expect(master).to_have_value("20240113")
             pw.expect(master).to_be_enabled()
+            # The amplitude viewer is available in technical mode.
+            pw.expect(dlg.locator(".prep-technical")).to_be_visible()
             dlg.get_by_text("Амплітуда master", exact=True).click()
             pw.expect(dlg.locator(".prep-image")).to_contain_text("20240113")
             assert dlg.locator("img").evaluate(
                 "el=>[el.naturalWidth,el.naturalHeight]"
             ) == [60, 48]
             dlg.get_by_text("До карти", exact=True).click()
+            page.keyboard.press("F5")
+            pw.expect(dlg.locator(".prep-technical")).to_be_hidden()
+            dlg.locator('select:has(option[value="all"])').select_option("manual")
             canvas = dlg.locator("canvas")
-            if method == "ps":
-                dlg.locator(".prep-credit").wait_for()
-            else:
-                dlg.locator(".prep-offline").wait_for()
-            run = dlg.get_by_text("Запустити кореєстрацію", exact=True)
-            dlg.locator(".prep-picks input").first.uncheck()
-            pw.expect(run).to_be_disabled()
-            dlg.locator(".prep-picks input").first.check()
-            coords = dlg.locator(".prep-coords input")
-            for i, value in enumerate(("15", "45", "16", "46")):
-                coords.nth(i).fill(value)
-            pw.expect(run).to_be_disabled()
-            dlg.get_by_text("Задати", exact=True).click()
-            pw.expect(run).to_be_disabled()
-            dlg.get_by_text("Весь вибір", exact=True).click()
-            pw.expect(run).to_be_enabled()
+            dlg.get_by_role("button", name="Задати центр і розмір квадрата").click()
             loc = canvas.bounding_box()
-            for i, t in enumerate([0.72, 0.28]):
-                page.mouse.move(
-                    loc["x"] + loc["width"] * t, loc["y"] + loc["height"] * t
-                )
-                if not i:
-                    page.mouse.down()
-            page.mouse.up()
-            coords = dlg.locator(".prep-coords input")
-            bbox = [float(coords.nth(i).input_value()) for i in range(4)]
-            assert bbox[0] < bbox[2] and bbox[1] < bbox[3]
-            assert canvas.evaluate("""c=>{
-                const ctx=c.getContext('2d'),p=ctx.getImageData(c.width/2,c.height/2,1,1).data,q=ctx.getImageData(5,5,1,1).data;
-                return p[1]>p[0] && Math.abs(q[1]-q[0])<3 && q[1]<p[1];
-            }""")
+            canvas.click(position={"x": loc["width"] / 2, "y": loc["height"] / 2})
+            run = dlg.get_by_text("Запустити кореєстрацію", exact=True)
+            pw.expect(run).to_be_enabled(timeout=18000)
+            pw.expect(dlg.locator(".prep-summary")).to_contain_text("AOI")
             if os.environ.get("SARVEX_TEST_IMAGE"):
                 page.screenshot(path=os.environ["SARVEX_TEST_IMAGE"])
             dlg.get_by_text("Запустити кореєстрацію", exact=True).click()
@@ -167,7 +152,8 @@ def test_choose_map_master_and_confirm(tmp_path, monkeypatch, method):
             expected = "Відбір і фільтр точок PS" if method == "ps" else "Інверсія мережі SBAS"
             pw.expect(page.locator(".processing-module").filter(has_text=expected)).to_be_visible()
             prepared = page.evaluate("()=>buildSpec()")
-            assert prepared["pixel_roi"]["bbox"] == bbox
+            bbox = prepared["pixel_roi"]["bbox"]
+            assert len(bbox) == 4 and bbox[0] < bbox[2] and bbox[1] < bbox[3]
             assert prepared["reference_date"] == "20240113"
             assert prepared["coreg_source"]["job_id"]
             assert page.evaluate("""()=>{

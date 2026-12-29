@@ -843,8 +843,8 @@
             drawInventory();draw();
           }));
           selectionFeedback.textContent=selectedGroups.length>1?setupText(
-            'Для кожної комбінації буде створено окрему чернетку з власною перевіркою суміщення.',
-            'Each combination gets a separate draft and alignment review.'):'';
+            'Канали збережуться в окремих чернетках. На карті можна запустити всі IW поточної поляризації з тих самих SAFE.',
+            'Channels keep separate drafts. The map can run all IWs of the current polarization from the same SAFE files.'):'';
           if(selectedGroups.length>1 && !group.items.some(i=>selectedGroups.every(g=>g.items.some(x=>x.date===i.date)))){
             selectionFeedback.textContent=setupText('\u041d\u0435\u043c\u0430\u0454 \u0441\u043f\u0456\u043b\u044c\u043d\u0438\u0445 \u0434\u0430\u0442 \u0434\u043b\u044f \u0432\u0438\u0431\u0440\u0430\u043d\u0438\u0445 \u043a\u0430\u043d\u0430\u043b\u0456\u0432.','No common dates for the selected channels.');
           }

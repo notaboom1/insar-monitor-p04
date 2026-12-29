@@ -64,6 +64,7 @@ class PairConfig:
     unwrap_minimum_overlap_samples: int = 16
     esd_maximum_shift: float = .1
     esd_prior: dict | None = None
+    esd_prior_mode: str = 'explicit'
     esd_minimum_coherence: float = .3
     esd_minimum_samples: int = 32
     esd_range_step: int = 16
@@ -83,6 +84,8 @@ class PairConfig:
             raise ProcessingError('CONFIG_INVALID', 'retain_ecef must be boolean')
         if self.swath not in {'IW1','IW2','IW3'} or self.polarization not in {'VV','VH','HH','HV'}:
             raise ProcessingError('SELECTION_INVALID', 'Select a Sentinel-1 IW swath and polarization')
+        if self.esd_prior_mode not in {'explicit','auto'}:
+            raise ProcessingError('CONFIG_INVALID', 'ESD prior mode must be explicit or auto')
         if self.coregistration not in {'geometry','esd'}:
             raise ProcessingError('COREGISTRATION_INVALID', 'Choose geometry or esd')
         select_backend(self.backend)
@@ -388,7 +391,8 @@ def build_pair_products(full_directory, product_directory, config, *, cancelled=
             if result is not None and hasattr(result,'close'):result.close()
             if angles is not None:close_memmaps([angles])
             angle_path.unlink(missing_ok=True)
-            if work.exists():shutil.rmtree(work)
+            from .runtime import _windows_long_path
+            if _windows_long_path(work).exists():shutil.rmtree(_windows_long_path(work))
     paths = {p.stem:str(p) for p in sorted(target.glob('*.npy'))}
     return {'shape':list(shape), 'looks':list(config.looks), 'valid_fraction':fraction,
             'resampling_kernel':config.resampling_kernel,
@@ -411,7 +415,8 @@ def processing_capabilities(config, atmospheric_files, *, cycle_count=0):
 def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
                  reference_orbit=None, secondary_orbit=None, config=None,
                  atmospheric_files=None, qualification_policy=None, qualification_evidence=None,
-                 progress=None, cancelled=None, coregistration_only=False, retain_coreg_geometry=False):
+                 progress=None, cancelled=None, coregistration_only=False, retain_coreg_geometry=False,
+                 crop_windows=None, crop_masks=None):
     """Run a local pair inside the calling Python process and return a manifest.
 
     All outputs use separate explicit masks. Status COMPLETED means execution
@@ -451,6 +456,18 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
                                    config.esd_maximum_shift)
     atmosphere,atmosphere_paths=_atmospheric_inputs(atmospheric_files,dates,deadline)
     matches = match_bursts(reference,secondary,terrain,selected=config.selected_bursts,cancelled=deadline)
+    if crop_windows is not None:
+        if (not isinstance(crop_windows,dict) or not isinstance(crop_masks,dict)
+                or set(crop_windows)!={rb.index for rb,_ in matches} or set(crop_masks)!=set(crop_windows)):
+            raise ProcessingError('ROI_GRID_MISMATCH','One crop and mask is required for each selected burst')
+        for rb,_ in matches:
+            y0,y1,x0,x1=crop_windows[rb.index]
+            if not (0<=y0<y1<=rb.lines and 0<=x0<x1<=rb.samples):
+                raise ProcessingError('ROI_OUTSIDE_GRID','Crop exceeds the reference burst')
+    def crop_shape(rb):
+        if crop_windows is None: return rb.lines,rb.samples
+        y0,y1,x0,x1=crop_windows[rb.index]
+        return y1-y0,x1-x0
     inputs = [Path(reference_safe),Path(secondary_safe),
               *([dem_path] if dem_path else []),
               *[Path(p) for p in (reference_orbit,secondary_orbit) if p is not None],*atmosphere_paths]
@@ -505,10 +522,11 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
             # Persist only the common-grid SLC, validity, measured phase and
             # geometry consumed by the PS stack adapter. Skip IFGs, coherence,
             # multilooked pair products and unwrapping work arrays.
-            needed = sum(rb.lines * rb.samples * (80 if retain_coreg_geometry else 49) for rb, _ in matches)
+            needed = sum(crop_shape(rb)[0]*crop_shape(rb)[1]*(80 if retain_coreg_geometry else 49) for rb, _ in matches)
         else:
             product_bytes=_product_disk_bytes(config)
-            needed = sum(rb.lines*rb.samples*(118 if config.retain_ecef else 94)+(rb.lines//config.looks[0])*(rb.samples//config.looks[1])*product_bytes
+            needed = sum(crop_shape(rb)[0]*crop_shape(rb)[1]*(118 if config.retain_ecef else 94)
+                         +(crop_shape(rb)[0]//config.looks[0])*(crop_shape(rb)[1]//config.looks[1])*product_bytes
                          for rb,_ in matches)
             needed += max((_unwrap_work_disk_bytes(config,(rb.lines//config.looks[0],rb.samples//config.looks[1]))
                            for rb,_ in matches),default=0)
@@ -561,7 +579,13 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
             directory = root/f'burst_{rb.index:04d}'
             full = directory/'full'
             full.mkdir(parents=True)
-            shape=(rb.lines,rb.samples)
+            y0,y1,x0,x1=crop_windows[rb.index] if crop_windows else (0,rb.lines,0,rb.samples)
+            shape=(y1-y0,x1-x0)
+            roi_mask=None
+            if crop_windows:
+                roi_mask=track_memmap(np.load(crop_masks[rb.index],mmap_mode='r',allow_pickle=False))
+                if roi_mask.shape!=shape or roi_mask.dtype.kind not in 'bu':
+                    raise ProcessingError('ROI_GRID_MISMATCH','Invalid cropped AOI mask')
             fields = ([('secondary','<c8',0),('valid','|u1',0),('geometric_phase','<f8',np.nan)] +
                 [(name,'<f8' if name in {'latitude','longitude'} else '<f4',np.nan) for name in GEOMETRY_KEYS])
             if not coregistration_only:
@@ -575,34 +599,36 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
                 out['ecef']=_mmap(full/'ecef.npy',(*shape,3),'<f8',np.nan)
             tile = _tile_rows(config,rb.samples)
             source_pixels = max(1,config.memory_limit_mb*1024**2//64)
-            for start in range(0,rb.lines,tile):
+            for start in range(y0,y1,tile):
                 check_cancelled(deadline)
-                stop=min(rb.lines,start+tile)
+                stop=min(y1,start+tile)
+                dest=slice(start-y0,stop-y0)
                 rows=np.arange(start,stop,dtype=float)[:,None]
-                cols=np.arange(rb.samples,dtype=float)[None,:]
+                cols=np.arange(x0,x1,dtype=float)[None,:]
                 mapping=map_to_secondary(reference,secondary,rb,sb,terrain,rows,cols,
                                           azimuth_shift=shift,cancelled=deadline)
-                ref,rmask=read_burst(rb,start,stop)
+                ref,rmask=read_burst(rb,start,stop,col_start=x0,col_stop=x1)
                 sec,smask=sample_burst(secondary,sb,mapping.secondary_rows,mapping.secondary_columns,
                     half_width=config.half_width,backend=config.backend,max_source_pixels=source_pixels,
                     resampling_kernel=config.resampling_kernel,memory_limit_mb=config.memory_limit_mb,
                     cancelled=deadline)
                 good=mapping.valid & rmask & smask
+                if roi_mask is not None: good &= roi_mask[dest]!=0
                 geo=mapping_geometry(reference,secondary,mapping,cancelled=deadline)
                 if config.terrain_visibility:
                     vis_ref=_visibility(reference.orbit,mapping.reference_times,mapping.xyz,terrain,config,deadline)
                     vis_sec=_visibility(secondary.orbit,mapping.secondary_times,mapping.xyz,terrain,config,deadline)
                     if not coregistration_only or retain_coreg_geometry:
-                        out['shadowMask'][start:stop]=vis_ref.shadow|vis_sec.shadow
-                        out['layoverMask'][start:stop]=vis_ref.layover|vis_sec.layover
-                        out['visibilityUnknown'][start:stop]=vis_ref.unknown|vis_sec.unknown
-                        out['visibilityReason'][start:stop]=vis_ref.reason_codes|vis_sec.reason_codes
-                        out['localIncidenceAngle'][start:stop]=vis_ref.local_incidence_angle
+                        out['shadowMask'][dest]=vis_ref.shadow|vis_sec.shadow
+                        out['layoverMask'][dest]=vis_ref.layover|vis_sec.layover
+                        out['visibilityUnknown'][dest]=vis_ref.unknown|vis_sec.unknown
+                        out['visibilityReason'][dest]=vis_ref.reason_codes|vis_sec.reason_codes
+                        out['localIncidenceAngle'][dest]=vis_ref.local_incidence_angle
                     good &= vis_ref.usable & vis_sec.usable
                 elif not coregistration_only or retain_coreg_geometry:
-                    out['shadowMask'][start:stop]=0;out['layoverMask'][start:stop]=0
-                    out['visibilityUnknown'][start:stop]=1;out['visibilityReason'][start:stop]=0
-                    out['localIncidenceAngle'][start:stop]=np.nan
+                    out['shadowMask'][dest]=0;out['layoverMask'][dest]=0
+                    out['visibilityUnknown'][dest]=1;out['visibilityReason'][dest]=0
+                    out['localIncidenceAngle'][dest]=np.nan
                 atmospheric_phase=np.zeros(good.shape,float)
                 if atmosphere is not None:
                     from .atmosphere import pair_atmospheric_phase
@@ -626,21 +652,24 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
                     good &= np.isfinite(ref) & np.isfinite(sec)
                 else:
                     ifg,good=interferogram(ref,sec,valid=good,flatten_phase=flatten)
-                    out['reference'][start:stop]=np.where(good,ref,0)
-                    out['interferogram'][start:stop]=ifg
+                    out['reference'][dest]=np.where(good,ref,0)
+                    out['interferogram'][dest]=ifg
                     if config.retain_ecef:
-                        out['ecef'][start:stop]=np.where(good[...,None],mapping.xyz,np.nan)
+                        out['ecef'][dest]=np.where(good[...,None],mapping.xyz,np.nan)
                 if not coregistration_only or retain_coreg_geometry:
-                    out['flattening_phase'][start:stop]=np.where(good,flatten,np.nan)
-                    out['atmospheric_phase'][start:stop]=np.where(good,atmospheric_phase,np.nan)
-                out['secondary'][start:stop]=np.where(good,sec,0)
-                out['valid'][start:stop]=good
-                out['geometric_phase'][start:stop]=np.where(good,mapping.flatten_phase,np.nan)
+                    out['flattening_phase'][dest]=np.where(good,flatten,np.nan)
+                    out['atmospheric_phase'][dest]=np.where(good,atmospheric_phase,np.nan)
+                out['secondary'][dest]=np.where(good,sec,0)
+                out['valid'][dest]=good
+                out['geometric_phase'][dest]=np.where(good,mapping.flatten_phase,np.nan)
                 for key in GEOMETRY_KEYS:
-                    out[key][start:stop]=np.where(good,geo[key],np.nan)
-                emit({'stage':'resampling','burst':rb.index,'completed_rows':stop,'total_rows':rb.lines})
+                    out[key][dest]=np.where(good,geo[key],np.nan)
+                emit({'stage':'resampling','burst':rb.index,'burst_position':pair_index,'burst_total':len(matches),
+                      'completed_rows':stop-y0,'total_rows':y1-y0})
             _flush(out)
-            fraction=float(np.count_nonzero(out['valid'])/out['valid'].size)
+            denominator=int(np.count_nonzero(roi_mask)) if roi_mask is not None else out['valid'].size
+            if denominator<=0: raise ProcessingError('ROI_EMPTY','No requested AOI pixels')
+            fraction=float(np.count_nonzero(out['valid'])/denominator)
             if fraction<config.minimum_output_fraction:
                 raise ProcessingError('INSUFFICIENT_VALID_GEOMETRY', f'Burst {rb.index} has only {fraction:.6f} valid support')
             close_memmaps(out)
@@ -652,8 +681,9 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
             record['bursts'].append({'reference_burst':rb.index,'secondary_burst':sb.index,
                 'full_directory':str(full.relative_to(root)),'full_shape':list(shape),
                 'full_valid_fraction':fraction,'wavelength':rb.wavelength,
-                'sensing_start':rb.sensing_start,'azimuth_interval':rb.azimuth_interval,
-                'starting_range':rb.starting_range,'range_pixel_spacing':rb.range_pixel_spacing,
+                'sensing_start':rb.sensing_start+y0*rb.azimuth_interval,'azimuth_interval':rb.azimuth_interval,
+                'starting_range':rb.starting_range+x0*rb.range_pixel_spacing,'range_pixel_spacing':rb.range_pixel_spacing,
+                **({'parent_window':[y0,y1,x0,x1],'parent_shape':[rb.lines,rb.samples]} if crop_windows else {}),
                 'coregistration_only':coregistration_only,'products':products})
             write_json(root/'manifest.json',record)
         assert_inputs_unchanged(record['inputs'])

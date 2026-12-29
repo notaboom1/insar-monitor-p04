@@ -499,7 +499,7 @@ def _space(folder, selected, options):
     for path in folder.iterdir():
         check_cancelled(options.cancelled)
         # Only the exclusive writer can publish or recover its own staging names.
-        if path.name[:64] in selected and re.fullmatch(r"[a-f0-9]{64}\.[a-f0-9]{32}\.part", path.name):
+        if path.name[:64] in selected and re.fullmatch(r"[a-f0-9]{64}\.[a-f0-9]{16,32}\.part", path.name):
             _identity(path)
             path.unlink()
             continue
@@ -559,7 +559,7 @@ def _stage(member):
                         raise ProcessingError("ZIP_CACHE_INVALID", "Cached TIFF differs from the source")
                     _unchanged(target, stamp)
             else:
-                part = folder / (key + "." + uuid.uuid4().hex + ".part")
+                part = folder / (key + "." + uuid.uuid4().hex[:16] + ".part")
                 out = part.open("xb")
                 try:
                     with out:

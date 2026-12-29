@@ -31,7 +31,7 @@ def normalize_esd_prior(value):
             or not {"kind", "method", "reference", "created_utc"}.issubset(source)):
         raise ProcessingError("ESD_PRIOR_SOURCE", "Prior source needs kind, method, reference and created_utc")
     if (type(source["kind"]) is not str or
-            source["kind"] not in {"external_measurement", "external_estimator", "published_reference"}):
+            source["kind"] not in {"external_measurement", "external_estimator", "published_reference", "internal_amplitude_estimator"}):
         raise ProcessingError("ESD_PRIOR_SOURCE", "Prior source kind must identify an external measurement, estimator or publication")
     for key in ("method", "reference"):
         if type(source[key]) is not str or not source[key].strip() or len(source[key]) > 1000:
@@ -51,6 +51,11 @@ def normalize_esd_prior(value):
     pairs = value["pairs"]
     if type(pairs) is not list or not pairs:
         raise ProcessingError("ESD_PRIOR_PAIRS", "Provide at least one acquisition-pair prior")
+    if source["kind"] == "internal_amplitude_estimator":
+        if (source["method"] != "amplitude_ncc_spatial_holdout_v1" or
+                not re.fullmatch(r"sha256:[0-9a-f]{64}", source["reference"]) or
+                not source.get("evidence_path")):
+            raise ProcessingError("ESD_PRIOR_SOURCE", "Internal prior requires a bound amplitude evidence report")
     normalized_pairs, seen = [], set()
     for pair in pairs:
         if (type(pair) is not dict or set(pair) != {"reference_acquisition_id", "secondary_acquisition_id",
@@ -84,6 +89,25 @@ def prior_for_pair(value, reference_acquisition_id, secondary_acquisition_id, ma
     if len(matches) != 1:
         raise ProcessingError("ESD_PRIOR_PAIR_MISSING", "No prior is declared for this exact reference/secondary acquisition pair")
     entry = matches[0]
+    if prior["source"]["kind"] == "internal_amplitude_estimator":
+        import json
+        from pathlib import Path
+        path = Path(prior["source"]["evidence_path"])
+        try:
+            if not path.is_file() or path.stat().st_size > 32 * 1024**2:
+                raise ValueError("Missing or oversized amplitude evidence")
+            data = path.read_bytes()
+            if "sha256:" + hashlib.sha256(data).hexdigest() != prior["source"]["reference"]:
+                raise ValueError("Amplitude evidence checksum changed")
+            report = json.loads(data)
+            keys = ("reference_acquisition_id", "secondary_acquisition_id", "center_pixels", "half_width_pixels")
+            if (report.get("schema_version") != "sarvex-esd-amplitude-evidence/1" or
+                    report.get("method") != prior["source"]["method"] or
+                    report.get("created_utc") != prior["source"]["created_utc"] or
+                    not any(all(p.get(k) == entry[k] for k in keys) for p in report["pairs"])):
+                raise ValueError("Amplitude evidence does not bind this pair and interval")
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise ProcessingError("ESD_PRIOR_EVIDENCE", str(exc)) from exc
     created = datetime.fromisoformat(prior["source"]["created_utc"].replace("Z", "+00:00"))
     if created.astimezone(timezone.utc) > datetime.now(timezone.utc):
         raise ProcessingError("ESD_PRIOR_POSTDATED", "The declared coarse prior source must predate processing")

@@ -88,14 +88,16 @@ def test_optional_frame_in_browser(tmp_path):
                   type:'Polygon',coordinates:[[[20,50],[21,50],[21,51],[20,51],[20,50]]]});
                 document.querySelector('#asf-stack-points').value='';
             }""")
-            assert page.locator("#asf-frame-number").is_visible()
-            page.locator("#asf-full-slc-search").click()
-            page.wait_for_function("document.querySelector('#asf-full-slc-search').disabled === false")
-            assert "frame_number" not in queries[-1]
-            page.locator("#asf-frame-number").fill("373")
-            page.locator("#asf-full-slc-search").click()
-            page.wait_for_function("document.querySelector('#asf-full-slc-search').disabled === false")
-            assert queries[-1]["frame_number"] == 373
+            pw.expect(page.locator("#asf-frame-field")).to_be_visible()
+            pw.expect(page.locator("#asf-frame-summary")).to_have_text("Усі доступні")
+            with page.expect_response("**/api/asf-full-slcs/search"):
+                page.locator("#asf-full-slc-search").click()
+            assert "frame_numbers" not in queries[-1]
+            page.evaluate("window.sarvexRestoreFrames([373])")
+            pw.expect(page.locator("#asf-frame-summary")).to_have_text("373")
+            with page.expect_response("**/api/asf-full-slcs/search"):
+                page.locator("#asf-full-slc-search").click()
+            assert queries[-1]["frame_numbers"] == [373]
             browser.close()
     finally:
         server.terminate()

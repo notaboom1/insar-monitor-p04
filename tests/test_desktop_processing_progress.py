@@ -72,3 +72,29 @@ def test_safe_ps_reports_each_burst_processing_stage():
     assert tracker.update({"stage": "selection_start", "component": "ps", "burst": 7})["current_step"] == "select:7"
     tiled = stage_plan({"kind": "safe_ps", "ps_execution": {"mode": "tiled"}, "bursts": {"2": {}}})
     assert "solve:2" in tiled and "select:2" not in tiled
+
+
+def test_aoi_crop_and_coreg_stage_counters():
+    tracker = DesktopProgress({"kind": "safe_coreg", "pixel_roi": {"space": "wgs84"}})
+    state = tracker.update({"component": "safe", "stage": "roi_plan", "burst_position": 1,
+                            "burst_total": 2, "completed_rows": 25, "total_rows": 100})
+    assert state["current_step"] == "roi"
+    assert next(s for s in state["steps"] if s["id"] == "roi")["fraction"] == 0.625
+    state = tracker.update({"component": "safe", "stage": "resampling", "acquisition_index": 1,
+                            "acquisition_total": 4, "burst_position": 1, "burst_total": 2,
+                            "completed_rows": 50, "total_rows": 100})
+    assert state["current_step"] == "coreg"
+    assert next(s for s in state["steps"] if s["id"] == "coreg")["fraction"] == 0.4375
+    state = tracker.update({"component": "safe", "stage": "resampling"})
+    assert not state["overall_exact"]
+    assert state["operation_fraction"] is None
+
+
+def test_joint_scene_stages():
+    tracker = DesktopProgress({"kind": "scene_ps", "iw_scene": True})
+    for stage in ("scene_prepare", "scene_ties", "scene_mosaic", "scene_export"):
+        state = tracker.update({"stage": "SCENE_PHASE", "workflow_step": stage,
+                                "completed_items": 1, "total_items": 2})
+        assert state["current_step"] == stage
+        assert next(s for s in state["steps"] if s["id"] == stage)["fraction"] == 0.5
+    assert reconcile_workflow(state, "COMPLETED")["overall_fraction"] == 1
