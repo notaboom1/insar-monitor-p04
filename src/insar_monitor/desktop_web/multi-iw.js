@@ -990,6 +990,48 @@
         }
         history.append(row);
       }
+      if (batch.esd_exclusions) {
+        history.append(node('small', 'iw-gap', tr('Виключені дати ESD', 'Excluded ESD dates') + ' · ' +
+          batch.esd_exclusions.dates.join(', ')));
+      }
+      if (batch.state !== 'ACTIVE' && Object.values(batch.children).some(j =>
+        j.state === 'FAILED' && j.error?.code === 'ESD_AUTO_RETRY_FAILED')) {
+        const recovery = node('section', 'iw-fields');
+        const review = button(tr('Переглянути заблоковані дати', 'Review blocked dates'), async () => {
+          review.disabled = true;
+          try {
+            const data = await api(runs + '/' + batch.id + '/esd-exclusions');
+            const choices = [];
+            recovery.replaceChildren(node('small', 'iw-gap', tr(
+              'Вибрані дати буде виключено з усіх IW. Створиться новий запуск, попередній збережеться.',
+              'Selected dates will be excluded from all IWs. A new run will be created; the previous run is retained.')));
+            if (data.retry_warning) recovery.append(node('small', 'iw-gap', data.retry_warning));
+            for (const [day, reasons] of Object.entries(data.candidates).sort()) {
+              const check = node('input');
+              check.type = 'checkbox'; check.checked = true;
+              choices.push([day, check]);
+              recovery.append(label(day + ' · ' + Object.keys(reasons).join(', '), check));
+              recovery.append(node('small', '', Object.entries(reasons).map(([iw, reason]) => iw + ' · ' + reason).join(' | ')));
+            }
+            const retry = button(tr('Виключити вибрані дати й повторити', 'Exclude selected dates and retry'), async () => {
+              retry.disabled = true;
+              try {
+                const dates = choices.filter(([, check]) => check.checked).map(([day]) => day);
+                if (!dates.length) throw Error(tr('Виберіть хоча б одну дату', 'Select at least one date'));
+                const value = await api(runs + '/' + batch.id + '/retry-without-dates', { dates });
+                if (!disposed && active() && current?.id === batch.id) {
+                  pollVersion++; showRun(value); openProgress();
+                }
+                if (pid) await window.sarvexReloadRunHistory?.(pid);
+              } catch (e) { error(e); }
+              finally { retry.disabled = false; }
+            });
+            recovery.append(retry);
+          } catch (e) { error(e); review.disabled = false; }
+        });
+        recovery.append(review);
+        history.append(recovery);
+      }
       if (batch.tie_issue)
         history.append(
           node('small', 'iw-gap', tr('Сітку IFG відхилено. ', 'IFG grid rejected. ') + batch.tie_issue),

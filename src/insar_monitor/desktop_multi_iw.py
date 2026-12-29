@@ -714,6 +714,79 @@ def install_multi_iw(app, queue, require_project, add_run, fingerprint):
             body["joint"]["esd_control"] = queue.request(group["scene"])["esd_control"]
         return submit(body)
 
+    def exclusion_context(batch):
+        """Read only the failed children's fixed, local ESD reports."""
+        from .desktop_esd_exclusions import rejected_pairs
+        from .processing.native_pipeline import _safe_epoch_date
+        from .desktop_jobs import owned_product_directory
+        current = _status(queue, batch)
+        if current["state"] == "ACTIVE":
+            raise ValueError("Wait for the current run to finish")
+        saved = _journal(queue, batch).with_suffix(".request")
+        if sha256_file(saved) != current["request_sha256"]:
+            raise ValueError("AOI configuration changed")
+        body = read_json(saved, limit=8 * 1024**2)
+        if body.get("project_id") != current["project_id"]:
+            raise ValueError("Project changed")
+        dates = [_safe_epoch_date(a["safe"]) for a in body["specification"]["acquisitions"]]
+        candidates = {}
+        for iw, job_id in current["jobs"].items():
+            job = current["children"][iw]
+            if job["state"] == "COMPLETED":
+                continue
+            if job["state"] != "FAILED" or (job.get("error") or {}).get("code") != "ESD_AUTO_RETRY_FAILED":
+                raise ValueError("ESD_EXCLUSION_SCOPE: another failure needs attention first")
+            root = owned_product_directory(queue._directory(job_id), "output/safe_stack")
+            report_path = root / "esd-auto-retry.json"
+            from .path_safety import is_junction
+            if report_path.is_symlink() or is_junction(report_path):
+                raise ValueError("ESD_EXCLUSION_REPORT: linked report")
+            report = read_json(report_path, limit=32 * 1024**2)
+            for day, message in rejected_pairs(report, body["specification"]["reference_date"], dates).items():
+                candidates.setdefault(day, {})[iw] = message
+        if not candidates:
+            raise ValueError("ESD_EXCLUSION_SCOPE: no rejected automatic ESD pairs")
+        return current, body, dates, candidates
+
+    @app.get("/api/processing/iw-runs/{batch}/esd-exclusions")
+    def esd_exclusions(batch: str):
+        from .desktop_esd_exclusions import exclusion_request
+        _, body, dates, candidates = exclusion_context(batch)
+        # Keep the diagnosis visible even when excluding every date is infeasible.
+        try:
+            exclusion_request(body, dates, sorted(candidates), candidates)
+        except ValueError as exc:
+            return {"candidates": candidates, "retry_warning": str(exc)}
+        return {"candidates": candidates, "retry_warning": None}
+
+    @app.post("/api/processing/iw-runs/{batch}/retry-without-dates", status_code=201)
+    def retry_without_dates(batch: str, selection: dict):
+        from .desktop_esd_exclusions import exclusion_request
+        if set(selection) != {"dates"}:
+            raise ValueError("Select rejected dates")
+        current, body, dates, candidates = exclusion_context(batch)
+        pid = current["project_id"]
+        if pid and fingerprint(require_project(pid)[0]) != current["fingerprint"]:
+            raise ValueError("Project inputs changed. Refresh the AOI.")
+        revised = exclusion_request(body, dates, selection["dates"], candidates)
+        plan = plan_area(revised["area"])
+        # Do not silently change the spatial selection when the date set changes.
+        previous = {iw: sorted(queue.request(j)["pair_config"]["selected_bursts"])
+                    for iw, j in current["jobs"].items()}
+        if {iw: sorted(ids) for iw, ids in _ready(plan).items()} != previous:
+            raise ValueError("ESD_EXCLUSION_GEOMETRY: IW/burst selection changed; review the AOI manually")
+        revised["plan_id"] = plan["id"]
+        if pid:
+            revised["project_revision"] = require_project(pid)[0]["revision"]
+        result = submit(revised)
+        path = _journal(queue, result["id"])
+        with queue._mutex:
+            group = read_json(path)
+            group["esd_exclusions"] = {"previous_batch": batch, "dates": sorted(selection["dates"]),
+                                       "reasons": {d: candidates[d] for d in selection["dates"]}}
+            atomic_json(path, group)
+        return _status(queue, result["id"])
+
     @app.post("/api/processing/iw-runs/{batch}/esd-check", status_code=201)
     def check_again(batch: str, body: dict):
         """Only replace a rejected scene. Preserve every previous request and its evidence."""

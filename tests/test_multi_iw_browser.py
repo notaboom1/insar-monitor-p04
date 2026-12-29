@@ -19,6 +19,7 @@ def test_aoi_modal(tmp_path, lang, method):
     data = inputs(tmp_path, method=method)
     spec, area = data["specification"], data["area"]
     errors, submitted = [], []
+    simulate_exclusion, exclusion_sent = [False], []
     fields = {
         "kind": "safe_" + method,
         "swath": "IW1",
@@ -65,6 +66,18 @@ def test_aoi_modal(tmp_path, lang, method):
         )
 
         def request(path, payload=None):
+            if simulate_exclusion[0]:
+                if path == '/api/processing/iw-runs' and payload:
+                    return dict(id='excluded', state='BLOCKED', blocked={},
+                        children={'IW1': {'state': 'FAILED', 'error': {'code': 'ESD_AUTO_RETRY_FAILED', 'message': 'TEST_ESD'}}},
+                        bbox=area['bbox'], created_utc='2024-01-01', merge='INCOMPLETE_IW')
+                if path == '/api/processing/iw-runs/excluded/esd-exclusions':
+                    return {'candidates': {'20240113': {'IW1': 'ESD_BOUND'}}}
+                if path == '/api/processing/iw-runs/excluded/retry-without-dates':
+                    exclusion_sent.append(payload)
+                    return dict(id='recovered', state='COMPLETED', blocked={}, children={},
+                        esd_exclusions={'dates': payload['dates']}, bbox=area['bbox'],
+                        created_utc='2024-01-01', merge='SINGLE_IW')
             if path == "/api/processing/initial-dem":
                 # Deliberate network failure exercises manual fallback.
                 return {"state": "FAILED", "error": {"message": "DEM_NETWORK"}}
@@ -214,6 +227,15 @@ def test_aoi_modal(tmp_path, lang, method):
             for channel in submitted[0]["settings"].values():
                 for burst in channel["bursts"].values():
                     assert burst["parameters"].get("reference_point_id") is None
+            simulate_exclusion[0] = True
+            page.locator("#prep-coregistration").evaluate("""el=>{el.value='esd';
+                el.dispatchEvent(new Event('input',{bubbles:true}));}""")
+            page.locator("[data-action=run-all-iw]").click()
+            page.locator(".aoi-progress-dialog button").first.click()
+            page.get_by_role('button', name='Review blocked dates' if lang == 'en' else 'Переглянути заблоковані дати').click()
+            page.get_by_role('button', name='Exclude selected dates and retry' if lang == 'en' else 'Виключити вибрані дати й повторити').click()
+            page.locator('.iw-history').filter(has_text='20240113').wait_for()
+            assert exclusion_sent == [{'dates': ['20240113']}]
             browser.close()
             return
         second = page.locator(".iw-reference").nth(1)
