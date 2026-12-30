@@ -143,3 +143,10 @@ Windows, Chrome — `pytest tests/test_aoi_submissions.py tests/test_multi_iw_br
 - [x] У Desktop вжито написання «проект». Кнопка «Назад» відкриває батьківську теку.
 - [x] Контекстні панелі карти накладаються поверх карти. Обробка всіх IW у межах AOI запускається одним способом.
 - [x] Перевірено навігацію та режими PS/SBAS у Chrome українською й англійською.
+
+### GitHub Actions macOS · 2026-12-30
+
+У запуску 52573002613 Windows, Ubuntu та Docker пройшли. macOS ARM64 двічі не отримала
+виконавця GitHub, кроки тестів не запускалися. Для push і pull request обрано
+`macos-15-intel`. ARM64 можна перевірити вручну через `workflow_dispatch` з
+`macos_runner=macos-latest`. Результат нового запуску очікується.

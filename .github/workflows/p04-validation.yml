@@ -4,6 +4,14 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      macos_runner:
+        description: macOS runner architecture
+        type: choice
+        default: macos-15-intel
+        options:
+          - macos-15-intel
+          - macos-latest
 
 permissions:
   contents: read
@@ -16,7 +24,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # GitHub reported repeated hosted ARM64 allocation failures. Keep ARM64
+        # available through workflow_dispatch while using Intel for push/PR CI.
+        os: [ubuntu-latest, windows-latest, "${{ inputs.macos_runner || 'macos-15-intel' }}"]
         python-version: ['3.12']
     steps:
       - name: Check out source
