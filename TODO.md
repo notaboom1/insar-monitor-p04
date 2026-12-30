@@ -2269,4 +2269,4 @@ with the historical closeout ledger. See `docs/REVIEW_PROGRESS.md` and
 ### Виконавці GitHub Actions · 2026-12-30
 
 - [x] Перевести звичайну перевірку macOS на `macos-15-intel` після повторних відмов виділення ARM64-виконавця.
-- [ ] Перевірити новий запуск GitHub Actions. ARM64 залишається доступною через ручний запуск `macos-latest`.
+- [x] Actions №123 пройшов на Windows, Ubuntu, macOS Intel і Docker. ARM64 доступна через ручний запуск `macos-latest`.
