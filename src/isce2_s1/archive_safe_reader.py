@@ -19,6 +19,8 @@ import re
 import shutil
 import stat
 import struct
+import threading
+import time
 from typing import Callable, Literal
 import uuid
 import zlib
@@ -50,6 +52,22 @@ class ArchiveOptions:
 
 _options = ContextVar("safe_archive_options", default=ArchiveOptions())
 _verified = ContextVar("safe_archive_verified", default=None)
+_session_layouts = ContextVar("safe_archive_layouts", default=None)
+
+
+@contextmanager
+def archive_verification_session():
+    """Share verified ZIP member CRCs within a run without changing cache options."""
+    if _verified.get() is not None:
+        yield
+        return
+    token = _verified.set({})
+    layouts_token = _session_layouts.set({})
+    try:
+        yield
+    finally:
+        _session_layouts.reset(layouts_token)
+        _verified.reset(token)
 
 
 @contextmanager
@@ -57,9 +75,11 @@ def archive_session(options: ArchiveOptions):
     """Scope worker cache reuse and cancellation to a single job."""
     token = _options.set(options)
     cache_token = _verified.set({})
+    layouts_token = _session_layouts.set({})
     try:
         yield
     finally:
+        _session_layouts.reset(layouts_token)
         _verified.reset(cache_token)
         _options.reset(token)
 
@@ -180,7 +200,7 @@ class _Range(io.RawIOBase):
         while self._decoded < end or (end == self._entry.size and not self._decoder.eof):
             check_cancelled(self._member.archive.options.cancelled)
             if not self._pending and self._packed_left:
-                self._pending = self._file.read(min(65536, self._packed_left))
+                self._pending = self._file.read(min(_BLOCK, self._packed_left))
                 if not self._pending:
                     raise ProcessingError("ZIP_TRUNCATED", "Short compressed payload")
                 self._packed_left -= len(self._pending)
@@ -246,8 +266,8 @@ class _Range(io.RawIOBase):
         return len(data)
 
 
-def _bound_tiff_tags(member):
-    """Reject oversized first IFD allocations before delegating to tifffile."""
+def _archive_tiff_tags(member):
+    """Read only layout tags. Unrelated tags can point deep into a DEFLATE stream."""
     with member.open(metadata=True) as src:
         header = src.read(16)
         order = {b"II": "<", b"MM": ">"}.get(header[:2])
@@ -272,7 +292,11 @@ def _bound_tiff_tags(member):
             if len(raw) != n * tags.size or struct.unpack(order + link, src.read(struct.calcsize(order + link)))[0]:
                 raise ProcessingError("TIFF_LAYOUT_UNSUPPORTED", "Expected a single complete TIFF directory")
             used = 0
-            for code, dtype, length, _ in tags.iter_unpack(raw):
+            wanted = {256, 257, 258, 259, 273, 274, 277, 278, 279, 284, 317, 322, 323, 324, 325, 339}
+            values, deferred, counts = {}, [], {}
+            inline_size = 4 if version == 42 else 8
+            formats = {1: 'B', 3: 'H', 4: 'I', 16: 'Q'}
+            for i, (code, dtype, length, offset) in enumerate(tags.iter_unpack(raw)):
                 unit = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4,
                         10: 8, 11: 4, 12: 8, 13: 4, 16: 8, 17: 8, 18: 8}.get(dtype)
                 if unit is None or (code in (273, 279) and length > 1_000_000):
@@ -280,6 +304,29 @@ def _bound_tiff_tags(member):
                 used += unit * length
                 if used > member.archive.options.limits.tiff_metadata_bytes:
                     raise ProcessingError("ZIP_READ_LIMIT", "TIFF tag budget exceeded")
+                if code not in wanted:
+                    continue
+                if code in counts or dtype not in formats or length < 1:
+                    raise ProcessingError("TIFF_INVALID", "Invalid or duplicate TIFF layout tag")
+                counts[code] = length
+                size = unit * length
+                if size > inline_size and (offset < 8 or offset+size > member.entry.size):
+                    raise ProcessingError("TIFF_INVALID", "TIFF tag points outside the member")
+                if size <= inline_size:
+                    end = (i+1)*tags.size
+                    data = raw[end-inline_size:end-inline_size+size]
+                    values[code] = tuple(v[0] for v in struct.iter_unpack(order+formats[dtype], data))
+                else:
+                    deferred.append((offset, code, dtype, length, size))
+            # Forward reads avoid replaying the compressed member once per tag.
+            for offset, code, dtype, length, size in sorted(deferred):
+                src.seek(offset)
+                limit = member.archive.options.limits.read_bytes
+                data = b''.join(src.read(min(limit, size-start)) for start in range(0, size, limit))
+                if len(data) != size:
+                    raise ProcessingError("TIFF_INVALID", "Truncated TIFF layout tag")
+                values[code] = tuple(v[0] for v in struct.iter_unpack(order+formats[dtype], data))
+            return order, values
         except struct.error as exc:
             raise ProcessingError("TIFF_INVALID", "Truncated TIFF directory") from exc
 
@@ -315,10 +362,10 @@ class ArchiveMember:
         check_cancelled(self.archive.options.cancelled)
         if self.cache:
             _unchanged(*self.cache)
-        key = self.entry, self.cache
-        layouts = self.archive._layouts
+        shared = _session_layouts.get()
+        key = (self.archive.path, self.archive.identity, self.entry, self.cache)
+        layouts = shared if shared is not None else self.archive._layouts
         if key not in layouts:
-            _bound_tiff_tags(self)
             layouts[key] = inspect(self)
         return dict(layouts[key])
 
@@ -427,7 +474,7 @@ class SafeArchive:
                      if not e.directory and len(p.parts) == 3 and p.parts[1] == folder
                      and p.suffix.lower() in suffixes)
 
-    def select(self, member, swath, polarization):
+    def select(self, member, swath, polarization, *, progress=None):
         if (member.archive is not self or member.entry not in [m.entry for m in self.measurements]
                 or swath not in ("IW1", "IW2", "IW3") or polarization not in ("VV", "VH", "HH", "HV")):
             raise ProcessingError("ZIP_MEMBER", "Expected one SAFE measurement and channel")
@@ -436,7 +483,7 @@ class SafeArchive:
             if self.options.mode == "reject":
                 raise ProcessingError("ZIP_MODE", "Compressed TIFF disabled. Select stream or auto.")
             if self.options.mode == "auto":
-                return _stage(member)
+                return _stage(member, progress=progress)
         return member
 
     def verify(self):
@@ -468,7 +515,7 @@ def _cache_dir(project):
 
 
 @contextmanager
-def _writer(folder):
+def _exclusive_writer(folder):
     """Serialize quota accounting + publication. OS releases locks on process exit."""
     lock = folder / ".lock"
     try:
@@ -486,6 +533,16 @@ def _writer(folder):
                 fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as exc:
             raise ProcessingError("ZIP_CACHE_BUSY", "Project cache busy. Retry after the other writer.") from exc
+        yield
+
+
+_PROCESS_WRITER = threading.RLock()
+
+
+@contextmanager
+def _writer(folder):
+    """Serialize publication in this process and across processes."""
+    with _PROCESS_WRITER, _exclusive_writer(folder):
         yield
 
 
@@ -528,13 +585,23 @@ def check_cache_space(members, options):
         return _space(folder, selected, options)
 
 
-def _stage(member):
+def _stage(member, *, progress=None):
     archive = member.archive
     options = archive.options
     key = _cache_key(member)
     try:
         folder = _cache_dir(options.project)
         target = folder / (key + ".tiff")
+        def report(stage, done, total):
+            now = time.monotonic()
+            if progress and (done == 0 or done == total or now - last_report[0] >= 0.2):
+                last_report[0] = now
+                progress(dict(stage=stage, completed_bytes=done, total_bytes=total))
+
+        last_report = [0.0]
+        # The writer lock protects quota accounting and publication. Existing
+        # immutable entries can be compared outside it, allowing independent
+        # archives to be verified concurrently.
         with _writer(folder):
             archive.check()
             check_cancelled(options.cancelled)
@@ -546,24 +613,22 @@ def _stage(member):
                 stamp = _identity(target)
                 if stamp[2] != size:
                     raise ProcessingError("ZIP_CACHE_INVALID", "Cached TIFF size mismatch")
-                if session is None or session.get(target) != stamp:
-                    # Recheck both sources on the first persistent hit in a job.
-                    # A writable sidecar cannot vouch for the cached pixels.
-                    digest = hashlib.sha256()
-                    with target.open("rb") as stream:
-                        _unchanged(target, stamp, stream)
-                        while block := stream.read(min(_BLOCK, options.limits.read_bytes)):
-                            check_cancelled(options.cancelled)
-                            digest.update(block)
-                    if digest.hexdigest() != member.sha256():
-                        raise ProcessingError("ZIP_CACHE_INVALID", "Cached TIFF differs from the source")
-                    _unchanged(target, stamp)
+                if session is not None and session.get(target) == stamp:
+                    archive.check()
+                    return replace(member, cache=(target, stamp), written=0)
             else:
                 part = folder / (key + "." + uuid.uuid4().hex[:16] + ".part")
                 out = part.open("xb")
                 try:
                     with out:
-                        member._copy(out.write)
+                        done = 0
+                        report("safe_cache_stage", done, size)
+                        def write_block(block):
+                            nonlocal done
+                            out.write(block)
+                            done += len(block)
+                            report("safe_cache_stage", done, size)
+                        member._copy(write_block, options.cancelled)
                         out.flush()
                         os.fsync(out.fileno())
                     archive.check()
@@ -574,10 +639,29 @@ def _stage(member):
                     stamp = _identity(target)
                 finally:
                     part.unlink(missing_ok=True)
-            archive.check()
-            if session is not None:
-                session[target] = stamp
-            return replace(member, cache=(target, stamp), written=required)
+        if hit:
+            # Compare every byte with the original, while _copy verifies the
+            # ZIP member CRC. A writable sidecar is never trusted. This avoids
+            # hashing both uncompressed copies separately.
+            done = 0
+            report("safe_cache_verify", done, size)
+            with target.open("rb") as stream:
+                _unchanged(target, stamp, stream)
+                def compare_block(block):
+                    nonlocal done
+                    if stream.read(len(block)) != block:
+                        raise ProcessingError("ZIP_CACHE_INVALID", "Cached TIFF differs from the source")
+                    done += len(block)
+                    report("safe_cache_verify", done, size)
+                member._copy(compare_block, options.cancelled)
+                if stream.read(1):
+                    raise ProcessingError("ZIP_CACHE_INVALID", "Cached TIFF exceeds source size")
+                _unchanged(target, stamp, stream)
+            _unchanged(target, stamp)
+        archive.check()
+        if session is not None:
+            session[target] = stamp
+        return replace(member, cache=(target, stamp), written=required)
     except OSError as exc:
         raise ProcessingError("ZIP_CACHE_IO", f"Cannot prepare project cache: {exc}") from exc
 

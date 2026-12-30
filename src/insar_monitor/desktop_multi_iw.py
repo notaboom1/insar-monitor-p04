@@ -593,10 +593,15 @@ def install_multi_iw(app, queue, require_project, add_run, fingerprint):
         spec = dict(kind="initial_dem", base=str(base), bounds=plan["dem_bounds"])
         return _auxiliary(queue, spec, pid, "Copernicus GLO-30 · EGM2008")
 
-    def submit_run(body, *, batch=None, lineage=None, selection=None, progress=None):
+    def submit_run(body, *, batch=None, lineage=None, selection=None, progress=None, cancelled=None):
+        def check_cancelled():
+            if cancelled is not None and cancelled():
+                raise InterruptedError("Підготовку запуску перервано.")
+        check_cancelled()
         pid, stamp = context(body)
         area = body.get("area")
         plan = plan_area(area, fixed_selection=selection) if selection is not None else plan_area(area)
+        check_cancelled()
         if body.get("plan_id") != plan["id"]:
             raise ValueError("IW_PLAN_CHANGED: refresh the AOI")
         scene = None
@@ -673,12 +678,16 @@ def install_multi_iw(app, queue, require_project, add_run, fingerprint):
         group["request_sha256"] = sha256_file(request_path)
         atomic_json(journal, group)
         for index, (iw, child) in enumerate(jobs.items()):
+            check_cancelled()
             if progress:
                 progress('preflight', current=index, total=len(jobs), iw=iw)
             try:
                 job = queue.submit(
-                    child, label=f"{iw} · AOI {batch}", project_id=pid, initial_dem_sha256=dem_hash
+                    child, label=f"{iw} · AOI {batch}", project_id=pid, initial_dem_sha256=dem_hash,
+                    **({"cancelled": cancelled} if cancelled is not None else {})
                 )
+            except InterruptedError:
+                raise
             except (ValueError, OSError) as exc:
                 group["blocked"][iw] = str(exc)
             else:
@@ -689,6 +698,7 @@ def install_multi_iw(app, queue, require_project, add_run, fingerprint):
                     except (OSError, ValueError, KeyError):
                         group["project_saved"] = False
             atomic_json(journal, group)
+        check_cancelled()
         if progress:
             progress('finalize', current=len(jobs), total=len(jobs))
         if scene and not group["blocked"]:
@@ -719,12 +729,38 @@ def install_multi_iw(app, queue, require_project, add_run, fingerprint):
         path = _journal(queue, key)
         return path.exists() and read_json(path).get('submission_complete') is True
 
-    submissions = AoiSubmissions(queue.root, submission_completed)
+    def cancel_partial_submission(key):
+        path = _journal(queue, key)
+        if not path.exists():
+            return
+        with app.state.iw_supervisor.lock, queue._mutex:
+            group = read_json(path)
+            control = group.get("auto_esd")
+            if control:
+                control.update(state="STOPPED", reason="CANCELLED")
+            ids = list(group["jobs"].values()) + list(group.get("separate", {}).values())
+            ids += [group[name] for name in ("scene", "ties") if group.get(name)]
+            for job_id in ids:
+                queue.cancel(job_id)
+            group["submission_cancelled"] = True
+            group["blocked"]["admission"] = "Підготовку запуску перервано."
+            atomic_json(path, group)
+
+    submissions = AoiSubmissions(queue.root, submission_completed, cancel_partial_submission)
     app.state.aoi_submissions = submissions
 
     @app.post('/api/processing/iw-submissions/{key}', status_code=202)
     def begin_submission(key: str, body: dict):
         return submissions.begin(key, body, submit_run)
+
+    @app.post('/api/processing/iw-submissions/{key}/cancel')
+    def cancel_submission(key: str):
+        try:
+            return submissions.cancel(key)
+        except KeyError as exc:
+            raise HTTPException(404, 'Unknown AOI submission') from exc
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
 
     @app.get('/api/processing/iw-submissions/{key}')
     def submission_status(key: str):
@@ -748,7 +784,7 @@ def install_multi_iw(app, queue, require_project, add_run, fingerprint):
         entries = []
         for path in queue.root.glob("iw-*.json"):
             group = read_json(path)
-            if group["project_id"] == project_id:
+            if group["project_id"] == project_id and not group.get("removed_utc"):
                 entries.append(group)
         return {"runs": sorted(entries, key=lambda g: g["created_utc"], reverse=True)[:40]}
 
@@ -967,13 +1003,21 @@ def install_multi_iw(app, queue, require_project, add_run, fingerprint):
 
     @app.post("/api/processing/iw-runs/{batch}/{action}")
     def change(batch: str, action: str):
-        if action not in ("cancel", "resume"):
-            raise ValueError("Expected cancel or resume")
+        if action not in ("cancel", "resume", "remove"):
+            raise ValueError("Expected cancel, resume or remove")
         with app.state.iw_supervisor.lock, queue._mutex:
             status = visible_status(batch)
             path = _journal(queue, status["id"])
             group = read_json(path)
             control = group.get("auto_esd")
+            if action == "remove":
+                if control:
+                    control.update(state="STOPPED", reason="CANCELLED")
+                for child in status["children"].values():
+                    queue.remove(child["id"])
+                group["removed_utc"] = utc_now()
+                atomic_json(path, group)
+                return {"removed": True, "id": status["id"]}
             if action == "cancel" and control and control["state"] in ("WAITING", "SUBMITTING"):
                 control.update(state="STOPPED", reason="CANCELLED")
                 atomic_json(path, group)

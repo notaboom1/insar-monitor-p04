@@ -197,8 +197,8 @@ def test_roi_preserves_esd_overlap_and_reports_actual_shift(tmp_path):
         esd_prior=esd_prior(safe[0], safe[1]),
     )
     out = tmp_path / "stack"
-    # This window intentionally excludes the neighbouring bursts' overlap.
-    roi = {"space": "radar", "window": [30, 52, 15, 84]}
+    # Both burst-coordinate representations of the overlap must be in the ROI.
+    roi = {"space": "radar", "window": [0, 65, 15, 84]}
     doc = process_stack(
         [{"safe": s} for s in safe],
         dem,
@@ -214,4 +214,22 @@ def test_roi_preserves_esd_overlap_and_reports_actual_shift(tmp_path):
         assert abs(info["esd_residual_px"]) < cfg.esd_residual_tolerance_pixels
         assert info["window"] == roi["window"]
         assert info["shape"] == (80, 96)
-        assert info["storage_window"] == (30, 52, 15, 84)
+        assert info["storage_window"] == (0, 66, 15, 84)
+
+
+
+def test_roi_without_burst_overlap_rejects_esd(tmp_path):
+    from dataclasses import replace
+    from test_end_to_end import configuration, esd_prior, scenes
+    from isce2_s1.stack import process_stack
+
+    safe, dem = scenes(tmp_path, offsets=(0.0, 0.0), metadata_shift=0.04)
+    cfg = replace(configuration(), coregistration="esd", esd_range_step=2,
+                  esd_azimuth_step=1, esd_minimum_samples=32,
+                  esd_residual_tolerance_pixels=0.003,
+                  esd_prior=esd_prior(safe[0], safe[1]))
+    # This crop excludes the shared overlap. ESD must not use distant pixels.
+    roi = {"space": "radar", "window": [30, 52, 15, 84]}
+    with pytest.raises(ProcessingError, match="ESD_SAMPLES"):
+        process_stack([{"safe": s} for s in safe], dem, tmp_path / "blocked",
+                      config=cfg, pixel_roi=roi, publish_coreg=True)

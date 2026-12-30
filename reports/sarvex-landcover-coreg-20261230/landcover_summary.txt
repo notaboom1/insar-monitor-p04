@@ -1,0 +1,17 @@
+AOI class fractions {10: np.float64(43.59), 30: np.float64(13.82), 40: np.float64(6.41), 50: np.float64(13.4), 60: np.float64(0.26), 80: np.float64(21.81), 90: np.float64(0.71)}
+20250123T162951 tree 0.272 built 0.337 tree/built resultant 0.035 0.078
+20250523T162950 tree 0.324 built 0.453 tree/built resultant 0.082 0.196
+20250722T162947 tree 0.336 built 0.505 tree/built resultant 0.088 0.214
+20250417T162951 tree 0.314 built 0.431 tree/built resultant 0.067 0.156
+20250216T162950 tree 0.287 built 0.323 tree/built resultant 0.061 0.09
+20250324T162950 tree 0.298 built 0.373 tree/built resultant 0.067 0.131
+20250815T162947 tree 0.319 built 0.432 tree/built resultant 0.061 0.169
+20250920T162948 tree 0.297 built 0.395 tree/built resultant 0.078 0.129
+20251026T162948 tree 0.296 built 0.361 tree/built resultant 0.054 0.112
+20251119T162947 tree 0.29 built 0.375 tree/built resultant 0.04 0.124
+20251225T162943 tree 0.275 built 0.337 tree/built resultant 0.035 0.094
+class 10 pairs 11 mean 0.301 range 0.272 0.336
+class 30 pairs 11 mean 0.262 range 0.242 0.283
+class 40 pairs 11 mean 0.204 range 0.197 0.219
+class 50 pairs 11 mean 0.393 range 0.323 0.505
+class 80 pairs 11 mean 0.204 range 0.195 0.211

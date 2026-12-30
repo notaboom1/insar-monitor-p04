@@ -7,9 +7,13 @@ time-series cube. Cross-subswath mosaicking is outside this module's boundary.
 from __future__ import annotations
 
 from dataclasses import asdict, replace
+from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
+from contextvars import copy_context
 from datetime import datetime, timezone
 from pathlib import Path
+from queue import Empty, Queue
 import shutil
+import threading
 import time
 
 import numpy as np
@@ -21,19 +25,77 @@ from .geometry import RegularDEM, ecef_to_llh, rdr2geo
 from .models import UPSTREAM_COMMIT
 from .pipeline import (GEOMETRY_KEYS, VISIBILITY_KEYS, PairConfig, _dem_identity, _mmap, _signal_sources,
                        _tile_rows, _visibility, _atmospheric_inputs, build_pair_products,
-                       load_mmap, prepare_swath, process_pair, processing_capabilities,
+                       load_mmap, prepare_swath, check_prepared_swath, process_pair, processing_capabilities,
                        _product_disk_bytes, _unwrap_work_disk_bytes)
-from .acceptance import engine_fingerprint, prepare_qualification, finalize_qualification
+from .acceptance import (processing_engine_fingerprint, processing_engine_session,
+                         prepare_qualification, finalize_qualification)
 from .storage import deduplicate_artifacts
 from .esd_prior import (esd_prior_sha256, prior_for_pair, subset_esd_prior,
                         validate_esd_prior_scope)
 from .temporal import build_closure_products
 from .phase import interferogram
 from .runtime import (Deadline, assert_inputs_unchanged, check_cancelled, close_memmaps,
-                      input_fingerprints, managed_memmaps, reserve_output, sha256_file, write_json)
-from .archive_safe_reader import record_archive_inputs
+                      input_fingerprints, managed_memmaps, reserve_output, sha256_file, write_json,
+                      source_digest_session)
+from .archive_safe_reader import record_archive_inputs, archive_verification_session
 from .safe import read_burst
 from .filtering import multilook
+
+
+def _prepare_swaths(acquisitions, config, progress, cancelled):
+    """Prepare local ZIPs with at most two concurrent bounded streams.
+
+    Results remain in request order. Progress callbacks are delivered on the
+    caller's thread, and the job's verification context is shared by value.
+    """
+    total = len(acquisitions)
+    events, stop = Queue(), threading.Event()
+    fractions = [0.0] * total
+
+    def prepare(index, item):
+        def report(event):
+            if stop.is_set():
+                raise ProcessingError('CANCELLED', 'SAFE preparation cancelled')
+            check_cancelled(cancelled)
+            events.put((index, event))
+        report(dict(stage='safe_prepare', completed_items=0, total_items=1))
+        result = prepare_swath(item['safe'], item.get('orbit'), config, progress=report)
+        report(dict(stage='safe_prepare', completed_items=1, total_items=1))
+        return result
+
+    def drain():
+        while True:
+            try:
+                index, event = events.get_nowait()
+            except Empty:
+                return
+            done, count = event.get('completed_bytes'), event.get('total_bytes')
+            if count:
+                fractions[index] = min(0.99, done / count)
+            elif event.get('completed_items') == 1:
+                fractions[index] = 1.0
+            if progress:
+                progress({**event, 'acquisition_index': index, 'acquisition_total': total,
+                          'workflow_fraction': 0.5 * sum(fractions) / total})
+
+    workers = 2 if total > 1 and all(Path(a['safe']).suffix.lower() == '.zip' for a in acquisitions) else 1
+    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix='safe-prepare') as pool:
+        futures = [pool.submit(copy_context().run, prepare, i, item) for i, item in enumerate(acquisitions)]
+        try:
+            pending = set(futures)
+            while pending:
+                _, pending = wait(pending, timeout=0.1, return_when=FIRST_COMPLETED)
+                drain()
+                for future in futures:
+                    if future.done() and future.exception() is not None:
+                        future.result()
+            drain()
+            return [future.result() for future in futures]
+        except BaseException:
+            stop.set()
+            for future in futures:
+                future.cancel()
+            raise
 
 
 def _network(dates, pairs, connections):
@@ -309,6 +371,9 @@ def _look_reference_geometry(source,config,*,diagnostic_sources=None,cancelled=N
     return {key:target/(key+'.npy') for key in out}
 
 
+@source_digest_session()
+@archive_verification_session()
+@processing_engine_session()
 @managed_memmaps
 def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
                   pairs=None, connections=2, config=None, export_mintpy=False,
@@ -316,7 +381,7 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
                   atmospheric_files=None, qualification_policy=None, qualification_evidence=None,
                   qualification_request=None, pixel_roi=None, publish_coreg=False,
                   retain_coreg_geometry=False, coreg_checkpoint=None, coreg_source=None,
-                  progress=None, cancelled=None):
+                  progress=None, cancelled=None, _prepared_by_date=None):
     """Process explicit local {safe, orbit?} acquisitions into a shared stack.
 
     A separate export bundle is produced for each reference burst. The caller
@@ -338,21 +403,55 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
         raise ProcessingError('UNWRAPPING_REQUIRED','MintPy inputs require explicit successful phase unwrapping')
     if not isinstance(acquisitions,(list,tuple)) or len(acquisitions)<2:
         raise ProcessingError('STACK_TOO_SMALL','Supply at least two explicit acquisitions')
-    if progress:
-        progress({'stage':'dem_prepare'})
-    dem_path=Path(dem) if isinstance(dem,(str,Path)) else None
-    terrain=RegularDEM.load(dem_path) if dem_path else dem
-    if not isinstance(terrain,RegularDEM):
-        raise ProcessingError('DEM_TYPE','Supply a RegularDEM or a DEM file')
     by_date={}
+    prepared_lookup = (None if _prepared_by_date is None else
+                       {id(source): sw for source, sw in _prepared_by_date.values()})
     for item in acquisitions:
         if not isinstance(item,dict) or 'safe' not in item or set(item)-{'safe','orbit'}:
             raise ProcessingError('ACQUISITION_INPUT','Each acquisition has safe and optional orbit paths')
-        swath=prepare_swath(item['safe'],item.get('orbit'),config)
+    prepared = (_prepare_swaths(acquisitions, config, progress, cancelled)
+                if prepared_lookup is None else None)
+    for index,item in enumerate(acquisitions):
+        if prepared_lookup is None:
+            swath=prepared[index]
+        else:
+            swath=prepared_lookup.get(id(item))
+            if swath is None:
+                raise ProcessingError('PREPARED_SWATH_MISMATCH', 'Missing prepared acquisition')
+            check_prepared_swath(swath,item['safe'],config)
         date=swath.acquisition_id[:8]
         if date in by_date:
             raise ProcessingError('DATE_DUPLICATE','Assemble same-date slices before stack processing')
         by_date[date]=(item,swath)
+    # Register source hashes once in this scene's digest session. The later
+    # manifest inventory reuses them after checking the source identity.
+    source_files = []
+    for item, swath in by_date.values():
+        source_files.extend(_signal_sources(swath))
+        if item.get('orbit'):
+            source_files.append(item['orbit'])
+    def source_progress(done, total):
+        if progress:
+            progress({'stage':'safe_source_verify', 'completed_bytes':done, 'total_bytes':total,
+                      'workflow_fraction':0.5 + 0.5 * done / total if total else 1.0})
+    input_fingerprints(source_files, cancelled=cancelled, register_sources=True,
+                       progress=source_progress if progress else None)
+    dem_path=Path(dem) if isinstance(dem,(str,Path)) else None
+    def dem_progress(done, total):
+        if progress:
+            progress({'stage':'dem_verify','completed_bytes':done,'total_bytes':total,
+                      'workflow_fraction':0.8 * done / total if total else 0.8})
+    if dem_path:
+        input_fingerprints([dem_path], cancelled=cancelled, register_sources=True,
+                           progress=dem_progress if progress else None)
+    if progress:
+        progress({'stage':'dem_prepare','completed_items':0,'total_items':1,
+                  'workflow_fraction':0.8 if dem_path else 0.0})
+    terrain=RegularDEM.load(dem_path) if dem_path else dem
+    if not isinstance(terrain,RegularDEM):
+        raise ProcessingError('DEM_TYPE','Supply a RegularDEM or a DEM file')
+    if progress:
+        progress({'stage':'dem_prepare','completed_items':1,'total_items':1,'workflow_fraction':1.0})
     dates=sorted(by_date)
     acquisition_instants_utc={date:by_date[date][1].acquisition_instant_utc for date in dates}
     if any(value is None for value in acquisition_instants_utc.values()):
@@ -395,7 +494,7 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
         if any(qualification_request.get(key)!=qualification.get(key) for key in identity):
             raise ProcessingError('QUALIFICATION_POLICY_CHANGED','Policy bytes, scope or required capabilities changed after native preflight')
         qualification=qualification_request
-    engine_identity=engine_fingerprint()
+    engine_identity=processing_engine_fingerprint()
     bursts=tuple(b for b in reference.bursts if config.selected_bursts is None or b.index in config.selected_bursts)
     if not bursts or (config.selected_bursts is not None and set(config.selected_bursts)!={b.index for b in bursts}):
         raise ProcessingError('BURST_SELECTION','Invalid common reference burst selection')
@@ -450,7 +549,7 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
             files.append(Path(config.esd_prior['source']['evidence_path']))
         files.extend(atmosphere_paths)
         record_archive_inputs(record, (sw for _, sw in by_date.values()), deadline)
-        record['inputs']=input_fingerprints(files,cancelled=deadline)
+        record['inputs']=input_fingerprints(files,cancelled=deadline,register_sources=True)
         if parent_esd_prior is not None:
             evidence_path=parent_esd_prior['source'].get('evidence_path')
             if evidence_path:
@@ -588,7 +687,8 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
                     result=process_pair(ref_item['safe'],item['safe'],terrain,pair_dir,
                         reference_orbit=ref_item.get('orbit'),secondary_orbit=item.get('orbit'),
                         config=coreg_config,atmospheric_files=atmospheric_files,progress=pair_progress,
-                        cancelled=deadline,coregistration_only=ps_only,
+                        _prepared_swaths=(reference,by_date[date][1]),
+                        cancelled=deadline,coregistration_only=ps_only,esd_roi=pixel_roi,
                         **({'crop_windows':{i:p['storage_window'] for i,p in crop_plans.items()},
                             'crop_masks':{i:reference_dirs[i]/'roi_mask.npy' for i in crop_plans}} if crop_plans else {}),
                         **({'retain_coreg_geometry':True} if retain_coreg_geometry else {}))

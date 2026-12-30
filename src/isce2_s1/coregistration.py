@@ -137,6 +137,20 @@ def sample_burst(swath, burst, rows, columns, *, half_width=4, backend='auto', m
     return values, mask & in_bounds
 
 
+def _sample_esd_offsets(swath, burst, rows, columns, epsilon, sampling):
+    """Share a source tile when possible, preserving the per-query resource limit."""
+    offsets = np.array([-epsilon, 0., epsilon])[:, None, None]
+    try:
+        return sample_burst(swath, burst, rows[None, ...]+offsets, columns[None, ...], **sampling)
+    except ProcessingError as exc:
+        if exc.code not in {'SOURCE_TILE_RESOURCE_LIMIT', 'COMPAT_MEMORY'}:
+            raise
+        # A combined tile can exceed the budget even when individual queries fit.
+        samples = [sample_burst(swath, burst, rows+offset, columns, **sampling)
+                   for offset in (-epsilon, 0., epsilon)]
+        return np.stack([value for value, _ in samples]), np.stack([mask for _, mask in samples])
+
+
 def mapping_geometry(reference, secondary, mapping, *, cancelled=None):
     """Return geographic lookup, LOS angles and signed perpendicular baseline.
 
@@ -169,11 +183,21 @@ def mapping_geometry(reference, secondary, mapping, *, cancelled=None):
         'incidenceAngle': inc, 'azimuthAngle': azimuth, 'bperp': bperp}.items()}
 
 
+def _esd_roi_mask(roi, mapping, bottom_rows, bottom_columns):
+    """Require common overlap support inside the selected reference area."""
+    from .pixel_roi import inside
+    if roi['space'] == 'radar':
+        return (inside(roi, mapping.rows, mapping.columns, None, None)
+                & inside(roi, bottom_rows, bottom_columns, None, None))
+    lat, lon, _ = ecef_to_llh(mapping.xyz)
+    return inside(roi, mapping.rows, mapping.columns, lat, lon)
+
+
 def refine_esd(reference, secondary, matches, dem, *, maximum_shift=.1,
                minimum_coherence=.3, min_samples=32, half_width=4, backend='auto',
                range_step=16, azimuth_step=4, max_samples=200_000,
                cancelled=None, progress=None, applied_shift=0.,resampling_kernel='lanczos',
-               memory_limit_mb=256):
+               memory_limit_mb=256, pixel_roi=None):
     """Estimate a global secondary sampling correction from actual burst overlaps.
 
     For each overlap both observations are sampled onto one reference time/range
@@ -183,6 +207,9 @@ def refine_esd(reference, secondary, matches, dem, *, maximum_shift=.1,
     this routine refuses ambiguity or missing overlap support.
     """
     from .esd import estimate_esd, esd_preflight
+    if pixel_roi is not None:
+        from .pixel_roi import normalize_roi
+        pixel_roi = normalize_roi(pixel_roi)
     if len(matches) < 2:
         raise ProcessingError('ESD_OVERLAP_REQUIRED', 'ESD requires at least two matching adjacent bursts; explicitly choose geometry for single-burst processing')
     if range_step < 1 or azimuth_step < 1 or max_samples < min_samples:
@@ -220,19 +247,24 @@ def refine_esd(reference, secondary, matches, dem, *, maximum_shift=.1,
             sb_cols = (m.secondary_ranges-sbot.starting_range)/sbot.range_pixel_spacing
             top_ref, a = sample_burst(reference, rtop, yy, xx, **sampling)
             bot_ref, b = sample_burst(reference, rbot, rb_rows, rb_cols, **sampling)
-            top_sec, c = sample_burst(secondary, stop, m.secondary_rows, m.secondary_columns, **sampling)
-            bot_sec, d = sample_burst(secondary, sbot, sb_rows, sb_cols, **sampling)
+            # The centre and finite-difference queries share the same source
+            # tile. Read and deramp it once for each secondary burst.
+            top_values, top_valid = _sample_esd_offsets(secondary, stop,
+                m.secondary_rows, m.secondary_columns, eps, sampling)
+            bot_values, bot_valid = _sample_esd_offsets(secondary, sbot,
+                sb_rows, sb_cols, eps, sampling)
+            top_sec, bot_sec = top_values[1], bot_values[1]
+            c, d = top_valid[1], bot_valid[1]
             good = m.valid & a & b & c & d
+            if pixel_roi is not None:
+                good &= _esd_roi_mask(pixel_roi, m, rb_rows, rb_cols)
             top_ifg, _ = interferogram(top_ref, top_sec, valid=good, flatten_phase=m.flatten_phase)
             bot_ifg, _ = interferogram(bot_ref, bot_sec, valid=good, flatten_phase=m.flatten_phase)
             ct, ctgood = coherence(top_ref, top_sec, valid=good, window=(3,3), min_samples=3, flatten_phase=m.flatten_phase)
             cb, cbgood = coherence(bot_ref, bot_sec, valid=good, window=(3,3), min_samples=3, flatten_phase=m.flatten_phase)
-            double = []
-            for delta in (-eps, eps):
-                st, ok1 = sample_burst(secondary, stop, m.secondary_rows+delta, m.secondary_columns, **sampling)
-                sb, ok2 = sample_burst(secondary, sbot, sb_rows+delta, sb_cols, **sampling)
-                good &= ok1 & ok2
-                double.append((top_ref*np.conj(st))*np.conj(bot_ref*np.conj(sb)))
+            good &= top_valid[0] & bot_valid[0] & top_valid[2] & bot_valid[2]
+            double = [(top_ref*np.conj(top_values[i]))*np.conj(bot_ref*np.conj(bot_values[i]))
+                      for i in (0, 2)]
             sensitivity = np.angle(double[1]*np.conj(double[0]))/(2*eps)
             good &= ctgood & cbgood & np.isfinite(sensitivity)
             accumulated.append((top_ifg.ravel(), bot_ifg.ravel(), sensitivity.ravel(),

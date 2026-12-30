@@ -16,7 +16,7 @@ RETRYABLE = frozenset({
 })
 
 
-def verify_candidate(reference, secondary, matches, dem, config, candidate, *, cancelled=None, progress=None):
+def verify_candidate(reference, secondary, matches, dem, config, candidate, *, cancelled=None, progress=None, roi=None):
     """Run the same overlap, interval and residual checks as pair processing."""
     center, width = candidate['center_pixels'], candidate['half_width_pixels']
     shift = center
@@ -42,7 +42,7 @@ def verify_candidate(reference, secondary, matches, dem, config, candidate, *, c
                 backend=config.backend, resampling_kernel=config.resampling_kernel,
                 memory_limit_mb=config.memory_limit_mb, range_step=config.esd_range_step,
                 azimuth_step=config.esd_azimuth_step, max_samples=config.esd_maximum_samples,
-                cancelled=cancelled, progress=overlap_progress, applied_shift=shift)
+                cancelled=cancelled, progress=overlap_progress, applied_shift=shift, pixel_roi=roi)
         except ProcessingError as exc:
             exc.esd_diagnostics = dict(history=list(history), preflight=preflight)
             raise
@@ -58,7 +58,7 @@ def verify_candidate(reference, secondary, matches, dem, config, candidate, *, c
 
 
 def resolve_pair(reference, secondary, matches, dem, config, estimate, *, cancelled=None,
-                 progress=None, record_attempt=None):
+                 progress=None, record_attempt=None, roi=None):
     """Try the normal grid, then one staggered grid for recoverable failures only."""
     for attempt in range(2):
         if progress:
@@ -73,7 +73,7 @@ def resolve_pair(reference, secondary, matches, dem, config, estimate, *, cancel
                 if progress:
                     progress({**event, 'attempt': attempt+1})
             verification = verify_candidate(reference, secondary, matches, dem, config, candidate,
-                                            cancelled=cancelled, progress=verify_progress)
+                                            cancelled=cancelled, progress=verify_progress, roi=roi)
         except ProcessingError as exc:
             if exc.code not in RETRYABLE:
                 raise

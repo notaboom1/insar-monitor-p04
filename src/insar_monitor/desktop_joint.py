@@ -140,7 +140,7 @@ def plan_joint(plan, body):
         parameters.pop("reference_pixel")
     scene.update(parameters=parameters, pairs=[list(pair) for pair in edges])
     for iw, child in children.items():
-        for key in ("pixel_roi", "connections", "pairs", "ps_execution"):
+        for key in ("connections", "pairs", "ps_execution"):
             child.pop(key, None)
         child["pair_config"]["unwrap"] = False
         child["kind"] = "safe_coreg"

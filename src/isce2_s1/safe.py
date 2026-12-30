@@ -240,7 +240,66 @@ def _check_tiff(path: Path | ArchiveMember) -> dict[str, Any]:
     return path.layout(_inspect_tiff) if isinstance(path, ArchiveMember) else _inspect_tiff(path)
 
 
+def _archive_tiff_page(path):
+    from types import SimpleNamespace
+    from .archive_safe_reader import _archive_tiff_tags
+
+    order, tags = _archive_tiff_tags(path)
+
+    def scalar(code, default=None):
+        values = tags.get(code)
+        if values is None:
+            if default is not None:
+                return default
+            raise ProcessingError('TIFF_INVALID', 'Missing TIFF layout tag')
+        if not values or len(set(values)) != 1:
+            raise ProcessingError('TIFF_INVALID', 'Inconsistent TIFF layout tag')
+        return values[0]
+
+    width, height = scalar(256), scalar(257)
+    orientation = tags.get(274)
+    page = SimpleNamespace(imagewidth=width, imagelength=height,
+        bitspersample=scalar(258, 1), compression=scalar(259, 1),
+        samplesperpixel=scalar(277, 1), rowsperstrip=scalar(278, height),
+        planarconfig=scalar(284, 1), predictor=scalar(317, 1), sampleformat=scalar(339, 1),
+        is_tiled=any(code in tags for code in (322, 323, 324, 325)),
+        tags={'Orientation': SimpleNamespace(value=scalar(274))} if orientation else {},
+        dataoffsets=tags.get(273, ()), databytecounts=tags.get(279, ()))
+    return page, order
+
+
+def _validated_tiff_layout(p, byteorder, path):
+    if p.is_tiled or int(p.compression) != 1 or int(p.predictor) != 1 or int(p.planarconfig) != 1:
+        raise ProcessingError("TIFF_LAYOUT_UNSUPPORTED", "Only uncompressed, unpredicted, contiguous-planar strips are supported")
+    orientation = p.tags.get("Orientation")
+    if orientation is not None and orientation.value != 1:
+        raise ProcessingError("TIFF_ORIENTATION_UNSUPPORTED", "Expected top-left TIFF orientation")
+    sf, bits, spp = int(p.sampleformat), int(p.bitspersample), int(p.samplesperpixel)
+    if (sf, bits, spp) == (5, 32, 1):
+        encoding, pixel_bytes = "ci16", 4
+    elif sf == 6 and spp == 1 and bits in {64, 128}:
+        encoding, pixel_bytes = "cf" + str(bits // 8), bits // 8
+    elif (sf, bits, spp) == (2, 16, 2):
+        encoding, pixel_bytes = "ci16", 4
+    else:
+        raise ProcessingError("TIFF_SAMPLE_UNSUPPORTED", f"Expected complex SLC samples; got sampleformat={sf}, bits={bits}, samples={spp}")
+    width, height, rps = int(p.imagewidth), int(p.imagelength), int(p.rowsperstrip)
+    offsets, counts = tuple(p.dataoffsets), tuple(p.databytecounts)
+    if min(width, height, rps) < 1 or len(offsets) != math.ceil(height / rps) or len(counts) != len(offsets):
+        raise ProcessingError("TIFF_LAYOUT_INVALID", "Inconsistent strip dimensions")
+    size = path.entry.size if isinstance(path, ArchiveMember) else path.stat().st_size
+    for i, (offset, count) in enumerate(zip(offsets, counts)):
+        required = min(rps, height - i * rps) * width * pixel_bytes
+        if offset < 0 or count < required or offset + count > size:
+            raise ProcessingError("TIFF_TRUNCATED", "TIFF strips exceed file bounds or lack samples")
+    return {"width": width, "height": height, "rowsperstrip": rps, "offsets": offsets,
+            "byteorder": byteorder, "encoding": encoding, "pixel_bytes": pixel_bytes}
+
+
 def _inspect_tiff(path: Path | ArchiveMember) -> dict[str, Any]:
+    if isinstance(path, ArchiveMember):
+        page, order = _archive_tiff_page(path)
+        return _validated_tiff_layout(page, order, path)
     try:
         import tifffile
     except ImportError as exc:
@@ -250,32 +309,7 @@ def _inspect_tiff(path: Path | ArchiveMember) -> dict[str, Any]:
         with source, tifffile.TiffFile(source) as tif:
             if len(tif.pages) != 1:
                 raise ProcessingError("TIFF_LAYOUT_UNSUPPORTED", "Expected one TIFF image directory")
-            p = tif.pages[0]
-            if p.is_tiled or int(p.compression) != 1 or int(p.predictor) != 1 or int(p.planarconfig) != 1:
-                raise ProcessingError("TIFF_LAYOUT_UNSUPPORTED", "Only uncompressed, unpredicted, contiguous-planar strips are supported")
-            orientation = p.tags.get("Orientation")
-            if orientation is not None and orientation.value != 1:
-                raise ProcessingError("TIFF_ORIENTATION_UNSUPPORTED", "Expected top-left TIFF orientation")
-            sf, bits, spp = int(p.sampleformat), int(p.bitspersample), int(p.samplesperpixel)
-            if (sf, bits, spp) == (5, 32, 1):
-                encoding, pixel_bytes = "ci16", 4
-            elif sf == 6 and spp == 1 and bits in {64, 128}:
-                encoding, pixel_bytes = "cf" + str(bits // 8), bits // 8
-            elif (sf, bits, spp) == (2, 16, 2):
-                encoding, pixel_bytes = "ci16", 4
-            else:
-                raise ProcessingError("TIFF_SAMPLE_UNSUPPORTED", f"Expected complex SLC samples; got sampleformat={sf}, bits={bits}, samples={spp}")
-            width, height, rps = int(p.imagewidth), int(p.imagelength), int(p.rowsperstrip)
-            offsets, counts = tuple(p.dataoffsets), tuple(p.databytecounts)
-            if min(width, height, rps) < 1 or len(offsets) != math.ceil(height / rps) or len(counts) != len(offsets):
-                raise ProcessingError("TIFF_LAYOUT_INVALID", "Inconsistent strip dimensions")
-            size = path.entry.size if isinstance(path, ArchiveMember) else path.stat().st_size
-            for i, (offset, count) in enumerate(zip(offsets, counts)):
-                required = min(rps, height - i * rps) * width * pixel_bytes
-                if offset < 0 or count < required or offset + count > size:
-                    raise ProcessingError("TIFF_TRUNCATED", "TIFF strips exceed file bounds or lack samples")
-            return {"width": width, "height": height, "rowsperstrip": rps, "offsets": offsets,
-                    "byteorder": tif.byteorder, "encoding": encoding, "pixel_bytes": pixel_bytes}
+            return _validated_tiff_layout(tif.pages[0], tif.byteorder, path)
     except ProcessingError:
         raise
     except (OSError, ValueError, TypeError, OverflowError, KeyError, struct.error) as exc:
@@ -284,7 +318,8 @@ def _inspect_tiff(path: Path | ArchiveMember) -> dict[str, Any]:
 
 def read_safe(path: str | Path, swath: str = "IW2", polarization: str = "VV",
               orbit_file: str | Path | None = None, *,
-              require_orbit_coverage: bool = True, archive_options: ArchiveOptions | None = None) -> Swath:
+              require_orbit_coverage: bool = True, archive_options: ArchiveOptions | None = None,
+              verify_tiff_layout: bool = True, progress=None) -> Swath:
     """Read one focused IW subswath/polarization from a directory or a local SAFE ZIP.
 
     External orbits override annotation vectors after mission/coverage checks.
@@ -342,7 +377,7 @@ def read_safe(path: str | Path, swath: str = "IW2", polarization: str = "VV",
                         if p.suffix.lower() in {".tif", ".tiff"} and p.is_file()]
     if len(measurements) != 1:
         raise ProcessingError("MEASUREMENT_MISSING", "Expected one TIFF with the annotation basename")
-    measurement = (archive.select(measurements[0], swath, polarization) if archive
+    measurement = (archive.select(measurements[0], swath, polarization, progress=progress) if archive
                    else measurements[0].resolve())
     if not archive and root_path not in measurement.parents:
         raise ProcessingError("SAFE_PATH_ESCAPE", "Measurement resolves outside SAFE")
@@ -364,9 +399,18 @@ def read_safe(path: str | Path, swath: str = "IW2", polarization: str = "VV",
     burst_list = _node(root, "swathTiming/burstList")
     records = burst_list.findall("burst")
     _count(burst_list, records, "burstList")
-    layout = _check_tiff(measurement)
-    if layout["width"] != samples or layout["height"] != lines * len(records):
-        raise ProcessingError("TIFF_DIMENSION_MISMATCH", "Measurement dimensions differ from burst metadata")
+    if type(verify_tiff_layout) is not bool:
+        raise ProcessingError('TIFF_INVALID', 'verify_tiff_layout must be boolean')
+    # A DEFLATE member may place its IFD after the image. Admission uses
+    # annotation geometry; processing always reopens with full TIFF validation.
+    defer_layout = (not verify_tiff_layout and isinstance(measurement, ArchiveMember)
+                    and measurement.entry.method == 8 and measurement.cache is None)
+    if not defer_layout:
+        layout = _check_tiff(measurement)
+        if layout["width"] != samples or layout["height"] != lines * len(records):
+            raise ProcessingError("TIFF_DIMENSION_MISMATCH", "Measurement dimensions differ from burst metadata")
+    elif measurement.entry.size < samples * lines * len(records) * 4:
+        raise ProcessingError("TIFF_TRUNCATED", "Measurement is too small for the declared complex samples")
     for tag, expected in [("numberOfSamples", samples), ("numberOfLines", lines * len(records))]:
         if root.find(image + tag) is not None and _int(root, image + tag, positive=True) != expected:
             raise ProcessingError("IMAGE_DIMENSION_MISMATCH", "Image and burst dimensions disagree")

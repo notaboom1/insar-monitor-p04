@@ -15,7 +15,8 @@ import time
 import numpy as np
 
 from . import __version__
-from .archive_safe_reader import ArchiveMember
+from .archive_safe_reader import ArchiveMember, archive_verification_session
+from .acceptance import processing_engine_session
 from .errors import ProcessingError
 from .filtering import goldstein_filter
 from .geometry import RegularDEM
@@ -24,7 +25,7 @@ from .mosaic import (GeoGrid, MosaicConfig, RadarLayer, measure_overlaps,
 from .pipeline import PairConfig, _dem_identity, prepare_swath, process_pair
 from .esd_prior import esd_prior_sha256, subset_esd_prior, validate_esd_prior_scope
 from .runtime import (Deadline, check_cancelled, close_memmaps, reserve_output, write_json,
-                      sha256_file, input_fingerprints)
+                      sha256_file, input_fingerprints, source_digest_session)
 from .stack import process_stack
 
 
@@ -369,7 +370,7 @@ def _export_scene(root, mosaics, dates, pairs, reference, reference_date, grid, 
 
 
 def _qualification_context(config, atmospheric_files, policy, *, temporal_cycles=False):
-    from .acceptance import engine_fingerprint, prepare_qualification
+    from .acceptance import processing_engine_fingerprint, prepare_qualification
     capabilities = ["geometry", "interferogram", "coherence", "mosaic"]
     if config.unwrap:
         capabilities.append("unwrapping")
@@ -379,7 +380,7 @@ def _qualification_context(config, atmospheric_files, policy, *, temporal_cycles
         capabilities.append("atmosphere")
     if temporal_cycles:
         capabilities.append("temporal_closure")
-    context = {"engine_fingerprint": engine_fingerprint()}
+    context = {"engine_fingerprint": processing_engine_fingerprint()}
     if policy is not None:
         context["qualification_request"] = prepare_qualification(policy, capabilities)
     return context, capabilities
@@ -439,6 +440,9 @@ def _artifacts(root, *, cancelled=None):
             for path in sorted(directory.rglob("*")) if path.is_file() and path.suffix in {".npy", ".h5"}}
 
 
+@source_digest_session()
+@archive_verification_session()
+@processing_engine_session()
 def process_scene_pair(reference_safe, secondary_safe, dem, output_directory, *, grid,
                        swaths=("IW1", "IW2", "IW3"), reference_orbit=None, secondary_orbit=None,
                        config=None, mosaic_config=None, atmospheric_files=None, export_mintpy=False,
@@ -482,6 +486,7 @@ def process_scene_pair(reference_safe, secondary_safe, dem, output_directory, *,
             directory = root / "subswaths" / name
             result = process_pair(reference_safe, secondary_safe, terrain, directory,
                 reference_orbit=reference_orbit, secondary_orbit=secondary_orbit,
+                _prepared_swaths=(references[name], second_references[name]),
                 config=replace(config, swath=name, unwrap=False, filter_alpha=None), atmospheric_files=atmospheric_files,
                 progress=_tagged_progress(progress, swath=name), cancelled=deadline)
             if result["status"] != "COMPLETED" or (result["reference_date"], result["secondary_date"]) != (first, second):
@@ -514,6 +519,9 @@ def process_scene_pair(reference_safe, secondary_safe, dem, output_directory, *,
         (root / "run.lock").unlink(missing_ok=True)
 
 
+@source_digest_session()
+@archive_verification_session()
+@processing_engine_session()
 def process_scene_stack(acquisitions, dem, output_directory, *, grid, swaths=("IW1", "IW2", "IW3"),
                         reference_date=None, pairs=None, connections=2, config=None, mosaic_config=None,
                         atmospheric_files=None, export_mintpy=False, export_ps_candidates=False, qualification_policy=None,
@@ -603,6 +611,7 @@ def process_scene_stack(acquisitions, dem, output_directory, *, grid, swaths=("I
                 record.setdefault("prepared_swaths", {})[name] = prepared["link"]
             result = process_stack(per_swath[name], dem if reuse else terrain, directory,
                 reference_date=reference_date, **reuse,
+                _prepared_by_date=by_swath[name],
                 pairs=edges, connections=connections, config=child_config,
                 atmospheric_files=atmospheric_files, export_mintpy=False,
                 export_ps_candidates=export_ps_candidates,

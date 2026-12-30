@@ -445,9 +445,11 @@ def _safe_path(value):
 def _archive_details(plan, acquisitions):
     from isce2_s1.archive_safe_reader import ArchiveMember
     archives = []
+    deferred_layout = False
     for _, swath, *_ in acquisitions:
         if isinstance(swath.annotation, ArchiveMember):
             tiff = swath.bursts[0].measurement
+            deferred_layout |= tiff.entry.method == 8 and tiff.cache is None
             archives.append({"source": tiff.source(), "access": tiff.access(),
                              "cache_bytes_if_selected": tiff.entry.size if tiff.entry.method else 0})
     if archives:
@@ -455,6 +457,9 @@ def _archive_details(plan, acquisitions):
         plan["safe_archives"] = archives
         plan["resource_estimate"]["safe_cache_bytes_upper_bound"] = sum(
             item["cache_bytes_if_selected"] for item in archives)
+        if deferred_layout:
+            plan["warnings"].append({"code": "ZIP_TIFF_LAYOUT_DEFERRED", "message":
+                "Compressed ZIP TIFF layout and strip bounds are fully verified by the worker before processing"})
 
 
 def _point_id(value, label="point ID"):
@@ -986,7 +991,7 @@ def _scene_esd_overlap_topology(normalized, scene_request):
             item = paths.get(acquisition_id)
             if not isinstance(item, dict) or "safe" not in item:
                 _fail("SCENE_ACQUISITION_PATHS", f"{swath} has no SAFE path for acquisition {acquisition_id}")
-            swath_data = read_safe(item["safe"], swath, pair.polarization, item.get("orbit"))
+            swath_data = read_safe(item["safe"], swath, pair.polarization, item.get("orbit"), verify_tiff_layout=False)
             if swath_data.acquisition_id != acquisition_id:
                 _fail("SCENE_ACQUISITION_MISMATCH", f"{swath} SAFE path does not match acquisition {acquisition_id}")
             return swath_data
@@ -1053,7 +1058,7 @@ def _preflight_scene_job(normalized, plan):
                 by_swath[swath] = {}
                 for acquisition in normalized["acquisition_paths"][swath].values():
                     observed = read_safe(acquisition["safe"], swath=swath,
-                        polarization=pair_config.polarization, orbit_file=acquisition.get("orbit"))
+                        polarization=pair_config.polarization, orbit_file=acquisition.get("orbit"), verify_tiff_layout=False)
                     date = observed.acquisition_id[:8]
                     if date in by_swath[swath]:
                         _fail("ACQUISITION_EPOCH_DUPLICATE", f"Scene {swath} has more than one SAFE for {date}")
@@ -1174,7 +1179,7 @@ def _preflight_auto_orbit_safe_job(normalized, plan):
         for item in normalized["acquisitions"]:
             has_orbit = "orbit" in item
             swath = read_safe(item["safe"], pair.swath, pair.polarization,
-                item.get("orbit"), require_orbit_coverage=has_orbit)
+                item.get("orbit"), require_orbit_coverage=has_orbit, verify_tiff_layout=False)
             acquisitions.append((item, swath, has_orbit))
         dates = [swath.acquisition_id[:8] for _, swath, _ in acquisitions]
         if len(set(dates)) != len(dates):
@@ -1448,7 +1453,7 @@ def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
     acquisitions = []
     try:
         for item in normalized["acquisitions"]:
-            swath = read_safe(item["safe"], pair.swath, pair.polarization, item.get("orbit"))
+            swath = read_safe(item["safe"], pair.swath, pair.polarization, item.get("orbit"), verify_tiff_layout=False)
             acquisitions.append((item, swath))
     except (OSError, ValueError) as exc:
         plan["ready"] = False

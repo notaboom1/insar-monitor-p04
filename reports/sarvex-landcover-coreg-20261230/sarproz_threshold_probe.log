@@ -1,0 +1,3 @@
+(48, 64) 0 ESD_AUTO_PRIOR_UNRELIABLE: Fewer than eight usable, spatially separated amplitude patches None correlation gate {'metric': 'amplitude_pearson_ncc', 'minimum': 0.3, 'rejected': 1}
+(48, 64) 1 ESD_AUTO_PRIOR_UNRELIABLE: Range alignment rejected (half_pixel_limit) {'reasons': ['half_pixel_limit'], 'patch_count': 9, 'center_pixels': -0.28560002840984045, 'half_width_pixels': 3.0996255169949483, 'spread_term_pixels': 2.1890613772055, 'interpolation_term_pixels': 0.8949391397894484, 'absolute_limit_pixels': 0.5, 'prediction_level': 0.99} correlation gate {'metric': 'amplitude_pearson_ncc', 'minimum': 0.3, 'rejected': 3}
+Elapsed 4.7

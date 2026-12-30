@@ -1,0 +1,30 @@
+[local path redacted]
+  dataset = DatasetReader(path, driver=driver, sharing=sharing, **kwargs)
+native double difference n 17656 resultant 0.0603528767824173 mean phase 0.15951783955097198 p95 abs phase 2.961198329925537
+SNAP double difference n 17656 resultant 0.0593551356282712 mean phase 0.2364038853001599 p95 abs phase 2.968408284423856
+native minus SNAP double phase n 17656 resultant 0.9542765849000657 mean phase -0.014194737686460936 p95 abs phase 0.5942041071759885
+top IFG native minus SNAP n 17656 resultant 0.9770672423540917 mean phase -0.009550325235934364 p95 abs phase 0.3913034357839079
+bottom IFG native minus SNAP n 17656 resultant 0.9764613912048966 mean phase 0.004676338897245349 p95 abs phase 0.3868780060605871
+native double difference coherence >= 0.3 n 11036 resultant 0.09092149883508682 mean phase 0.19491775333881378 p95 abs phase 2.9474658966064453
+SNAP double difference same mask n 11036 resultant 0.09054730919326998 mean phase 0.2273246592458362 p95 abs phase 2.9549438796448264
+native minus SNAP double phase same mask n 11036 resultant 0.9566942132925387 mean phase -0.013583058496014285 p95 abs phase 0.57596617985325
+native ramp cycles/pixel y,x 0.0 0.0 train resultant 0.1008675886747428 holdout resultant 0.08107404767809277
+SNAP ramp cycles/pixel y,x 0.0 0.0 train resultant 0.10243604580127927 holdout resultant 0.07867153638685777
+native block 12 24 median resultant 0.11537568271160126 weighted resultant 0.12412269297334386
+native block 24 48 median resultant 0.09361962974071503 weighted resultant 0.10617520382588012
+native block 48 96 median resultant 0.09249264001846313 weighted resultant 0.09456921235839497
+SNAP block 12 24 median resultant 0.11575868548877999 weighted resultant 0.12621838096747967
+SNAP block 24 48 median resultant 0.09251952573137337 weighted resultant 0.10477913995675572
+SNAP block 48 96 median resultant 0.08967628495107574 weighted resultant 0.09391425345865359
+dense coherence window 3 threshold 0.3 count 11036 native/SNAP resultant 0.09092149138450623 0.09054730919326998
+dense coherence window 3 threshold 0.5 count 4461 native/SNAP resultant 0.19053275883197784 0.190276327900921
+dense coherence window 3 threshold 0.7 count 1090 native/SNAP resultant 0.4196181297302246 0.4175223884557491
+dense coherence window 5 threshold 0.3 count 7522 native/SNAP resultant 0.12348815053701401 0.12220909165530935
+dense coherence window 5 threshold 0.5 count 2327 native/SNAP resultant 0.23218539357185364 0.2316672711525355
+dense coherence window 5 threshold 0.7 count 499 native/SNAP resultant 0.3753315806388855 0.37652821265711506
+dense coherence window 9 threshold 0.3 count 5946 native/SNAP resultant 0.1356956660747528 0.1318865686987213
+dense coherence window 9 threshold 0.5 count 1484 native/SNAP resultant 0.22540107369422913 0.22716803954705114
+dense coherence window 9 threshold 0.7 count 410 native/SNAP resultant 0.22812478244304657 0.2380233483129853
+dense coherence window 15 threshold 0.3 count 6130 native/SNAP resultant 0.11541642993688583 0.11684804529257439
+dense coherence window 15 threshold 0.5 count 1564 native/SNAP resultant 0.17879867553710938 0.17945153595100524
+dense coherence window 15 threshold 0.7 count 261 native/SNAP resultant 0.17003394663333893 0.1520383410758605

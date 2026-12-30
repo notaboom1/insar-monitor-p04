@@ -1,0 +1,3 @@
+AOI preflight {"stage": "esd_preflight", "sampled_samples": 70140, "valid_support_samples": 6962, "nonzero_finite_interferogram_samples": 6961, "sensitivity_supported_samples": 6961, "eligible_samples": 2941, "minimum_samples": 32, "sensitivity_abs_rad_per_pixel": {"minimum": 3.5602619647979736, "p05": 48.487083435058594, "median": 51.667686462402344, "p95": 54.972381591796875, "p99": 59.90983581542965, "maximum": 91.02545166015625}, "ambiguity_limit_pixels": 0.03451334320557878, "support_sufficient": true, "prior_half_width_pixels": 0.01, "ambiguity_clearance_pixels": 0.024513343205578776, "prior_unambiguous": true, "applied_shift_pixels": 0.0}
+Hypothetical AOI zero-prior rejection ESD_INCOHERENT: Residual resultant is only 0.1078
+Elapsed 6.7

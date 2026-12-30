@@ -28,11 +28,11 @@ from .phase import interferogram
 from .runtime import (Deadline, assert_inputs_unchanged, check_cancelled,
                       environment_record, input_fingerprints, reserve_output,
                       sha256_file, write_json, track_memmap, managed_memmaps,
-                      close_memmaps)
-from .archive_safe_reader import ArchiveMember, record_archive_inputs
+                      close_memmaps, source_digest_session)
+from .archive_safe_reader import ArchiveMember, record_archive_inputs, archive_verification_session
 from .safe import read_burst, read_safe
 from .unwrap import unwrap_phase
-from .acceptance import engine_fingerprint, prepare_qualification, finalize_qualification
+from .acceptance import processing_engine_fingerprint, prepare_qualification, finalize_qualification
 from .storage import deduplicate_artifacts
 from .esd_prior import normalize_esd_prior, prior_for_pair, validate_esd_prior_scope
 
@@ -231,10 +231,17 @@ def _flush(arrays):
             value.flush()
 
 
-def prepare_swath(path, orbit_file, config):
-    swath = read_safe(path, swath=config.swath, polarization=config.polarization, orbit_file=orbit_file)
+def prepare_swath(path, orbit_file, config, *, progress=None):
+    swath = read_safe(path, swath=config.swath, polarization=config.polarization, orbit_file=orbit_file,
+                      progress=progress)
     orbit = Orbit(swath.orbit.times, swath.orbit.positions, swath.orbit.velocities, backend=config.backend)
     return replace(swath,orbit=orbit)
+
+
+def check_prepared_swath(swath, path, config):
+    if (swath.safe_path.resolve() != Path(path).resolve() or swath.swath != config.swath
+            or swath.polarization != config.polarization or swath.orbit.backend != config.backend):
+        raise ProcessingError('PREPARED_SWATH_MISMATCH', 'Prepared swath does not match processing inputs')
 
 
 def _dem_identity(dem):
@@ -411,12 +418,14 @@ def processing_capabilities(config, atmospheric_files, *, cycle_count=0):
     return capabilities
 
 
+@source_digest_session()
+@archive_verification_session()
 @managed_memmaps
 def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
                  reference_orbit=None, secondary_orbit=None, config=None,
                  atmospheric_files=None, qualification_policy=None, qualification_evidence=None,
                  progress=None, cancelled=None, coregistration_only=False, retain_coreg_geometry=False,
-                 crop_windows=None, crop_masks=None):
+                 crop_windows=None, crop_masks=None, _prepared_swaths=None, esd_roi=None):
     """Run a local pair inside the calling Python process and return a manifest.
 
     All outputs use separate explicit masks. Status COMPLETED means execution
@@ -436,15 +445,21 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
     if qualification_evidence is not None and qualification_policy is None:
         raise ProcessingError('QUALIFICATION_POLICY_MISSING','Evidence requires an independently supplied pre-run policy')
     qualification=(prepare_qualification(qualification_policy,capabilities) if qualification_policy is not None else None)
-    engine_identity=engine_fingerprint()
+    engine_identity=processing_engine_fingerprint()
     check_cancelled(cancelled)
     deadline = Deadline(cancelled,config.timeout_seconds)
     dem_path = Path(dem) if isinstance(dem,(str,Path)) else None
     terrain = RegularDEM.load(dem_path) if dem_path is not None else dem
     if not isinstance(terrain,RegularDEM):
         raise ProcessingError('DEM_TYPE','Provide an explicit RegularDEM or a DEM file with ellipsoidal datum')
-    reference = prepare_swath(reference_safe,reference_orbit,config)
-    secondary = prepare_swath(secondary_safe,secondary_orbit,config)
+    if _prepared_swaths is None:
+        reference = prepare_swath(reference_safe,reference_orbit,config)
+        secondary = prepare_swath(secondary_safe,secondary_orbit,config)
+    else:
+        # Internal stack handoff. Geometry settings and source paths must agree.
+        reference, secondary = _prepared_swaths
+        for swath, path in ((reference, reference_safe), (secondary, secondary_safe)):
+            check_prepared_swath(swath, path, config)
     dates=(reference.acquisition_id[:8],secondary.acquisition_id[:8])
     esd_prior = None
     if config.coregistration == 'esd':
@@ -517,7 +532,7 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
         if esd_prior and esd_prior['source'].get('evidence_path'):
             files.append(Path(esd_prior['source']['evidence_path']))
         record_archive_inputs(record, (reference, secondary), deadline)
-        record['inputs'] = input_fingerprints(files,cancelled=deadline)
+        record['inputs'] = input_fingerprints(files,cancelled=deadline,register_sources=True)
         if coregistration_only:
             # Persist only the common-grid SLC, validity, measured phase and
             # geometry consumed by the PS stack adapter. Skip IFGs, coherence,
@@ -542,7 +557,8 @@ def process_pair(reference_safe, secondary_safe, dem, output_directory, *,
                     min_samples=config.esd_minimum_samples,half_width=config.half_width,backend=config.backend,
                     resampling_kernel=config.resampling_kernel,memory_limit_mb=config.memory_limit_mb,
                     range_step=config.esd_range_step,azimuth_step=config.esd_azimuth_step,
-                    max_samples=config.esd_maximum_samples,cancelled=deadline,progress=emit,applied_shift=shift)
+                    max_samples=config.esd_maximum_samples,cancelled=deadline,progress=emit,applied_shift=shift,
+                    pixel_roi=esd_roi)
                 estimate_record={'iteration':iteration,'applied_shift_pixels':shift,**asdict(estimate)}
                 history.append(estimate_record)
                 record['esd_progress']={'prior':esd_prior,'history':[dict(value) for value in history],

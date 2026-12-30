@@ -11,6 +11,23 @@ function sarvexSearchChannel(){
 }
 const state = {jobs:[],projectId:null,projectRunIds:new Set(), viewedJobId:null, viewedProduct:0, viewSnapshot:null, viewGeneration:0, productRequest:0, pixelRequest:0, mapSnapshot:null, map:null, mapTransform:null, selectedObservation:null,selectedPoint:null,chartLayout:null, logJobId:null, logRequest:0, acquisitions:[], browserSelect:null, directory:'', stopped:false, queueFailed:false, asfStackPreview:null, asfBurstPreview:null, asfSearchQueryKey:null, generatedAsfPlan:false, asfRuntime:null, guidance:null, guidanceApplied:{}, psGuidance:null, psGuidanceApplied:{}, safeGuidance:null, safeGuidanceApplied:{}, decisionTouched:new Set(), guidanceInputSignature:null, psGuidanceSignature:null, safeGuidanceSignature:null};
 let jobsOnline=null;
+const hiddenRunKey='sarvex-hidden-runs-v1';
+function hiddenRuns(){
+ try{return new Set(JSON.parse(localStorage.getItem(hiddenRunKey)||'[]'));}catch{return new Set();}
+}
+window.sarvexRunHidden=id=>hiddenRuns().has(id);
+window.sarvexRemoveRun=async ({id,batch=false,active=false,children=[]})=>{
+ const endpoint=batch?'/api/processing/iw-runs/'+id:'/api/jobs/'+id;
+ try{await api(endpoint+'/remove',{});}
+ catch(e){
+  // Older Desktop servers can cancel jobs but cannot persist a list removal.
+  if(!['Not Found','Method Not Allowed','Expected cancel or resume'].includes(e.message))throw e;
+  if(active)await api(endpoint+'/cancel',{});
+ }
+ const hidden=hiddenRuns();hidden.add(id);for(const child of children)hidden.add(child);
+ try{localStorage.setItem(hiddenRunKey,JSON.stringify([...hidden]));}catch{}
+};
+window.sarvexAdmissionCancelAvailable=true;
 const GUIDANCE_POLICY_VERSION='sarvex-user-guidance/1.0.0';
 const labels = {QUEUED:'У черзі',RUNNING:'Виконується',CANCELLING:'Зупиняється',COMPLETED:'Завершено',FAILED:'Помилка',CANCELLED:'Скасовано',INTERRUPTED:'Перервано'};
 const appText=(uk,en)=>window.sarvexT?.(uk,en)??uk;
@@ -780,7 +797,8 @@ function renderJobProgress(job){
 }
 function renderJobs(){
  const root=$('jobs');
- const jobs=state.projectId?state.jobs.filter(job=>job.project_id===state.projectId||state.projectRunIds.has(job.id)):state.jobs;
+ const jobs=state.jobs.filter(job=>!window.sarvexRunHidden(job.id)&&
+  (!state.projectId||job.project_id===state.projectId||state.projectRunIds.has(job.id)));
  $('job-count').textContent=jobs.length;
  renderResultRuns(jobs);
  if(window.sarvexWorkspaceGetStage?.()==='processing'){root.replaceChildren();return;}
@@ -813,7 +831,14 @@ function renderJobs(){
   const actions=element('div',undefined,'job-actions');actions.append(button('Журнал',()=>selectLog(job.id)));
   if(job.state==='COMPLETED'){if(job.kind==='comparison')actions.append(button('Відкрити звіт',()=>viewComparisonReport(job.id),'secondary'));else if(job.kind==='asf_stack'){actions.append(button('Відкрити ASF звіт',()=>viewAsfStackReport(job.id),'secondary'));actions.append(button('Передати SAFE у PS',()=>loadAsfStackIntoSafeForm(job.id,{method:'safe_ps'}),'secondary'));actions.append(button('Передати SAFE у SBAS',()=>loadAsfStackIntoSafeForm(job.id,{method:'safe_sbas'}),'secondary'));}else if(job.kind==='asf_burst')actions.append(button('Відкрити звіт одного burst',()=>viewAsfBurstReport(job.id),'secondary'));else actions.append(button('Відкрити результат',()=>selectJob(job),'secondary'));}
   if(job.resume_available)actions.append(button('Продовжити',async()=>{await api('/api/jobs/'+job.id+'/resume',{});await refresh();},'secondary'));
-  if(['QUEUED','RUNNING','CANCELLING'].includes(job.state))actions.append(button('Скасувати',async()=>{await api('/api/jobs/'+job.id+'/cancel',{});await refresh();}));
+  if(['QUEUED','RUNNING'].includes(job.state))actions.append(button(appText('Перервати','Interrupt'),async()=>{await api('/api/jobs/'+job.id+'/cancel',{});await refresh();},'secondary'));
+  if(!job.remove_requested)actions.append(button(appText('Видалити запуск','Remove run'),async()=>{
+   const question=['QUEUED','RUNNING','CANCELLING'].includes(job.state)
+    ?appText('Перервати й прибрати запуск зі списку? Файли та результати залишаться.','Interrupt and remove this run from the list? Files and results will be retained.')
+    :appText('Прибрати запуск зі списку? Файли та результати залишаться.','Remove this run from the list? Files and results will be retained.');
+   if(!window.confirm(question))return;
+   await window.sarvexRemoveRun({id:job.id,active:['QUEUED','RUNNING','CANCELLING'].includes(job.state)});await refresh();
+  },'secondary'));
   row.append(actions);root.append(row);
  }
 }async function refresh(){if(state.stopped)return;try{const data=await api('/api/jobs');jobsOnline=true;state.jobs=data.jobs;window.sarvexCartJobsUpdated?.(data.jobs);state.queueFailed=data.queue_status?.state==='FAILED';if(state.queueFailed){$('submit').disabled=true;$('engine-state').textContent=window.sarvexT?.('Чергу зупинено через помилку','Queue stopped due to an error')??'Чергу зупинено через помилку';message((data.queue_status.error?.message||'Черга недоступна')+'. Перезапустіть застосунок після усунення причини.',true);}$('asf-burst-preflight').disabled=state.queueFailed||$('asf-burst-epoch').disabled||$('asf-burst-index').disabled;updateComparisonSelections();updateAsfStackSubmit();updateAsfBurstSubmit();renderJobs();if(state.logJobId)await refreshLog();}catch(e){jobsOnline=false;message(e.message,true);}}

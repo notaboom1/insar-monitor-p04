@@ -131,7 +131,9 @@ class DesktopProgress:
             if self.kind == "safe_ps" and event.get("burst") is not None and target in ("select", "unwrap", "estimate", "write"):
                 target = f"{target}:{event['burst']}"
         if self.kind in ("safe_ps", "safe_sbas", "safe_coreg") and event.get("component") == "safe":
-            target = {"dem_prepare": "dem", "common_reference": "reference", "coregister_acquisition": "coreg",
+            target = {"safe_prepare": "safe", "safe_cache_verify": "safe", "safe_cache_stage": "safe",
+                      "safe_source_verify": "safe",
+                      "dem_prepare": "dem", "dem_verify": "dem", "common_reference": "reference", "coregister_acquisition": "coreg",
                       "roi_plan": "roi", "reference_tile": "reference", "resampling": "coreg", "esd_auto_prior": "coreg", "esd_auto_verify": "coreg", "esd_auto_retry": "coreg",
                       "ps_amplitude_dispersion": "sar_products",
                       "stack_interferogram": "sar_products", "temporal_closure": "sar_products",
@@ -147,7 +149,11 @@ class DesktopProgress:
         step = self.steps[self.index]
         local = operation_fraction(event)
         fraction = None
-        if stage in ("roi_plan","reference_tile") and step in ("roi","reference"):
+        if stage in ("safe_prepare", "safe_cache_verify", "safe_cache_stage", "safe_source_verify") and step == "safe":
+            fraction = _fraction(event.get("workflow_fraction"))
+        elif stage in ("dem_prepare", "dem_verify") and step == "dem":
+            fraction = _fraction(event.get("workflow_fraction")) if "workflow_fraction" in event else local
+        elif stage in ("roi_plan","reference_tile") and step in ("roi","reference"):
             i,n = event.get("burst_position"),event.get("burst_total")
             if type(i) is int and type(n) is int and 0 <= i < n and local is not None:
                 fraction = (i+local)/n

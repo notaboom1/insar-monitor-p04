@@ -67,12 +67,20 @@ def check_cancelled(cancelled):
         raise CancelledError()
 
 
-def sha256_file(path, *, cancelled=None):
+def sha256_file(path, *, cancelled=None, progress=None):
     digest = hashlib.sha256()
+    total = Path(path).stat().st_size if progress else 0
+    done, last = 0, 0.0
+    if progress:
+        progress(0, total)
     with Path(path).open('rb') as stream:
         for chunk in iter(lambda: stream.read(8*1024*1024), b''):
             check_cancelled(cancelled)
             digest.update(chunk)
+            done += len(chunk)
+            if progress and (done == total or time.monotonic() - last >= 0.2):
+                last = time.monotonic()
+                progress(done, total)
     return digest.hexdigest()
 
 
@@ -143,6 +151,7 @@ def reserve_output(path, inputs=()):
 
 
 _SOURCE_DIGESTS = ContextVar("isce2_s1_source_digests", default=None)
+_SOURCE_VERIFY = ContextVar("isce2_s1_source_verify", default=None)
 
 
 def _source_identity(path):
@@ -157,45 +166,69 @@ def source_digest_session():
     The regular SHA-256 and artifact verification functions always read the
     entire file. Input reuse is never persisted or inherited by a later worker.
     """
+    existing = _SOURCE_VERIFY.get()
+    if existing is not None:
+        yield existing
+        return
     checked = {}
 
     def current(path, identity):
         if _source_identity(path) != identity:
             raise ProcessingError("INPUT_CHANGED", "A verified scene source changed during processing")
 
-    def verify(source, *, cancelled=None):
+    def verify(source, *, cancelled=None, progress=None):
         check_cancelled(cancelled)
         path = Path(source).resolve(strict=True)
         if path in checked:
             identity, value = checked[path]
             current(path, identity)
+            if progress:
+                progress(identity[2], identity[2])
             return value
         before = _source_identity(path)
-        value = sha256_file(path, cancelled=cancelled)
+        value = (sha256_file(path, cancelled=cancelled, progress=progress) if progress
+                 else sha256_file(path, cancelled=cancelled))
         current(path, before)
         checked[path] = (before, value)
         return value
 
-    def cached(path, *, cancelled=None):
+    def cached(path, *, cancelled=None, progress=None):
         if path in checked:
-            return verify(path, cancelled=cancelled)
-        return sha256_file(path, cancelled=cancelled)
+            return verify(path, cancelled=cancelled, progress=progress)
+        return (sha256_file(path, cancelled=cancelled, progress=progress) if progress
+                else sha256_file(path, cancelled=cancelled))
 
     token = _SOURCE_DIGESTS.set(cached)
+    verify_token = _SOURCE_VERIFY.set(verify)
     try:
         yield verify
         for path, (identity, _) in checked.items():
             current(path, identity)
     finally:
+        _SOURCE_VERIFY.reset(verify_token)
         _SOURCE_DIGESTS.reset(token)
 
 
-def input_fingerprints(paths, *, cancelled=None):
+def input_fingerprints(paths, *, cancelled=None, register_sources=False, progress=None):
     entries = []
-    for path in sorted({Path(p).resolve() for p in paths}, key=str):
+    paths = sorted({Path(p).resolve() for p in paths}, key=str)
+    sizes = {path: path.stat().st_size for path in paths} if progress else {}
+    total = sum(sizes.values())
+    completed = 0
+    for path in paths:
         check_cancelled(cancelled)
         before = path.stat()
-        digest = (_SOURCE_DIGESTS.get() or sha256_file)(path, cancelled=cancelled)
+        verify = _SOURCE_VERIFY.get() if register_sources else None
+        if register_sources and verify is None:
+            raise RuntimeError('Source registration requires a source digest session')
+        calculate = verify or _SOURCE_DIGESTS.get() or sha256_file
+        if progress:
+            def report(done, size):
+                progress(completed + done, total)
+            digest = calculate(path, cancelled=cancelled, progress=report)
+            completed += sizes[path]
+        else:
+            digest = calculate(path, cancelled=cancelled)
         after = path.stat()
         if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
             raise ProcessingError('INPUT_CHANGED', 'An input changed while computing its checksum')

@@ -905,7 +905,7 @@ class LocalJobQueue:
             raise QueueUnavailableError("The local queue is stopped or failed; restart the desktop application")
 
     def submit(self, specification, *, label="", project_id=None, decision_provenance=None,
-               initial_dem_sha256=None):
+               initial_dem_sha256=None, cancelled=None):
         from .processing.native_pipeline import _input_paths, preflight_native_job
         decision_provenance = validate_decision_provenance(decision_provenance)
         preflight = preflight_native_job(specification)
@@ -946,6 +946,8 @@ class LocalJobQueue:
                     item["expected_sha256"] = digest
         with self._mutex:
             self._require_running()  # close() may have run concurrently with validation
+            if cancelled is not None and cancelled():
+                raise InterruptedError("Підготовку запуску перервано.")
             # Repeated submission of the same active request returns its existing
             # job. Completed runs remain immutable and may be explicitly rerun.
             if self.root.exists():
@@ -1332,7 +1334,8 @@ class LocalJobQueue:
             directory, record = self._directory(job_id), self._record(job_id)
             from .asf_storage import job_output
             record["output_directory"] = str(job_output(directory, record))
-            record["resume_available"] = (record["state"] in {"FAILED", "CANCELLED", "INTERRUPTED"}
+            record["resume_available"] = (not record.get("remove_requested")
+                and record["state"] in {"FAILED", "CANCELLED", "INTERRUPTED"}
                 and record.get("discard_state") not in {"PENDING", "DONE", "FAILED"}
                 and (record.get("error") or {}).get("code") != "RESUME_RESTART_REQUIRED")
             if record.get("kind") in {"ps_dem", "asf_unpack"}:
@@ -1402,6 +1405,10 @@ class LocalJobQueue:
                 for directory in self.root.iterdir():
                     if re.fullmatch(r"[0-9a-f]{32}", directory.name):
                         try:
+                            record = self._record(directory.name)
+                            if (record.get("remove_requested") and record["state"] in TERMINAL
+                                    and not worker_lease_busy(directory)):
+                                continue
                             records.append(self.get(directory.name))
                         except (OSError, ValueError, KeyError, TypeError):
                             records.append({"id": directory.name, "label": "Invalid local job record", "kind": "unknown",
@@ -1425,6 +1432,22 @@ class LocalJobQueue:
             atomic_json(directory / "job.json", record)
             self._wake.set()
             return self.get(job_id)
+
+    def remove(self, job_id):
+        """Stop if necessary and remove a run from the list, retaining its files."""
+        with self._mutex:
+            self._require_running()
+            directory, record = self._directory(job_id), self._record(job_id)
+            if record["state"] not in TERMINAL:
+                self.cancel(job_id)
+                record = self._record(job_id)
+            record.pop("resume_after_pause", None)
+            record.pop("pause_requested", None)
+            record["remove_requested"] = True
+            record.setdefault("remove_requested_utc", utc_now())
+            atomic_json(directory / "job.json", record)
+            self._wake.set()
+            return {**record, "resume_available": False}
 
     def pause_asf(self, job_id):
         """Stop an ASF transfer at its durable checkpoint. Resume uses the same cache."""
@@ -1564,6 +1587,8 @@ class LocalJobQueue:
         with self._mutex:
             self._require_running()
             directory, record = self._directory(job_id), self._record(job_id)
+            if record.get("remove_requested"):
+                raise ValueError("Видалений запуск не можна продовжити.")
             if record.get("discard_state") in {"PENDING", "DONE", "FAILED"}:
                 raise ValueError("Видалене завантаження не можна продовжити.")
             if record["state"] == "CANCELLING" and record.get("pause_requested"):
@@ -1715,8 +1740,21 @@ class LocalJobQueue:
                 # Filesystem timestamp precision can tie the queue sort keys on Windows.
                 # Never start a phase pass while a dependent worker is still queued.
                 try:
-                    if any(self._record(j)["state"] not in TERMINAL
-                           for j in self.request(record["id"])["jobs"].values()):
+                    dependencies = {iw: self._record(j) for iw, j in
+                                    self.request(record["id"])["jobs"].items()}
+                    if any(job["state"] not in TERMINAL for job in dependencies.values()):
+                        continue
+                    failed = {iw: job["state"] for iw, job in dependencies.items()
+                              if job["state"] != "COMPLETED"}
+                    if failed:
+                        # A joint worker cannot validate a failed input. Do not
+                        # launch it or obscure the original IW failure.
+                        record.update(state="FAILED", finished_utc=utc_now(), error={
+                            "code": "DEPENDENCY_FAILED",
+                            "message": "Спільний етап не запущено: не завершено " +
+                                       ", ".join(f"{iw} ({state})" for iw, state in sorted(failed.items())),
+                            "dependencies": failed})
+                        atomic_json(self._directory(record["id"]) / "job.json", record)
                         continue
                 except (OSError, ValueError, KeyError, TypeError):
                     # _launch and the worker reject corrupt requests/dependencies

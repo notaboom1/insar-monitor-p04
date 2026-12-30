@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from contextvars import ContextVar
+from contextlib import contextmanager
 import fnmatch
 import hashlib
 from importlib import metadata as import_metadata
@@ -207,6 +208,34 @@ def _read_json(path, *, maximum_bytes=8 * 1024**2):
                           parse_constant=lambda value: (_ for _ in ()).throw(ValueError(f"Nonfinite JSON {value}")))
     _require(isinstance(value, dict), "QUALIFICATION_JSON", "Expected a JSON object")
     return value
+
+
+_PROCESSING_ENGINE = ContextVar('isce2_s1_processing_engine', default=None)
+
+
+@contextmanager
+def processing_engine_session():
+    """Reuse the processor identity within one run; recheck it before returning."""
+    if _PROCESSING_ENGINE.get() is not None:
+        yield
+        return
+    state = {}
+    token = _PROCESSING_ENGINE.set(state)
+    try:
+        yield
+        if state and engine_fingerprint()['sha256'] != state['identity']['sha256']:
+            raise ProcessingError('ENGINE_CHANGED', 'Processor code or native runtime changed during processing')
+    finally:
+        _PROCESSING_ENGINE.reset(token)
+
+
+def processing_engine_fingerprint():
+    state = _PROCESSING_ENGINE.get()
+    if state is None:
+        return engine_fingerprint()
+    if 'identity' not in state:
+        state['identity'] = engine_fingerprint()
+    return state['identity']
 
 
 def engine_fingerprint(package_directory=None):

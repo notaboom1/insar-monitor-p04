@@ -286,10 +286,28 @@
     progressHeader.append(node('strong','',tr('Прогрес обробки AOI','AOI processing progress')),
       button(tr('Закрити','Close'), () => progressDialog.close()));
     const progressFooter = node('footer');
-    const cancelProgress = button(tr('Скасувати завдання','Cancel jobs'), async () => {
-      if (current?.state === 'ACTIVE') await follow(current.id, 'cancel');
+    const cancelProgress = button(tr('Перервати','Interrupt'), async () => {
+      if (launchBusy && pendingSubmission) {
+        cancelProgress.disabled = true;
+        try {
+          const result = await api(submissions + pendingSubmission + '/cancel', {});
+          if (result.state === 'COMPLETED' && result.batch_id)
+            await api(runs + '/' + result.batch_id + '/cancel', {});
+        } catch (e) { error(e); }
+        finally { cancelProgress.disabled = false; }
+      } else if (current?.state === 'ACTIVE') await follow(current.id, 'cancel');
     });
-    progressFooter.append(cancelProgress);
+    const removeProgress = button(tr('Видалити запуск','Remove run'), async () => {
+      if (!current?.id || !window.confirm(tr(
+        'Прибрати запуск зі списку і перервати активні завдання? Файли та результати залишаться.',
+        'Remove this run from the list and interrupt active jobs? Files and results will be retained.'))) return;
+      await window.sarvexRemoveRun({id:current.id,batch:true,active:current.state==='ACTIVE',
+        children:Object.values(current.children||{}).map(job=>job.id)});
+      current = null; clearTimeout(pendingRun); pollVersion++;
+      history.replaceChildren(); progressDialog.close(); renderProgress(); availability();
+      await window.sarvexReloadRunHistory?.(pid);
+    });
+    progressFooter.append(cancelProgress, removeProgress);
     progressDialog.append(progressHeader, progressBody, progressFooter);
     c.dlg.append(progressDialog);
     const progressButton = button(tr('Прогрес','Progress'), () => {
@@ -341,13 +359,40 @@
           box.append(node('small', 'iw-gap', (info.reference_date ? info.reference_date + ' → ' : '') + day + ' · ' + reasons));
         }
       }
-      if (control?.reason) box.append(node('small', 'iw-gap', tr('Автоматичний повтор зупинено', 'Automatic retry stopped') + ' · ' + control.reason));
-      if (control?.state === 'STOPPED') for (const [day, reasons] of Object.entries(control.rejected || {})) {
-        box.append(node('small', 'iw-gap', tr('Відхилена пара', 'Rejected pair') + ' · ' +
-          (batch.reference_date ? batch.reference_date + ' → ' : '') + day + ' · ' +
-          Object.entries(reasons).map(([iw, reason]) => iw + ' · ' + reason).join(' | ')));
+      if (control?.reason) {
+        const reason=String(control.reason);
+        box.append(node('small', 'iw-gap', reason.includes('ESD_EXCLUSION_SUPPORT')
+          ? tr('Повтор зупинено. Після відхилення пар залишилося менше двох дат.',
+               'Retry stopped. Fewer than two dates remain after rejecting pairs.')
+          : tr('Автоматичний повтор зупинено', 'Automatic retry stopped') + ' · ' + reason));
+      }
+      if (control?.state === 'STOPPED') {
+        const groups=new Map();
+        for (const [day, reasons] of Object.entries(control.rejected || {}))
+          for (const [iw, reason] of Object.entries(reasons)) {
+            const key=JSON.stringify([iw,reason]);
+            if (!groups.has(key)) groups.set(key,{iw,reason,days:[]});
+            groups.get(key).days.push(day);
+          }
+        for (const {iw,reason,days} of groups.values()) {
+          const detail=String(reason);
+          const readable=detail.includes('Range alignment is inconsistent') || detail.includes('Range alignment rejected')
+            ? tr('Вирівнювання за дальністю не пройшло перевірку', 'Range alignment failed its check') : detail;
+          box.append(node('small','iw-gap',iw+' · '+readable+' · '+
+            (batch.reference_date ? batch.reference_date+' → ' : '')+days.join(', ')));
+        }
       }
       return box;
+    }
+    function jobErrorText(error) {
+      if (!error) return '';
+      if (error.code === 'ESD_AUTO_RETRY_FAILED')
+        return tr('Пари ESD не пройшли перевірку. Причини збережено у звіті запуску.',
+                  'ESD pairs failed validation. Reasons are saved in the run report.');
+      if (error.code === 'DEPENDENCY_FAILED')
+        return tr('Спільний етап пропущено через незавершену обробку IW.',
+                  'Joint processing was skipped because an IW did not complete.');
+      return error.message || error.code || '';
     }
     function renderProgress() {
       const batch = launchBusy || launchError ? null : current;
@@ -398,15 +443,24 @@
           parts.push(node('small','',tr('Автоматична перевірка ESD · спроба ','Automatic ESD check · attempt ') +
             detail.attempt + '/2' + (detail.code ? ' · ' + detail.code : '')));
         }
+        const operations = {
+          safe_prepare: tr('Перевірка SAFE','SAFE validation'),
+          safe_cache_verify: tr('Перевірка кешу TIFF','TIFF cache verification'),
+          safe_cache_stage: tr('Підготовка кешу TIFF','TIFF cache preparation'),
+          safe_source_verify: tr('Контрольні суми джерел SAFE','SAFE source checksums'),
+          dem_verify: tr('Контрольна сума DEM','DEM checksum'),
+          dem_prepare: tr('Завантаження DEM','Loading DEM')
+        };
         if (Number.isFinite(w?.operation_fraction))
-          parts.push(meter(tr('Поточна операція','Current operation') + ' · ' + w.operation, w.operation_fraction, true));
+          parts.push(meter(tr('Поточна операція','Current operation') + ' · ' +
+            (operations[w.operation] || w.operation), w.operation_fraction, true));
       }
       if (total) {
         const list = node('div','aoi-progress-jobs');
         for (const [iw,j] of children)
           list.append(node('small','',iw + ' · ' + (states[j.state] || j.state) +
             (j.state === 'RUNNING' ? ' · ' + stepName(j.progress?.workflow?.current_step) : '') +
-            (j.error?.message ? ' · ' + j.error.message : '')));
+            (j.error ? ' · ' + jobErrorText(j.error) : '')));
         parts.push(list);
       }
       for (const [iw,msg] of Object.entries(batch?.blocked || {}))
@@ -414,8 +468,10 @@
       const exclusions = exclusionSummary(batch);
       if (exclusions) parts.push(exclusions);
       progressBody.replaceChildren(...parts);
-      cancelProgress.hidden = current?.state !== 'ACTIVE';
-      progressFooter.hidden = cancelProgress.hidden;
+      cancelProgress.hidden = !(current?.state === 'ACTIVE' ||
+        (launchBusy && pendingSubmission && window.sarvexAdmissionCancelAvailable));
+      removeProgress.hidden = !current?.id || launchBusy;
+      progressFooter.hidden = cancelProgress.hidden && removeProgress.hidden;
       progressButton.hidden = !current && !launchBusy && !launchError && !pendingSubmission;
     }
     function openProgress() {
@@ -885,6 +941,10 @@
           rememberSubmission(null);
           return batch;
         }
+        if (state.state === 'CANCELLED') {
+          rememberSubmission(null);
+          throw Error(tr('Підготовку запуску перервано.', 'Run preparation was interrupted.'));
+        }
         if (['FAILED','INTERRUPTED'].includes(state.state)) {
           rememberSubmission(null);
           throw Error(state.error || state.state);
@@ -1019,6 +1079,7 @@
         };
         const id=Array.from(crypto.getRandomValues(new Uint8Array(16)), b=>b.toString(16).padStart(2,'0')).join('');
         rememberSubmission(id);
+        renderProgress();
         const initial=await deadline(api(submissions+id,request),20000);
         const batch=await watchSubmission(id,initial);
         if (batch && !disposed) {
@@ -1087,7 +1148,7 @@
         const row = node('div', 'iw-line', iw + ' · ' + progress(job));
         row.append(window.sarvexJobMeter(job));
         if (job.fallback_error) row.append(node('div', 'iw-gap', job.fallback_error));
-        if (job.error) row.append(node('div', 'iw-gap', job.error.message));
+      if (job.error) row.append(node('div', 'iw-gap', jobErrorText(job.error)));
         if (job.state === 'COMPLETED') {
           if (iw === 'IFG') row.append(node('small', '', job.result.report.path));
           else
@@ -1278,7 +1339,7 @@
           ),
         );
       if (batch.state === 'ACTIVE') {
-        history.append(button(tr('Скасувати всі', 'Cancel all'), () => follow(batch.id, 'cancel')));
+        history.append(button(tr('Перервати всі', 'Interrupt all'), () => follow(batch.id, 'cancel')));
         pendingRun = setTimeout(() => follow(batch.id), 1500);
       } else if (
         Object.values(batch.children).some(
@@ -1304,7 +1365,7 @@
     if (pendingSubmission) setTimeout(()=>resumeSubmission(),0);
     api(runs + (pid ? '?project_id=' + encodeURIComponent(pid) : ''))
       .then((data) => {
-        const recent = data.runs.find((g) => g.kind === kind);
+        const recent = data.runs.find((g) => g.kind === kind && !window.sarvexRunHidden?.(g.id));
         if (!disposed && !current && recent) follow(recent.id);
       })
       .catch(error);

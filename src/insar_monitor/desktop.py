@@ -1274,6 +1274,15 @@ def create_desktop_app(data_directory, *, bootstrap_token, origin="http://127.0.
         get_job(job_id)
         return queue.cancel(job_id)
 
+    @app.post("/api/jobs/{job_id}/remove")
+    def remove_job(job_id: str):
+        try:
+            return queue.remove(job_id)
+        except KeyError as exc:
+            raise HTTPException(404, "Unknown job") from exc
+        except (ValueError, QueueUnavailableError) as exc:
+            raise HTTPException(409, str(exc)) from exc
+
     @app.post("/api/jobs/{job_id}/pause")
     def pause_asf_job(job_id: str):
         get_job(job_id)
