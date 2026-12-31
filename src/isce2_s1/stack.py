@@ -701,7 +701,9 @@ def process_stack(acquisitions, dem, output_directory, *, reference_date=None,
                         schema_version='sarvex-esd-coreg-rejection/1', status='REJECTED',
                         reference_acquisition_id=reference.acquisition_id,
                         secondary_acquisition_id=by_date[date][1].acquisition_id,
-                        code=exc.code, message=str(exc)))
+                        swath=reference.swath, pixel_roi=pixel_roi,
+                        code=exc.code, message=str(exc),
+                        diagnostics=getattr(exc, 'esd_diagnostics', None)))
                     raise ProcessingError('ESD_PAIR_REJECTED',
                         f'{reference.acquisition_id} → {by_date[date][1].acquisition_id}: {exc}') from exc
             if {b['reference_burst'] for b in result['bursts']}!={b.index for b in bursts}:

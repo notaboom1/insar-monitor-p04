@@ -5,6 +5,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+_ESD_BLOCK_ROWS = 16
+
 from .errors import ProcessingError, CancelledError
 from .filtering import coherence
 from .geometry import ecef_to_llh, geo2rdr, incidence_angle, rdr2geo
@@ -216,6 +218,8 @@ def refine_esd(reference, secondary, matches, dem, *, maximum_shift=.1,
         raise ProcessingError('ESD_CONFIG', 'Invalid ESD sampling budget')
     total = 0
     accumulated = []
+    support_counts = dict(reference_mapping=0, common_slc=0, roi_common=0,
+                          derivative_support=0, coherence_support=0)
     eps = .002
     sampling = dict(half_width=half_width, backend=backend,
                     resampling_kernel=resampling_kernel, memory_limit_mb=memory_limit_mb,
@@ -231,13 +235,19 @@ def refine_esd(reference, secondary, matches, dem, *, maximum_shift=.1,
         last = min(rtop.lines, int(np.floor((end_time-rtop.sensing_start)/rtop.azimuth_interval))+1)
         columns = np.arange(half_width+1, rtop.samples-half_width-1, range_step, dtype=float)
         all_rows = np.arange(first, last, azimuth_step, dtype=float)
-        for offset in range(0, len(all_rows), 16):
+        for offset in range(0, len(all_rows), _ESD_BLOCK_ROWS):
             if cancelled is not None and cancelled():
                 raise CancelledError()
-            yy, xx = np.meshgrid(all_rows[offset:offset+16], columns, indexing='ij')
+            # Coherence uses a 3x3 neighbourhood on the sampled grid. Include
+            # one adjacent sampled row on each side, within this overlap only.
+            core_stop = min(offset + _ESD_BLOCK_ROWS, len(all_rows))
+            halo_start, halo_stop = max(0, offset - 1), min(len(all_rows), core_stop + 1)
+            core = slice(offset - halo_start, core_stop - halo_start)
+            yy, xx = np.meshgrid(all_rows[halo_start:halo_stop], columns, indexing='ij')
             if not yy.size:
                 continue
-            if total+yy.size > max_samples:
+            core_size = yy[core].size
+            if total+core_size > max_samples:
                 raise ProcessingError('ESD_RESOURCE_LIMIT', 'Overlap samples exceed budget; increase ESD strides or max_samples')
             m = map_to_secondary(reference, secondary, rtop, stop, dem, yy, xx,
                                  azimuth_shift=applied_shift, cancelled=cancelled)
@@ -256,20 +266,25 @@ def refine_esd(reference, secondary, matches, dem, *, maximum_shift=.1,
             top_sec, bot_sec = top_values[1], bot_values[1]
             c, d = top_valid[1], bot_valid[1]
             good = m.valid & a & b & c & d
+            support_counts['reference_mapping'] += int(np.count_nonzero(m.valid[core]))
+            support_counts['common_slc'] += int(np.count_nonzero(good[core]))
             if pixel_roi is not None:
                 good &= _esd_roi_mask(pixel_roi, m, rb_rows, rb_cols)
+            support_counts['roi_common'] += int(np.count_nonzero(good[core]))
             top_ifg, _ = interferogram(top_ref, top_sec, valid=good, flatten_phase=m.flatten_phase)
             bot_ifg, _ = interferogram(bot_ref, bot_sec, valid=good, flatten_phase=m.flatten_phase)
             ct, ctgood = coherence(top_ref, top_sec, valid=good, window=(3,3), min_samples=3, flatten_phase=m.flatten_phase)
             cb, cbgood = coherence(bot_ref, bot_sec, valid=good, window=(3,3), min_samples=3, flatten_phase=m.flatten_phase)
             good &= top_valid[0] & bot_valid[0] & top_valid[2] & bot_valid[2]
+            support_counts['derivative_support'] += int(np.count_nonzero(good[core]))
             double = [(top_ref*np.conj(top_values[i]))*np.conj(bot_ref*np.conj(bot_values[i]))
                       for i in (0, 2)]
             sensitivity = np.angle(double[1]*np.conj(double[0]))/(2*eps)
             good &= ctgood & cbgood & np.isfinite(sensitivity)
-            accumulated.append((top_ifg.ravel(), bot_ifg.ravel(), sensitivity.ravel(),
-                                good.ravel(), np.minimum(ct,cb).ravel()))
-            total += yy.size
+            support_counts['coherence_support'] += int(np.count_nonzero(good[core]))
+            accumulated.append((top_ifg[core].ravel(), bot_ifg[core].ravel(), sensitivity[core].ravel(),
+                                good[core].ravel(), np.minimum(ct,cb)[core].ravel()))
+            total += core_size
         if progress:
             progress({'stage':'esd_overlap', 'burst':rtop.index, 'sampled_pixels':total})
     if not accumulated:
@@ -277,6 +292,7 @@ def refine_esd(reference, secondary, matches, dem, *, maximum_shift=.1,
     top, bottom, sensitivity, good, coh = [np.concatenate([part[i] for part in accumulated]) for i in range(5)]
     diagnostic = esd_preflight(top, bottom, sensitivity, valid=good, coherence=coh,
         minimum_coherence=minimum_coherence, max_abs_shift=maximum_shift, min_samples=min_samples)
+    diagnostic['selection_counts'] = support_counts
     if progress:
         progress({'stage': 'esd_preflight', **diagnostic,
                   'applied_shift_pixels': float(applied_shift)})

@@ -233,14 +233,22 @@ def estimate_esd(
 
     residual = _wrap(phase + k * correction)
     resultant = float(abs(np.dot(w, np.exp(1j * residual)) / w.sum()))
-    if resultant < 0.5:
-        raise ProcessingError("ESD_INCOHERENT", f"Residual resultant is only {resultant:.4f}")
+    def reject_incoherent(message, stage, value, retained=None, initial=None):
+        error = ProcessingError("ESD_INCOHERENT", message)
+        error.esd_diagnostics = dict(stage=stage, resultant=value, initial_resultant=initial,
+                                     eligible_samples=count, retained_samples=retained)
+        return error
+    initial_resultant = resultant
+    if not math.isfinite(resultant) or resultant < 0.5:
+        raise reject_incoherent(f"Residual resultant is only {resultant:.4f}",
+                                "before_final_refinement", resultant)
     median = float(np.median(residual))
     scale = float(1.4826 * np.median(np.abs(_wrap(residual - median))))
     inliers = np.abs(residual) <= min(1.5, max(0.20, 3.0 * scale))
     retained = int(np.count_nonzero(inliers))
     if retained < min_samples or retained * 2 < count:
-        raise ProcessingError("ESD_INCOHERENT", f"Only {retained}/{count} consistent phase samples remain")
+        raise reject_incoherent(f"Only {retained}/{count} consistent phase samples remain",
+                                "inlier_selection", resultant, retained, initial_resultant)
 
     # Final quadratic fit on robustly retained samples avoids Huber outlier bias.
     wi, ki, pi = w[inliers], k[inliers], phase[inliers]
@@ -266,6 +274,9 @@ def estimate_esd(
     if effective_samples < 3 or standard_error > max_abs_shift / 4:
         raise ProcessingError("ESD_UNCERTAIN", "Too little independent numerical information for a bounded estimate")
     resultant = float(abs(np.dot(w, np.exp(1j * _wrap(phase + k * correction))) / w.sum()))
+    if not math.isfinite(resultant) or resultant < 0.5:
+        raise reject_incoherent(f"Final residual resultant is only {resultant:.4f}",
+                                "after_final_refinement", resultant, retained, initial_resultant)
     return ESDEstimate(
         offset_pixels=float(correction), std_pixels=float(scatter), samples=retained,
         resultant=resultant, ambiguity_limit_pixels=limit,

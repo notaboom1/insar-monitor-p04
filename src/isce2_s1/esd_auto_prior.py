@@ -123,7 +123,13 @@ def _envelope(observations, max_shift, tolerance):
         error.esd_diagnostics = {"patch_count": len(observations), "minimum_patches": 8,
                                  "patches": _patch_diagnostics(observations)}
         raise error
-    train, test = observations[::2], observations[1::2]
+    if all("validation_group" in p for p in observations):
+        train = [p for p in observations if p["validation_group"] % 2 == 0]
+        test = [p for p in observations if p["validation_group"] % 2 == 1]
+        if len(train) < 2 or not test:
+            _fail("Insufficient separate spatial groups for amplitude holdout")
+    else:
+        train, test = observations[::2], observations[1::2]
     values = np.array([p["secondary_shift"] for p in train], dtype=float)
     center = float(values.mean())
     spread = float(values.std(ddof=1))
@@ -158,54 +164,196 @@ def _envelope(observations, max_shift, tolerance):
     # spatial correlation and model bias can invalidate its nominal coverage.
     width = float(t.ppf((1+PREDICTION_LEVEL)/2, len(values)-1) * spread *
                   np.sqrt(1+1/len(values)) + model_error + RESOLUTION)
+    def reject_envelope(reason):
+        error = ProcessingError("ESD_AUTO_PRIOR_UNRELIABLE", reason)
+        error.esd_diagnostics = dict(patch_count=len(observations), training_patches=len(train),
+            holdout_patches=len(test), center_pixels=center if np.isfinite(center) else None,
+            half_width_pixels=width if np.isfinite(width) else None,
+            interpolation_term_pixels=model_error if np.isfinite(model_error) else None,
+            maximum_shift_pixels=max_shift, patches=_patch_diagnostics(observations))
+        return error
     if not np.isfinite(width) or width <= 0 or abs(center)+width > max_shift:
-        _fail("Amplitude prediction envelope exceeds the configured ESD shift budget")
+        raise reject_envelope("Amplitude prediction envelope exceeds the configured ESD shift budget")
     if width <= tolerance:
         # Keep the interval wider than the requested residual tolerance.
         width = float(np.nextafter(tolerance, np.inf))
         if abs(center)+width > max_shift:
-            _fail("Residual tolerance does not fit inside the ESD shift budget")
+            raise reject_envelope("Residual tolerance does not fit inside the ESD shift budget")
     if any(abs(p["secondary_shift"]-center)+p["interpolation_error"] > width for p in test):
-        _fail("Held-out amplitude patches disagree with the coarse prediction envelope")
+        raise reject_envelope("Held-out amplitude patches disagree with the coarse prediction envelope")
     return dict(center_pixels=center, half_width_pixels=width,
                 training_patches=len(train), holdout_patches=len(test),
                 prediction_level=PREDICTION_LEVEL, range_center=range_center, range_half_width=range_width,
                 interpretation="empirical_screen_not_validated_coverage")
 
 
-def estimate_pair(reference, secondary, matches, dem, config, windows=None, roi=None, cancelled=None, progress=None, sampling_attempt=0):
+def _axis_positions(start, stop, size, halo, attempt):
+    """Place at most four patches with disjoint guard regions on one axis."""
+    first, last = start + halo, stop - halo - size
+    span = last - first
+    if span < 0:
+        return []
+    spacing = size + 3 * (AZ_SEARCH + 2 if size == PATCH_ROWS else RANGE_SEARCH + 2)
+    count = min(4, 1 + span // spacing)
+    if attempt == 0:
+        return np.linspace(first, last, count).round().astype(int).tolist() if count > 1 else [first + span // 2]
+    # Place the same number of patches in the available slack. If there is no
+    # slack, the retry has the same coordinates and is reported as such.
+    slack = span - (count - 1) * spacing
+    return [first + i * spacing + (i + 1) * slack // (count + 1) for i in range(count)]
+
+
+def _patch_grid(matches, windows, config, attempt):
+    if attempt not in (0, 1):
+        raise ValueError('Only two ESD sampling attempts are supported')
+    py, px = AZ_SEARCH + 2, RANGE_SEARCH + 2
+    hy, hx = py + config.half_width + 2, px + config.half_width + 2
+    per_burst = []
+    for rb, sb in matches:
+        y0, y1, x0, x1 = (windows or {}).get(rb.index, (0, rb.lines, 0, rb.samples))
+        ys = _axis_positions(y0, y1, PATCH_ROWS, hy, attempt)
+        xs = _axis_positions(x0, x1, PATCH_COLS, hx, attempt)
+        per_burst.append([(rb, sb, y, x) for y in ys for x in xs])
+
+    # Interleave bursts before enforcing the global budget.
+    unique = []
+    for i in range(max(map(len, per_burst), default=0)):
+        for group in per_burst:
+            if i >= len(group):
+                continue
+            rb, sb, y, x = group[i]
+            unique.append((rb, sb, y, x))
+    if len(unique) > MAX_PATCHES:
+        unique = [unique[i] for i in np.linspace(0, len(unique)-1, MAX_PATCHES).round().astype(int)]
+    return unique
+
+
+def _geographic_patch_grid(reference, matches, dem, windows, config, roi, attempt, cancelled=None):
+    """Select separated patches using reference geometry only, before reading SLCs.
+
+    A geographic AOI can occupy a small, slanted part of its radar bounding
+    rectangle. Probe a bounded set of locations to avoid spending the patch
+    budget outside that footprint. These probes are only a placement heuristic.
+    """
+    from .geometry import ecef_to_llh, rdr2geo
+    from .pixel_roi import inside
+
+    if attempt not in (0, 1):
+        raise ValueError('Only two ESD sampling attempts are supported')
+    py, px = AZ_SEARCH + 2, RANGE_SEARCH + 2
+    hy, hx = py + config.half_width + 2, px + config.half_width + 2
+    spacing_y, spacing_x = PATCH_ROWS + 3*py, PATCH_COLS + 3*px
+    candidates = []
+    for rb, sb in matches:
+        check_cancelled(cancelled)
+        y0, y1, x0, x1 = (windows or {}).get(rb.index, (0, rb.lines, 0, rb.samples))
+        def proposals(start, stop, size, halo):
+            first, last = start + halo, stop - halo - size
+            if last < first:
+                return np.empty(0, dtype=int)
+            # Offset the second lattice so the retry can examine new ground.
+            fractions = (np.arange(12) + (.25 if attempt == 0 else .75)) / 12
+            return np.unique(np.rint(first + fractions*(last-first)).astype(int))
+
+        ys = proposals(max(0, y0), min(rb.lines, y1), PATCH_ROWS, hy)
+        xs = proposals(max(0, x0), min(rb.samples, x1), PATCH_COLS, hx)
+        if not len(ys) or not len(xs):
+            candidates.append([])
+            continue
+        yy, xx = np.meshgrid(ys, xs, indexing='ij')
+        yy, xx = yy.ravel(), xx.ravel()
+        # Sample the interior that can remain after the shift-support erosion.
+        dy = np.rint(np.linspace(py, PATCH_ROWS-1-py, 5)).astype(int)
+        dx = np.rint(np.linspace(px, PATCH_COLS-1-px, 5)).astype(int)
+        rows, cols = np.broadcast_arrays(yy[:, None, None] + dy[None, :, None],
+                                         xx[:, None, None] + dx[None, None, :])
+        xyz, valid = rdr2geo(reference.orbit, rb.sensing_start + rows*rb.azimuth_interval,
+                             rb.starting_range + cols*rb.range_pixel_spacing, dem, cancelled=cancelled)
+        lat, lon, _ = ecef_to_llh(xyz)
+        valid &= inside(roi, rows, cols, lat, lon)
+        valid &= ((rb.first_valid[rows] >= 0) & (cols >= rb.first_valid[rows])
+                  & (cols <= rb.last_valid[rows]))
+        scores = valid.mean(axis=(1, 2))
+        span_y, span_x = max(1, y1-y0), max(1, x1-x0)
+        candidates.append([(int(y), int(x), float(score), (y-y0)/span_y, (x-x0)/span_x)
+                           for y, x, score in zip(yy, xx, scores) if score > 0])
+
+    selected = [[] for _ in matches]
+    result = []
+    while len(result) < MAX_PATCHES:
+        added = False
+        for index, (rb, sb) in enumerate(matches):
+            available = [p for p in candidates[index] if all(
+                abs(p[0]-q[0]) >= spacing_y or abs(p[1]-q[1]) >= spacing_x
+                for q in selected[index])]
+            if not available:
+                continue
+            def priority(p):
+                if selected[index]:
+                    distance = min(np.hypot(p[3]-q[3], p[4]-q[4]) for q in selected[index])
+                    return p[2] * (.25 + distance)
+                target = .5 if attempt == 0 else .25
+                return p[2] / (1 + np.hypot(p[3]-target, p[4]-(1-target)))
+            point = max(available, key=priority)
+            selected[index].append(point)
+            result.append((rb, sb, point[0], point[1]))
+            added = True
+            if len(result) == MAX_PATCHES:
+                break
+        if not added:
+            break
+    return result
+
+
+def _validation_groups(grid):
+    """Keep overlapping ground support in the same training or holdout group."""
+    py, px = AZ_SEARCH + 2, RANGE_SEARCH + 2
+    boxes = []
+    for rb, _, y, x in grid:
+        if all(hasattr(rb, name) for name in ('sensing_start', 'azimuth_interval',
+                                             'starting_range', 'range_pixel_spacing')):
+            boxes.append((rb.sensing_start + (y-py)*rb.azimuth_interval,
+                rb.sensing_start + (y+PATCH_ROWS+py)*rb.azimuth_interval,
+                rb.starting_range + (x-px)*rb.range_pixel_spacing,
+                rb.starting_range + (x+PATCH_COLS+px)*rb.range_pixel_spacing))
+        else:
+            boxes.append(None)
+    parent = list(range(len(grid)))
+    def root(i):
+        while parent[i] != i:
+            i = parent[i]
+        return i
+    for i, a in enumerate(boxes):
+        for j, b in enumerate(boxes[:i]):
+            if a is not None and b is not None and a[0] < b[1] and b[0] < a[1] and a[2] < b[3] and b[2] < a[3]:
+                parent[root(i)] = root(j)
+    labels = {}
+    return [labels.setdefault(root(i), len(labels)) for i in range(len(grid))]
+
+
+def estimate_pair(reference, secondary, matches, dem, config, windows=None, roi=None, cancelled=None, progress=None, sampling_attempt=0, grid_cache=None):
     """Read bounded patches within requested reference windows; never use ESD phase."""
     patch_rows, patch_cols = PATCH_ROWS, PATCH_COLS
     py, px = AZ_SEARCH+2, RANGE_SEARCH+2
-    candidates = []
-    for rb, sb in matches:
-        y0, y1, x0, x1 = (windows or {}).get(rb.index, (0, rb.lines, 0, rb.samples))
-        # Leave both the search halo and interpolation kernel inside the source.
-        hy, hx = py + config.half_width + 2, px + config.half_width + 2
-        if sampling_attempt == 0:
-            ys = np.linspace(y0+hy, y1-hy-patch_rows, 4).astype(int)
-            xs = np.linspace(x0+hx, x1-hx-patch_cols, 4).astype(int)
-        elif sampling_attempt == 1:
-            # Shift the grid without changing patch size, gates or search bounds.
-            fractions = (np.arange(4)+0.5)/4
-            ys = (y0+hy + fractions*(y1-y0-2*hy-patch_rows)).astype(int)
-            xs = (x0+hx + fractions*(x1-x0-2*hx-patch_cols)).astype(int)
+    def select_grid(attempt):
+        if roi is None or roi['space'] != 'wgs84':
+            return _patch_grid(matches, windows, config, attempt)
+        key = (tuple(rb.index for rb, _ in matches), attempt)
+        if grid_cache is not None and key in grid_cache:
+            coordinates = grid_cache[key]
         else:
-            raise ValueError('Only two ESD sampling attempts are supported')
-        if y1-y0 < patch_rows+2*hy or x1-x0 < patch_cols+2*hx:
-            continue
-        for y in ys:
-            for x in xs:
-                candidates.append((rb, sb, int(y), int(x)))
-    # Deterministic spread, with no overlapping reference patches.
-    unique = []
-    for rb, sb, y, x in candidates:
-        if all(rb.index != b.index or y+patch_rows+2*py <= by-py or
-               by+patch_rows+2*py <= y-py or x+patch_cols+2*px <= bx-px or
-               bx+patch_cols+2*px <= x-px for b, _, by, bx in unique):
-            unique.append((rb, sb, y, x))
-    if len(unique) > MAX_PATCHES:
-        unique = [unique[i] for i in np.linspace(0, len(unique)-1, MAX_PATCHES).astype(int)]
+            chosen = _geographic_patch_grid(reference, matches, dem, windows, config, roi, attempt, cancelled)
+            coordinates = [(rb.index, y, x) for rb, _, y, x in chosen]
+            if grid_cache is not None:
+                grid_cache[key] = coordinates
+        bursts = {rb.index: (rb, sb) for rb, sb in matches}
+        return [(*bursts[index], y, x) for index, y, x in coordinates]
+
+    unique = select_grid(sampling_attempt)
+    groups = _validation_groups(unique)
+    other = select_grid(1-sampling_attempt)
+    grid = [(rb.index, y, x) for rb, _, y, x in unique]
+    same_grid = grid == [(rb.index, y, x) for rb, _, y, x in other]
     observations = []
     correlation_rejections = []
     for index, (rb, sb, y, x) in enumerate(unique):
@@ -246,6 +394,7 @@ def estimate_pair(reference, secondary, matches, dem, config, windows=None, roi=
         if not np.isfinite(scale) or scale <= 0:
             continue
         observations.append(dict(**shift, burst=rb.index, row=y, column=x,
+            validation_group=groups[index],
             secondary_shift=shift["azimuth"]*scale + shift["range"]*cross_scale,
             interpolation_error=shift["interpolation_difference"]*scale +
                                 shift["range_interpolation_difference"]*abs(cross_scale),
@@ -257,11 +406,15 @@ def estimate_pair(reference, secondary, matches, dem, config, windows=None, roi=
         result = _envelope(observations, config.esd_maximum_shift, config.esd_residual_tolerance_pixels)
     except ProcessingError as exc:
         diagnostics = getattr(exc, "esd_diagnostics", {}) or {}
-        exc.esd_diagnostics = {**diagnostics, "amplitude_correlation_gate": gate}
+        exc.esd_diagnostics = {**diagnostics, "amplitude_correlation_gate": gate,
+                              "candidate_grid": grid, "same_retry_grid": same_grid}
         raise
     return {**result, "reference_acquisition_id": reference.acquisition_id,
             "secondary_acquisition_id": secondary.acquisition_id, "patches": observations,
             "candidate_patches": len(unique), "patch_shape": [patch_rows, patch_cols],
+            "candidate_grid": grid, "same_retry_grid": same_grid,
+            "training_grid": [(p["burst"], p["row"], p["column"]) for p in observations if p["validation_group"] % 2 == 0],
+            "holdout_grid": [(p["burst"], p["row"], p["column"]) for p in observations if p["validation_group"] % 2 == 1],
             "amplitude_correlation_gate": gate}
 
 
@@ -273,9 +426,19 @@ def make_prior(reference, secondaries, matches_by_date, dem, config, windows, ev
     diagnostics = dict(schema_version='sarvex-esd-auto-retry/1', scientific_acceptance=False,
                        status='IN_PROGRESS', pairs=[])
     write_json(diagnostic_path, diagnostics)
+    # Reference geometry and the requested AOI are shared across pairs.
+    grid_cache = {}
     for date, secondary in secondaries:
         item = dict(reference_acquisition_id=reference.acquisition_id,
-                    secondary_acquisition_id=secondary.acquisition_id, attempts=[])
+                    secondary_acquisition_id=secondary.acquisition_id,
+                    swath=getattr(reference, 'swath', None), pixel_roi=roi,
+                    windows=windows, burst_pairs=[(a.index, b.index) for a, b in matches_by_date[date]],
+                    config={name: getattr(config, name) for name in (
+                        'half_width', 'backend', 'resampling_kernel', 'memory_limit_mb',
+                        'esd_maximum_shift', 'esd_minimum_coherence', 'esd_minimum_samples',
+                        'esd_range_step', 'esd_azimuth_step', 'esd_maximum_samples',
+                        'esd_residual_tolerance_pixels', 'esd_maximum_iterations')},
+                    attempts=[])
         diagnostics['pairs'].append(item)
         def record_attempt(entry):
             item['attempts'].append(entry)
@@ -288,7 +451,8 @@ def make_prior(reference, secondaries, matches_by_date, dem, config, windows, ev
             def sampling_progress(event):
                 pair_progress({**event, 'attempt': attempt+1})
             return estimate_pair(reference, secondary, matches_by_date[date], dem, config,
-                windows=windows, roi=roi, cancelled=cancelled, progress=sampling_progress, sampling_attempt=attempt)
+                windows=windows, roi=roi, cancelled=cancelled, progress=sampling_progress,
+                sampling_attempt=attempt, grid_cache=grid_cache)
         try:
             reports.append(resolve_pair(reference, secondary, matches_by_date[date], dem, config, estimate,
                 cancelled=cancelled, progress=pair_progress, record_attempt=record_attempt, roi=roi))

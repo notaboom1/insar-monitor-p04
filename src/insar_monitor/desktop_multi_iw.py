@@ -910,7 +910,7 @@ def install_multi_iw(app, queue, require_project, add_run, fingerprint):
         raise ValueError("ESD_EXCLUSION_LINEAGE: cyclic batch history")
 
     def advance_automatic():
-        """Schedule at most one new batch per rejected set, outside the worker queue."""
+        """Review rejected pairs without changing the requested acquisition stack."""
         def save_control(path, control):
             # Other queue callbacks may have updated the group while a worker finished.
             with queue._mutex:
@@ -929,34 +929,34 @@ def install_multi_iw(app, queue, require_project, add_run, fingerprint):
             batch = group["id"]
             try:
                 current = _status(queue, batch)
-                if state == "WAITING":
-                    if current["state"] == "ACTIVE":
-                        continue
-                    failed = any(j["state"] == "FAILED" and
-                                 (j.get("error") or {}).get("code") in ("ESD_AUTO_RETRY_FAILED", "ESD_PAIR_REJECTED")
-                                 for j in current["children"].values())
-                    if not failed:
-                        control.update(state="DONE", outcome=current["state"])
-                        save_control(path, control)
-                        continue
-                    _, _, _, candidates = exclusion_context(batch)
-                    control.update(state="SUBMITTING", next_batch=uuid.uuid4().hex,
-                                   selected=sorted(candidates), rejected=candidates)
-                    save_control(path, control)
-                next_batch = control["next_batch"]
-                next_path = _journal(queue, next_batch)
-                if next_path.exists():
-                    child = read_json(next_path)
+                if current["state"] == "ACTIVE":
+                    continue
+                # Recover an already submitted historical retry without
+                # submitting a new request after a restart.
+                next_batch = control.get("next_batch")
+                if state == "SUBMITTING" and next_batch and _journal(queue, next_batch).exists():
+                    child = read_json(_journal(queue, next_batch))
                     if (not child.get("submission_complete") or
                             (child.get("esd_exclusions") or {}).get("previous_batch") != batch):
                         raise ValueError("ESD_EXCLUSION_INTERRUPTED: retry submission was incomplete")
-                else:
-                    current, body, dates, candidates = exclusion_context(batch)
-                    selected = control["selected"]
-                    revised = prepare_exclusion(current, body, dates, candidates, selected)
-                    submit_run(revised, batch=next_batch, selection=current["planned"],
-                               lineage=exclusion_lineage(current, candidates, selected))
-                control["state"] = "LINKED"
+                    control["state"] = "LINKED"
+                    save_control(path, control)
+                    continue
+                failed = any(j["state"] == "FAILED" and
+                             (j.get("error") or {}).get("code") in ("ESD_AUTO_RETRY_FAILED", "ESD_PAIR_REJECTED")
+                             for j in current["children"].values())
+                if not failed:
+                    control.update(state="DONE", outcome=current["state"])
+                    save_control(path, control)
+                    continue
+                _, body, dates, candidates = exclusion_context(batch)
+                control.pop("next_batch", None)
+                control.pop("selected", None)
+                control.update(state="REVIEW", rejected=candidates)
+                try:
+                    prepare_exclusion(current, body, dates, candidates, sorted(candidates))
+                except ValueError as exc:
+                    control.update(state="STOPPED", reason=str(exc))
                 save_control(path, control)
             except Exception as exc:
                 control.update(state="STOPPED", reason=str(exc))

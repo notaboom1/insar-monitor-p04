@@ -74,6 +74,31 @@ def test_default_explicit_contract_and_auto_config():
     assert PairConfig(esd_prior_mode='auto').esd_prior_mode == 'auto'
 
 
+def test_geographic_grid_uses_footprint_and_separates_patches(monkeypatch):
+    from isce2_s1 import geometry
+
+    burst = SimpleNamespace(index=1, lines=1000, samples=2000, sensing_start=0.,
+        azimuth_interval=1., starting_range=0., range_pixel_spacing=1.,
+        first_valid=np.zeros(1000, dtype=int), last_valid=np.full(1000, 1999))
+    def radar_geometry(orbit, rows, cols, dem, **kwargs):
+        return np.stack((cols, rows, np.zeros_like(rows)), axis=-1), np.ones(rows.shape, bool)
+    monkeypatch.setattr(geometry, 'rdr2geo', radar_geometry)
+    monkeypatch.setattr(geometry, 'ecef_to_llh', lambda xyz: (xyz[..., 1], xyz[..., 0], xyz[..., 2]))
+    roi = {'space': 'wgs84', 'bbox': [700, 200, 1400, 800]}
+    config = PairConfig()
+    args = (SimpleNamespace(orbit=None), [(burst, burst)], None, {1: (0, 1000, 0, 2000)}, config, roi)
+    first, second = (auto._geographic_patch_grid(*args, attempt) for attempt in (0, 1))
+    assert len(first) == len(second) == auto.MAX_PATCHES
+    assert [(y, x) for _, _, y, x in first] != [(y, x) for _, _, y, x in second]
+    for grid in (first, second):
+        for i, (_, _, y, x) in enumerate(grid):
+            assert 200 <= y and y + auto.PATCH_ROWS <= 800
+            assert 700 <= x and x + auto.PATCH_COLS <= 1400
+            for _, _, yy, xx in grid[:i]:
+                assert abs(y-yy) >= auto.PATCH_ROWS + 3*(auto.AZ_SEARCH+2) or \
+                       abs(x-xx) >= auto.PATCH_COLS + 3*(auto.RANGE_SEARCH+2)
+
+
 def test_pair_estimator_uses_bounded_roi_and_checks_real_amplitudes(monkeypatch):
     rng = np.random.default_rng(114)
     shape = (420, 550)

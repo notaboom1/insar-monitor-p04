@@ -348,10 +348,13 @@
     }
     function exclusionSummary(batch) {
       const info = batch?.esd_exclusions, control = batch?.auto_esd;
-      if (!info && !control?.reason && !batch?.auto_esd_pending) return null;
+      if (!info && !control?.reason && control?.state !== 'REVIEW' && !batch?.auto_esd_pending) return null;
       const box = node('section', 'iw-fields');
       if (batch.auto_esd_pending) box.append(node('small', '', tr(
         'Автоматична перевірка заблокованих пар…', 'Automatically reviewing blocked pairs…')));
+      if (control?.state === 'REVIEW') box.append(node('small', 'iw-gap', tr(
+        'Перегляньте причини та виберіть дати для нового запуску. Дати залишаються в початковому запуску.',
+        'Review the reasons and select dates for a new run. The original run retains all dates.')));
       if (info?.dates?.length) {
         box.append(node('strong', '', tr('Виключені пари ESD', 'Excluded ESD pairs')));
         for (const day of info.dates) {
@@ -366,7 +369,7 @@
                'Retry stopped. Fewer than two dates remain after rejecting pairs.')
           : tr('Автоматичний повтор зупинено', 'Automatic retry stopped') + ' · ' + reason));
       }
-      if (control?.state === 'STOPPED') {
+      if (['REVIEW', 'STOPPED'].includes(control?.state)) {
         const groups=new Map();
         for (const [day, reasons] of Object.entries(control.rejected || {}))
           for (const [iw, reason] of Object.entries(reasons)) {
@@ -1163,8 +1166,9 @@
       }
       const exclusions = exclusionSummary(batch);
       if (exclusions) history.append(exclusions);
-      if (!batch.auto_esd && batch.state !== 'ACTIVE' && Object.values(batch.children).some(j =>
-        j.state === 'FAILED' && j.error?.code === 'ESD_AUTO_RETRY_FAILED')) {
+      if ((!batch.auto_esd || ['REVIEW', 'STOPPED'].includes(batch.auto_esd.state)) &&
+          batch.state !== 'ACTIVE' && Object.values(batch.children).some(j =>
+        j.state === 'FAILED' && ['ESD_AUTO_RETRY_FAILED', 'ESD_PAIR_REJECTED'].includes(j.error?.code))) {
         const recovery = node('section', 'iw-fields');
         const review = button(tr('Переглянути заблоковані дати', 'Review blocked dates'), async () => {
           review.disabled = true;
@@ -1177,7 +1181,7 @@
             if (data.retry_warning) recovery.append(node('small', 'iw-gap', data.retry_warning));
             for (const [day, reasons] of Object.entries(data.candidates).sort()) {
               const check = node('input');
-              check.type = 'checkbox'; check.checked = true;
+              check.type = 'checkbox'; check.checked = false;
               choices.push([day, check]);
               recovery.append(label(day + ' · ' + Object.keys(reasons).join(', '), check));
               recovery.append(node('small', '', Object.entries(reasons).map(([iw, reason]) => iw + ' · ' + reason).join(' | ')));

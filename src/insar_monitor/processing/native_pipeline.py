@@ -1573,15 +1573,41 @@ def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
     elif normalized["kind"] == "safe_ps":
         sparse_points = 0
         execution = normalized["ps_execution"]
+        ps_windows = {}
         for key, entry in normalized["bursts"].items():
             grid = reference_bursts[int(key)]
             y0, y1, x0, x1 = entry["points"]["window"] or [0, grid.lines, 0, grid.samples]
             dy, dx = entry["points"]["stride"]
-            if normalized.get("pixel_roi", {}).get("space") == "radar":
+            roi = normalized.get("pixel_roi")
+            bounds = None
+            if roi and roi["space"] == "wgs84":
+                # Use the same bounded geometry scan as the stack worker. The
+                # resulting bounding window is the worker's candidate lattice.
+                from isce2_s1.crop import plan_window
+                from isce2_s1.pipeline import _tile_rows
+                try:
+                    bounds = plan_window(reference, grid, terrain, roi, (1, 1),
+                                       _tile_rows(pair, grid.samples))["window"]
+                except (OSError, ValueError) as exc:
+                    plan["ready"] = False
+                    plan["blocking_issues"].append({"code": getattr(exc, "code", "ROI_GEOMETRY_FAILED"),
+                                                    "message": str(exc)})
+                    continue
+            elif roi and roi["space"] == "radar":
+                bounds = roi["window"]
+            if bounds is not None:
                 from isce2_s1.pixel_roi import sample_window
                 y0, y1, x0, x1 = sample_window((y0, y1, x0, x1), (dy, dx),
-                                                normalized["pixel_roi"]["window"])
+                                                bounds)
+            ps_windows[key] = {"roi_window": bounds, "sample_window": [y0, y1, x0, x1],
+                               "stride": [dy, dx]}
             selected_count = len(range(y0, y1, dy)) * len(range(x0, x1, dx))
+            ps_windows[key]["candidate_count"] = selected_count
+            if selected_count < 3:
+                plan["ready"] = False
+                plan["blocking_issues"].append({"code": "PS_SUPPORT_INSUFFICIENT",
+                    "message": f"Burst {key} has fewer than three candidate points"})
+                continue
             sparse_points += selected_count
             ps_result_bytes += selected_count * (512 + 64 * len(dates))
             model = _pipeline_config(entry["parameters"])
@@ -1601,8 +1627,7 @@ def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
                     plan["ready"] = False
                     plan["blocking_issues"].append({"code": "PS_TILE_MEMORY_LIMIT",
                         "message": f"Burst {key} cannot hold the minimum three-point tile in max_working_memory_mb"})
-                merge_minimum = (selected_count * (len(dates) * 8 * 8 + 192)
-                    + 2 * min(tile["max_tile_points"], selected_count) * (len(dates) * 8 * 9 + 256))
+                merge_minimum = _ps_merge_bytes(selected_count, len(dates), tile)
                 if merge_minimum > tile["max_merge_memory_mb"] * 1024**2:
                     plan["ready"] = False
                     plan["blocking_issues"].append({"code": "PS_TILE_MERGE_MEMORY_LIMIT",
@@ -1688,6 +1713,7 @@ def preflight_native_job(spec: dict[str, Any]) -> dict[str, Any]:
     if normalized["kind"] == "safe_ps":
         execution = normalized["ps_execution"]
         plan["resource_estimate"].update(ps_execution=execution,
+            ps_candidate_windows=ps_windows,
             estimated_ps_result_bytes=int(ps_result_bytes),
             max_working_memory_mb=max(settings["parameters"]["max_working_memory_mb"]
                 for settings in normalized["bursts"].values()),
@@ -1848,6 +1874,11 @@ def _ps_budget(n, t, config, extra_bytes=0):
     if estimate > config.max_working_memory_mb * 1024**2:
         _fail("PS_MEMORY_LIMIT", "PS working set exceeds max_working_memory_mb; select an explicit window/stride or raise the budget")
     return estimate
+
+
+def _ps_merge_bytes(n, t, tile):
+    """Conservative merge estimate for the same candidate lattice used by the worker."""
+    return n * (t * 8 * 8 + 192) + 2 * min(tile["max_tile_points"], n) * (t * 8 * 9 + 256)
 
 
 def _require_free_space(path, required_bytes, code, message):
@@ -2529,6 +2560,10 @@ def _safe_ps_stack(root, manifest, burst, settings, job, *, working_directory,
         _fail("PS_SUPPORT_INSUFFICIENT", "point window and stride select fewer than three candidate points")
     if execution["mode"] == "standard":
         _ps_budget(count, len(dates), config, count * (len(dates) * 32 + 256))
+    else:
+        tile = execution["tile_config"]
+        if _ps_merge_bytes(count, len(dates), tile) > tile["max_merge_memory_mb"] * 1024**2:
+            _fail("PS_TILE_MERGE_MEMORY_LIMIT", "minimum merged-result memory exceeds max_merge_memory_mb")
     candidate_capacity = min(count, 16384,
         max(3, int(config.max_working_memory_mb * 1024**2 // max(1, len(dates) * 96))))
     reference_id = config.reference_point_id

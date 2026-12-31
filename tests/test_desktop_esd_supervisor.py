@@ -21,7 +21,7 @@ def test_retained_selection_keeps_original_bursts_when_coverage_expands(tmp_path
     assert restricted['id'] != original['id']
 
 
-def test_automatic_retries_follow_lineage_and_stop_at_valid_stack(tmp_path, monkeypatch):
+def test_rejected_dates_require_explicit_selection_and_stop_when_unsupported(tmp_path, monkeypatch):
     import insar_monitor.desktop_multi_iw as module
     from insar_monitor.processing import native_pipeline
 
@@ -70,18 +70,24 @@ def test_automatic_retries_follow_lineage_and_stop_at_valid_stack(tmp_path, monk
     with TestClient(app) as client:
         root = client.post('/api/processing/iw-runs', json=request()).json()['id']
         reject(root, DATES[1])
-        assert client.get('/api/processing/iw-runs/' + root).json()['state'] == 'ACTIVE'
         app.state.iw_supervisor.tick()
-        second = client.get('/api/processing/iw-runs/' + root).json()['id']
+        review = client.get('/api/processing/iw-runs/' + root).json()
+        assert review['id'] == root and review['auto_esd']['state'] == 'REVIEW'
+        assert len(queue.jobs) == 1
+        second = client.post('/api/processing/iw-runs/' + root + '/retry-without-dates',
+                             json={'dates': [DATES[1]]}).json()['id']
         assert second != root
         reject(second, DATES[2], final_gate=True)
         app.state.iw_supervisor.tick()
-        third = client.get('/api/processing/iw-runs/' + root).json()['id']
+        assert client.get('/api/processing/iw-runs/' + second).json()['auto_esd']['state'] == 'REVIEW'
+        assert len(queue.jobs) == 2
+        third = client.post('/api/processing/iw-runs/' + second + '/retry-without-dates',
+                            json={'dates': [DATES[2]]}).json()['id']
         assert third not in (root, second)
         group = module.read_json(module._journal(queue, third))
         queue.jobs[group['jobs']['IW1']]['state'] = 'COMPLETED'
         app.state.iw_supervisor.tick()
-        final = client.get('/api/processing/iw-runs/' + root).json()
+        final = client.get('/api/processing/iw-runs/' + third).json()
         assert final['state'] == 'COMPLETED' and final['auto_esd']['state'] == 'DONE'
         assert final['esd_exclusions']['dates'] == DATES[1:3]
         assert final['esd_exclusions']['reasons'][DATES[1]]['IW1'].startswith('ESD_BOUND')
